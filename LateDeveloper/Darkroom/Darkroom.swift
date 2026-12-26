@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import Rules
 
 /// How Dodge tells about a suggestion: a headline and a line below it.
@@ -8,7 +9,8 @@ struct Found: Equatable, Sendable {
     var line: String
 
     init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?) {
-        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count) }
+        // The line for a photo the user picked says nothing about when it was taken.
+        let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count) }
         if !kind.isSeries {
             title = text ?? "Found one."
             line = recipe.map(Caption.done) ?? ""
@@ -48,7 +50,7 @@ actor Darkroom {
     private let queue = DispatchSerialQueue(label: "dk.latedeveloper.app.darkroom", qos: .utility)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    private let library: any PhotoLibrary
+    private let library: SharedPhotos
     private let eyes: any PhotoEyes
     private let now: @Sendable () -> Date
     private var store: DarkroomStore
@@ -65,7 +67,7 @@ actor Darkroom {
         seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now }
     ) throws {
         store = try DarkroomStore(folder: folder)
-        self.library = library
+        self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
         self.eyes = eyes
         self.now = now
         random = SeededRandom(seed: seed)
@@ -128,11 +130,13 @@ actor Darkroom {
         for suggestion in store.suggestions.values {
             if let expired = suggestion.expired(now: seconds) {
                 try store.save(expired)
-            } else if [.waiting, .shown].contains(suggestion.state), suggestion.photos.allSatisfy({ localIDs[$0.photo] == nil }) {
+            } else if library.isAllowed, [.waiting, .shown].contains(suggestion.state), suggestion.photos.allSatisfy({ localIDs[$0.photo] == nil }) {
                 // The user deleted the photo, so there is nothing to suggest.
                 try store.remove(suggestion)
             }
         }
+        let needed = store.suggestions.values.filter { [.waiting, .shown, .kept].contains($0.state) || $0.undone(now: seconds) != nil }
+        library.clear(except: Set(needed.flatMap(\.photos).map(\.photo)))
     }
 
     private func step() async throws -> Step {
@@ -249,6 +253,49 @@ actor Darkroom {
             all.append(try Picture(image).measured)
         }
         return StyleName.choose(all, hasFaces: hasFaces, taste: store.taste).style
+    }
+
+    // MARK: A photo the user picked
+
+    /// Develops a photo that was shared to the app, right away. Gives the suggestion to open, which is an earlier one
+    /// if the photo is waiting for an answer already.
+    func ask(for file: Data) async throws -> Suggestion {
+        guard let source = CGImageSourceCreateWithData(file as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: Self.glanceSide,
+              ] as CFDictionary)
+        else { throw PhotoLibraryError.unreadable }
+
+        let known = await original(of: file, looksLike: image)
+        let photo = try known ?? library.take(file)
+        let earlier = suggestions.first { suggestion in
+            [.waiting, .shown].contains(suggestion.state) && suggestion.photos.contains { $0.photo == photo && ($0.recipe != nil || suggestion.photos.count == 1) }
+        }
+        let asked = earlier ?? Suggestion(id: UUID().uuidString, kind: .asked, photos: [photo], now: seconds, device: store.device)
+        if earlier == nil { try store.save(asked) }
+        _ = await localID(photo)
+        if asked.photos.contains(where: { $0.photo == photo && $0.recipe == nil }) { try await develop(photo, in: asked) }
+        guard let developed = store.suggestions[asked.id], developed.photos.contains(where: { $0.photo == photo && $0.recipe != nil }) else {
+            if earlier == nil, let failed = store.suggestions[asked.id] { try store.remove(failed) }
+            throw PhotoLibraryError.unreadable
+        }
+        return developed
+    }
+
+    /// The photo in the library that a shared file was made from, if there is no doubt. iOS hands over a copy that
+    /// doesn't say, so this goes by the second it was taken and what it looks like.
+    private func original(of file: Data, looksLike image: CGImage) async -> String? {
+        guard library.isAllowed, let taken = dateTaken(of: file), let look = differenceHash(of: image) else { return nil }
+        var alike: [String] = []
+        for photo in await library.photos() where abs(photo.taken.timeIntervalSince(taken)) < 1 {
+            guard let other = try? await library.picture(of: photo.id, longestSide: Self.glanceSide, mayDownload: true),
+                  let otherLook = differenceHash(of: other), (look ^ otherLook).nonzeroBitCount <= 4 else { continue }
+            alike.append(photo.id)
+        }
+        guard alike.count == 1 else { return nil }
+        return await library.stableIDs(for: alike)[alike[0]]
     }
 
     // MARK: The user's answers

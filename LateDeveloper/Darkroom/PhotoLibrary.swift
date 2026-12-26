@@ -16,6 +16,8 @@ enum PhotoLibraryError: Error {
 
 /// The user's photos. Reads originals and adds copies, and can't change or delete anything.
 protocol PhotoLibrary: Sendable {
+    /// Whether the user lets the app see any photos. If not, there are none.
+    var isAllowed: Bool { get }
     /// Every photo except the app's own copies.
     func photos() async -> [LibraryPhoto]
     /// Upright, and about as large as asked for.
@@ -24,7 +26,13 @@ protocol PhotoLibrary: Sendable {
     func original(of id: String) async throws -> Data
     /// Adds a new photo with the date and place of the original.
     func save(_ copy: Data, nextTo id: String) async throws
+    /// Adds a new photo that has no original in the library. Works without access to the user's photos.
+    func add(_ copy: Data, taken: Date) async throws
     /// Identities that hold across the user's devices. A photo without one is left out.
     func stableIDs(for ids: [String]) async -> [String: String]
     func ids(forStable stableIDs: [String]) async -> [String: String]
+}
+
+extension PhotoLibrary {
+    var isAllowed: Bool { true }
 }

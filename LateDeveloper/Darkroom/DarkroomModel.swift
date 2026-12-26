@@ -10,6 +10,8 @@ final class DarkroomModel {
         case welcome
         /// The user said no to photos, which only Settings can change.
         case refused
+        /// A photo that was shared to the app is being developed, or could not be read.
+        case taking, unreadable
         case found(Suggestion)
         case look(Suggestion)
         case done(Suggestion)
@@ -27,6 +29,8 @@ final class DarkroomModel {
     private var isAllowed: Bool
     private var wasAsked: Bool
     private var openID: String?
+    private var isTaking = false
+    private var couldNotRead = false
     private var hasMoreWork = false
     private let darkroom: Darkroom?
     private let access: () -> PHAuthorizationStatus
@@ -40,8 +44,11 @@ final class DarkroomModel {
     }
 
     var screen: Screen {
-        guard isAllowed else { return wasAsked ? .refused : .welcome }
+        // These come from sharing, which works without access to the library.
+        if isTaking { return .taking }
+        if couldNotRead { return .unreadable }
         if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
+        guard isAllowed else { return wasAsked ? .refused : .welcome }
         if let next = suggestions.next(at: .now) { return .found(next) }
         return isWorking ? .working : .nothing
     }
@@ -78,7 +85,8 @@ final class DarkroomModel {
     }
 
     private func work() async {
-        guard isAllowed, let darkroom else { return }
+        guard let darkroom else { return }
+        if !isAllowed, await darkroom.suggestions.isEmpty { return }   // nothing was shared either
         hasMoreWork = true
         if isWorking { return }   // the round that is going on sees that there is more
         isWorking = true
@@ -95,6 +103,36 @@ final class DarkroomModel {
         guard let darkroom else { return }
         progress = await darkroom.progress
         suggestions = await darkroom.suggestions
+    }
+
+    // MARK: A photo that was shared to the app
+
+    func take(_ file: URL) async {
+        await settle()   // answers on the screen it replaces
+        openID = nil
+        couldNotRead = false
+        isTaking = true
+        defer { isTaking = false }
+        do {
+            guard let darkroom else { throw PhotoLibraryError.unreadable }
+            let suggestion = try await darkroom.ask(for: Self.contents(of: file))
+            await refresh()
+            await open(suggestion)
+        } catch {
+            couldNotRead = true
+        }
+    }
+
+    func dismissUnreadable() { couldNotRead = false }
+
+    /// iOS leaves a copy in the app's inbox, which has done its job once it is read.
+    @concurrent private static func contents(of file: URL) async throws -> Data {
+        let isOutside = file.startAccessingSecurityScopedResource()
+        defer { if isOutside { file.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: file)
+        let inbox = URL.documentsDirectory.appending(path: "Inbox").resolvingSymlinksInPath().path
+        if file.resolvingSymlinksInPath().path.hasPrefix(inbox + "/") { try? FileManager.default.removeItem(at: file) }
+        return data
     }
 
     // MARK: The user's answers

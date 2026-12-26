@@ -11,6 +11,8 @@ struct RootView: View {
             switch model.screen {
             case .welcome: WelcomeScreen(model: model)
             case .refused: RefusedScreen()
+            case .taking: TakingScreen()
+            case .unreadable: UnreadableScreen(model: model)
             case .working: WorkingScreen(model: model)
             case .nothing: NothingScreen(model: model)
             case .found(let suggestion): FoundScreen(suggestion: suggestion, model: model).id(suggestion.id)
@@ -21,9 +23,13 @@ struct RootView: View {
         .overlay(alignment: .topTrailing) {
             if hasMore {
                 CornerButton(title: "More", symbol: "ellipsis") { showsMore = true }
-                    .foregroundStyle(model.screen == .working ? Room.darkroom.text : .ink)
+                    .foregroundStyle([.working, .taking].contains(model.screen) ? Room.darkroom.text : .ink)
                     .padding(.trailing, 12)
             }
+        }
+        .onOpenURL { file in
+            showsMore = false
+            Task { await model.take(file) }
         }
         .sheet(isPresented: $showsMore) { MoreView(model: model) }
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -41,7 +47,7 @@ struct RootView: View {
 
     private var hasMore: Bool {
         switch model.screen {
-        case .look, .done: false
+        case .look, .done, .taking, .unreadable: false
         default: true
         }
     }
