@@ -1,6 +1,7 @@
 package dk.latedeveloper.app
 
 import android.graphics.ImageDecoder
+import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import dk.latedeveloper.darkroom.Place
@@ -8,6 +9,7 @@ import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
 import dk.latedeveloper.photos.toBitmap
 import dk.latedeveloper.rules.Caption
+import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Recipe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +65,8 @@ class PhotoModel(
             Place.Kept -> emit(Page.Kept)
             is Place.Binned -> emit(Page.Binned(place.id))
             Place.Fetching -> emit(Page.Fetching)
+            Place.Developing -> emit(Page.Developing)
+            Place.Unreadable -> emit(Page.Unreadable)
             Place.Bin -> emit(binned())
             Place.Log -> emit(Page.Log)
             Place.Licences -> emit(Page.Licences)
@@ -70,13 +74,15 @@ class PhotoModel(
     }
 
     private fun front(now: Now): Page {
-        if (now.access != Access.ALLOWED) return Page.Access(wasRefused = now.access == Access.REFUSED)
+        val hasAccess = now.access == Access.ALLOWED
         val inBin = room.binned().size
-        val next = room.next()
+        // A photo that was shared to the app can be looked at without access to the rest.
+        val next = room.next()?.takeIf { hasAccess || it.kind == Kind.ASKED }
         val words = next?.let(room::words)
         return when {
             next != null && words != null ->
                 Page.Ready(words, next.photos.mapNotNull { photo -> photo.recipe?.let { developed(photo.photo, it, 900) } }, inBin)
+            !hasAccess -> Page.Access(wasRefused = now.access == Access.REFUSED)
             now.isWorking -> Page.Working(inBin)
             else -> Page.Nothing(inBin)
         }
@@ -138,6 +144,9 @@ class PhotoModel(
     override fun putBack(id: String) = tap { it.putBack(id) }
     override fun putOneBack() = tap { it.putOneBack() }
     override fun moveOn() = tap { it.moveOn() }
+
+    /** A photo was shared to the app. */
+    fun develop(shared: Uri?) = tap { visit -> visit.ask { shared?.let { darkroom.library.hand(it) } } }
 
     /** The app is out of sight. */
     fun leave() {

@@ -24,5 +24,7 @@
   "undoDays": 30,
   "returnDays": 365,
   "quietFromHour": 22,
-  "quietToHour": 8
+  "quietToHour": 8,
+  "statisticsAskAfter": 10,
+  "statisticsDays": 7
 }

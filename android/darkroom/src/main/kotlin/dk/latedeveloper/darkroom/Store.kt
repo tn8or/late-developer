@@ -14,6 +14,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.UUID
+import kotlin.math.abs
 
 private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
@@ -54,6 +55,8 @@ class Shelf(private val folder: File) {
         .sortedWith(compareBy({ it.createdAt }, { it.id }))
 }
 
+private const val SAME_LIGHT = 0.03
+
 /** What was found the one time a photo was looked at. Never where faces are. */
 @Serializable
 data class LookedAt(
@@ -78,6 +81,11 @@ data class LookedAt(
     val light: Measured get() = measured.let { Measured(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7]) }
 
     fun isCurrent(photo: LibraryPhoto) = modified == photo.modified && size == photo.size
+
+    /** Taken at the same time by the camera's clock, with the same shapes and the same light. */
+    fun isSameShot(other: LookedAt) = taken + offset == other.taken + other.offset &&
+        (look.toULong(16) xor other.look.toULong(16)).countOneBits() <= Fingerprint.MOST_BITS_APART &&
+        measured.zip(other.measured).all { (a, b) -> abs(a - b) <= SAME_LIGHT }
 }
 
 /** Every photo that was looked at. New ones are added at the end of the file, so a large library costs little to keep. */
@@ -106,8 +114,8 @@ class LookBook(private val file: File) {
         file.appendText(photos.joinToString("") { json.encodeToString(it) + "\n" })
     }
 
-    @Synchronized fun keepOnly(mediaIds: Set<Long>) {
-        if (byId.keys.retainAll(mediaIds)) rewrite()
+    @Synchronized fun keepOnly(isWanted: (Long) -> Boolean) {
+        if (byId.keys.retainAll(isWanted)) rewrite()
     }
 
     private fun remember(photo: LookedAt) {

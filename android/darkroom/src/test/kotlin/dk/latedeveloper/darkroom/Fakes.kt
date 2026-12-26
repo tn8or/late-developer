@@ -10,6 +10,9 @@ internal const val NOW = 1_798_300_000L   // 26 December 2026
 internal class FakeLibrary : Library {
     class Entry(var photo: LibraryPhoto, var sighting: Sighting?, val opens: Boolean = true)
     val entries = mutableMapOf<Long, Entry>()
+    /** Private copies of what was shared to the app. */
+    val handed = mutableMapOf<Long, Entry>()
+    private var handedSoFar = 0L
     var access = true
     var looks = 0
 
@@ -20,6 +23,15 @@ internal class FakeLibrary : Library {
         )
     }
 
+    private fun entry(photo: LibraryPhoto) = entries[photo.mediaId] ?: handed.getValue(photo.mediaId)
+
+    /** A shared copy of the photo [of]. Without [taken] it doesn't say when it was taken. */
+    fun hand(of: Long, at: Long, taken: Long? = null, readable: Boolean = true, picture: Picture = scene(of)): LibraryPhoto {
+        val photo = LibraryPhoto(-2 - handedSoFar++, modified = at, size = 2, addedAt = at, isScreenshot = false)
+        handed[photo.mediaId] = Entry(photo, if (readable) Sighting(taken, 0, taken?.let { "Pixel" }, null, null, picture) else null)
+        return photo
+    }
+
     /** Every photo looks different. */
     fun scene(id: Long, shade: Int = 0) = drawn(120, 90) { x, y ->
         val block = (x / 14 * 31 + y / 12 * 17 + id * 7919).hashCode() * 2654435 ushr 8 and 127
@@ -27,10 +39,12 @@ internal class FakeLibrary : Library {
     }
 
     override suspend fun photos() = if (access) entries.values.map { it.photo } else null
-    override suspend fun photo(mediaId: Long) = if (access) entries[mediaId]?.photo else null
-    override suspend fun look(photo: LibraryPhoto): Sighting? { looks++; return entries.getValue(photo.mediaId).sighting }
+    override suspend fun photo(mediaId: Long) = if (access || mediaId < 0) (entries[mediaId] ?: handed[mediaId])?.photo else null
+    override suspend fun handed() = handed.values.map { it.photo }
+    override suspend fun letGo(mediaId: Long) { handed.remove(mediaId) }
+    override suspend fun look(photo: LibraryPhoto): Sighting? { looks++; return entry(photo).sighting }
     override suspend fun picture(photo: LibraryPhoto, longest: Int): Picture? =
-        entries.getValue(photo.mediaId).takeIf { it.opens }?.sighting?.picture
+        entry(photo).takeIf { it.opens }?.sighting?.picture
 }
 
 internal class FakeEyes : Eyes {
