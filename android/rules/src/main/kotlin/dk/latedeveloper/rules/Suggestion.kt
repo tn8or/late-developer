@@ -8,7 +8,11 @@ enum class Kind(val key: String) {
     @SerialName("single") SINGLE("single"),
     @SerialName("trip") TRIP("trip"),
     @SerialName("event") EVENT("event"),
-    @SerialName("earlierYear") EARLIER_YEAR("earlierYear");
+    @SerialName("earlierYear") EARLIER_YEAR("earlierYear"),
+    /** One photo that the user picked and asked to have developed now. */
+    @SerialName("asked") ASKED("asked");
+
+    val isSeries: Boolean get() = this != SINGLE && this != ASKED
 
     companion object {
         fun of(key: String): Kind? = entries.firstOrNull { it.key == key }
@@ -75,6 +79,12 @@ data class Suggestion(
         return copy(state = State.SHOWN, photos = photos.filter { it.recipe != null }, shownAt = now, changedAt = now)
     }
 
+    /** Undoes the crop of a photo that is being looked at, or puts it back. The rest of the recipe stays, and there is no extra time to answer. */
+    fun cropped(photo: String, crop: Crop?, now: Long): Suggestion? {
+        if (state != State.SHOWN || photos.none { it.photo == photo && it.recipe != null }) return null
+        return copy(photos = photos.map { if (it.photo == photo) it.copy(recipe = it.recipe?.copy(crop = crop)) else it }, changedAt = now)
+    }
+
     /** Keeps all, some or none of the photos. What isn't kept is stored as a decision only. */
     fun decided(keep: Set<String>, now: Long): Suggestion? {
         if (state != State.SHOWN) return null
@@ -107,7 +117,8 @@ data class Suggestion(
             id, RecipeJson.VERSION, kind, State.WAITING, photos.map { SuggestedPhoto(it) }, createdAt = now, changedAt = now, device = device,
         )
 
+        /** What the user asked for takes no room from what the app finds. */
         fun hasRoom(suggestions: List<Suggestion>): Boolean =
-            suggestions.count { it.state == State.WAITING } < Proposals.MAX_WAITING
+            suggestions.count { it.state == State.WAITING && it.kind != Kind.ASKED } < Proposals.MAX_WAITING
     }
 }

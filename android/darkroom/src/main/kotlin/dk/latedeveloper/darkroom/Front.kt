@@ -1,7 +1,6 @@
 package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Caption
-import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Suggestion
@@ -18,7 +17,7 @@ object Front {
     fun words(item: Suggestion, taken: Moment, now: Moment): Words {
         val developed = item.photos.filter { it.recipe != null }
         val found = Caption.found(item.kind, taken, now, developed.size)
-        if (item.kind == Kind.SINGLE) return Words(found, developed.firstOrNull()?.recipe?.let(Caption::done).orEmpty())
+        if (!item.kind.isSeries) return Words(found, developed.firstOrNull()?.recipe?.let(Caption::done).orEmpty())
         // "Found that trip from last July. Five of them."
         return Words(found.substringBefore(". ") + ".", found.substringAfter(". "))
     }

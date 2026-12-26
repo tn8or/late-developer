@@ -1,6 +1,5 @@
 package dk.latedeveloper.darkroom
 
-import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Suggestion
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,7 +70,7 @@ class Visit(private val room: Darkroom) {
     private suspend fun answer(keep: Boolean) {
         val at = now.value as? Place.Look ?: return
         val item = room.shelf[at.id]
-        if (item != null && item.kind != Kind.SINGLE) return review { if (keep) it.keep() else it.bin() }
+        if (item != null && item.kind.isSeries) return review { if (keep) it.keep() else it.bin() }
         if (room.decide(at.id, if (keep) at.review.photos.toSet() else emptySet()) == null) { now.value = Place.Front; return }
         if (!keep) { now.value = Place.Binned(at.id); return }
         now.value = Place.Saving

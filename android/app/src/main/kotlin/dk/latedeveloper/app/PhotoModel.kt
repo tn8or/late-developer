@@ -8,7 +8,6 @@ import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
 import dk.latedeveloper.photos.toBitmap
 import dk.latedeveloper.rules.Caption
-import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Recipe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +86,7 @@ class PhotoModel(
         val item = room.shelf[place.id] ?: return
         val key = place.review.current
         val recipe = item.photos.find { it.photo == key }?.recipe ?: return
-        val isSeries = item.kind != Kind.SINGLE
+        val isSeries = item.kind.isSeries
         val look = Page.Look(
             place.review, isSeries, Caption.done(recipe), before = null, after = null,
             strip = if (!isSeries) emptyMap() else item.photos.mapNotNull { photo ->
