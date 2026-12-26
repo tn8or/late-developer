@@ -6,7 +6,7 @@ import kotlin.math.abs
 
 /**
  * What the anonymous statistics say about one photo: rough values, so nothing in them points to a particular photo.
- * The privacy policy lists these fields. Don't add one without changing the policy first.
+ * The privacy policy has to list every field, so change the policy before adding one.
  */
 @Serializable
 data class Edit(
