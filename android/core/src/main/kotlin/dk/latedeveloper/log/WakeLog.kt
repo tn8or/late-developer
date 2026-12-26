@@ -58,6 +58,9 @@ class WakeLog(private val folder: File, whyKilled: (WakeEntry) -> String? = { nu
     }
 
     private companion object {
-        val json = Json { ignoreUnknownKeys = true }
+        val json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true   // so a file can be read without the code beside it
+        }
     }
 }
