@@ -6,10 +6,10 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
-/** The columns up to "detail" are the same as in the iOS app's export. */
+/** The columns up to "detail" are the same as in the iOS app's export, with "android" where it has "ios". */
 object Csv {
     private val header = listOf(
-        "start", "last_seen", "source", "outcome", "active_seconds", "longest_freeze_seconds",
+        "model", "android", "start", "last_seen", "source", "outcome", "active_seconds", "longest_freeze_seconds",
         "in_car", "battery_start", "battery_end", "power_start", "power_end",
         "locked_start", "locked_end", "thermal_start", "thermal_end",
         "low_power_mode", "audio_start", "audio_end", "detail",
@@ -17,12 +17,13 @@ object Csv {
         "gpu_tests", "gpu_failures", "gpu_slowest_ms", "gpu_chip", "gpu_error",
     )
 
-    fun export(entries: List<WakeEntry>, zone: ZoneId = ZoneId.systemDefault()): String {
+    fun export(entries: List<WakeEntry>, model: String, zone: ZoneId = ZoneId.systemDefault()): String {
         fun date(millis: Long) = DateTimeFormatter.ISO_OFFSET_DATE_TIME
             .format(Instant.ofEpochMilli(millis).truncatedTo(ChronoUnit.SECONDS).atZone(zone))
 
         val rows = entries.sortedBy { it.start }.map { e ->
             listOf(
+                model, e.startState.system,
                 date(e.start), date(e.lastBeat), e.source.name.lowercase(), e.outcome.name.lowercase(),
                 e.activeMillis / 1000, e.longestFreezeMillis / 1000,
                 e.wasInCar, percent(e.startState.batteryLevel), percent(e.endState.batteryLevel),
