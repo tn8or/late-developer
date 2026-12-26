@@ -4,10 +4,10 @@ They run on the phone and are part of the app. The build fetches each file from 
 
 | File | What it does | Size | Licence | From |
 | --- | --- | --- | --- | --- |
-| `yunet.tflite` | Finds where faces are, so they are never cut or bent. It can't tell who anyone is | 0.3 MB | BSD 3-Clause | [YuNet](https://huggingface.co/litert-community/YuNet-Face-LiteRT) |
+| `yunet.tflite` | Finds where faces are, so they are never cut or bent. It can't tell who anyone is | 0.3 MB | MIT and BSD 3-Clause | [YuNet](https://huggingface.co/litert-community/YuNet-Face-LiteRT) |
 | `yolox.tflite` | Finds people, animals and vehicles, for cropping and for light on the subject | 2.2 MB | Apache 2.0 | [YOLOX-Nano](https://huggingface.co/litert-community/yolox-nano-litert) |
 | `nima.tflite` | Scores how good a photo looks | 6.4 MB | Apache 2.0 | [NIMA](https://huggingface.co/litert-community/NIMA-LiteRT) |
 
 The emulator test also runs them on a public domain portrait from NASA, which the build fetches and only puts in the test.
 
-The licences cover the models. None of the pages says which photos they were trained on, which has to be looked into before the app goes to others. The licence texts must be shown in the app before then, too.
+The licences cover the models. None of the pages says which photos they were trained on, which has to be looked into before the app goes to others. The licence texts are in the app, on the page *Licences* under *Log*. YuNet's author has published it under MIT in OpenCV Zoo and under BSD 3-Clause in libfacedetection, so both texts are there.

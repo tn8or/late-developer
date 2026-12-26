@@ -58,3 +58,4 @@ dependencies {
 }
 
 apply(from = "../gradle/nothing-reports-back.gradle.kts")
+apply(from = "../gradle/licences.gradle.kts")
