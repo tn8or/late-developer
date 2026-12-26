@@ -23,7 +23,7 @@ private const val DAY = 24 * 60 * MINUTE
 
 private fun state(onPower: Boolean = true, inCar: Boolean = false) = PhoneState(
     batteryLevel = 0.5, onPower = onPower, locked = true, screenOn = false, thermal = "none",
-    lowPowerMode = false, audioOutput = "", inCar = inCar, standbyBucket = "active")
+    lowPowerMode = false, audioOutput = "", inCar = inCar, standbyBucket = "active", system = "16 (test)")
 
 private fun entry(start: Long = START, state: PhoneState = state()) =
     WakeEntry(id = "run-$start", source = WakeSource.CHARGING, start = start, startState = state)
@@ -62,7 +62,7 @@ class EntryTest {
         run.note { it.copy(developed = it.developed + 1) }
         run.beat()
         assertEquals(PhotoTally(looked = 1, developed = 1), log.entries.value.single().photos)
-        assertTrue(Csv.export(log.entries.value).lines()[1].endsWith(",1,1,"))
+        assertTrue(Csv.export(log.entries.value, "Phone X").lines()[1].endsWith(",1,1,"))
     }
 
     @Test fun gpuTallyKeepsTheChipAndTheLastError() {
@@ -101,10 +101,10 @@ class SummaryTest {
 
 class CsvTest {
     @Test fun quotesAwkwardFields() {
-        val lines = Csv.export(listOf(finished(START, MINUTE).copy(detail = "Stopped, \"politely\"")), ZoneOffset.UTC)
+        val lines = Csv.export(listOf(finished(START, MINUTE).copy(detail = "Stopped, \"politely\"")), "Phone X", ZoneOffset.UTC)
             .trim().lines()
         assertEquals(2, lines.size)
-        assertTrue(lines[1].startsWith("2027-01-15T08:00:00Z,2027-01-15T08:01:00Z,charging,finished,60,0,"), lines[1])
+        assertTrue(lines[1].startsWith("Phone X,16 (test),2027-01-15T08:00:00Z,2027-01-15T08:01:00Z,charging,finished,60,0,"), lines[1])
         assertTrue(",\"Stopped, \"\"politely\"\"\"," in lines[1], lines[1])
         assertEquals(lines[0].count { it == ',' }, lines[1].replace("Stopped, ", "").count { it == ',' })
     }

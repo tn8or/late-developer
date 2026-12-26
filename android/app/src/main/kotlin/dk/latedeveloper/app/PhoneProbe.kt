@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.os.Build
 import android.os.PowerManager
 import androidx.car.app.connection.CarConnection
 import dk.latedeveloper.log.PhoneState
@@ -36,6 +37,7 @@ class PhoneProbe(private val context: Context) {
             audioOutput = audioOutput(),
             inCar = carConnection != CarConnection.CONNECTION_TYPE_NOT_CONNECTED,
             standbyBucket = bucketName(context.getSystemService(UsageStatsManager::class.java).appStandbyBucket),
+            system = "${Build.VERSION.RELEASE} (${Build.VERSION.INCREMENTAL})",
         )
     }
 

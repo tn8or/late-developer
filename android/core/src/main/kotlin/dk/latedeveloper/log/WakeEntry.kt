@@ -48,6 +48,8 @@ data class PhoneState(
     val inCar: Boolean,
     /** How much Android thinks the app is used. "restricted" holds jobs back even on power. */
     val standbyBucket: String,
+    /** Android's version and build, because an update in the middle of the week can change the rules. */
+    val system: String? = null,
 )
 
 /** What came of trying the graphics chip while the app was off screen. */
