@@ -1,12 +1,22 @@
 package dk.latedeveloper.app
 
+import android.Manifest
 import android.app.ActivityManager
 import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import dk.latedeveloper.log.Csv
 import dk.latedeveloper.log.WakeEntry
+import dk.latedeveloper.photos.PhoneLibrary
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -21,20 +32,92 @@ class MainActivity : ComponentActivity() {
     private var waitingFor by mutableStateOf<String?>(null)
     private var problems by mutableStateOf(emptyList<String>())
 
+    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { checkAccess(hasAsked = true) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val sample = if (BuildConfig.DEBUG && intent.getBooleanExtra("sampleLog", false)) sampleLog() else null
-        setContent {
-            val entries by app.log.entries.collectAsState()
-            val writeError by app.log.writeError.collectAsState()
-            LogScreen(
-                entries = sample ?: entries,
-                problems = problems + listOfNotNull(writeError?.let { "The log could not be saved: $it" }),
-                waitingFor = waitingFor,
-                onShare = ::share,
-            )
+        if (BuildConfig.DEBUG && intent.getBooleanExtra("sampleLog", false)) {
+            val sample = sampleLog()
+            setContent { LogScreen(sample, problems, waitingFor, ::share) }
+            return
         }
+        if (savedInstanceState == null) lookIfAsked(intent)
+        val actions = object : Actions by app.photos {
+            override fun askForAccess() = this@MainActivity.askForAccess()
+        }
+        setContent {
+            val page by app.photos.page.collectAsState()
+            val now = page ?: return@setContent
+            LaunchedEffect(now is Page.Working || now is Page.Look, now is Page.Log) { colourBars(now) }
+            BackHandler(enabled = now !is Page.Access && now !is Page.Working && now !is Page.Nothing && now !is Page.Ready, onBack = actions::back)
+            if (now is Page.Log) Log(actions) else PhotoPage(now, actions)
+        }
+    }
+
+    @Composable
+    private fun Log(actions: Actions) {
+        val entries by app.log.entries.collectAsState()
+        val writeError by app.log.writeError.collectAsState()
+        LogScreen(
+            entries = entries,
+            problems = problems + listOfNotNull(writeError?.let { "The log could not be saved: $it" }),
+            waitingFor = waitingFor,
+            onShare = ::share,
+            onBack = actions::back,
+        )
+    }
+
+    /** Dark signs on the bright pages, light ones in the darkroom, and the phone's own choice for the log. */
+    private fun colourBars(page: Page) {
+        val style = when (page) {
+            Page.Log -> SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+            is Page.Working, is Page.Look -> SystemBarStyle.dark(Color.TRANSPARENT)
+            else -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(style, style)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        lookIfAsked(intent)
+    }
+
+    /** From the notification. */
+    private fun lookIfAsked(intent: Intent) {
+        if (intent.getBooleanExtra(LOOK, false)) app.photos.look()
+    }
+
+    private fun askForAccess() {
+        if (app.photos.access.value == Access.REFUSED) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            return
+        }
+        val notify = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+        ask.launch((PhoneLibrary.permissions + notify).toTypedArray())
+    }
+
+    private fun checkAccess(hasAsked: Boolean = false) {
+        val access = app.photos.access
+        access.value = when {
+            PhoneLibrary.hasAccess(this) -> Access.ALLOWED
+            // Android asks twice at most. After that it answers no by itself.
+            hasAsked && !shouldShowRequestPermissionRationale(PhoneLibrary.permissions.first()) -> Access.REFUSED
+            access.value == Access.REFUSED -> Access.REFUSED
+            else -> Access.NOT_YET
+        }
+        if (access.value == Access.ALLOWED) app.wakeDarkroom()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        checkAccess()
+        Telling.clear(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) app.photos.leave()
     }
 
     override fun onResume() {
@@ -58,5 +141,9 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }, null))
+    }
+
+    companion object {
+        const val LOOK = "look"
     }
 }

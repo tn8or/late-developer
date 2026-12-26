@@ -7,6 +7,7 @@ import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
+import dk.latedeveloper.rules.Notifier
 import dk.latedeveloper.rules.PhotoFacts
 import dk.latedeveloper.rules.Picker
 import dk.latedeveloper.rules.Picture
@@ -15,6 +16,7 @@ import dk.latedeveloper.rules.Renderer
 import dk.latedeveloper.rules.SeededRandom
 import dk.latedeveloper.rules.SeriesFinder
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Style
 import dk.latedeveloper.rules.StyleName
 import dk.latedeveloper.rules.Suggestion
 import dk.latedeveloper.rules.Taste
@@ -90,12 +92,17 @@ class Darkroom(
     val notes = Notes(File(folder, "notes.json"))
     private val looked = LookBook(File(folder, "looked.jsonl"))
     private val saving = Mutex()
+    private val running = Mutex()
 
     private val now get() = clock().seconds
     private val taste get() = Taste(notes.current.taste)
 
-    /** Works until there is nothing left to do. */
-    suspend fun run() {
+    enum class Step { LOOKED, DEVELOPED }
+
+    /** Works until there is nothing left to do. One run at a time. */
+    suspend fun run(onStep: (Step) -> Unit = {}) = running.withLock { work(onStep) }
+
+    private suspend fun work(onStep: (Step) -> Unit) {
         val photos = library.photos() ?: return
         saveKept()
         tidy(photos)
@@ -107,9 +114,10 @@ class Darkroom(
             repeat(minOf(BATCH, unseen.size)) {
                 currentCoroutineContext().ensureActive()
                 looked.add(listOf(lookAt(unseen.removeFirst())))
+                onStep(Step.LOOKED)
             }
             currentCoroutineContext().ensureActive()
-            val developed = developNext(random, hasSeenAll = unseen.isEmpty())
+            val developed = developNext(random, hasSeenAll = unseen.isEmpty(), onStep)
             if (!developed && unseen.isEmpty()) return
         }
     }
@@ -121,6 +129,22 @@ class Darkroom(
 
     /** When a photo in the buffer was taken. */
     fun taken(key: String): Moment? = looked.withKey(key)?.moment
+
+    /** What the user meets first, if anything is ready. */
+    fun next(): Suggestion? = Front.next(shelf.all.value, now)
+
+    /** The title and line for a suggestion. */
+    fun words(item: Suggestion): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock()) }
+
+    /** Turned down, and can still be put back. The latest first. */
+    fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
+
+    /** The part of the photo that the recipe keeps, as the camera took it. */
+    suspend fun before(id: String, key: String): Picture? {
+        val crop = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe?.crop
+        val picture = library.picture(original(key) ?: return null, PREVIEW_AT) ?: return null
+        return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
+    }
 
     fun show(id: String): Suggestion? = shelf.change(id) { it.shown(now) }
 
@@ -149,6 +173,31 @@ class Darkroom(
             val photo = open.photos.firstOrNull { it.recipe == null } ?: return show(id)
             develop(open, photo.photo)
         }
+    }
+
+    /** Undoes the crop of a photo that is being looked at, or puts it back. The rest of the recipe stays. */
+    suspend fun crop(id: String, key: String, on: Boolean) {
+        val shown = shelf[id]?.takeIf { it.state == State.SHOWN } ?: return
+        val old = shown.photos.find { it.photo == key }?.recipe ?: return
+        val original = original(key) ?: return
+        val crop = if (on) recipe(shown, key, original)?.crop else null
+        val new = old.copy(crop = crop)
+        previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new).picture())
+        shelf.change(id) { item ->
+            if (item.state != State.SHOWN) null
+            else item.copy(changedAt = now, photos = item.photos.map { if (it.photo == key) it.copy(recipe = new) else it })
+        }
+    }
+
+    /** What to notify the user of now, or null. Asking counts as telling. */
+    fun tell(): Words? {
+        val next = next() ?: return null
+        val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
+        val time = Notifier.time(clock(), notes.current.lastNotified, isNews)
+        if (time == null || time > now) return null
+        val taken = taken(next.photos.first().photo) ?: return null
+        notes.change { it.copy(lastNotified = now, lastTold = next.id) }
+        return Front.words(next, taken, clock())
     }
 
     /** Saves the full version of everything that was kept. What fails is tried again next time. */
@@ -256,12 +305,12 @@ class Darkroom(
     // Picking and developing
 
     /** One photo. False if there is nothing to do. */
-    private suspend fun developNext(random: SeededRandom, hasSeenAll: Boolean): Boolean {
+    private suspend fun developNext(random: SeededRandom, hasSeenAll: Boolean, onStep: (Step) -> Unit): Boolean {
         val open = shelf.all.value.filter { it.state == State.WAITING }
         // A photo that hasn't been found again after a move waits until everything has been seen.
         val started = open.firstNotNullOfOrNull { s -> s.photos.find { it.recipe == null && looked.withKey(it.photo) != null }?.let { s to it.photo } }
         if (started != null) {
-            develop(started.first, started.second)
+            if (develop(started.first, started.second)) onStep(Step.DEVELOPED)
             return true
         }
         val hasRoom = if (hasSeenAll) Suggestion.hasRoom(shelf.all.value) else open.size < EARLY && looked.all.size >= ENOUGH
@@ -309,18 +358,20 @@ class Darkroom(
         }
     }
 
-    private suspend fun develop(suggestion: Suggestion, key: String) {
+    /** False if the photo can't be developed, and is out of the buffer. */
+    private suspend fun develop(suggestion: Suggestion, key: String): Boolean {
         val original = original(key)
         val recipe = original?.let { recipe(suggestion, key, it) }
         val picture = recipe?.let { library.picture(original, PREVIEW_AT) }
         if (picture == null) {
             looked.withKey(key)?.let { looked.add(listOf(it.copy(isBroken = true))) }
-            return drop(suggestion.id, key)
+            drop(suggestion.id, key)
+            return false
         }
         // The preview first: a recipe in the buffer always has one.
         previews.save(key, Renderer(picture, recipe).picture())
         currentCoroutineContext().ensureActive()
-        shelf.change(suggestion.id) { it.developed(key, recipe, now) }
+        return shelf.change(suggestion.id) { it.developed(key, recipe, now) } != null
     }
 
     /** The same photo and taste give the same recipe. Null if the photo can't be opened. */
@@ -347,6 +398,7 @@ class Darkroom(
         /** The longer side in pixels of a preview, and of the copy the models see. */
         const val PREVIEW_AT = 1600
         const val SEE_AT = 640
+        private val UNTOUCHED = Style("none", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)
         private const val MEASURE_AT = 128
         private const val BATCH = 25
         /** Photos to look at before the first is picked, and how many may wait until all are looked at. */

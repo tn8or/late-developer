@@ -59,6 +59,8 @@ The Android app in `android/` asks the same question as the iPhone app, and one 
 
 Once a minute during a run, unless the app is on screen, it draws a 12-megapixel picture on the graphics chip and checks the result. The app has no internet permission.
 
+While it runs, the app also works in the darkroom, and that is what you see when you open it. The log is under *Log*. How many photos a run looked at and developed is in the CSV.
+
 ### Put it on your phone
 
 You need Android 12 or later.
@@ -83,6 +85,8 @@ An APK from *Actions* is signed with a new key every time. To replace it with a 
 cd android
 ./gradlew :core:test --configure-on-demand   # the log, without the Android SDK
 ./gradlew :app:assembleDebug
+./gradlew :darkroom:test --configure-on-demand   # picking, developing and what each tap does, without the Android SDK
+./gradlew :photos:connectedDebugAndroidTest :app:connectedDebugAndroidTest   # the same on a running emulator. Never touches a real phone
 ci/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk /tmp/smoke   # needs a running emulator
 ```
 

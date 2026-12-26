@@ -1,0 +1,57 @@
+package dk.latedeveloper.darkroom
+
+import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.Picture
+import dk.latedeveloper.rules.Recipe
+import java.io.IOException
+
+internal const val NOW = 1_798_300_000L   // 26 December 2026
+
+internal class FakeLibrary : Library {
+    class Entry(var photo: LibraryPhoto, var sighting: Sighting?, val opens: Boolean = true)
+    val entries = mutableMapOf<Long, Entry>()
+    var access = true
+    var looks = 0
+
+    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true) {
+        entries[id] = Entry(
+            LibraryPhoto(id, modified = 1, size = 1, addedAt = taken, isScreenshot = screenshot),
+            Sighting(taken, 0, "Pixel", place?.first, place?.second, scene(id, shade)), opens,
+        )
+    }
+
+    /** Every photo looks different. */
+    fun scene(id: Long, shade: Int = 0) = drawn(120, 90) { x, y ->
+        val block = (x / 14 * 31 + y / 12 * 17 + id * 7919).hashCode() * 2654435 ushr 8 and 127
+        grey((block + 60 + shade).coerceIn(0, 255))
+    }
+
+    override suspend fun photos() = if (access) entries.values.map { it.photo } else null
+    override suspend fun photo(mediaId: Long) = if (access) entries[mediaId]?.photo else null
+    override suspend fun look(photo: LibraryPhoto): Sighting? { looks++; return entries.getValue(photo.mediaId).sighting }
+    override suspend fun picture(photo: LibraryPhoto, longest: Int): Picture? =
+        entries.getValue(photo.mediaId).takeIf { it.opens }?.sighting?.picture
+}
+
+internal class FakeEyes : Eyes {
+    var faces = emptyList<Box>()
+    override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
+    override fun faces(picture: Picture) = faces
+    override fun things(picture: Picture) = emptyList<Thing>()
+}
+
+internal class FakeAlbum : Album {
+    val saved = mutableListOf<Pair<Long, String>>()
+    var works = true
+    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String) {
+        if (!works) throw IOException("no room")
+        saved += photo.mediaId to name
+    }
+}
+
+internal class FakePreviews : Previews {
+    val kept = mutableMapOf<String, Picture>()
+    override fun has(name: String) = name in kept
+    override fun save(name: String, picture: Picture) { kept[name] = picture }
+    override fun keepOnly(names: Set<String>) { kept.keys.retainAll(names) }
+}

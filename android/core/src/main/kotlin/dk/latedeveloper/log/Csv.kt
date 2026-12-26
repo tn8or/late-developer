@@ -15,6 +15,7 @@ object Csv {
         "low_power_mode", "audio_start", "audio_end", "detail",
         "screen_on_start", "screen_on_end", "standby_bucket",
         "gpu_tests", "gpu_failures", "gpu_slowest_ms", "gpu_chip", "gpu_error",
+        "photos_looked", "photos_developed", "photos_error",
     )
 
     fun export(entries: List<WakeEntry>, zone: ZoneId = ZoneId.systemDefault()): String {
@@ -31,6 +32,7 @@ object Csv {
                 e.startState.lowPowerMode, e.startState.audioOutput, e.endState.audioOutput, e.detail,
                 e.startState.screenOn, e.endState.screenOn, e.startState.standbyBucket,
                 e.gpu.tests, e.gpu.failures, e.gpu.slowestMillis, e.gpu.chip, e.gpu.lastError,
+                e.photos.looked, e.photos.developed, e.photos.error,
             ).map { it?.toString().orEmpty() }
         }
         return (listOf(header) + rows).joinToString("") { row -> row.joinToString(",", postfix = "\n", transform = ::quote) }

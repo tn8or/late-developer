@@ -110,7 +110,7 @@ class PhoneLibrary(private val context: Context) : Library {
         internal val COLLECTION: Uri = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         private const val LOOK_AT = 256
 
-        internal fun uri(mediaId: Long): Uri = ContentUris.withAppendedId(COLLECTION, mediaId)
+        fun uri(mediaId: Long): Uri = ContentUris.withAppendedId(COLLECTION, mediaId)
 
         /** What to ask the user for. */
         val permissions: List<String> = when {

@@ -68,6 +68,10 @@ data class GpuTally(
     )
 }
 
+/** What the darkroom got done in a run. All zero for a run that only kept the app alive. */
+@Serializable
+data class PhotoTally(val looked: Int = 0, val developed: Int = 0, val error: String? = null)
+
 /** One try. It worked if there is no error. */
 data class GpuResult(val millis: Long, val chip: String?, val error: String? = null)
 
@@ -88,6 +92,7 @@ data class WakeEntry(
     val wasOnPower: Boolean = startState.onPower,
     val wasInCar: Boolean = startState.inCar,
     val gpu: GpuTally = GpuTally(),
+    val photos: PhotoTally = PhotoTally(),
 ) {
     /** Records that we are still alive. A gap well above [interval] means that Android froze us. */
     fun beat(now: Long, state: PhoneState, interval: Long): WakeEntry {

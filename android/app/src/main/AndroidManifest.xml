@@ -3,6 +3,7 @@
 
     <!-- Lets the jobs survive a restart of the phone. There is no internet permission: nothing leaves the phone. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".LateDeveloperApp"
@@ -30,6 +31,10 @@
             android:name=".CheckJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".NotNow"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

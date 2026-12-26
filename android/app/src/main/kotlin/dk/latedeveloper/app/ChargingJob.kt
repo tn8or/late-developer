@@ -34,6 +34,7 @@ class ChargingJob : JobService() {
                 delay(GPU_INTERVAL)
             }
         }
+        scope.launch { app.develop(run) }
         return true
     }
 
