@@ -38,9 +38,11 @@ demo network -e satellite hide
 demo battery -e level 100 -e plugged false
 demo notifications -e visible false
 
-adb shell am instrument -w -e screenshots 1 -e class $APP.StoreScreenshots \
-  $APP.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/test.txt"
-adb pull $FOLDER/. "$OUT"
-# "am instrument" passes even when the test doesn't.
-grep -q '^OK (1 test)' "$OUT/test.txt"
+for language in en da; do
+  adb shell am instrument -w -e screenshots $language -e class $APP.StoreScreenshots \
+    $APP.test/androidx.test.runner.AndroidJUnitRunner | tee "$OUT/test.txt"
+  adb pull $FOLDER/. "$OUT"
+  # "am instrument" passes even when the test doesn't.
+  grep -q '^OK (1 test)' "$OUT/test.txt"
+done
 rm "$OUT/test.txt"

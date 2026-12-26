@@ -9,7 +9,6 @@ on:
     paths:
       - design/screenshots/**
       - design/photos/originals/**
-      - site/static/img/photos/before.jpg
       - android/app/src/main/kotlin/dk/latedeveloper/app/PhotoPages.kt
       - android/app/src/androidTest/kotlin/dk/latedeveloper/app/StoreScreenshots.kt
       - .github/workflows/screenshots.yml
@@ -64,17 +63,17 @@ jobs:
         if: failure()
         run: adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E | tail -80; tail -20 emulator.log
       - name: Frame them
-        if: ${{ !cancelled() && hashFiles('raw/android/*.png') != '' }}
+        if: ${{ !cancelled() && hashFiles('raw/android/*/*.png') != '' }}
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/node" playwright@1.63.0
           export NODE_PATH="$RUNNER_TEMP/node/node_modules"
           "$NODE_PATH/.bin/playwright" install --with-deps chromium-headless-shell
           node design/screenshots/frame.mjs raw framed
       - name: Pictures in the log
-        if: ${{ !cancelled() && hashFiles('raw/android/*.png') != '' }}
+        if: ${{ !cancelled() && hashFiles('raw/android/*/*.png') != '' }}
         # For readers who can't reach the artifact.
         run: |
-          for f in raw/android/*.png; do
+          for f in raw/android/*/*.png; do
             echo "SCREENSHOT-BEGIN $f"; base64 -w 1000 "$f"; echo SCREENSHOT-END
           done
       - uses: actions/upload-artifact@v7

@@ -2,7 +2,7 @@
 //
 //   node design/screenshots/frame.mjs raw framed
 //
-// raw/<device>/<screen>.png becomes framed/<device>-<language>-<screen>.png. Needs Playwright with Chromium.
+// raw/<device>/<language>/<screen>.png becomes framed/<device>-<language>-<screen>.png. Needs Playwright with Chromium.
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -79,16 +79,19 @@ for (const name of readdirSync(raw)) {
   const device = DEVICES[name];
   if (!device) throw new Error(`${name} has no size yet. Add it to DEVICES.`);
   const tab = await browser.newPage({ viewport: { width: device.width, height: device.height } });
-  const files = readdirSync(join(raw, name)).filter((file) => file.endsWith(".png")).map((file) => file.slice(0, -4));
-  // A screen without a caption, or a caption without its screen, would leave a hole in the store.
-  const odd = [...files.filter((file) => !SCREENS[file]), ...NAMES.filter((screen) => !files.includes(screen))];
-  if (odd.length) throw new Error(`${name}: these don't match SCREENS: ${odd.join(", ")}`);
-  for (const file of files) for (const language of ["en", "da"]) {
-    await tab.setContent(page({ ...SCREENS[file], name: file }, device, language, data(join(raw, name, `${file}.png`), "image/png")));
-    await tab.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((image) => image.decode())); });
-    const path = join(out, `${name}-${language}-${file}.png`);
-    await tab.screenshot({ path });
-    console.log(path);
+  for (const language of ["en", "da"]) {
+    const folder = join(raw, name, language);
+    const files = readdirSync(folder).filter((file) => file.endsWith(".png")).map((file) => file.slice(0, -4));
+    // A screen without a caption, or a caption without its screen, would leave a hole in the store.
+    const odd = [...files.filter((file) => !SCREENS[file]), ...NAMES.filter((screen) => !files.includes(screen))];
+    if (odd.length) throw new Error(`${folder}: these don't match SCREENS: ${odd.join(", ")}`);
+    for (const file of files) {
+      await tab.setContent(page({ ...SCREENS[file], name: file }, device, language, data(join(folder, `${file}.png`), "image/png")));
+      await tab.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((image) => image.decode())); });
+      const path = join(out, `${name}-${language}-${file}.png`);
+      await tab.screenshot({ path });
+      console.log(path);
+    }
   }
   await tab.close();
 }
