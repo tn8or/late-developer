@@ -5,11 +5,7 @@ import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
-<<<<<<< HEAD
-=======
-import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.RecipeJson
->>>>>>> LATE-11-android-photos
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -195,7 +191,6 @@ class DarkroomTest {
         assertEquals(before, buffer().map { it.photos.single().photo }.toSet())
     }
 
-<<<<<<< HEAD
     @Test fun `tells about one thing a day, and never twice about the same`() = runBlocking {
         scattered(5)
         now = NOW - NOW % DAY + 12 * 3_600
@@ -238,7 +233,8 @@ class DarkroomTest {
         darkroom().run(steps::add)
         assertEquals(5, steps.count { it == Darkroom.Step.LOOKED })
         assertEquals(5, steps.count { it == Darkroom.Step.DEVELOPED })
-=======
+    }
+
     @Test fun `photos that look almost the same get a copy each`() = runBlocking {
         // A burst: the same picture, a few hours apart, so the keys end alike.
         for (i in 0L until 30) library.add(1 + i, NOW - (100 + i * 5) * DAY, place = 55.68 to 12.57)
@@ -296,6 +292,5 @@ class DarkroomTest {
         now += 31 * DAY
         room.run()
         assertTrue(buffer().none { it.id == item.id })
->>>>>>> LATE-11-android-photos
     }
 }
