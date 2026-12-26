@@ -104,6 +104,20 @@ struct TextButton: ButtonStyle {
     }
 }
 
+/// A small label on a photo that can be tapped.
+struct TagButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.tag)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(.white, in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 3) }
+            .foregroundStyle(Color.ink)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
 /// A round button in a top corner, on every kind of room.
 struct CornerButton: View {
     var title: String
