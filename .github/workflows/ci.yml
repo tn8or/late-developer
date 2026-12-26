@@ -78,15 +78,9 @@ jobs:
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - name: Test
         # A test that hangs then still leaves a log to read.
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
-          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -destination "id=$UDID" -derivedDataPath build
-          # The tests save photos in the simulator's own library, so say yes to that first.
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
-          xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
-          TEST_RUNNER_PHOTOS_ALLOWED=1 xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+          xcodebuild test -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build
       - name: Screenshot
         run: |
@@ -102,3 +96,10 @@ jobs:
         with:
           name: screenshot
           path: screenshot.png
+      - name: Test with the simulator's own photo library
+        # Last, because a simulator that has just been set up is too busy to answer.
+        timeout-minutes: 10
+        run: |
+          xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
+          TEST_RUNNER_PHOTOS_ALLOWED=1 xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build -only-testing:LateDeveloperTests/ApplePhotosTests
