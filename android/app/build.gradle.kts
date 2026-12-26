@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "dk.latedeveloper.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }   // the lowest that Compose accepts
+    }
 
     defaultConfig {
         applicationId = "dk.latedeveloper.app"
