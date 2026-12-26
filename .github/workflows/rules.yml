@@ -1,0 +1,44 @@
+name: Rules
+
+# The rules both apps share: the Swift and the Kotlin side against the same
+# test data (shared-tests/). Both run on Linux, so they never wait for a Mac.
+on:
+  push:
+    branches: [main]
+    paths: ["shared-tests/**", "LateDeveloperKit/**", "android/rules/**", ".github/workflows/rules.yml"]
+  pull_request:
+    paths: ["shared-tests/**", "LateDeveloperKit/**", "android/rules/**", ".github/workflows/rules.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift:
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: swift test --package-path LateDeveloperKit
+
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 8.14.9
+      - run: gradle -p android/rules test

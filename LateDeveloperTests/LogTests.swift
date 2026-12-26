@@ -6,7 +6,7 @@ private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
 private func state(onPower: Bool = true, inCar: Bool = false) -> PhoneState {
     PhoneState(batteryLevel: 0.5, onPower: onPower, locked: true, thermal: "nominal",
-               lowPowerMode: false, audioOutput: "", inCar: inCar)
+               lowPowerMode: false, audioOutput: "", inCar: inCar, system: "27.0")
 }
 
 private func run(at date: Date, seconds: TimeInterval, inCar: Bool = false) -> WakeEntry {
@@ -58,10 +58,29 @@ struct SummaryTests {
     @Test func csvQuotesAwkwardFields() {
         var entry = run(at: start, seconds: 60)
         entry.detail = "Stopped, \"politely\""
-        let lines = CSV.export([entry], timeZone: .gmt).split(separator: "\n")
+        let lines = CSV.export([entry], from: Phone(model: "iPhone13,2"), timeZone: .gmt).split(separator: "\n")
         #expect(lines.count == 2)
-        #expect(lines[1].hasPrefix("2027-01-15T08:00:00Z,2027-01-15T08:01:00Z,processing,finished,60,0,"))
+        #expect(lines[1].hasPrefix("\"iPhone13,2\",27.0,2027-01-15T08:00:00Z,2027-01-15T08:01:00Z,processing,finished,60,0,"))
         #expect(lines[1].hasSuffix(",\"Stopped, \"\"politely\"\"\""))
+    }
+}
+
+struct LogFileTests {
+    @Test func entriesFromTheFirstBuildCanStillBeRead() throws {
+        let entry = WakeEntry(source: .processing, start: start, state: state())
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(entry)) as? [String: Any])
+        for key in ["startState", "endState"] {
+            var old = try #require(json[key] as? [String: Any])
+            #expect(old.removeValue(forKey: "system") != nil)
+            json[key] = old
+        }
+        let read = try JSONDecoder().decode(WakeEntry.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(read.id == entry.id)
+        #expect(read.startState.system == nil)
+    }
+
+    @Test func fileIsNamedAfterThePhone() {
+        #expect(LogFile(phone: Phone(model: "iPhone13,2"), csv: "").name == "late-developer-iPhone13-2.csv")
     }
 }
 
