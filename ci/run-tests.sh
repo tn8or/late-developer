@@ -12,15 +12,18 @@ xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDe
 tests=$!
 
 # xcodebuild doesn't stop when it is asked nicely, so it is killed when the time is up.
-waited=0
-while kill -0 $tests 2>/dev/null && [ $waited -lt "$limit" ]; do sleep 2; waited=$((waited + 2)); done
+# Measured by the clock: on a busy machine a sleep of 2 seconds can take much longer.
+SECONDS=0
+while kill -0 $tests 2>/dev/null && [ $SECONDS -lt "$limit" ]; do sleep 2; done
+echo "$(date +%T) Stopped waiting after $SECONDS seconds, load $(uptime | sed 's/.*averages*: //')"
 
 status=0
 if kill -0 $tests 2>/dev/null; then
   status=124
   sample LateDeveloper 1 -mayDie -file "$log.stuck" >/dev/null 2>&1 </dev/null &
   sampler=$!
-  for _ in $(seq 15); do kill -0 $sampler 2>/dev/null || break; sleep 2; done
+  SECONDS=0
+  while kill -0 $sampler 2>/dev/null && [ $SECONDS -lt 30 ]; do sleep 2; done
   kill -9 $sampler $tests 2>/dev/null
   pkill -9 -x LateDeveloper
 else

@@ -81,15 +81,22 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
           xcrun simctl bootstatus "$UDID" -b >/dev/null
-      - name: Test
-        timeout-minutes: 25
-        run: |
-          failed=0
-          ci/run-tests.sh 300 SummaryTests EntryTests RecorderTests LogFileTests || failed=1
-          ci/run-tests.sh 120 PictureTests || failed=1
-          ci/run-tests.sh 120 VisionTests || failed=1
-          ci/run-tests.sh 180 DarkroomTests || failed=1
-          exit $failed
+      # One step for each group, so that a stuck one doesn't hide the others.
+      - name: Test the log
+        timeout-minutes: 8
+        run: ci/run-tests.sh 300 SummaryTests EntryTests RecorderTests LogFileTests
+      - name: Test pictures
+        if: success() || failure()
+        timeout-minutes: 5
+        run: ci/run-tests.sh 120 PictureTests
+      - name: Test the darkroom
+        if: success() || failure()
+        timeout-minutes: 6
+        run: ci/run-tests.sh 180 DarkroomTests
+      - name: Test Vision
+        if: success() || failure()
+        timeout-minutes: 5
+        run: ci/run-tests.sh 120 VisionTests
       - name: Screenshot
         if: success() || failure()
         run: |
