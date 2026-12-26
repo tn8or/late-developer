@@ -7,7 +7,7 @@ struct WakeRecorder {
     var interval: TimeInterval = 10
     var state: @MainActor () -> PhoneState = { .current() }
 
-    /// Runs until `limit`, until the charger is removed, or until the surrounding task is cancelled.
+    /// Runs until `limit`, until the photos are done, until the charger is removed, or until the surrounding task is cancelled.
     /// `work` runs alongside and is cancelled when the time is up. This is the one place that decides how background time is spent.
     @discardableResult
     func run(id: UUID = UUID(), source: WakeSource, limit: TimeInterval,
@@ -36,6 +36,8 @@ struct WakeRecorder {
                 entry.outcome = .expired
             } else if entry.chargerWasRemoved {
                 entry.outcome = .unplugged
+            } else if entry.work != nil, tally.isFinished {
+                entry.outcome = .finished   // no photos left to develop, so hand back the time
             } else if entry.lastBeat.timeIntervalSince(entry.start) >= limit {
                 entry.outcome = .finished
             }
@@ -79,6 +81,11 @@ final class WorkTally {
         case .planned, .idle: break
         }
     }
+}
+
+/// The short refresh also comes when the phone runs on its battery, and photos wait for the charger.
+@Sendable func workInDarkroomOnPower(_ tally: WorkTally) async {
+    if await PhoneState.current().onPower { await workInDarkroom(tally) }
 }
 
 /// Develops photos, if the user has let the app see them.

@@ -10,7 +10,7 @@ enum WakeSource: String, Codable, CaseIterable {
 
 enum WakeOutcome: String, Codable {
     case running
-    case finished     // reached our own time limit
+    case finished     // reached our own time limit, or ran out of photos
     case unplugged    // the charger was removed, so we stopped
     case expired      // iOS asked us to stop
     case killed       // the process vanished without a warning
@@ -35,7 +35,7 @@ struct PhotoWork: Codable, Equatable {
     var looked = 0
     /// Photos developed, or saved as a full copy.
     var developed = 0
-    /// Running time until there was nothing left to do. After that the run only counts time.
+    /// Running time until there was nothing left to do.
     var activeSeconds: TimeInterval = 0
 }
 

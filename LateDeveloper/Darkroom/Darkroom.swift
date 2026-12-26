@@ -72,7 +72,10 @@ actor Darkroom {
 
     /// Works until there is nothing left to do, the task is cancelled or the phone gets hot.
     func work(onStep: @Sendable (Step) async -> Void = { _ in }) async {
-        if isWorking { return }
+        // iOS may start a long run while a short one is going on. The long one then takes over when the short one ends.
+        while isWorking {
+            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+        }
         isWorking = true
         defer { isWorking = false }
         do {

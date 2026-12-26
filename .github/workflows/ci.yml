@@ -54,7 +54,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,27 +76,22 @@ jobs:
           udid=$(xcrun simctl list devices available -j | jq -r '
             [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
-      - name: Test
-        # A test that hangs then still leaves a log to read.
-        timeout-minutes: 15
+      - name: Build the tests
         run: |
-          xcodebuild test -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -destination "id=$UDID" -derivedDataPath build > test.log 2>&1 &
-          tests=$!
-          # Tests that stand still for two minutes are stuck: show where before giving up.
-          while kill -0 $tests 2>/dev/null; do
-            sleep 5
-            if grep -q "Test run started" test.log && [ $(($(date +%s) - $(stat -f %m test.log))) -gt 120 ]; then
-              grep -E "◇|✔|✘|↳" test.log
-              sample LateDeveloper 2 -mayDie -file stuck.txt >/dev/null || true
-              head -400 stuck.txt
-              exit 1
-            fi
-          done
-          status=0; wait $tests || status=$?
-          cat test.log
-          exit $status
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build -quiet
+          xcrun simctl bootstatus "$UDID" -b >/dev/null
+      - name: Test
+        timeout-minutes: 25
+        run: |
+          failed=0
+          ci/run-tests.sh 420 SummaryTests EntryTests RecorderTests LogFileTests || failed=1
+          ci/run-tests.sh 180 PictureTests || failed=1
+          ci/run-tests.sh 180 VisionTests || failed=1
+          ci/run-tests.sh 240 DarkroomTests || failed=1
+          exit $failed
       - name: Screenshot
+        if: success() || failure()
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
@@ -111,9 +106,9 @@ jobs:
           name: screenshot
           path: screenshot.png
       - name: Test with the simulator's own photo library
+        if: success() || failure()
         # Last, because a simulator that has just been set up is too busy to answer.
         timeout-minutes: 10
         run: |
           xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
-          TEST_RUNNER_PHOTOS_ALLOWED=1 xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -destination "id=$UDID" -derivedDataPath build -only-testing:LateDeveloperTests/ApplePhotosTests
+          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 300 ApplePhotosTests

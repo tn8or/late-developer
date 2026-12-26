@@ -94,6 +94,15 @@ struct DarkroomTests {
         #expect(await second.suggestions.count == Proposals.maxWaiting)
     }
 
+    @Test func aLongRunTakesOverFromAShortOne() async throws {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        let short = Task { await darkroom.work { _ in withUnsafeCurrentTask { $0?.cancel() } } }
+        let long = Task { await darkroom.work() }
+        await short.value
+        await long.value
+        #expect(await darkroom.suggestions.count == Proposals.maxWaiting)
+    }
+
     @Test func savesACopyOfWhatIsKeptAndLearns() async throws {
         let library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
