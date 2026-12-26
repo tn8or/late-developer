@@ -81,7 +81,16 @@ wait_for 180 "the next run starts by itself" \
   '[.[] | select(.source == "charging")] | length == 2 and .[1].outcome == "running"'
 
 adb shell run-as $APP kill -9 "$(adb shell pidof $APP)"
-wait_for 240 "a killed run is marked, with Android's reason, and followed by a new one" \
+sleep 5
+adb shell dumpsys jobscheduler $APP | grep -q 'JOB #.*ChargingJob' ||
+  { echo "::error::Android dropped the job when the app was killed"; exit 1; }
+echo "ok: Android keeps the job when the app is killed"
+
+# Android puts a killed job back in its queue, but doesn't look at the queue until something else
+# happens on the phone. A quiet emulator can go minutes without that, so make it happen.
+unplug
+plug_in
+wait_for 120 "a killed run is marked, with Android's reason, and followed by a new one" \
   '[.[] | select(.source == "charging")] | length == 3 and .[1].outcome == "killed" and .[1].detail != null and .[2].outcome == "running"'
 
 entries | tee "$OUT/log.json"
