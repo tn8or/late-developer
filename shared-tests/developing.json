@@ -1,0 +1,53 @@
+{
+  "measure": [
+    {"name": "half black, half white", "pixels": [[0,0,0],[255,255,255]], "measured": {"p5": 0, "p25": 0, "p50": 0, "p95": 1, "saturation": 0, "red": 0.5, "green": 0.5, "blue": 0.5}},
+    {"name": "pure red", "pixels": [[255,0,0]], "measured": {"p5": 0.2118, "p25": 0.2118, "p50": 0.2118, "p95": 0.2118, "saturation": 1, "red": 1, "green": 0, "blue": 0}}
+  ],
+  "style": [
+    {"name": "an ordinary photo is muted", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.35, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {}, "style": "muted"},
+    {"name": "warm light stays warm", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.6, "green": 0.45, "blue": 0.35}], "faces": false, "weights": {}, "style": "warm"},
+    {"name": "an ordinary indoor lamp is not enough", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.52, "green": 0.45, "blue": 0.38}], "faces": false, "weights": {}, "style": "muted"},
+    {"name": "cold light stays cool", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.35, "green": 0.45, "blue": 0.6}], "faces": false, "weights": {}, "style": "cool"},
+    {"name": "but not on faces", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.35, "green": 0.45, "blue": 0.6}], "faces": true, "weights": {}, "style": "muted"},
+    {"name": "almost no colour becomes black and white", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.06, "red": 0.45, "green": 0.45, "blue": 0.44}], "faces": false, "weights": {}, "style": "mono"},
+    {"name": "unless you keep turning it down", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.06, "red": 0.45, "green": 0.45, "blue": 0.44}], "faces": false, "weights": {"style.mono": -0.3, "style.muted": 0.3}, "style": "muted"},
+    {"name": "a series gets one style from all its photos", "measured": [
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.6, "green": 0.45, "blue": 0.35},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.6, "green": 0.45, "blue": 0.35},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.45, "green": 0.45, "blue": 0.4}], "faces": false, "weights": {}, "style": "warm"}
+  ],
+  "balance": [
+    {"name": "a well exposed photo is left alone", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.3, "red": 0.45, "green": 0.45, "blue": 0.45},
+      "balance": {"exposure": 0, "shadows": 0, "red": 1, "green": 1, "blue": 1}},
+    {"name": "a bright photo comes down, at most half a stop", "measured": {"p5": 0.5, "p25": 0.8, "p50": 0.9, "p95": 1, "saturation": 0.3, "red": 0.9, "green": 0.9, "blue": 0.9},
+      "balance": {"exposure": -0.5, "shadows": 0, "red": 1, "green": 1, "blue": 1}},
+    {"name": "a dark photo with a lit window gets shadows, not exposure", "measured": {"p5": 0.02, "p25": 0.1, "p50": 0.2, "p95": 1, "saturation": 0.3, "red": 0.2, "green": 0.2, "blue": 0.2},
+      "balance": {"exposure": 0, "shadows": 0.25, "red": 1, "green": 1, "blue": 1}},
+    {"name": "a dark photo without bright parts gets both, within limits", "measured": {"p5": 0.02, "p25": 0.05, "p50": 0.1, "p95": 0.4, "saturation": 0.3, "red": 0.1, "green": 0.1, "blue": 0.1},
+      "balance": {"exposure": 0.7, "shadows": 0.3, "red": 1, "green": 1, "blue": 1}},
+    {"name": "a strong cast is only partly removed", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.3, "red": 0.6, "green": 0.4, "blue": 0.2},
+      "balance": {"exposure": 0, "shadows": 0, "red": 0.92, "green": 1, "blue": 1.08}},
+    {"name": "a sunset keeps its colour", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.6, "red": 0.6, "green": 0.4, "blue": 0.2},
+      "balance": {"exposure": 0, "shadows": 0, "red": 1, "green": 1, "blue": 1}}
+  ],
+  "colours": [
+    {"name": "a neutral recipe changes nothing",
+      "recipe": {"balance": {"exposure": 0, "shadows": 0, "red": 1, "green": 1, "blue": 1}, "style": {"name": "muted", "curve": [0, 0.25, 0.5, 0.75, 1], "saturation": 1, "warmth": 0}},
+      "in": [[0,0,0],[255,255,255],[128,128,128],[200,120,40],[12,34,56],[255,0,0],[0,0,255]],
+      "out": [[0,0,0],[255,255,255],[128,128,128],[200,120,40],[12,34,56],[255,0,0],[0,0,255]]},
+    {"name": "without colour, every channel is the same grey",
+      "recipe": {"balance": {"exposure": 0, "shadows": 0, "red": 1, "green": 1, "blue": 1}, "style": {"name": "mono", "curve": [0, 0.25, 0.5, 0.75, 1], "saturation": 0, "warmth": 0}},
+      "in": [[128,128,128],[255,255,255],[255,0,0]],
+      "out": [[128,128,128],[255,255,255],[127,127,127]]},
+    {"name": "one stop up doubles the light",
+      "recipe": {"balance": {"exposure": 1, "shadows": 0, "red": 1, "green": 1, "blue": 1}, "style": {"name": "muted", "curve": [0, 0.25, 0.5, 0.75, 1], "saturation": 1, "warmth": 0}},
+      "in": [[0,0,0],[100,100,100],[188,188,188]],
+      "out": [[0,0,0],[138,138,138],[255,255,255]]}
+  ],
+  "styles": [
+    {"name": "muted", "from": "kotlin", "in": [[0,0,0],[20,20,20],[64,64,64],[128,128,128],[192,192,192],[255,255,255],[200,120,40],[40,90,160],[230,190,170],[90,140,60]], "out": [[5,5,5],[23,23,23],[64,64,64],[128,128,128],[189,189,189],[247,247,247],[190,123,55],[47,90,149],[222,188,172],[96,138,70]]},
+    {"name": "warm", "from": "kotlin", "in": [[0,0,0],[20,20,20],[64,64,64],[128,128,128],[192,192,192],[255,255,255],[200,120,40],[40,90,160],[230,190,170],[90,140,60]], "out": [[8,8,7],[27,26,25],[69,67,65],[134,131,127],[198,192,186],[255,247,240],[203,124,49],[48,92,152],[233,190,167],[99,141,66]]},
+    {"name": "cool", "from": "kotlin", "in": [[0,0,0],[20,20,20],[64,64,64],[128,128,128],[192,192,192],[255,255,255],[200,120,40],[40,90,160],[230,190,170],[90,140,60]], "out": [[5,5,5],[22,22,23],[60,61,63],[122,125,129],[185,189,194],[241,247,254],[183,121,55],[45,87,148],[216,188,176],[91,135,70]]},
+    {"name": "mono", "from": "kotlin", "in": [[0,0,0],[20,20,20],[64,64,64],[128,128,128],[192,192,192],[255,255,255],[200,120,40],[40,90,160],[230,190,170],[90,140,60]], "out": [[3,3,3],[19,19,19],[56,56,56],[128,128,128],[200,200,200],[250,250,250],[141,141,141],[84,84,84],[205,205,205],[127,127,127]]}
+  ]
+}

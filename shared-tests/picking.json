@@ -1,0 +1,75 @@
+{
+  "single": [
+    {
+      "name": "nothing to pick from", "now": "2026-12-26T12:00:00+01:00", "seed": 1, "photos": [], "pick": null
+    },
+    {
+      "name": "screenshots, documents and photos already used are left out",
+      "now": "2026-12-26T12:00:00+01:00", "seed": 1,
+      "photos": [
+        {"id": "screenshot", "at": "2026-05-01T12:00:00+02:00", "rank": 1, "flags": ["screenshot"]},
+        {"id": "receipt", "at": "2026-05-02T12:00:00+02:00", "rank": 0.9, "flags": ["document"]},
+        {"id": "used", "at": "2026-05-03T12:00:00+02:00", "rank": 0.8, "flags": ["unavailable"]},
+        {"id": "plain", "at": "2026-05-04T12:00:00+02:00", "rank": 0.1}
+      ],
+      "pick": {"id": "plain", "reason": "best"}
+    },
+    {
+      "name": "only screenshots", "now": "2026-12-26T12:00:00+01:00", "seed": 1,
+      "photos": [{"id": "a", "at": "2026-05-01T12:00:00+02:00", "rank": 1, "flags": ["screenshot"]}],
+      "pick": null
+    }
+  ],
+  "always": [
+    {
+      "name": "over many seeds, each reason only gives photos that fit it",
+      "now": "2026-12-26T12:00:00+01:00", "seeds": 400,
+      "photos": [
+        {"id": "top", "at": "2026-05-01T12:00:00+02:00", "rank": 1},
+        {"id": "lastyear", "at": "2025-12-27T12:00:00+01:00", "rank": 0.4},
+        {"id": "old", "at": "2021-05-01T12:00:00+02:00", "rank": 0.35},
+        {"id": "bad", "at": "2020-05-01T12:00:00+02:00", "rank": 0.05}
+      ],
+      "allowed": {"best": ["top"], "earlierYear": ["lastyear"], "wildCard": ["old"]},
+      "share": {"best": [0.5, 0.7], "earlierYear": [0.17, 0.33], "wildCard": [0.09, 0.21]}
+    }
+  ],
+  "next": [
+    {"name": "nothing left", "now": "2026-12-26T12:00:00+01:00", "seeds": 20, "photos": [], "kinds": {}},
+    {
+      "name": "no series to find, so always a single photo",
+      "now": "2026-12-26T12:00:00+01:00", "seeds": 50,
+      "photos": [{"id": "a", "at": "2026-05-01T12:00:00+02:00", "rank": 1}, {"id": "b", "at": "2026-05-09T12:00:00+02:00", "rank": 0.4}],
+      "kinds": {"single": [1, 1]}
+    },
+    {
+      "name": "a trip half of the time",
+      "now": "2026-12-26T12:00:00+01:00", "seeds": 400,
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 6, "every": 28800}}
+      ],
+      "kinds": {"single": [0.42, 0.58], "trip": [0.42, 0.58]}
+    },
+    {
+      "name": "a trip whose photos aren't good enough is not offered",
+      "now": "2026-12-26T12:00:00+01:00", "seeds": 50,
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "rank": 0.2, "repeat": {"count": 6, "every": 28800}}
+      ],
+      "kinds": {"single": [1, 1]}
+    }
+  ],
+  "seriesShare": [
+    {"weights": {}, "share": 0.5},
+    {"weights": {"kind.series": 0.3, "kind.single": -0.3}, "share": 0.8},
+    {"weights": {"kind.series": 0.3, "kind.single": 0.3}, "share": 0.5}
+  ],
+  "learning": [
+    {"start": {}, "events": [["style.warm", "kept"]], "weights": {"style.warm": 0.075}},
+    {"start": {}, "events": [["style.warm", "rejected"], ["kind.series", "kept"]], "weights": {"style.warm": -0.075, "kind.series": 0.075}},
+    {"start": {"style.mono": 0.3}, "events": [["style.mono", "kept"]], "weights": {"style.mono": 0.3}},
+    {"start": {"style.mono": 0.1}, "events": [["style.mono", "rejected"], ["style.mono", "rejected"]], "weights": {"style.mono": -0.075}}
+  ]
+}

@@ -1,0 +1,81 @@
+package dk.latedeveloper.rules
+
+import kotlin.math.floor
+import kotlin.math.log2
+import kotlin.math.pow
+
+internal fun toLight(value: Double): Double = if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
+internal fun fromLight(light: Double): Double = if (light <= 0.0031308) light * 12.92 else 1.055 * light.pow(1 / 2.4) - 0.055
+
+/** Gentle, and only part of the way: a dark evening should still be an evening. */
+fun Balance.Companion.of(m: Measured): Balance {
+    var stops = 0.5 * log2(toLight(0.46) / toLight(m.p50.coerceAtLeast(0.02)))
+    // Never brighten so much that light parts burn out.
+    if (stops > 0) stops = minOf(stops, log2(0.95 / toLight(m.p95.coerceAtLeast(0.02))).coerceAtLeast(0.0))
+    val shadows = (0.35 - m.p25).coerceIn(0.0, 0.3)
+
+    // A cast is removed only in part, and strong colours are taken to be meant.
+    fun gain(channel: Double): Double =
+        if (m.saturation > 0.45 || channel <= 0 || m.green <= 0) 1.0 else (m.green / channel).pow(0.3).coerceIn(0.92, 1.08)
+    return Balance(stops.coerceIn(-0.5, 0.7).rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded())
+}
+
+/**
+ * Turns a colour in the original into a colour in the result. Every pixel goes
+ * through the same steps, so a face gets the light and colour of the rest and nothing else.
+ */
+class Developer(private val balance: Balance, private val style: Style) {
+    private val curve = Curve(style.curve)
+
+    /** [extraStops] is the light of a touch at this place, see [Geometry.extraStops]. */
+    fun develop(colour: Colour, extraStops: Double = 0.0): Colour {
+        val out = DoubleArray(3)
+        develop(colour.red / 255.0, colour.green / 255.0, colour.blue / 255.0, extraStops, out)
+        return Colour(toByte(out[0]), toByte(out[1]), toByte(out[2]))
+    }
+
+    /** The same from 0 to 1, into [out] so that drawing a picture doesn't make an object per pixel. */
+    internal fun develop(redIn: Double, greenIn: Double, blueIn: Double, extraStops: Double, out: DoubleArray) {
+        val gain = 2.0.pow(balance.exposure + extraStops)
+        val red = toLight(redIn) * gain * balance.red
+        val green = toLight(greenIn) * gain * balance.green
+        val blue = toLight(blueIn) * gain * balance.blue
+
+        // Brightness goes through the shadows and the curve, and the colours follow in proportion.
+        val light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        val before = fromLight(light).coerceAtMost(1.0)
+        val dark = 1 - before
+        val after = curve.at(before + balance.shadows * before * dark * dark * dark)
+        val scale = if (light > 1e-6) toLight(after) / light else 0.0
+
+        out[0] = finish(red, scale, after, 1 + style.warmth)
+        out[1] = finish(green, scale, after, 1.0)
+        out[2] = finish(blue, scale, after, 1 - style.warmth)
+    }
+
+    private fun finish(channel: Double, scale: Double, after: Double, warmth: Double): Double {
+        val value = if (scale > 0) fromLight(channel * scale) else after
+        return ((after + (value - after) * style.saturation) * warmth).coerceIn(0.0, 1.0)
+    }
+}
+
+internal fun toByte(value: Double): Int = floor(value * 255 + 0.5).toInt()
+
+/** A smooth curve through evenly spaced points that never turns back between them (Fritsch and Butland). */
+internal class Curve(private val points: List<Double>) {
+    private val steps = points.zipWithNext { a, b -> b - a }
+    private val slopes = points.indices.map { i ->
+        if (i == 0) return@map steps.first()
+        if (i == points.lastIndex) return@map steps.last()
+        val (before, after) = steps[i - 1] to steps[i]
+        if (before * after <= 0) 0.0 else 2 * before * after / (before + after)
+    }
+
+    fun at(x: Double): Double {
+        val position = x.coerceIn(0.0, 1.0) * steps.size
+        val i = position.toInt().coerceAtMost(steps.size - 1)
+        val t = position - i
+        val u = 1 - t
+        return points[i] * (1 + 2 * t) * u * u + slopes[i] * t * u * u + points[i + 1] * t * t * (3 - 2 * t) - slopes[i + 1] * t * t * u
+    }
+}

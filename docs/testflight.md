@@ -1,8 +1,26 @@
 # TestFlight builds
 
-*Actions → TestFlight → Run workflow* on `main` runs the tests, builds the app, signs it and uploads it to App Store Connect. Apple then needs 10-30 minutes before the build shows up in TestFlight. The build number is 100 plus the run number, so every upload is higher than the last.
+Started by hand: *Actions → TestFlight → Run workflow* on `main`. The run:
 
-It follows Queuecumber's workflow, with one difference: it runs on GitHub's own Macs, not on a self-hosted one. The signing key is therefore written to a GitHub machine that is wiped after the run.
+1. waits until CI has finished for the same commit, and stops if it did not pass. CI skips the iPhone job for commits that only touch the website, the Android app or the docs, and such a commit counts as passed;
+2. works out the version from the `v*` tags. The build number is 100 plus the run number, so every upload is higher than the last;
+3. builds the app, signs it with an App Store Connect API key, and checks the signed app;
+4. uploads it. Apple then needs 10-30 minutes before it shows up in TestFlight.
+
+## Versions and releases
+
+- **`none`** (the default) uploads a test build of the next patch version, with no tag or release.
+- **`patch`, `minor` or `major`** makes a release: after the upload, the commit is tagged and a GitHub release lists the pull requests merged since the last version.
+- **A typed version** wins over the bump. The current version makes another test build of it, and a lower one is refused.
+
+The version in the Xcode project is only used for local builds.
+
+## Differences from Queuecumber's workflow
+
+- It runs on GitHub's Macs, not on a self-hosted one. The signing key is written to a machine that is wiped after the run, so the separate signing keychain isn't needed.
+- There is one app for one platform, so there is no platform choice.
+- The app has no entitlements yet. The check before the upload looks at the signature, bundle ID, version and profile instead. When iCloud is added, bring over `ci/check-entitlements.sh` and put the entitlements back after archiving.
+- There are no Podcast Index keys and no XcodeGen step, because the app uses neither.
 
 ## One-time setup
 

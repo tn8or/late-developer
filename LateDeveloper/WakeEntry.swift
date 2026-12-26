@@ -27,6 +27,7 @@ struct PhoneState: Codable, Equatable {
     var lowPowerMode: Bool
     var audioOutput: String     // for example "CarAudio: CarPlay"
     var inCar: Bool             // the audio route is CarPlay
+    var system: String?         // iOS version, nil in entries from the first build
 }
 
 /// One time the app was woken, updated while it runs.

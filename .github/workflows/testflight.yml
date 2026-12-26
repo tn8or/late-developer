@@ -1,10 +1,33 @@
 # Builds the app from main and uploads it to TestFlight. Started by hand:
-# Actions > TestFlight > Run workflow. Setup: docs/testflight.md.
+# Actions > TestFlight > Run workflow. Setup and details: docs/testflight.md.
+#
+# Choose a bump (patch, minor, major) or type a version to make a release:
+# the run works out the version from the v* tags (ci/release-version.py),
+# uploads it, then tags the commit and makes a GitHub release with notes
+# from the pull requests merged since the last version. Bump "none" uploads
+# a test build of the next patch version, with no tag or release.
+
 name: TestFlight
-run-name: TestFlight build ${{ github.run_number }}
+
+run-name: >-
+  ${{ inputs.version != '' && format('Version {0}', inputs.version)
+  || inputs.bump != 'none' && format('Release ({0} bump)', inputs.bump)
+  || 'TestFlight build' }}
 
 on:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: "New version: patch (0.1 → 0.1.1), minor (→ 0.2.0), major (→ 1.0.0), or none for a test build of the next patch version"
+        type: choice
+        options: [none, patch, minor, major]
+        default: none
+      version:
+        description: Or an exact version, like 0.2.0 (wins over the bump); the current one makes another test build of it
+        required: false
+      notes:
+        description: What's new or what to test (top of the release notes and the run summary)
+        required: false
 
 permissions:
   contents: read
@@ -14,21 +37,69 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    if: github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/ci.yml
-
-  upload:
-    needs: test
-    runs-on: xcode-27
-    environment: testflight
-    timeout-minutes: 45
-    env:
-      ARCHIVE: ${{ github.workspace }}/build/LateDeveloper.xcarchive
+  # It may be started while CI is still running on main: wait here, on a
+  # Linux runner and with no secrets, and upload only if CI passed.
+  wait-for-ci:
+    if: github.ref == 'refs/heads/main' && github.repository == 'tn8or/late-developer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout: ci/wait-for-ci.sh
+          sparse-checkout-cone-mode: false
+      - name: Wait for CI on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: ci/wait-for-ci.sh
+
+  # Which version to build, from the v* tags. Fails before anything is
+  # built if the typed version is lower than the current one.
+  version:
+    if: github.ref == 'refs/heads/main' && github.repository == 'tn8or/late-developer'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      previous_tag: ${{ steps.version.outputs.previous_tag }}
+      release: ${{ steps.version.outputs.release }}
+      first: ${{ steps.version.outputs.first }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/release-version.py
+          sparse-checkout-cone-mode: false
+      - name: Work out the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' > "$RUNNER_TEMP/tags.txt"
+          python3 ci/release-version.py < "$RUNNER_TEMP/tags.txt" >> "$GITHUB_OUTPUT"
+
+  upload:
+    needs: [wait-for-ci, version]
+    if: github.ref == 'refs/heads/main' && github.repository == 'tn8or/late-developer'
+    runs-on: xcode-27
+    environment: testflight
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select newest stable Xcode
+        uses: ./.github/actions/select-xcode
 
       - name: Write the API key
         env:
@@ -37,35 +108,101 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           if [ -z "$ASC_KEY_P8" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then
-            echo "::error::ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must be set in the testflight environment. See docs/testflight.md."
+            echo "::error::ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must be set in the testflight environment. See docs/testflight.md." >&2
             exit 1
           fi
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
           umask 077
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
       - name: Archive
         run: |
-          # Archived without a certificate. The export below signs it for the App Store.
+          # Each run gets a higher build number than the last. The version
+          # comes from the tags, not from the project. Archived without a
+          # certificate: the export below signs it with cloud signing.
           BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))
-          xcodebuild archive -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath "$ARCHIVE" \
-            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
-          codesign --force --sign - "$ARCHIVE/Products/Applications/LateDeveloper.app"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          xcodebuild archive \
+            -project LateDeveloper.xcodeproj \
+            -scheme LateDeveloper \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/LateDeveloper.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          codesign --force --sign - "$RUNNER_TEMP/LateDeveloper.xcarchive/Products/Applications/LateDeveloper.app"
 
-      - name: Sign and upload
+      - name: Sign and check
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          xcodebuild -exportArchive -archivePath "$ARCHIVE" \
-            -exportOptionsPlist ci/ExportOptions.plist -exportPath build/export \
+          # First a local export, to check what will be uploaded.
+          cp ci/ExportOptions.plist "$RUNNER_TEMP/ExportLocal.plist"
+          plutil -replace destination -string export "$RUNNER_TEMP/ExportLocal.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/LateDeveloper.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportLocal.plist" \
+            -exportPath "$RUNNER_TEMP/check" \
             -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "Uploaded build $((100 + GITHUB_RUN_NUMBER)). Apple usually needs 10-30 minutes before it shows up in TestFlight." >> "$GITHUB_STEP_SUMMARY"
+          ci/check-signed-app.sh "$RUNNER_TEMP/check"/*.ipa dk.latedeveloper.app "$VERSION" "$BUILD_NUMBER"
 
-      - name: Remove the API key
+      - name: Upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/LateDeveloper.xcarchive" \
+            -exportOptionsPlist ci/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Summary
+        env:
+          NOTES: ${{ inputs.notes }}
+        run: |
+          {
+            echo "### Uploaded Late Developer $VERSION ($BUILD_NUMBER)"
+            echo "From \`${GITHUB_SHA::7}\`. App Store Connect processes it for about 10–30 minutes before it shows up in TestFlight."
+            if [ -n "$NOTES" ]; then echo; echo "$NOTES"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up
         if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/LateDeveloper.xcarchive" "$RUNNER_TEMP/export" "$RUNNER_TEMP/check"
+
+  # After the upload: tag the commit and publish a GitHub release.
+  release:
+    needs: [version, upload]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/publish-release.sh
+          sparse-checkout-cone-mode: false
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+          SHA: ${{ github.sha }}
+          # No tag exists before the first release, so it counts its changes
+          # from the repository's first commit.
+          BASE: ${{ needs.version.outputs.first == 'true' && '251631612c61a54f69ce94049daf446f7b99fe15' || needs.version.outputs.previous_tag }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          # Same build number as the upload job: 100 + run number.
+          BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER)) ci/publish-release.sh
