@@ -27,7 +27,7 @@ struct StatisticsTests {
     @Test func countsWhatWasDecided() throws {
         for item in try cases("decided") {
             let ids = (1...Int(item["photos"].number!)).map { "p\($0)" }
-            var suggestion = Suggestion(id: "id", kind: Kind(rawValue: item["kind"].text!)!, photos: ids, now: 0, device: "test")
+            var suggestion = Suggestion(id: "id", kind: .init(rawValue: item["kind"].text!)!, photos: ids, now: 0, device: "test")
             for id in ids {
                 suggestion = suggestion.developed(id, recipe: Recipe(balance: .none, style: StyleName.muted.style), now: 0)!
             }
