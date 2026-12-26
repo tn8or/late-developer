@@ -86,6 +86,7 @@ struct LogFileTests {
 
 @MainActor
 struct RecorderTests {
+    #if os(iOS)   // the Mac has no such limit
     @Test func everyOtherProcessingRunStopsInTime() {
         var stoppedByIOS = run(at: start, seconds: 295)
         stoppedByIOS.outcome = .expired
@@ -97,6 +98,7 @@ struct RecorderTests {
         #expect(BackgroundScheduler.processingLimit(after: [refresh, stoppedByIOS]) == 240)
         #expect(BackgroundScheduler.processingLimit(after: [refresh, stoppedInTime, stoppedByIOS]) == 1800)
     }
+    #endif
 
     @Test func unfinishedRunIsMarkedKilledOnNextLaunch() {
         let folder = tempFolder()
