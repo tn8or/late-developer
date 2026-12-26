@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="{{ site.Language.Name }}">
+<head>
+<meta charset="utf-8">
+<title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} – {{ site.Title }}{{ end }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{- with .Description }}
+<meta name="description" content="{{ . }}">{{ end }}
+<meta name="theme-color" content="#23121B">
+{{- if or site.Params.staging (eq .Kind "404") }}
+<meta name="robots" content="noindex">
+{{- else }}
+<link rel="canonical" href="{{ .Permalink }}">
+{{- range .AllTranslations }}
+<link rel="alternate" hreflang="{{ .Language.Name }}" href="{{ .Permalink }}">{{ end }}
+{{- end }}
+<link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin>
+{{- with resources.Get "style.css" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}">{{ end }}
+</head>
+<body>
+{{- $home := "/" | relLangURL }}
+{{- $policy := "" }}{{ with site.GetPage "/privacy" }}{{ $policy = .RelPermalink }}{{ end }}
+<header class="top"><a class="logo" href="{{ $home }}"><img src="/img/icon.svg" alt="" width="40" height="40">Late Developer</a>
+<nav><a href="{{ $policy }}">{{ T "privacy" }}</a>
+{{- $page := . }}
+{{- range site.Home.AllTranslations }}{{ if ne .Language.Name site.Language.Name }}
+{{- $to := .RelPermalink }}{{ $lang := .Language }}
+{{- range $page.Translations }}{{ if eq .Language.Name $lang.Name }}{{ $to = .RelPermalink }}{{ end }}{{ end }}
+<a href="{{ $to }}" lang="{{ $lang.Name }}" hreflang="{{ $lang.Name }}">{{ $lang.Label }}</a>{{ end }}{{ end }}</nav></header>
+<main>
+{{ block "main" . }}{{ end }}
+</main>
+<footer><p>Late Developer</p><p><a href="{{ $policy }}">{{ T "policy" }}</a></p><p>{{ T "questions" }}: <a href="mailto:{{ site.Params.email }}">{{ site.Params.email }}</a></p></footer>
+{{- if .IsHome }}{{ with resources.Get "site.js" | minify | fingerprint }}
+<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>{{ end }}{{ end }}
+</body>
+</html>

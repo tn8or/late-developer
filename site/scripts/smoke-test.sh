@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Smoke-tests a Hugo build in ./public through the Worker, served locally by
+# `wrangler dev`. CI runs it once per variant it builds.
+#
+#   scripts/smoke-test.sh production|staging
+#
+# Needs wrangler and node on PATH and a built site in ./public.
+set -euo pipefail
+
+variant=${1:?usage: smoke-test.sh production|staging}
+port=${SMOKE_PORT:-8787}
+base="http://127.0.0.1:$port"
+log=$(mktemp); body=$(mktemp)
+
+wrangler dev --ip 127.0.0.1 --port "$port" --show-interactive-dev-session=false >"$log" 2>&1 &
+pid=$!
+trap 'pkill -P $pid 2>/dev/null || true; kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true; echo "--- wrangler dev log"; cat "$log"' EXIT
+ready=
+for _ in $(seq 1 60); do
+  kill -0 $pid 2>/dev/null || { echo "wrangler dev exited"; exit 1; }
+  curl -fsS -o /dev/null "$base/" 2>/dev/null && { ready=1; break; }
+  sleep 1
+done
+[ -n "$ready" ] || { echo "wrangler dev did not answer on $base"; exit 1; }
+
+fail() { echo "FAIL: $*"; exit 1; }
+
+check() { # path, Accept header, expected content type
+  local head
+  head=$(curl -fsS -D - -o "$body" -H "Accept: $2" "$base$1" | tr -d '\r')
+  grep -qi "^content-type: $3" <<<"$head" || fail "$1 [$2] is not $3"
+  grep -qi '^vary: .*accept' <<<"$head" || fail "$1 has no Vary: Accept"
+  grep -qi '^cache-control: private' <<<"$head" || fail "$1 may end up in a shared cache"
+}
+echo "Every page as HTML and as Markdown ..."
+for path in / /da/ /privacy/ /da/privatliv/; do
+  check "$path" "text/markdown" "text/markdown; charset=utf-8"
+  grep -q '^# ' "$body" || fail "$path has no Markdown heading"
+  check "$path" "text/html,*/*;q=0.8" "text/html"
+
+  # The policy promises no scripts, styles or pictures from others.
+  if grep -Eqi '(src|href)="?(https?:)?//[^ >]*\.(js|css|png|jpg|svg|woff2?)|<script>|<iframe' "$body"; then
+    fail "$path loads something inline or from another site"
+  fi
+  # Links and files on the page must exist.
+  for link in $(grep -Eo '(src|href)="?/[^" >]*' "$body" | sed -E 's/^(src|href)="?//; s/#.*//' | sort -u); do
+    code=$(curl -s -o /dev/null -w '%{http_code}' "$base$link")
+    [ "$code" = 200 ] || fail "$path points to $link, which answers $code"
+  done
+done
+
+echo "No cookies, and the security headers are there ..."
+headers=$(curl -fsSI "$base/" | tr -d '\r')
+grep -qi "^content-security-policy: default-src 'none'" <<<"$headers" || fail "wrong CSP"
+grep -qi '^strict-transport-security:' <<<"$headers" || fail "no HSTS"
+if grep -qi '^set-cookie:' <<<"$headers"; then fail "sets a cookie"; fi
+
+echo "Missing pages are 404 ..."
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$base/smoke-missing")" = 404 ] || fail "missing page is not 404"
+
+echo "The stylesheet is cached for a year ..."
+curl -fsS -o "$body" "$base/"
+css=$(grep -Eo -m 1 '/style\.min\.[0-9a-f]+\.css' "$body" | head -n 1)
+headers=$(curl -fsSI "$base$css" | tr -d '\r')
+grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$headers" || fail "$css is not immutable"
+
+robots=$(curl -fsS "$base/robots.txt")
+if [ "$variant" = staging ]; then
+  echo "Staging is not indexable ..."
+  grep -q '^Disallow: /$' <<<"$robots" || fail "robots.txt allows staging"
+  grep -Eq '<meta name="?robots"? content="?noindex' "$body" || fail "no noindex on staging"
+else
+  echo "Production is indexable ..."
+  grep -q '^Allow: /$' <<<"$robots" || fail "robots.txt blocks production"
+  if grep -q noindex "$body"; then fail "noindex on production"; fi
+fi
+
+echo "www redirects to the apex ..."
+node --input-type=module - <<'JS'
+import { readFileSync } from "node:fs";
+const source = readFileSync("worker/index.js", "utf8");
+const { default: worker } = await import("data:text/javascript," + encodeURIComponent(source));
+const env = { ASSETS: { fetch: async () => new Response("page") } };
+const to = async (url) => (await worker.fetch(new Request(url), env)).headers.get("Location");
+const got = await to("http://www.latedeveloper.dk/privacy/?a=1");
+if (got !== "https://latedeveloper.dk/privacy/?a=1") throw new Error(`www goes to ${got}`);
+if (await to("https://latedeveloper.dk/")) throw new Error("the apex should not redirect");
+JS
+echo "Smoke test passed ($variant)."
