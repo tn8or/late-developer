@@ -27,8 +27,8 @@ wait_for() {
       entries
       adb shell dumpsys battery
       # What Android knows about our jobs, without its settings.
-      adb shell dumpsys jobscheduler $APP | sed -n '/^Registered\|^  *Registered\|^[0-9]* registered\|JOB #/,$p' | head -250
-      adb logcat -d -s AndroidRuntime:E JobServiceContext:W | tail -50
+      adb shell dumpsys jobscheduler $APP | sed -n '/^Registered\|^  *Registered\|^[0-9]* registered\|JOB #/,$p' | head -250 || true
+      adb logcat -d -s AndroidRuntime:E JobServiceContext:W | tail -50 || true
       exit 1
     fi
     sleep 2
@@ -36,8 +36,21 @@ wait_for() {
   echo "ok: $2"
 }
 
-plug_in() { adb shell dumpsys battery set level 95; adb shell dumpsys battery set status 2; adb shell dumpsys battery set ac 1; }
-unplug()  { adb shell dumpsys battery unplug; adb shell dumpsys battery set status 3; }
+# The emulator's own battery, because "dumpsys battery" doesn't always reach the job scheduler.
+# It stays full: below 90% Android doesn't count the phone as charging until it has seen the
+# level rise for a while, and this battery never rises.
+plug_in() {
+  adb emu power ac on
+  adb emu power status charging
+  for _ in $(seq 15); do
+    [ "$(adb shell cmd jobscheduler get-battery-charging | tr -d '\r')" = true ] && return
+    sleep 2
+  done
+  echo "::error::Android doesn't count the emulator as charging"
+  adb shell dumpsys battery
+  exit 1
+}
+unplug() { adb emu power ac off; adb emu power status discharging; }
 
 adb install -r "$APK"
 adb logcat -c
@@ -68,8 +81,16 @@ wait_for 180 "the next run starts by itself" \
   '[.[] | select(.source == "charging")] | length == 2 and .[1].outcome == "running"'
 
 adb shell run-as $APP kill -9 "$(adb shell pidof $APP)"
-wait_for 240 "a killed run is marked, with Android's reason, and followed by a new one" \
+sleep 5
+adb shell dumpsys jobscheduler $APP | grep 'JOB #.*ChargingJob' ||
+  { echo "::error::Android dropped the job when the app was killed"; exit 1; }
+echo "ok: Android keeps the job when the app is killed"
+
+# Android puts a killed job back in its queue, but doesn't look at the queue until something else
+# happens on the phone. A quiet emulator can go minutes without that, so make it happen.
+unplug
+plug_in
+wait_for 120 "a killed run is marked, with Android's reason, and followed by a new one" \
   '[.[] | select(.source == "charging")] | length == 3 and .[1].outcome == "killed" and .[1].detail != null and .[2].outcome == "running"'
 
 entries | tee "$OUT/log.json"
-adb shell dumpsys battery reset

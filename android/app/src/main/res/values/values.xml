@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Late Developer</string>
-    <color name="icon_background">#FFC62A</color>
+    <color name="icon_background">#FF5A43</color>
 
     <!-- The screen draws its own title. -->
     <style name="Theme.LateDeveloper" parent="@android:style/Theme.DeviceDefault.DayNight">
