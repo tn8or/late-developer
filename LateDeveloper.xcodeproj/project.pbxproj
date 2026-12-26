@@ -246,7 +246,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = dk.tommyeriksen.latedeveloper;
+				PRODUCT_BUNDLE_IDENTIFIER = dk.latedeveloper.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -265,7 +265,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = dk.tommyeriksen.latedeveloper;
+				PRODUCT_BUNDLE_IDENTIFIER = dk.latedeveloper.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
@@ -275,7 +275,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.tommyeriksen.latedeveloper.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = dk.latedeveloper.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LateDeveloper.app/LateDeveloper";
 			};
@@ -286,7 +286,7 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = dk.tommyeriksen.latedeveloper.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = dk.latedeveloper.app.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LateDeveloper.app/LateDeveloper";
 			};

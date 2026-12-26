@@ -29,7 +29,7 @@ jobs:
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
-          xcrun simctl launch "$UDID" dk.tommyeriksen.latedeveloper -sampleLog
+          xcrun simctl launch "$UDID" dk.latedeveloper.app -sampleLog
           sleep 10
           xcrun simctl io "$UDID" screenshot screenshot.png
       - uses: actions/upload-artifact@v4

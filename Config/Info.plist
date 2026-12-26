@@ -4,8 +4,8 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>dk.tommyeriksen.latedeveloper.processing</string>
-		<string>dk.tommyeriksen.latedeveloper.refresh</string>
+		<string>dk.latedeveloper.app.processing</string>
+		<string>dk.latedeveloper.app.refresh</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

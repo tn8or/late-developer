@@ -6,8 +6,8 @@ import Observation
 final class BackgroundScheduler {
     static let shared = BackgroundScheduler()
 
-    static let processingID = "dk.tommyeriksen.latedeveloper.processing"
-    static let refreshID = "dk.tommyeriksen.latedeveloper.refresh"
+    static let processingID = "dk.latedeveloper.app.processing"
+    static let refreshID = "dk.latedeveloper.app.refresh"
 
     private(set) var pending: Set<String> = []
     private(set) var submitError: String?

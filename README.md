@@ -41,5 +41,5 @@ You need Xcode 27 and an iPhone with iOS 27.
 With the app running from Xcode on a real iPhone, pause it and enter:
 
 ```
-e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"dk.tommyeriksen.latedeveloper.processing"]
+e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"dk.latedeveloper.app.processing"]
 ```
