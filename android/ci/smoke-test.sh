@@ -13,7 +13,9 @@ mkdir -p "$OUT"
 
 # The whole log as a JSON list, oldest first.
 entries() {
-  adb exec-out run-as $APP sh -c "'cat files/wake-log/*.json 2>/dev/null'" | jq -s 'sort_by(.start)'
+  local raw
+  raw=$(adb exec-out run-as $APP find files/wake-log -name '*.json' -exec cat {} +)
+  jq -s 'sort_by(.start)' <<<"$raw" || { echo "Not a log: ${raw:0:500}" >&2; return 1; }
 }
 
 # Waits until a jq test on the log holds. Usage: wait_for seconds "what" 'jq test'
