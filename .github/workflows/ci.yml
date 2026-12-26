@@ -83,20 +83,10 @@ jobs:
       - name: Boot the simulator
         timeout-minutes: 12
         run: ci/boot-simulator.sh
-      # One step for each group. The job stops at the first that fails, because the machine can freeze after
-      # a test that got stuck, and then its log is lost.
-      - name: Test the log
-        timeout-minutes: 8
-        run: ci/run-tests.sh 300 SummaryTests EntryTests RecorderTests LogFileTests
-      - name: Test pictures
-        timeout-minutes: 5
-        run: ci/run-tests.sh 120 PictureTests
-      - name: Test the darkroom
-        timeout-minutes: 6
-        run: ci/run-tests.sh 180 DarkroomTests
-      - name: Test Vision
-        timeout-minutes: 5
-        run: ci/run-tests.sh 120 VisionTests
+      # All in one go, because each start of xcodebuild costs minutes on a machine this busy.
+      - name: Test
+        timeout-minutes: 15
+        run: ci/run-tests.sh 600
       - name: Screenshot
         timeout-minutes: 5
         run: |

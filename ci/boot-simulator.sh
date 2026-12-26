@@ -5,7 +5,7 @@
 set -u
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 SECONDS=0
-while [ $SECONDS -lt 480 ]; do
+while [ $SECONDS -lt 240 ]; do
   load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
   echo "$(date +%T) load $load"
   [ "$load" -lt 15 ] && exit 0
