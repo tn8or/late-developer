@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Runs the debug app on an emulator and checks that Android itself starts, stops and restarts
+# the job as the charger comes and goes. An emulator can't show how much time a real phone gives.
+#
+# Usage: smoke-test.sh app-debug.apk output-folder
+
+set -euo pipefail
+
+APK=$1
+OUT=$2
+APP=dk.latedeveloper.app
+mkdir -p "$OUT"
+
+# The whole log as a JSON list, oldest first.
+entries() {
+  adb exec-out run-as $APP sh -c "'cat files/wake-log/*.json 2>/dev/null'" | jq -s 'sort_by(.start)'
+}
+
+# Waits until a jq test on the log holds. Usage: wait_for seconds "what" 'jq test'
+wait_for() {
+  local deadline=$((SECONDS + $1))
+  until entries | jq -e "$3" >/dev/null; do
+    if [ $SECONDS -ge $deadline ]; then
+      echo "::error::Not seen within $1 seconds: $2"
+      entries
+      adb shell dumpsys jobscheduler $APP | head -150
+      adb logcat -d -s AndroidRuntime:E JobServiceContext:W | tail -50
+      exit 1
+    fi
+    sleep 2
+  done
+  echo "ok: $2"
+}
+
+plug_in() { adb shell dumpsys battery set level 95; adb shell dumpsys battery set status 2; adb shell dumpsys battery set ac 1; }
+unplug()  { adb shell dumpsys battery unplug; adb shell dumpsys battery set status 3; }
+
+adb install -r "$APK"
+adb logcat -c
+unplug
+
+adb shell am start -W -n $APP/.MainActivity --ez sampleLog true
+sleep 5
+adb exec-out screencap -p > "$OUT/screenshot.png"
+adb shell input keyevent KEYCODE_HOME
+
+test "$(entries | jq '[.[] | select(.source == "charging")] | length')" = 0
+echo "ok: nothing runs on battery"
+
+plug_in
+wait_for 180 "Android starts the job on power" \
+  'any(.[]; .source == "charging" and .outcome == "running" and .startState.onPower)'
+wait_for 60 "the graphics chip works with the app in the background" \
+  'any(.[]; .gpu.tests > 0 and .gpu.failures == 0)'
+wait_for 60 "the run writes heartbeats" 'any(.[]; .activeMillis >= 20000)'
+
+unplug
+wait_for 60 "unplugging ends the run" 'any(.[]; .outcome == "unplugged")'
+
+plug_in
+wait_for 180 "the next run starts by itself" \
+  '[.[] | select(.source == "charging")] | length == 2 and .[1].outcome == "running"'
+
+adb shell run-as $APP kill -9 "$(adb shell pidof $APP)"
+wait_for 240 "a killed run is marked, with Android's reason, and followed by a new one" \
+  '[.[] | select(.source == "charging")] | length == 3 and .[1].outcome == "killed" and .[1].detail != null and .[2].outcome == "running"'
+
+entries | tee "$OUT/log.json"
+adb shell dumpsys battery reset
