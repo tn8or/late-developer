@@ -1,0 +1,6 @@
+{{ define "main" }}
+<article class="policy"><div class="policytop"><div><h1>{{ .Title }}</h1><p class="lead">{{ .Params.lead }}</p><p><b>{{ T "updated" }} {{ .Date | time.Format ":date_long" }}</b></p></div><img src="/img/dodge-idle.svg" alt=""></div>
+<ul class="short">{{ range .Params.short }}<li>{{ . }}</li>{{ end }}</ul>
+{{ .Content }}
+</article>
+{{ end }}

@@ -1,0 +1,32 @@
+baseURL = "https://latedeveloper.dk/"
+title = "Late Developer"
+enableRobotsTXT = true
+disableKinds = ["taxonomy", "term", "rss", "section"]
+timeZone = "Europe/Copenhagen"
+defaultContentLanguage = "en"
+
+[languages.en]
+  locale = "en-GB"
+  label = "English"
+  weight = 1
+  contentDir = "content/en"
+[languages.da]
+  locale = "da-DK"
+  label = "Dansk"
+  weight = 2
+  contentDir = "content/da"
+
+[params]
+  email = "t@latedeveloper.dk"
+
+# A Markdown copy of every page, which the Worker serves to clients that ask
+# for text/markdown.
+[outputFormats.markdown]
+  mediaType = "text/markdown"
+  baseName = "index"
+  isPlainText = true
+  rel = "alternate"
+
+[outputs]
+  home = ["html", "markdown"]
+  page = ["html", "markdown"]

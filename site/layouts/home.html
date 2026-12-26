@@ -1,0 +1,40 @@
+{{ define "main" }}
+{{- $p := .Params }}
+<section class="hero" id="darkroom">
+<div class="wrap">
+<div class="words"><h1>{{ $p.hero.heading }}</h1><p>{{ $p.hero.lead }}</p><p class="soon">{{ $p.hero.soon }}</p>
+<button type="button" id="door" aria-pressed="false" data-open="{{ $p.hero.door_open }}" data-shut="{{ $p.hero.door_shut }}" hidden>{{ $p.hero.door_open }}</button>
+<p class="quip" id="quip" role="status" data-open="{{ $p.hero.door_quip }}"></p></div>
+{{ partial "darkroom.html" $p }}
+</div>
+</section>
+
+<section class="blue">
+<div class="wrap">
+<div class="compare" id="compare">
+<img src="/img/cabin.svg" alt="{{ $p.compare.alt }}"><img class="before" src="/img/cabin.svg" alt="">
+<span class="tag l">{{ $p.compare.before }}</span><span class="tag r">{{ $p.compare.after }}</span><i class="bar"></i>
+<input type="range" min="0" max="100" value="50" aria-label="{{ $p.compare.slider }}">
+</div>
+<div class="words"><h2>{{ $p.compare.heading }}</h2><p>{{ $p.compare.text }}</p><p>{{ $p.compare.more }}</p><p class="small">{{ $p.compare.note }}</p></div>
+</div>
+</section>
+
+<section class="yellow">
+<div class="wrap"><div class="words"><h2>{{ $p.series.heading }}</h2><p>{{ $p.series.text }}</p></div><img class="dodge" src="/img/dodge-ready.svg" alt=""></div>
+<div class="film" role="img" aria-label="{{ $p.series.alt }}"><div>
+{{- /* Five crops of the one drawing */ -}}
+{{- range slice "0,0,350,260" "150,90,190,180" "0,130,210,200" "120,190,230,230" "40,60,300,300" }}<img src="/img/cabin.svg#svgView(viewBox({{ . }}))" alt="">{{ end -}}
+</div></div>
+</section>
+
+<section class="pink">
+<div class="wrap">
+<img class="dodge" src="/img/dodge-shrug.svg" alt="">
+<div class="words"><h2>{{ $p.privacy.heading }}</h2><p>{{ $p.privacy.text }}</p>
+<ul>{{ range $p.privacy.points }}<li>{{ . }}</li>{{ end }}</ul>
+{{- with site.GetPage "/privacy" }}
+<p><a class="btn" href="{{ .RelPermalink }}">{{ $p.privacy.link }}</a></p>{{ end }}</div>
+</div>
+</section>
+{{ end }}
