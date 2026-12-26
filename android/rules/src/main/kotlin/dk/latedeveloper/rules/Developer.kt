@@ -7,9 +7,11 @@ import kotlin.math.pow
 internal fun toLight(value: Double): Double = if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
 internal fun fromLight(light: Double): Double = if (light <= 0.0031308) light * 12.92 else 1.055 * light.pow(1 / 2.4) - 0.055
 
-/** Gentle, and only part of the way: a dark evening should still be an evening. */
+/** Gentle, and only part of the way: a dark evening should still be an evening, and a white beach stays white. */
 fun Balance.Companion.of(m: Measured): Balance {
-    var stops = 0.5 * log2(toLight(0.46) / toLight(m.p50.coerceAtLeast(0.02)))
+    // Between these two the light is left as it is.
+    val middle = m.p50.coerceAtLeast(0.02)
+    var stops = 0.5 * log2(toLight(middle.coerceIn(0.46, 0.7)) / toLight(middle))
     // Never brighten so much that light parts burn out.
     if (stops > 0) stops = minOf(stops, log2(0.95 / toLight(m.p95.coerceAtLeast(0.02))).coerceAtLeast(0.0))
     val shadows = (0.35 - m.p25).coerceIn(0.0, 0.3)
@@ -17,7 +19,7 @@ fun Balance.Companion.of(m: Measured): Balance {
     // A cast is removed only in part, and strong colours are taken to be meant.
     fun gain(channel: Double): Double =
         if (m.saturation > 0.45 || channel <= 0 || m.green <= 0) 1.0 else (m.green / channel).pow(0.3).coerceIn(0.92, 1.08)
-    return Balance(stops.coerceIn(-0.5, 0.7).rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded())
+    return Balance(stops.coerceIn(-0.25, 0.7).rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded())
 }
 
 /**
@@ -34,7 +36,10 @@ class Developer(private val balance: Balance, private val style: Style) {
         return Colour(toByte(out[0]), toByte(out[1]), toByte(out[2]))
     }
 
-    /** The same from 0 to 1, into [out] so that drawing a picture doesn't make an object per pixel. */
+    /**
+     * The same from 0 to 1, into [out] so that drawing a picture doesn't make an object per pixel.
+     * Strong colours can land outside 0 to 1. [toByte] cuts them off, after [ColourTable] has read in between.
+     */
     internal fun develop(redIn: Double, greenIn: Double, blueIn: Double, extraStops: Double, out: DoubleArray) {
         val gain = 2.0.pow(balance.exposure + extraStops)
         val red = toLight(redIn) * gain * balance.red
@@ -55,11 +60,11 @@ class Developer(private val balance: Balance, private val style: Style) {
 
     private fun finish(channel: Double, scale: Double, after: Double, warmth: Double): Double {
         val value = if (scale > 0) fromLight(channel * scale) else after
-        return ((after + (value - after) * style.saturation) * warmth).coerceIn(0.0, 1.0)
+        return (after + (value - after) * style.saturation) * warmth
     }
 }
 
-internal fun toByte(value: Double): Int = floor(value * 255 + 0.5).toInt()
+internal fun toByte(value: Double): Int = floor(value.coerceIn(0.0, 1.0) * 255 + 0.5).toInt()
 
 /** A smooth curve through evenly spaced points that never turns back between them (Fritsch and Butland). */
 internal class Curve(private val points: List<Double>) {

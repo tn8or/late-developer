@@ -39,6 +39,7 @@ public enum Caption {
         if recipe.balance.shadows >= 0.1 { return "Lifted the shadows a bit." }
         if recipe.balance.exposure >= 0.2 { return "Brightened it a touch." }
         if recipe.balance.exposure <= -0.2 { return "Toned it down a touch." }
+        if recipe.style.saturation > 1 { return "Brought out the colours a bit." }
         return "Calmed the colours a bit."
     }
 

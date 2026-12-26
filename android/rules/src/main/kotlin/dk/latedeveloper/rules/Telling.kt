@@ -43,6 +43,7 @@ object Caption {
             recipe.balance.shadows >= 0.1 -> "Lifted the shadows a bit."
             recipe.balance.exposure >= 0.2 -> "Brightened it a touch."
             recipe.balance.exposure <= -0.2 -> "Toned it down a touch."
+            recipe.style.saturation > 1 -> "Brought out the colours a bit."
             else -> "Calmed the colours a bit."
         }
     }

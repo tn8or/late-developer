@@ -4,12 +4,14 @@ func toLight(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow
 func fromLight(_ light: Double) -> Double { light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055 }
 
 extension Balance {
-    /// Gentle, and only part of the way: a dark evening should still be an evening.
+    /// Gentle, and only part of the way: a dark evening should still be an evening, and a white beach stays white.
     public init(for m: Measured) {
-        var stops = 0.5 * log2(toLight(0.46) / toLight(max(m.p50, 0.02)))
+        // Between these two the light is left as it is.
+        let middle = max(m.p50, 0.02)
+        var stops = 0.5 * log2(toLight(min(max(middle, 0.46), 0.7)) / toLight(middle))
         // Never brighten so much that light parts burn out.
         if stops > 0 { stops = min(stops, max(log2(0.95 / toLight(max(m.p95, 0.02))), 0)) }
-        exposure = min(max(stops, -0.5), 0.7).toFourDecimals
+        exposure = min(max(stops, -0.25), 0.7).toFourDecimals
         shadows = min(max(0.35 - m.p25, 0), 0.3).toFourDecimals
 
         // A cast is removed only in part, and strong colours are taken to be meant.
@@ -41,10 +43,10 @@ public struct Developer: Sendable {
         let (red, green, blue) = develop(
             red: Double(colour.red) / 255, green: Double(colour.green) / 255, blue: Double(colour.blue) / 255, extraStops: extraStops
         )
-        return Colour(red: Int(red * 255 + 0.5), green: Int(green * 255 + 0.5), blue: Int(blue * 255 + 0.5))
+        return Colour(red: Int(toByte(red)), green: Int(toByte(green)), blue: Int(toByte(blue)))
     }
 
-    /// The same from 0 to 1.
+    /// The same from 0 to 1. Strong colours can land outside. `toByte` cuts them off, after `ColourTable` has read in between.
     func develop(red redIn: Double, green greenIn: Double, blue blueIn: Double, extraStops: Double) -> (Double, Double, Double) {
         let gain = pow(2, balance.exposure + extraStops)
         let red = toLight(redIn) * gain * balance.red
@@ -60,11 +62,13 @@ public struct Developer: Sendable {
 
         func finish(_ channel: Double, _ warmth: Double) -> Double {
             let value = scale > 0 ? fromLight(channel * scale) : after
-            return min(max((after + (value - after) * style.saturation) * warmth, 0), 1)
+            return (after + (value - after) * style.saturation) * warmth
         }
         return (finish(red, 1 + style.warmth), finish(green, 1), finish(blue, 1 - style.warmth))
     }
 }
+
+func toByte(_ value: Double) -> UInt8 { UInt8(min(max(value, 0), 1) * 255 + 0.5) }
 
 /// A smooth curve through evenly spaced points that never turns back between them (Fritsch and Butland).
 struct Curve: Sendable {
