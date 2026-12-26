@@ -25,7 +25,9 @@ wait_for() {
     if [ $SECONDS -ge $deadline ]; then
       echo "::error::Not seen within $1 seconds: $2"
       entries
-      adb shell dumpsys jobscheduler $APP | head -150
+      adb shell dumpsys battery
+      # What Android knows about our jobs, without its settings.
+      adb shell dumpsys jobscheduler $APP | sed -n '/^Registered\|^  *Registered\|^[0-9]* registered\|JOB #/,$p' | head -250
       adb logcat -d -s AndroidRuntime:E JobServiceContext:W | tail -50
       exit 1
     fi
