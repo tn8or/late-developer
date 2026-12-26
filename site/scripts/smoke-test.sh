@@ -36,6 +36,7 @@ echo "Every page as HTML and as Markdown ..."
 for path in / /da/ /privacy/ /da/privatliv/; do
   check "$path" "text/markdown" "text/markdown; charset=utf-8"
   grep -q '^# ' "$body" || fail "$path has no Markdown heading"
+  curl -fsSI -H "Accept: text/markdown" "$base$path" | grep -qi '^link: <.*>; rel="canonical"' || fail "$path has Markdown without a canonical link"
   check "$path" "text/html,*/*;q=0.8" "text/html"
 
   # The policy promises no scripts, styles or pictures from others.
@@ -67,12 +68,26 @@ grep -qi '^cache-control: public, max-age=31536000, immutable' <<<"$headers" || 
 robots=$(curl -fsS "$base/robots.txt")
 if [ "$variant" = staging ]; then
   echo "Staging is not indexable ..."
-  grep -q '^Disallow: /$' <<<"$robots" || fail "robots.txt allows staging"
+  if grep -q '^Disallow: /' <<<"$robots"; then fail "robots.txt hides the noindex from crawlers"; fi
+  if grep -q '^Sitemap:' <<<"$robots"; then fail "staging has a sitemap in robots.txt"; fi
   grep -Eq '<meta name="?robots"? content="?noindex' "$body" || fail "no noindex on staging"
 else
   echo "Production is indexable ..."
   grep -q '^Allow: /$' <<<"$robots" || fail "robots.txt blocks production"
   if grep -q noindex "$body"; then fail "noindex on production"; fi
+
+  echo "Search engines and shared links get what they need ..."
+  for path in / /da/ /privacy/ /da/privatliv/; do
+    curl -fsS -o "$body" "$base$path"
+    for want in 'rel="?canonical"? href="?https://latedeveloper\.dk'"$path"'[" >]' 'hreflang="?en[" ]' 'hreflang="?da[" ]' \
+      'hreflang="?x-default' 'name="?description' 'og:title' 'og:description'; do
+      grep -Eq "$want" "$body" || fail "$path lacks $want"
+    done
+    image=$(grep -Eo 'https://latedeveloper\.dk/img/share-[a-z]+\.png' "$body" | head -n 1)
+    curl -fsS -o /dev/null "$base${image#https://latedeveloper.dk}" || fail "$path has no sharing picture"
+    lang=en; [[ $path = /da/* ]] && lang=da
+    curl -fsS "$base/$lang/sitemap.xml" | grep -q "<loc>https://latedeveloper.dk$path</loc>" || fail "$path is not in the sitemap"
+  done
 fi
 
 echo "www redirects to the apex ..."
@@ -85,5 +100,8 @@ const to = async (url) => (await worker.fetch(new Request(url), env)).headers.ge
 const got = await to("http://www.latedeveloper.dk/privacy/?a=1");
 if (got !== "https://latedeveloper.dk/privacy/?a=1") throw new Error(`www goes to ${got}`);
 if (await to("https://latedeveloper.dk/")) throw new Error("the apex should not redirect");
+const robots = async (url) => (await worker.fetch(new Request(url), env)).headers.get("X-Robots-Tag");
+if (await robots("https://latedeveloper-staging.x.workers.dev/") !== "noindex") throw new Error("staging can be indexed");
+if (await robots("https://latedeveloper.dk/")) throw new Error("the apex has an X-Robots-Tag");
 JS
 echo "Smoke test passed ($variant)."
