@@ -286,7 +286,7 @@ private fun QuestionPage(actions: Actions) = Ground(Mint, Color(0xFF6FC4BA)) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Heading(stringResource(R.string.statistics_title), stringResource(R.string.statistics_what), Ink)
         Text(stringResource(R.string.statistics_never), Modifier.padding(horizontal = 24.dp, vertical = 16.dp), Ink, style = body(18.sp))
-        Dodge(Mood.IDLE, Modifier.width(150.dp).align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
+        Dodge(Mood.IDLE, Modifier.width(120.dp).align(Alignment.CenterHorizontally))
     }
     Box(Modifier.padding(horizontal = 10.dp)) { Quiet(stringResource(R.string.policy), Ink, policy()) }
     Buttons {
