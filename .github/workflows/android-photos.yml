@@ -71,19 +71,6 @@ jobs:
         run: |
           adb logcat -G 16M
           ./gradlew :${{ matrix.module }}:connectedDebugAndroidTest
-      - name: TEMPORARY which rule crashes
-        if: always() && matrix.module == 'app'
-        run: |
-          adb uninstall dk.latedeveloper.app || true
-          ./gradlew -q :app:installDebug :app:installDebugAndroidTest
-          runner=$(adb shell pm list instrumentation | grep latedeveloper.app | head -1 | sed 's/instrumentation://;s/ .*//')
-          for round in 1 2 3 4 5; do for rule in old v2; do
-            adb logcat -c
-            adb shell am instrument -w -e rule $rule -e class dk.latedeveloper.app.ScreensTest "$runner" > out.txt || true
-            echo "ROUND $round $rule: $(grep -E '^OK|^Tests run|crashed' out.txt | tr '\n' ' ')"
-            grep -A12 -E '^[0-9]+\) ' out.txt | head -30 || true
-            adb logcat -d -s AndroidRuntime:E LateDeveloperTest:I | grep -v PICTURE | head -60
-          done; done
       - name: What the test noted
         if: always()
         run: |

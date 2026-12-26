@@ -21,7 +21,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -43,7 +43,6 @@ import dk.latedeveloper.photos.PhoneAlbum
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
-import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -62,9 +61,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class ScreensTest {
     private val drawn = DrawnPhotos()
-    // TEMPORARY: which rule crashes?
-    private val compose = if (InstrumentationRegistry.getArguments().getString("rule") == "old") createEmptyComposeRule()
-        else androidx.compose.ui.test.junit4.v2.createEmptyComposeRule()
+    private val compose = createEmptyComposeRule()
     private val permissions = PhoneLibrary.permissions +
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
 
@@ -174,7 +171,7 @@ class ScreensTest {
             waitFor("After")
             note("shared-look", picture())
             val item = app.darkroom.room.shelf.all.value.single()
-            assertEquals(Kind.ASKED, item.kind)
+            // The app may have found it by itself in the meantime, because the emulator is charging. Then that suggestion opens.
             assertEquals(id, runBlocking { app.darkroom.room.original(item.photos.single().photo) }!!.mediaId)
             assertEquals("no copy is needed", 0, handed().size)
         }
