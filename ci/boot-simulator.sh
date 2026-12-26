@@ -1,15 +1,13 @@
 #!/bin/bash
-# Boots the simulator and waits until it has settled. A new one keeps a small CI machine so busy with setting
-# itself up that Xcode can't find it, and tests stand still.
-# Usage: UDID=... ci/boot-simulator.sh
-set -u
-xcrun simctl bootstatus "$UDID" -b >/dev/null
+# TEMPORARY: only shows what keeps the machine busy after the simulator has booted, and stops there.
+sysctl -n hw.ncpu hw.memsize; sysctl vm.swapusage vm.loadavg
+xcrun simctl list runtimes | head; xcrun simctl list devices | grep "$UDID"
+xcrun simctl bootstatus "$UDID" -b | tail -3
 SECONDS=0
-while [ $SECONDS -lt 240 ]; do
-  load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
-  echo "$(date +%T) load $load"
-  [ "$load" -lt 15 ] && exit 0
-  ps -Ao pcpu,rss,comm -r | sed -n 2,6p | cut -c1-150
-  sleep 20
+while [ $SECONDS -lt 300 ]; do
+  echo "== $(date +%T) $(sysctl -n vm.loadavg) $(sysctl -n vm.swapusage)"
+  ps -Ao pcpu,rss,state,comm -r | sed -n 2,14p | sed 's#/.*/##' | cut -c1-100
+  echo "states: $(ps -Ao state | cut -c1 | sort | uniq -c | tr '\n' ' ')"
+  sleep 30
 done
-echo "Still busy after $SECONDS seconds. Going on anyway."
+exit 1
