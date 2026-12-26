@@ -28,9 +28,11 @@ struct VisionEyes: PhotoEyes {
 
     /// Fails if faces or people can't be looked for, because the rules must know about them.
     func scene(in image: CGImage) async throws -> SceneFacts {
-        var humans = DetectHumanRectanglesRequest()
+        // The newest way of finding faces and people runs on the Neural Engine only.
+        var humans = hasNeuralEngine ? DetectHumanRectanglesRequest() : DetectHumanRectanglesRequest(.revision2)
         humans.upperBodyOnly = false
-        let faces = try await DetectFaceRectanglesRequest().runnable.perform(on: image).map { Self.box($0.boundingBox) }
+        let faceFinder = hasNeuralEngine ? DetectFaceRectanglesRequest() : DetectFaceRectanglesRequest(.revision3)
+        let faces = try await faceFinder.runnable.perform(on: image).map { Self.box($0.boundingBox) }
         let people = try await humans.runnable.perform(on: image).map { Self.box($0.boundingBox) }
 
         // A horizon or a subject is nice to have.
@@ -58,11 +60,13 @@ struct VisionEyes: PhotoEyes {
     }
 }
 
+/// Every iPhone the app runs on has one, and so does every Mac with Apple silicon.
+/// A virtual Mac doesn't, and neither does a simulator on one.
+private let hasNeuralEngine = MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
+
 private extension VisionRequest {
-    /// Every iPhone the app runs on has a Neural Engine. A virtual Mac, and a simulator on one, doesn't,
-    /// and there some requests ask for it anyway and fail or never answer. They get the processor instead.
+    /// Without a Neural Engine some requests ask for it anyway and fail or never answer. They get the processor instead.
     var runnable: Self {
-        let hasNeuralEngine = MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
         if hasNeuralEngine { return self }
         var request = self
         for (stage, devices) in supportedComputeStageDevices {
