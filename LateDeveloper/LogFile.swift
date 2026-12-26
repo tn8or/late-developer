@@ -1,18 +1,17 @@
 import CoreTransferable
-import UIKit
+import Foundation
 
 /// Which phone a log comes from. The model is Apple's own code, such as "iPhone13,2" for iPhone 12.
 struct Phone {
     var model: String
-    var system: String
 
-    @MainActor static var current: Phone {
+    static var current: Phone {
         var info = utsname()
         uname(&info)
         let machine = withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         // The simulator reports the Mac's processor instead.
         let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine
-        return Phone(model: model, system: UIDevice.current.systemVersion)
+        return Phone(model: model)
     }
 }
 

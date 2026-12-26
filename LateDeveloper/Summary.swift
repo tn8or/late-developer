@@ -41,7 +41,7 @@ enum CSV {
                       "locked_start", "locked_end", "thermal_start", "thermal_end",
                       "low_power_mode", "audio_start", "audio_end", "detail"]
         let rows = entries.sorted { $0.start < $1.start }.map { e in
-            [phone.model, phone.system,
+            [phone.model, e.startState.system ?? "",
              dates.string(from: e.start), dates.string(from: e.lastBeat), e.source.rawValue, e.outcome.rawValue,
              String(Int(e.activeSeconds)), String(Int(e.longestFreeze)), String(e.wasInCar),
              percent(e.startState.batteryLevel), percent(e.endState.batteryLevel),
