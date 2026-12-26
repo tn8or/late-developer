@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs one or more test suites in the simulator, and shows where the app is stuck if they don't finish.
+# Builds and runs one or more test suites in the simulator, and shows where the app is stuck if they don't finish.
 # Usage: UDID=... ci/run-tests.sh <seconds> [suite ...]     No suites means all of them.
 set -u
 limit=$1; shift
@@ -7,7 +7,7 @@ log=$(mktemp)
 only=(); for suite in "$@"; do only+=("-only-testing:LateDeveloperTests/$suite"); done
 
 echo "$(date +%T) Testing ${*:-everything}"
-xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+xcodebuild test -project LateDeveloper.xcodeproj -scheme LateDeveloper \
   -destination "id=$UDID" -destination-timeout 120 -derivedDataPath build ${only[@]+"${only[@]}"} >"$log" 2>&1 </dev/null &
 tests=$!
 
