@@ -22,10 +22,23 @@
   "observability": {
     "enabled": false
   },
+  // Weekly totals of the apps' anonymous statistics, in the EU. See the README.
+  "d1_databases": [
+    { "binding": "STATISTICS", "database_name": "latedeveloper-statistics", "database_id": "TODO-production" }
+  ],
+  "ratelimits": [
+    { "name": "STATISTICS_LIMIT", "namespace_id": "3401", "simple": { "limit": 10, "period": 60 } }
+  ],
   "env": {
     "staging": {
       "name": "latedeveloper-staging",
-      "workers_dev": true
+      "workers_dev": true,
+      "d1_databases": [
+        { "binding": "STATISTICS", "database_name": "latedeveloper-statistics-staging", "database_id": "TODO-staging" }
+      ],
+      "ratelimits": [
+        { "name": "STATISTICS_LIMIT", "namespace_id": "3402", "simple": { "limit": 10, "period": 60 } }
+      ]
     }
   }
 }
