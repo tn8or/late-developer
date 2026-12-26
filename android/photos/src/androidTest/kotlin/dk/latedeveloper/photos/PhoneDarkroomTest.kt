@@ -1,0 +1,127 @@
+package dk.latedeveloper.photos
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.provider.MediaStore.Images.Media
+import android.util.Base64
+import android.util.Log
+import androidx.exifinterface.media.ExifInterface
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
+import dk.latedeveloper.rules.Balance
+import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.StyleName
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import kotlin.system.measureTimeMillis
+
+/** From pick to saved copy on a real Android. */
+@RunWith(AndroidJUnit4::class)
+class PhoneDarkroomTest {
+    private val drawn = DrawnPhotos()
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*PhoneLibrary.permissions.toTypedArray())).around(drawn)
+
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun copies() = drawn.find("${Media.RELATIVE_PATH} = '${PhoneAlbum.FOLDER}'")
+
+    private fun sha(id: Long) = context.contentResolver.openInputStream(PhoneLibrary.uri(id))!!.use {
+        MessageDigest.getInstance("SHA-256").digest(it.readBytes()).joinToString("") { byte -> "%02x".format(byte) }
+    }
+
+    @Test fun fromPickToSavedCopy() = runBlocking {
+        val ids = (1..8).map { drawn.shoot("late-developer-test-$it", landscape(it), "2025:0$it:12 18:30:00", 55.0 + it to 9.0) }
+        val darkroom = PhoneDarkroom(context)
+        darkroom.room.run()
+
+        val waiting = darkroom.room.shelf.all.value
+        assertEquals(8, waiting.sumOf { it.photos.size })
+        assertTrue(waiting.all { item -> item.photos.all { it.recipe != null && darkroom.previews.has(it.photo) } })
+
+        val shown = darkroom.room.show(waiting.first().id)!!
+        val key = shown.photos.first().photo
+        val original = darkroom.room.original(key)!!
+        assertTrue(original.mediaId in ids)
+        val before = sha(original.mediaId)
+        Log.i(TAG, "RECIPE ${shown.photos.first().recipe}")
+        note("before", darkroom.library.picture(original, 400)!!.toBitmap())
+        note("after", BitmapFactory.decodeFile(darkroom.previews.file(key).path))
+
+        darkroom.room.decide(shown.id, setOf(key))
+        darkroom.room.saveKept()
+        darkroom.room.saveKept()
+        assertEquals(State.SAVED, darkroom.room.shelf[shown.id]!!.state)
+
+        val copy = copies().single()
+        assertEquals("Late Developer", copy.album)
+        assertEquals("the copy sits next to the original", drawn.find("${Media._ID} = ${original.mediaId}").single().taken, copy.taken)
+        val place = darkroom.library.exif(copy.id)!!.latLong
+        assertNotNull("the copy has a place", place)
+        assertEquals(darkroom.library.exif(original.mediaId)!!.latLong!![0], place!![0], 0.0001)
+        assertEquals("the original is untouched", before, sha(original.mediaId))
+        assertEquals("the copy is not a new photo to develop", 8, darkroom.library.photos()!!.size)
+    }
+
+    @Test fun aSidewaysPhotoIsTurned() = runBlocking {
+        val id = drawn.shoot("late-developer-test-sideways", landscape(3, 800, 600), "2025:05:05 12:00:00", orientation = ExifInterface.ORIENTATION_ROTATE_90)
+        val library = PhoneLibrary(context)
+        val picture = library.picture(library.photo(id)!!, 400)!!
+        assertEquals(300 to 400, picture.width to picture.height)
+    }
+
+    @Test fun aBrokenFileIsPassedOver() = runBlocking {
+        drawn.shoot("late-developer-test-fine", landscape(1), "2025:01:01 12:00:00")
+        val broken = drawn.fake("late-developer-test-broken")
+        val darkroom = PhoneDarkroom(context)
+        assertNull(darkroom.library.photo(broken)?.let { darkroom.library.picture(it, 400) })
+        darkroom.room.run()
+        assertEquals(1, darkroom.room.shelf.all.value.size)
+    }
+
+    @Test fun aLargePhotoKeepsItsSize() = runBlocking {
+        val id = drawn.shoot("late-developer-test-large", landscape(7, 4080, 3060), "2025:07:01 12:00:00")
+        val library = PhoneLibrary(context)
+        val recipe = Recipe(balance = Balance(0.2, 0.1, 1.0, 1.0, 1.0), style = StyleName.WARM.style)
+        val photo = library.photo(id)!!
+        Log.i(TAG, "TIME saving 12 megapixels: ${measureTimeMillis { PhoneAlbum(context, library).save(photo, recipe, "large") }} ms, " +
+            "memory ${Runtime.getRuntime().maxMemory() shr 20} MB")
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(PhoneLibrary.uri(copies().single().id))!!.use { BitmapFactory.decodeStream(it, null, size) }
+        assertEquals(4080 to 3060, size.outWidth to size.outHeight)
+    }
+
+    @Test fun theModelsAnswer() {
+        ModelEyes(context).use { eyes ->
+            val picture = landscape(5).toPicture()
+            val score = eyes.score(picture)
+            assertTrue("$score", score in 1.0..10.0)
+            assertEquals("faces in a landscape", 0, eyes.faces(picture).size)
+            for ((name, work) in listOf<Pair<String, () -> Any>>("score" to { eyes.score(picture) }, "faces" to { eyes.faces(picture) }, "things" to { eyes.things(picture) })) {
+                Log.i(TAG, "TIME $name: ${measureTimeMillis { repeat(5) { work() } } / 5} ms")
+            }
+        }
+    }
+
+    /** A small copy in the log, for readers who can't reach the emulator. */
+    private fun note(name: String, bitmap: Bitmap) {
+        val small = Bitmap.createScaledBitmap(bitmap, 320, 320 * bitmap.height / bitmap.width, true)
+        val text = Base64.encodeToString(ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray(), Base64.NO_WRAP)
+        text.chunked(3000).forEach { Log.i(TAG, "PICTURE $name $it") }
+    }
+
+    private companion object {
+        const val TAG = "LateDeveloperTest"
+    }
+}

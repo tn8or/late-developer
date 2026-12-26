@@ -1,0 +1,146 @@
+package dk.latedeveloper.darkroom
+
+import dk.latedeveloper.rules.Measured
+import dk.latedeveloper.rules.Moment
+import dk.latedeveloper.rules.RecipeJson
+import dk.latedeveloper.rules.Suggestion
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.util.UUID
+
+private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+
+/** The old file or the new one, never half of it. */
+private fun File.replaceWith(text: String) {
+    parentFile.mkdirs()
+    val next = File(parentFile, "$name.next")
+    next.writeText(text)
+    Files.move(next.toPath(), toPath(), REPLACE_EXISTING, ATOMIC_MOVE)
+}
+
+/** The buffer: one small file for each suggestion. */
+class Shelf(private val folder: File) {
+    private val state = MutableStateFlow(read())
+    val all: StateFlow<List<Suggestion>> = state.asStateFlow()
+
+    operator fun get(id: String): Suggestion? = all.value.find { it.id == id }
+
+    @Synchronized fun add(suggestion: Suggestion) {
+        file(suggestion.id).replaceWith(RecipeJson.encode(suggestion))
+        state.value = state.value.filter { it.id != suggestion.id } + suggestion
+    }
+
+    /** Null, with nothing changed, if the suggestion is gone or [step] says no. */
+    @Synchronized fun change(id: String, step: (Suggestion) -> Suggestion?): Suggestion? =
+        get(id)?.let(step)?.also(::add)
+
+    @Synchronized fun remove(id: String) {
+        file(id).delete()
+        state.value = state.value.filter { it.id != id }
+    }
+
+    private fun file(id: String) = File(folder, "$id.json")
+
+    /** A file that can't be read, or comes from a newer version of the app, is left where it is. */
+    private fun read(): List<Suggestion> = folder.listFiles { file -> file.extension == "json" }.orEmpty()
+        .mapNotNull { file -> runCatching { RecipeJson.decode(file.readText()) }.getOrNull() }
+        .sortedWith(compareBy({ it.createdAt }, { it.id }))
+}
+
+/** What was found the one time a photo was looked at. Never where faces are. */
+@Serializable
+data class LookedAt(
+    val mediaId: Long,
+    val modified: Long,
+    val size: Long,
+    /** The photo's name in the buffer, see [Fingerprint]. */
+    val key: String,
+    /** Seconds since 1970, and the offset from UTC there. */
+    val taken: Long,
+    val offset: Int,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val score: Double,
+    val look: String,
+    val measured: List<Double>,
+    val isScreenshot: Boolean = false,
+    /** It could not be opened, so it is never suggested. */
+    val isBroken: Boolean = false,
+) {
+    val moment: Moment get() = Moment(taken, offset)
+    val light: Measured get() = measured.let { Measured(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7]) }
+
+    fun isCurrent(photo: LibraryPhoto) = modified == photo.modified && size == photo.size
+}
+
+/** Every photo that was looked at. New ones are added at the end of the file, so a large library costs little to keep. */
+class LookBook(private val file: File) {
+    private val byId = LinkedHashMap<Long, LookedAt>()
+    private val idsByKey = HashMap<String, Long>()
+
+    init {
+        var lines = 0
+        if (file.exists()) file.forEachLine { line ->
+            lines++
+            runCatching { json.decodeFromString<LookedAt>(line) }.getOrNull()?.let(::remember)
+        }
+        if (lines != byId.size) rewrite()
+    }
+
+    val all: List<LookedAt> @Synchronized get() = byId.values.toList()
+
+    @Synchronized operator fun get(mediaId: Long): LookedAt? = byId[mediaId]
+    @Synchronized fun withKey(key: String): LookedAt? = idsByKey[key]?.let(byId::get)
+
+    @Synchronized fun add(photos: List<LookedAt>) {
+        if (photos.isEmpty()) return
+        photos.forEach(::remember)
+        file.parentFile.mkdirs()
+        file.appendText(photos.joinToString("") { json.encodeToString(it) + "\n" })
+    }
+
+    @Synchronized fun keepOnly(mediaIds: Set<Long>) {
+        if (byId.keys.retainAll(mediaIds)) rewrite()
+    }
+
+    private fun remember(photo: LookedAt) {
+        byId[photo.mediaId] = photo
+        idsByKey.putIfAbsent(photo.key, photo.mediaId)
+    }
+
+    private fun rewrite() {
+        idsByKey.clear()
+        byId.values.forEach { idsByKey.putIfAbsent(it.key, it.mediaId) }
+        file.replaceWith(byId.values.joinToString("") { json.encodeToString(it) + "\n" })
+    }
+}
+
+@Serializable
+data class Noted(
+    /** Names this phone in the buffer's records. A random number, nothing about the phone itself. */
+    val device: String,
+    val taste: Map<String, Double> = emptyMap(),
+    /** Why each single photo was picked, until it is decided on. */
+    val reasons: Map<String, String> = emptyMap(),
+    val lastNotified: Long? = null,
+)
+
+class Notes(private val file: File) {
+    var current: Noted = runCatching { json.decodeFromString<Noted>(file.readText()) }.getOrNull()
+        ?: Noted(UUID.randomUUID().toString()).also(::write)
+        private set
+
+    @Synchronized fun change(step: (Noted) -> Noted) {
+        current = step(current)
+        write(current)
+    }
+
+    private fun write(noted: Noted) = file.replaceWith(json.encodeToString(noted))
+}

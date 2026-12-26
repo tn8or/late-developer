@@ -1,0 +1,245 @@
+package dk.latedeveloper.darkroom
+
+import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Moment
+import dk.latedeveloper.rules.Picture
+import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.State
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.io.IOException
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val NOW = 1_798_300_000L   // 26 December 2026
+
+private class FakeLibrary : Library {
+    class Entry(var photo: LibraryPhoto, var sighting: Sighting?, val opens: Boolean = true)
+    val entries = mutableMapOf<Long, Entry>()
+    var access = true
+    var looks = 0
+
+    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true) {
+        entries[id] = Entry(
+            LibraryPhoto(id, modified = 1, size = 1, addedAt = taken, isScreenshot = screenshot),
+            Sighting(taken, 0, "Pixel", place?.first, place?.second, scene(id, shade)), opens,
+        )
+    }
+
+    /** Every photo looks different. */
+    fun scene(id: Long, shade: Int = 0) = drawn(120, 90) { x, y ->
+        val block = (x / 14 * 31 + y / 12 * 17 + id * 7919).hashCode() * 2654435 ushr 8 and 127
+        grey((block + 60 + shade).coerceIn(0, 255))
+    }
+
+    override suspend fun photos() = if (access) entries.values.map { it.photo } else null
+    override suspend fun photo(mediaId: Long) = if (access) entries[mediaId]?.photo else null
+    override suspend fun look(photo: LibraryPhoto): Sighting? { looks++; return entries.getValue(photo.mediaId).sighting }
+    override suspend fun picture(photo: LibraryPhoto, longest: Int): Picture? =
+        entries.getValue(photo.mediaId).takeIf { it.opens }?.sighting?.picture
+}
+
+private class FakeEyes : Eyes {
+    var faces = emptyList<Box>()
+    override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
+    override fun faces(picture: Picture) = faces
+    override fun things(picture: Picture) = emptyList<Thing>()
+}
+
+private class FakeAlbum : Album {
+    val saved = mutableListOf<Pair<Long, String>>()
+    var works = true
+    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String) {
+        if (!works) throw IOException("no room")
+        saved += photo.mediaId to name
+    }
+}
+
+private class FakePreviews : Previews {
+    val kept = mutableMapOf<String, Picture>()
+    override fun has(name: String) = name in kept
+    override fun save(name: String, picture: Picture) { kept[name] = picture }
+    override fun keepOnly(names: Set<String>) { kept.keys.retainAll(names) }
+}
+
+class DarkroomTest {
+    private val folder = createTempDirectory().toFile()
+    private val library = FakeLibrary()
+    private val eyes = FakeEyes()
+    private val album = FakeAlbum()
+    private val previews = FakePreviews()
+    private var now = NOW
+    @AfterTest fun clean() { folder.deleteRecursively() }
+
+    private fun darkroom() = Darkroom(library, eyes, album, previews, folder, clock = { Moment(now, 0) }, seed = { 7uL })
+    private fun buffer() = Shelf(File(folder, "buffer")).all.value
+
+    private fun scattered(count: Int, from: Long = 1) {
+        for (i in 0 until count) library.add(from + i, NOW - (400 + i * 9) * DAY)
+    }
+
+    @Test fun `goes from library to buffer`() = runBlocking {
+        scattered(40)
+        darkroom().run()
+        val waiting = buffer()
+        assertEquals(14, waiting.size)
+        assertTrue(waiting.all { it.isReady(now) && it.photos.all { p -> p.recipe != null && previews.has(p.photo) } })
+        assertEquals(waiting.sumOf { it.photos.size }, waiting.flatMap { it.photos }.map { it.photo }.distinct().size)
+    }
+
+    @Test fun `each photo is only looked at once`() = runBlocking {
+        scattered(20)
+        darkroom().run()
+        darkroom().run()
+        assertEquals(20, library.looks)
+    }
+
+    @Test fun `screenshots and photos that can't be opened are never suggested`() = runBlocking {
+        scattered(3)
+        library.add(100, NOW - 500 * DAY, screenshot = true, shade = 90)
+        library.add(101, NOW - 510 * DAY, shade = 90, opens = false)
+        library.entries[102] = FakeLibrary.Entry(LibraryPhoto(102, 1, 1, NOW, false), null)
+        darkroom().run()
+        assertEquals(3, buffer().size)
+        assertEquals(setOf(1L, 2L, 3L), buffer().map { darkroom().original(it.photos.single().photo)!!.mediaId }.toSet())
+    }
+
+    @Test fun `without access to photos nothing is thrown away`() = runBlocking {
+        scattered(5)
+        darkroom().run()
+        library.access = false
+        darkroom().run()
+        assertEquals(5, buffer().size)
+        assertEquals(5, previews.kept.size)
+    }
+
+    @Test fun `a trip becomes a series with one look and at most one extra touch`() = runBlocking {
+        for (i in 0L until 30) library.add(1 + i, NOW - (100 + i * 5) * DAY, place = 55.68 to 12.57)
+        for (i in 0L until 12) library.add(100 + i, NOW - 60 * DAY + i * 7_200, place = 38.72 to -9.14, shade = 60)
+        darkroom().run()
+        val trip = buffer().single { it.kind == Kind.TRIP }
+        assertTrue(trip.photos.size in 3..7)
+        assertEquals(1, trip.photos.map { it.recipe!!.style.name }.distinct().size)
+        assertTrue(trip.photos.count { it.recipe!!.touch != null } <= 1)
+    }
+
+    @Test fun `keeping saves a copy once and clears the preview`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().first().id)!!
+        val photo = item.photos.single().photo
+        room.decide(item.id, setOf(photo))
+        room.saveKept()
+        room.saveKept()
+        assertEquals(1, album.saved.size)
+        assertEquals(State.SAVED, buffer().single { it.id == item.id }.state)
+        room.run()
+        assertTrue(!previews.has(photo))
+    }
+
+    @Test fun `a copy that can't be saved is tried again on the next run`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().first().id)!!
+        room.decide(item.id, item.photos.map { it.photo }.toSet())
+        album.works = false
+        room.saveKept()
+        assertEquals(State.KEPT, buffer().single { it.id == item.id }.state)
+        album.works = true
+        darkroom().run()
+        assertEquals(State.SAVED, buffer().single { it.id == item.id }.state)
+    }
+
+    @Test fun `what is kept moves the taste, and a rejected photo stays away`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().first().id)!!
+        val style = item.photos.single().recipe!!.style.name
+        room.decide(item.id, emptySet())
+        val taste = Notes(File(folder, "notes.json")).current.taste
+        assertTrue(taste.getValue("style.$style") < 0 && taste.getValue("kind.single") < 0 && taste.keys.any { it.startsWith("reason.") })
+        room.run()
+        assertEquals(1, buffer().count { s -> s.photos.any { it.photo == item.photos.single().photo } })
+    }
+
+    @Test fun `a rejection is taken back with the same recipe`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().first().id)!!
+        room.decide(item.id, emptySet())
+        val back = assertNotNull(room.putBack(item.id))
+        assertEquals(State.SHOWN, back.state)
+        assertEquals(item.photos.single().recipe!!.crop, back.photos.single().recipe!!.crop)
+        assertTrue(previews.has(back.photos.single().photo))
+    }
+
+    @Test fun `a photo edited since is developed again, and a deleted one disappears`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val (edited, deleted) = buffer().take(2)
+        val editedId = room.original(edited.photos.single().photo)!!.mediaId
+        val deletedId = room.original(deleted.photos.single().photo)!!.mediaId
+        library.entries.getValue(editedId).apply {
+            photo = photo.copy(modified = 2)
+            sighting = Sighting(sighting!!.takenLocal, 0, "Pixel", null, null, drawn(120, 90) { x, _ -> grey(x / 4) })
+        }
+        library.entries.remove(deletedId)
+        darkroom().run()
+        val after = buffer()
+        assertNull(after.find { it.id == deleted.id })
+        val again = after.single { it.id == edited.id }
+        assertNotEquals(edited.photos.single().recipe!!.balance, again.photos.single().recipe!!.balance)
+    }
+
+    @Test fun `an ignored suggestion expires and makes room`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().first().id)!!
+        now += 31 * DAY
+        darkroom().run()
+        assertEquals(State.EXPIRED, buffer().single { it.id == item.id }.state)
+        assertTrue(!previews.has(item.photos.single().photo))
+    }
+
+    @Test fun `a run that is stopped carries on where it was`() = runBlocking {
+        scattered(40)
+        var stops = 0
+        while (buffer().size < 14 && stops < 200) {
+            val run = launch(kotlinx.coroutines.Dispatchers.Default) { darkroom().run() }
+            kotlinx.coroutines.delay(60)
+            run.cancelAndJoin()
+            stops++
+        }
+        darkroom().run()
+        assertEquals(40, library.entries.size)
+        assertEquals(14, buffer().size)
+        assertTrue(buffer().all { it.isReady(now) })
+    }
+
+    @Test fun `after a move to a new phone the photos are found again`() = runBlocking {
+        scattered(5)
+        darkroom().run()
+        val before = buffer().map { it.photos.single().photo }.toSet()
+        File(folder, "looked.jsonl").delete()
+        // Android numbers them anew.
+        val old = library.entries.values.toList()
+        library.entries.clear()
+        old.forEach { it.photo = it.photo.copy(mediaId = it.photo.mediaId + 1_000); library.entries[it.photo.mediaId] = it }
+        // Recompressed on the way, so one spot comes out brighter than its neighbour.
+        fun changed(old: Picture) = drawn(120, 90) { x, y -> if (x in 40..52 && y < 11) grey(if (Look.of(old) shr 60 and 1uL == 1uL) 0 else 255) else old.argb[y * 120 + x] }
+        library.entries.values.forEach { e -> e.sighting = e.sighting!!.let { s ->
+            Sighting(s.takenLocal, 0, "Pixel", null, null, changed(s.picture)) } }
+        darkroom().run()
+        assertEquals(before, buffer().map { it.photos.single().photo }.toSet())
+    }
+}
