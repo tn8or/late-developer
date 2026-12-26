@@ -159,12 +159,8 @@ class Darkroom(
         val kept = decided.state == State.KEPT
         val reason = notes.current.reasons[id]
         val style = shown.photos.firstNotNullOfOrNull { it.recipe?.style?.name }
-        val keys = listOfNotNull(
-            if (shown.kind == Kind.SINGLE) "kind.single" else "kind.series",
-            style?.let { "style.$it" }, reason?.let { "reason.$it" },
-        )
         notes.change { noted ->
-            noted.copy(taste = keys.fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id)
+            noted.copy(taste = Taste.keys(shown.kind, style, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id)
         }
         return decided
     }
@@ -187,10 +183,7 @@ class Darkroom(
         val crop = if (on) recipe(shown, key, original)?.crop else null
         val new = old.copy(crop = crop)
         previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new).picture())
-        shelf.change(id) { item ->
-            if (item.state != State.SHOWN) null
-            else item.copy(changedAt = now, photos = item.photos.map { if (it.photo == key) it.copy(recipe = new) else it })
-        }
+        shelf.change(id) { it.cropped(key, crop, now) }
     }
 
     /** What to notify the user of now, or null. Asking counts as telling. */
@@ -352,7 +345,7 @@ class Darkroom(
     private fun facts(): List<PhotoFacts> {
         val decidedOrOpen = shelf.all.value.filter { !it.maySuggestAgain(now) }
         val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
-        val inSeries = decidedOrOpen.filter { it.kind != Kind.SINGLE }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
+        val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val photos = looked.all.filter { !it.isBroken && !it.isScreenshot }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
         val ranks = ranks(photos.map { it.score })

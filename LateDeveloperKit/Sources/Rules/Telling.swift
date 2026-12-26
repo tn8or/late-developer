@@ -21,8 +21,9 @@ public enum Caption {
         case .trip: "Found that trip\(place.map { " to \($0)" } ?? "")\(company) from \(time)."
         case .event: "Found that day\(place.map { " in \($0)" } ?? "")\(company) from \(time)."
         case .earlierYear: "Found this week in \(taken.date.year)\(company)."
+        case .asked: "This one was your idea."
         }
-        return kind == .single ? start : "\(start) \(number(count)) of them."
+        return !kind.isSeries ? start : "\(start) \(number(count)) of them."
     }
 
     /// The one thing that changed the photo most.
