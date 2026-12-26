@@ -6,6 +6,7 @@ import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.RecipeJson
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -241,5 +242,64 @@ class DarkroomTest {
             Sighting(s.takenLocal, 0, "Pixel", null, null, changed(s.picture)) } }
         darkroom().run()
         assertEquals(before, buffer().map { it.photos.single().photo }.toSet())
+    }
+
+    @Test fun `photos that look almost the same get a copy each`() = runBlocking {
+        // A burst: the same picture, a few hours apart, so the keys end alike.
+        for (i in 0L until 30) library.add(1 + i, NOW - (100 + i * 5) * DAY, place = 55.68 to 12.57)
+        for (i in 0L until 12) library.add(100 + i, NOW - 60 * DAY + i * 7_200, place = 38.72 to -9.14, shade = 60)
+        darkroom().run()
+        val trip = buffer().single { it.kind == Kind.TRIP }
+        val alike = trip.photos.map { it.copy(photo = it.photo.substringBeforeLast("-") + "-00000000deadbeef") }
+        val looked = File(folder, "looked.jsonl")
+        looked.writeText(trip.photos.indices.fold(looked.readText()) { text, i -> text.replace(trip.photos[i].photo, alike[i].photo) })
+        File(folder, "buffer/${trip.id}.json").writeText(RecipeJson.encode(trip.copy(photos = alike)))
+        val again = darkroom()
+        again.show(trip.id)
+        again.decide(trip.id, alike.map { it.photo }.toSet())
+        again.saveKept()
+        assertEquals(alike.size, album.saved.map { it.second }.distinct().size)
+    }
+
+    @Test fun `an empty library throws nothing away`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val before = library.entries.toMap()
+        library.entries.clear()
+        room.run()
+        assertEquals(5, buffer().size)
+        library.entries += before
+        room.run()
+        assertEquals(5, library.looks)
+    }
+
+    @Test fun `a kept photo that is out of sight for a while is saved when it is back`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().first().id)!!
+        val photo = item.photos.single().photo
+        val id = room.original(photo)!!.mediaId
+        room.decide(item.id, setOf(photo))
+        val hidden = library.entries.remove(id)!!
+        room.run()
+        assertEquals(State.KEPT, buffer().single { it.id == item.id }.state)
+        library.entries[id] = hidden
+        room.run()
+        room.run()
+        assertEquals(State.SAVED, buffer().single { it.id == item.id }.state)
+        assertEquals(listOf(id), album.saved.map { it.first })
+    }
+
+    @Test fun `a kept photo whose original never comes back is given up`() = runBlocking {
+        scattered(5)
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().first().id)!!
+        val photo = item.photos.single().photo
+        val id = room.original(photo)!!.mediaId
+        room.decide(item.id, setOf(photo))
+        library.entries.remove(id)
+        now += 31 * DAY
+        room.run()
+        assertTrue(buffer().none { it.id == item.id })
     }
 }
