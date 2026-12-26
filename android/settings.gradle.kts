@@ -12,9 +12,10 @@ pluginManagement {
         gradlePluginPortal()
     }
     // :rules names no versions, because it can also be built on its own.
+    val kotlin = settingsDir.resolve("gradle/libs.versions.toml").readLines().first { it.startsWith("kotlin = ") }.substringAfter('"').substringBefore('"')
     plugins {
-        kotlin("jvm") version "2.5.0"
-        kotlin("plugin.serialization") version "2.5.0"
+        kotlin("jvm") version kotlin
+        kotlin("plugin.serialization") version kotlin
     }
 }
 
