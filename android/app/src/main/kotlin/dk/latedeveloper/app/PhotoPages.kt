@@ -280,15 +280,15 @@ private fun BinPage(page: Page.Bin, actions: Actions) = Column(Modifier.fillMaxS
     }
 }
 
-/** Everything that is sent is in the text, so it scrolls if it has to, and the answers stay where they are. They look the same on purpose. */
+/** Everything that is sent is in the text, so it scrolls if it has to. The policy and the answers are always in view. They look the same on purpose. */
 @Composable
 private fun QuestionPage(actions: Actions) = Ground(Mint, Color(0xFF6FC4BA)) {
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         Heading(stringResource(R.string.statistics_title), stringResource(R.string.statistics_what), Ink)
         Text(stringResource(R.string.statistics_never), Modifier.padding(horizontal = 24.dp, vertical = 16.dp), Ink, style = body(18.sp))
-        Box(Modifier.padding(horizontal = 10.dp)) { Quiet(stringResource(R.string.policy), Ink, policy()) }
         Dodge(Mood.IDLE, Modifier.width(150.dp).align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
     }
+    Box(Modifier.padding(horizontal = 10.dp)) { Quiet(stringResource(R.string.policy), Ink, policy()) }
     Buttons {
         Secondary(stringResource(R.string.statistics_no)) { actions.allowStatistics(false) }
         Secondary(stringResource(R.string.statistics_yes)) { actions.allowStatistics(true) }
