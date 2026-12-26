@@ -49,8 +49,17 @@ extension Picture {
         return image
     }
 
-    /// A HEIC file with the camera's details from the original: date, place, lens and so on.
-    func file(detailsFrom original: Data? = nil, quality: Double) throws -> Data {
+    /// HEIC, except in the simulator, which has no hardware for it and is far too slow for tests that make hundreds.
+    static var usualFormat: UTType {
+        #if targetEnvironment(simulator)
+        .jpeg
+        #else
+        .heic
+        #endif
+    }
+
+    /// An image file with the camera's details from the original: date, place, lens and so on.
+    func file(detailsFrom original: Data? = nil, quality: Double, as format: UTType = usualFormat) throws -> Data {
         var details: [CFString: Any] = [:]
         if let original, let source = CGImageSourceCreateWithData(original as CFData, nil),
            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
@@ -71,7 +80,7 @@ extension Picture {
         details[kCGImageDestinationLossyCompressionQuality] = quality
 
         let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil)
+        guard let destination = CGImageDestinationCreateWithData(data, format.identifier as CFString, 1, nil)
         else { throw PhotoLibraryError.notSaved }
         CGImageDestinationAddImage(destination, try image(), details as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw PhotoLibraryError.notSaved }

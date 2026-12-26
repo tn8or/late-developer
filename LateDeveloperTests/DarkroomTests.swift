@@ -59,7 +59,8 @@ private func library() -> [LibraryPhoto] {
     return home + trip
 }
 
-@Suite(.timeLimit(.minutes(3)))
+/// One at a time: CI's simulator freezes under too much work.
+@Suite(.serialized, .timeLimit(.minutes(3)))
 struct DarkroomTests {
     @Test func fillsTheBufferAndStops() async throws {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
@@ -170,7 +171,7 @@ struct PictureTests {
 
         let upright = try Picture(file: data as Data)
         #expect(upright.width == 300 && upright.height == 400)
-        let copy = try upright.file(detailsFrom: data as Data, quality: 0.9)
+        let copy = try upright.file(detailsFrom: data as Data, quality: 0.9, as: .heic)
         #expect(try Picture(file: copy).width == 300)
 
         let source = try #require(CGImageSourceCreateWithData(copy as CFData, nil))

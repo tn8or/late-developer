@@ -26,11 +26,13 @@ if kill -0 $tests 2>/dev/null; then
   while kill -0 $sampler 2>/dev/null && [ $SECONDS -lt 30 ]; do sleep 2; done
   kill -9 $sampler $tests 2>/dev/null
   pkill -9 -x LateDeveloper
+  # A simulator that lost its test run this way answers nothing more until it is restarted.
+  ( xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID" ) >/dev/null 2>&1 </dev/null &
 else
   wait $tests || status=$?
 fi
 
-grep -E "Test run|✔|✘|↳|➜|error:|\*\* TEST" "$log" || tail -40 "$log"
+grep -E "Test run|✔|✘|◇|↳|➜|error:|\*\* TEST" "$log" || tail -40 "$log"
 if [ $status -eq 124 ]; then
   echo "$(date +%T) Stuck after $limit seconds. The last lines, and what the app was doing:"
   tail -15 "$log"
