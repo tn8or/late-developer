@@ -78,12 +78,12 @@ final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     /// So that CI can check that a closed window comes back.
     private func closeAndReopen() {
         Task { @MainActor in
-            try await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(3))
             NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() }
-            try await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(2))
             print("Closed: policy \(NSApp.activationPolicy().rawValue), windows \(NSApp.windows.count { $0.canBecomeMain && $0.isVisible })")
             MainWindow.open()
-            try await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(2))
             print("Reopened: policy \(NSApp.activationPolicy().rawValue), windows \(NSApp.windows.count { $0.canBecomeMain && $0.isVisible })")
             fflush(stdout)
         }

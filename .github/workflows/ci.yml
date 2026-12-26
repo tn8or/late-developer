@@ -167,16 +167,15 @@ jobs:
         timeout-minutes: 8
         run: |
           mkdir screenshots
-          app=build/Build/Products/Debug/LateDeveloper.app/Contents/MacOS/LateDeveloper
           shoot() {  # name, seconds to wait, launch arguments
             local name=$1 wait=$2; shift 2
-            "$app" "$@" > app.log 2>&1 &
-            local pid=$!
+            rm -f app.log
+            open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args "$@"
             sleep "$wait"
             screencapture -x "screenshots/$name.png" || true
-            grep -E "^(Closed|Reopened)" app.log || true
-            kill $pid 2>/dev/null || echo "$name: the app was gone"
-            wait $pid 2>/dev/null || true
+            grep -E "^(Closed|Reopened|Vision)" app.log || true
+            pkill -x LateDeveloper || echo "$name: the app was gone"
+            sleep 1
             # A small copy in the log, for readers who can't reach the artifact.
             sips -s format jpeg -s formatOptions 45 -Z 1100 "screenshots/$name.png" --out small.jpg >/dev/null || return 0
             echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END

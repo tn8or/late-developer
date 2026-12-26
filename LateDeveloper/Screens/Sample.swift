@@ -44,6 +44,8 @@ private struct SampleView: View {
                 MoreView(model: model)
             } else if let model {
                 RootView(model: model)
+            } else {
+                Color.clear   // without anything to show, the task below never starts
             }
         }
         .task {
@@ -78,6 +80,17 @@ private struct SampleView: View {
     }
 }
 
+/// The drawn photos have nobody in them, so they can be developed where Vision doesn't work.
+private struct SampleEyes: PhotoEyes {
+    func glance(at image: CGImage) async -> Glance { await VisionEyes().glance(at: image) }
+    func scene(in image: CGImage) async throws -> SceneFacts {
+        do { return try await VisionEyes().scene(in: image) } catch {
+            print("Vision: \(error)")
+            return SceneFacts(width: Double(image.width), height: Double(image.height))
+        }
+    }
+}
+
 /// Evenings by a lake last July.
 private struct SampleLibrary: PhotoLibrary {
     var count: Int
@@ -93,7 +106,7 @@ private struct SampleLibrary: PhotoLibrary {
                 id: "sample", kind: ids.count == 1 ? .single : .trip, photos: ids, now: Int64(Date.now.timeIntervalSince1970), device: "sample"
             ))
         }
-        return try Darkroom(folder: folder, library: self, eyes: VisionEyes(), seed: 1)
+        return try Darkroom(folder: folder, library: self, eyes: SampleEyes(), seed: 1)
     }
 
     func photos() -> [LibraryPhoto] {
