@@ -16,7 +16,7 @@ struct WakeRecorder {
         let tally = WorkTally()
         let working = Task(priority: .utility) {
             await work(tally)
-            await tally.finish()
+            tally.finish()
         }
         defer { working.cancel() }
         var entry = WakeEntry(id: id, source: source, start: .now, state: state())

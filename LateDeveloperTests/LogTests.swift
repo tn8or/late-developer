@@ -115,12 +115,12 @@ struct RecorderTests {
         #expect(work.looked == 10)
         #expect(work.developed == 1)
         #expect(work.activeSeconds < entry.activeSeconds)
-        let line = try #require(CSV.export([entry]).split(separator: "\n").last)
+        let line = try #require(CSV.export([entry], from: Phone(model: "iPhone13,2")).split(separator: "\n").last)
         #expect(line.hasSuffix(",10,1,0,"))
 
         await recorder.run(source: .processing, limit: 0.1)
         #expect(log.entries.first?.work == nil)
-        #expect(CSV.export([try #require(log.entries.first)]).hasSuffix(",,,,\n"))
+        #expect(CSV.export([try #require(log.entries.first)], from: Phone(model: "iPhone13,2")).hasSuffix(",,,,\n"))
     }
 
     @Test func entriesFromBeforePhotoWorkCanStillBeRead() throws {
