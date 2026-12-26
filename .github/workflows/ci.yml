@@ -80,7 +80,9 @@ jobs:
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
-          xcrun simctl bootstatus "$UDID" -b >/dev/null
+      - name: Boot the simulator
+        timeout-minutes: 12
+        run: ci/boot-simulator.sh
       # One step for each group. The job stops at the first that fails, because the machine can freeze after
       # a test that got stuck, and then its log is lost.
       - name: Test the log
