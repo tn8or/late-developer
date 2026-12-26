@@ -21,8 +21,8 @@ final class BackgroundScheduler {
     /// Submitting again replaces a waiting request, so only ask for what is missing.
     func submitMissing() async {
         await updatePending()
-        if !pending.contains(Self.processingID) { submit(Self.processingID) }
-        if !pending.contains(Self.refreshID) { submit(Self.refreshID) }
+        if !pending.contains(Self.processingID) { await submit(Self.processingID) }
+        if !pending.contains(Self.refreshID) { await submit(Self.refreshID) }
         await updatePending()
     }
 
@@ -30,7 +30,7 @@ final class BackgroundScheduler {
         pending = Set(await BGTaskScheduler.shared.pendingTaskRequests().map(\.identifier))
     }
 
-    private func submit(_ identifier: String) {
+    private func submit(_ identifier: String) async {
         let request: BGTaskRequest
         if identifier == Self.processingID {
             let processing = BGProcessingTaskRequest(identifier: identifier)
@@ -41,7 +41,7 @@ final class BackgroundScheduler {
             request = BGAppRefreshTaskRequest(identifier: identifier)
         }
         do {
-            try BGTaskScheduler.shared.submit(request)
+            try await BGTaskScheduler.shared.submitTaskRequest(request)
             submitError = nil
         } catch {
             submitError = error.localizedDescription
@@ -51,9 +51,9 @@ final class BackgroundScheduler {
     private func register(_ identifier: String, source: WakeSource, limit: TimeInterval) {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
             MainActor.assumeIsolated {
-                // Queue the next one first, in case this run is killed.
-                self.submit(identifier)
                 let work = Task { @MainActor in
+                    // Queue the next one first, in case this run is killed.
+                    await self.submit(identifier)
                     let outcome = await WakeRecorder().run(source: source, limit: limit)
                     task.setTaskCompleted(success: outcome != .expired)
                 }

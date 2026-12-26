@@ -20,7 +20,7 @@ extension WakeLog {
         car.audioOutput = "CarAudio: CarPlay"
         car.inCar = true
 
-        func add(_ source: WakeSource, hoursAgo: Double, minutes: Double, _ state: PhoneState, _ outcome: WakeOutcome) {
+        @MainActor func add(_ source: WakeSource, hoursAgo: Double, minutes: Double, _ state: PhoneState, _ outcome: WakeOutcome) {
             var entry = WakeEntry(source: source, start: .now.addingTimeInterval(-hoursAgo * 3600), state: state)
             entry.beat(at: entry.start.addingTimeInterval(minutes * 60), state: state, interval: 3600)
             entry.outcome = outcome
