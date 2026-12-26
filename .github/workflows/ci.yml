@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -10,7 +11,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build for iPhone
         run: |
           xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
@@ -37,7 +38,10 @@ jobs:
           xcrun simctl launch "$UDID" dk.latedeveloper.app -sampleLog
           sleep 10
           xcrun simctl io "$UDID" screenshot screenshot.png
-      - uses: actions/upload-artifact@v4
+          # A small copy in the log, for readers who can't reach the artifact.
+          sips -s format jpeg -s formatOptions 45 -Z 900 screenshot.png --out small.jpg >/dev/null
+          echo SCREENSHOT-BEGIN; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
+      - uses: actions/upload-artifact@v7
         with:
           name: screenshot
           path: screenshot.png
