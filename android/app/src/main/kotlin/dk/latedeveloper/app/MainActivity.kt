@@ -20,6 +20,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import dk.latedeveloper.log.Csv
@@ -43,11 +45,15 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (savedInstanceState == null) lookIfAsked(intent)
-        val actions = object : Actions by app.photos {
-            override fun askForAccess() = this@MainActivity.askForAccess()
-        }
         setContent {
-            val page by app.photos.page.collectAsState()
+            // Nothing is drawn until the photos are loaded, which can take a moment with a large library.
+            val photos = produceState<PhotoModel?>(null) { value = app.photos.await() }.value ?: return@setContent
+            val actions = remember(photos) {
+                object : Actions by photos {
+                    override fun askForAccess() = this@MainActivity.askForAccess()
+                }
+            }
+            val page by photos.page.collectAsState()
             val now = page ?: return@setContent
             LaunchedEffect(now is Page.Working || now is Page.Look, now is Page.Log) { colourBars(now) }
             BackHandler(enabled = now !is Page.Access && now !is Page.Working && now !is Page.Nothing && now !is Page.Ready, onBack = actions::back)
@@ -85,11 +91,11 @@ class MainActivity : ComponentActivity() {
 
     /** From the notification. */
     private fun lookIfAsked(intent: Intent) {
-        if (intent.getBooleanExtra(LOOK, false)) app.photos.look()
+        if (intent.getBooleanExtra(LOOK, false)) app.withPhotos { it.look() }
     }
 
     private fun askForAccess() {
-        if (app.photos.access.value == Access.REFUSED) {
+        if (app.access.value == Access.REFUSED) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             return
         }
@@ -98,7 +104,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun checkAccess(hasAsked: Boolean = false) {
-        val access = app.photos.access
+        val access = app.access
         access.value = when {
             PhoneLibrary.hasAccess(this) -> Access.ALLOWED
             // Android asks twice at most. After that it answers no by itself.
@@ -117,7 +123,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) app.photos.leave()
+        if (!isChangingConfigurations) app.withPhotos { it.leave() }
     }
 
     override fun onResume() {

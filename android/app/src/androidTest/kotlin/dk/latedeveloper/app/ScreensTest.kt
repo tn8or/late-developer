@@ -38,11 +38,14 @@ import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.State
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
@@ -53,9 +56,22 @@ class ScreensTest {
     private val compose = createEmptyComposeRule()
     private val permissions = PhoneLibrary.permissions +
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(drawn).around(compose)
 
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as LateDeveloperApp
+
+    /** The app lives on from test to test, and so does what it remembers. */
+    private val emptyBuffer = object : ExternalResource() {
+        override fun before() = empty()
+        override fun after() = empty()
+        private fun empty() = runBlocking {
+            val photos = app.photos.await()
+            photos.back()
+            withTimeout(60_000) { photos.page.first { it != null && it !is Page.Look && it !is Page.Fetching } }
+            for (item in app.darkroom.room.shelf.all.value) app.darkroom.room.shelf.remove(item.id)
+        }
+    }
+
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(drawn).around(compose).around(emptyBuffer)
 
     private fun waitFor(text: String) = compose.waitUntil("\"$text\"", 60_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()

@@ -14,7 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -30,10 +29,14 @@ enum class Access { ALLOWED, NOT_YET, REFUSED }
 
 /** Turns where the user is, and what is in the buffer, into the page to show. Lives as long as the app, so nothing is lost when the phone is turned. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class PhotoModel(private val darkroom: PhoneDarkroom, private val scope: CoroutineScope, isWorking: StateFlow<Boolean>) : Actions {
+class PhotoModel(
+    private val darkroom: PhoneDarkroom,
+    private val scope: CoroutineScope,
+    isWorking: StateFlow<Boolean>,
+    access: StateFlow<Access>,
+) : Actions {
     private val room = darkroom.room
     private val visit = Visit(room)
-    val access = MutableStateFlow(Access.ALLOWED)
 
     /** Taps are dealt with one at a time and away from the screen's own thread, because some of them draw a photo. */
     private val taps = Dispatchers.Default.limitedParallelism(1)

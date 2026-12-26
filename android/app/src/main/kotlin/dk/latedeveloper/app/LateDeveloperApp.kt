@@ -9,10 +9,14 @@ import dk.latedeveloper.log.WakeRun
 import dk.latedeveloper.photos.PhoneDarkroom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
@@ -22,11 +26,14 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
     lateinit var phone: PhoneProbe
         private set
 
-    /** Reads the whole buffer, so it waits until something needs it. */
-    val darkroom by lazy { PhoneDarkroom(this) }
-    val photos by lazy { PhotoModel(darkroom, scope, isWorking) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val isWorking = MutableStateFlow(false)
+    val access = MutableStateFlow(Access.ALLOWED)
+
+    /** Reads everything that was ever looked at, so never ask for it on the main thread. */
+    val darkroom by lazy { PhoneDarkroom(this) }
+    /** Not loaded until something needs it. */
+    val photos: Deferred<PhotoModel> = scope.async(Dispatchers.IO, CoroutineStart.LAZY) { PhotoModel(darkroom, scope, isWorking, access) }
     private val moreToDo = Channel<Unit>(Channel.CONFLATED)
 
     /** Whether the app is on screen. A run that you watch says nothing about the background. */
@@ -64,6 +71,9 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
             withTimeoutOrNull(PAUSE) { moreToDo.receive() }
         }
     }
+
+    /** As soon as the photos are loaded. */
+    fun withPhotos(step: (PhotoModel) -> Unit) { scope.launch { step(photos.await()) } }
 
     /** There may be new photos to work on, so a run that is pausing carries on. */
     fun wakeDarkroom() { moreToDo.trySend(Unit) }
