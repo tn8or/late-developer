@@ -12,7 +12,7 @@ It asks for time in three ways and records each one:
 
 | Source | How it starts | Stops after |
 | --- | --- | --- |
-| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | 30 minutes |
+| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | Every other run after 4 minutes. The rest go on until iOS stops them, about 5 minutes |
 | Charger automation | An automation in Shortcuts (`LongRunningIntent`) | 30 minutes |
 | Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
 
@@ -41,6 +41,7 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 
 - **Days with 10+ minutes** is the number that matters. Most days means that the idea holds.
 - **On CarPlay** only covers CarPlay. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
+- **Ran to our own limit** and **stopped by iOS** take turns for the background task. Compare the time until the next one to see whether stopping early gives a new run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
 
@@ -51,3 +52,48 @@ With the app running from Xcode on a real iPhone, pause it and enter:
 ```
 e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"dk.latedeveloper.app.processing"]
 ```
+
+## Android
+
+The Android app in `android/` asks the same question as the iPhone app, and one more: does the graphics chip work while the app is in the background?
+
+| Entry | How it starts | Stops after |
+| --- | --- | --- |
+| Charging job | Android starts it on power, at a desk or in the car (`JobScheduler`). The next one is queued when it ends | 30 minutes |
+| Check | About every 15 minutes, also on battery | At once. It only notes the state of the phone and what the next run is waiting for |
+
+Once a minute during a run, unless the app is on screen, it draws a 12-megapixel picture on the graphics chip and checks the result. The app has no internet permission.
+
+While it runs, the app also works in the darkroom, and that is what you see when you open it. The log is under *Log*. How many photos a run looked at and developed is in the CSV.
+
+### Put it on your phone
+
+You need Android 12 or later.
+
+1. Open `android/` in Android Studio and run the app on your phone. Or open the latest *Android* run on `main` under *Actions*, download `late-developer-debug-apk`, unzip it and install it with `adb install app-debug.apk`.
+2. Open the app once from the home screen, then use the phone as usual for a week. Leave the battery settings alone, so the log shows what everyone else would get.
+3. Don't use *Force stop*. Android then stops waking the app until you open it again.
+4. Open *Log* at the top right, then press *Share log* to get the CSV.
+
+An APK from *Actions* is signed with a new key every time. To replace it with a newer one you have to uninstall it first, and that deletes the log, so share it before you do.
+
+### Reading the log
+
+- **Days with 10+ minutes** is still the number that matters.
+- **On Android Auto** only covers Android Auto. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
+- **Checks on power without a run** counts the times the phone had power that Android didn't let the app use. The checks are only in the CSV, with the reason on Android 16 and later.
+- **Waits for: charging,** while the phone is on power, is normal at first. Below 90% Android doesn't count the phone as charging until it has seen the level rise for a while, so a short drive can end before a run starts.
+- **Ended without warning** comes with Android's own reason, if it gave one. Android keeps the job, but the next run can take a few minutes to start on a phone nobody touches.
+
+### Test it
+
+```
+cd android
+./gradlew :core:test --configure-on-demand   # the log, without the Android SDK
+./gradlew :app:assembleDebug
+./gradlew :darkroom:test --configure-on-demand   # picking, developing and what each tap does, without the Android SDK
+./gradlew :photos:connectedDebugAndroidTest :app:connectedDebugAndroidTest   # the same on a running emulator. Never touches a real phone
+ci/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk /tmp/smoke   # needs a running emulator
+```
+
+The smoke test plugs the emulator in and out and checks that Android starts, stops and restarts the job. It can't show how much time a real phone gives.

@@ -26,8 +26,9 @@ object Caption {
             Kind.TRIP -> "Found that trip" + place?.let { " to $it" }.orEmpty() + "$company from $time."
             Kind.EVENT -> "Found that day" + place?.let { " in $it" }.orEmpty() + "$company from $time."
             Kind.EARLIER_YEAR -> "Found this week in ${taken.date.year}$company."
+            Kind.ASKED -> "This one was your idea."
         }
-        return if (kind == Kind.SINGLE) start else "$start ${number(count)} of them."
+        return if (!kind.isSeries) start else "$start ${number(count)} of them."
     }
 
     /** The one thing that changed the photo most. */

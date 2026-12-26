@@ -29,7 +29,9 @@
 <meta property="og:image:alt" content="{{ site.Home.Params.hero.scene_alt }}">
 <meta name="twitter:card" content="summary_large_image">
 {{- if .IsHome }}
-<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "WebSite" "name" site.Title "url" .Permalink "inLanguage" site.Language.Name | jsonify | safeJS }}</script>{{ end }}
+{{- /* The same @id as on tommyeriksen.dk, so search engines see one person. */}}
+{{- $author := dict "@type" "Person" "@id" "https://tommyeriksen.dk/#person" "name" "Tommy Eriksen" "url" "https://tommyeriksen.dk/" }}
+<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@type" "WebSite" "name" site.Title "url" .Permalink "inLanguage" site.Language.Name "author" $author | jsonify | safeJS }}</script>{{ end }}
 {{- end }}
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/img/icon.svg" type="image/svg+xml" sizes="any">
@@ -51,7 +53,7 @@
 <main>
 {{ block "main" . }}{{ end }}
 </main>
-<footer><p>Late Developer</p><p><a href="{{ $policy }}">{{ T "policy" }}</a></p><p>{{ T "questions" }}: <a href="mailto:{{ site.Params.email }}">{{ site.Params.email }}</a></p></footer>
+<footer><p>Late Developer</p><p><a href="{{ $policy }}">{{ T "policy" }}</a></p><p>{{ T "questions" }}: <a href="mailto:{{ site.Params.email }}">{{ site.Params.email }}</a></p><p>{{ T "made_by" }} <a href="https://tommyeriksen.dk/">Tommy Eriksen</a></p></footer>
 {{- if .IsHome }}{{ with resources.Get "site.js" | minify | fingerprint }}
 <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>{{ end }}{{ end }}
 </body>

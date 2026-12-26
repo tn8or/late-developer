@@ -1,0 +1,411 @@
+package dk.latedeveloper.darkroom
+
+import dk.latedeveloper.rules.Balance
+import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.Colour
+import dk.latedeveloper.rules.Cropper
+import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Measured
+import dk.latedeveloper.rules.Moment
+import dk.latedeveloper.rules.Notifier
+import dk.latedeveloper.rules.PhotoFacts
+import dk.latedeveloper.rules.Picker
+import dk.latedeveloper.rules.Picture
+import dk.latedeveloper.rules.Proposals
+import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.Renderer
+import dk.latedeveloper.rules.SeededRandom
+import dk.latedeveloper.rules.SeriesFinder
+import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Style
+import dk.latedeveloper.rules.StyleName
+import dk.latedeveloper.rules.Suggestion
+import dk.latedeveloper.rules.Taste
+import dk.latedeveloper.rules.Touch
+import dk.latedeveloper.rules.choose
+import dk.latedeveloper.rules.of
+import dk.latedeveloper.rules.ranks
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+
+/** A photo as the phone's library lists it, before it is opened. */
+data class LibraryPhoto(val mediaId: Long, val modified: Long, val size: Long, val addedAt: Long, val isScreenshot: Boolean)
+
+/** What a photo's file says about itself, and a small copy of it. */
+class Sighting(
+    /** Seconds since 1970 on the camera's own clock, if the photo says when it was taken. */
+    val takenLocal: Long?,
+    val offset: Int,
+    val camera: String?,
+    val latitude: Double?,
+    val longitude: Double?,
+    val picture: Picture,
+)
+
+interface Library {
+    /** Null without access. The app's own copies are not in it. */
+    suspend fun photos(): List<LibraryPhoto>?
+    /** One of [photos], or null if it is gone. */
+    suspend fun photo(mediaId: Long): LibraryPhoto?
+    /** Null if it can't be opened. */
+    suspend fun look(photo: LibraryPhoto): Sighting?
+    /** Turned the right way up, with the longer side at most [longest]. Null if it can't be opened. */
+    suspend fun picture(photo: LibraryPhoto, longest: Int): Picture?
+}
+
+interface Eyes {
+    fun score(picture: Picture): Double
+    fun faces(picture: Picture): List<Box>
+    fun things(picture: Picture): List<Thing>
+}
+
+interface Previews {
+    fun has(name: String): Boolean
+    fun save(name: String, picture: Picture)
+    fun keepOnly(names: Set<String>)
+}
+
+interface Album {
+    /** Makes the full version from the original. Saving the same [name] twice gives one copy. */
+    @Throws(IOException::class)
+    suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String)
+}
+
+/**
+ * From photo library to buffer to saved copy, in steps so small that a run can be stopped at any time
+ * and the next one carries on.
+ */
+class Darkroom(
+    private val library: Library,
+    private val eyes: Eyes,
+    private val album: Album,
+    private val previews: Previews,
+    folder: File,
+    private val clock: () -> Moment,
+    private val seed: () -> ULong,
+) {
+    val shelf = Shelf(File(folder, "buffer"))
+    val notes = Notes(File(folder, "notes.json"))
+    private val looked = LookBook(File(folder, "looked.jsonl"))
+    private val saving = Mutex()
+    private val running = Mutex()
+
+    private val now get() = clock().seconds
+    private val taste get() = Taste(notes.current.taste)
+
+    enum class Step { LOOKED, DEVELOPED }
+
+    /** Works until there is nothing left to do. One run at a time. */
+    suspend fun run(onStep: (Step) -> Unit = {}) = running.withLock { work(onStep) }
+
+    private suspend fun work(onStep: (Step) -> Unit) {
+        val photos = library.photos() ?: return
+        saveKept()
+        // An empty library is more likely one that can't be seen right now. Nothing is thrown away because of it.
+        if (photos.isEmpty()) return
+        tidy(photos)
+        val seed = seed()
+        // In a mixed order, so the first ranks say something about the whole library.
+        val unseen = ArrayDeque(photos.filter { looked[it.mediaId]?.isCurrent(it) != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
+        val random = SeededRandom(seed)
+        while (true) {
+            repeat(minOf(BATCH, unseen.size)) {
+                currentCoroutineContext().ensureActive()
+                looked.add(listOf(lookAt(unseen.removeFirst())))
+                onStep(Step.LOOKED)
+            }
+            currentCoroutineContext().ensureActive()
+            val developed = developNext(random, hasSeenAll = unseen.isEmpty(), onStep)
+            if (!developed && unseen.isEmpty()) return
+        }
+    }
+
+    /** The buffer's photo in the library, if it is still there. */
+    suspend fun original(key: String): LibraryPhoto? {
+        return library.photo(looked.withKey(key)?.mediaId ?: return null)
+    }
+
+    /** When a photo in the buffer was taken. */
+    fun taken(key: String): Moment? = looked.withKey(key)?.moment
+
+    /** What the user meets first, if anything is ready. */
+    fun next(): Suggestion? = Front.next(shelf.all.value, now)
+
+    /** The title and line for a suggestion. */
+    fun words(item: Suggestion): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock()) }
+
+    /** Turned down, and can still be put back. The latest first. */
+    fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
+
+    /** The part of the photo that the recipe keeps, as the camera took it. */
+    suspend fun before(id: String, key: String): Picture? {
+        val crop = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe?.crop
+        val picture = library.picture(original(key) ?: return null, PREVIEW_AT) ?: return null
+        return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
+    }
+
+    fun show(id: String): Suggestion? = shelf.change(id) { it.shown(now) }
+
+    /** Keeps all, some or none of a suggestion's photos. Follow it with [saveKept]. */
+    fun decide(id: String, keep: Set<String>): Suggestion? {
+        val shown = shelf[id] ?: return null
+        val decided = shelf.change(id) { it.decided(keep, now) } ?: return null
+        val kept = decided.state == State.KEPT
+        val reason = notes.current.reasons[id]
+        val style = shown.photos.firstNotNullOfOrNull { it.recipe?.style?.name }
+        notes.change { noted ->
+            noted.copy(taste = Taste.keys(shown.kind, style, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id)
+        }
+        return decided
+    }
+
+    /** Takes back a rejection and develops the photos again at once. */
+    suspend fun putBack(id: String): Suggestion? {
+        shelf.change(id) { it.undone(now) } ?: return null
+        while (true) {
+            val open = shelf[id] ?: return null
+            val photo = open.photos.firstOrNull { it.recipe == null } ?: return show(id)
+            develop(open, photo.photo)
+        }
+    }
+
+    /** Undoes the crop of a photo that is being looked at, or puts it back. The rest of the recipe stays. */
+    suspend fun crop(id: String, key: String, on: Boolean) {
+        val shown = shelf[id]?.takeIf { it.state == State.SHOWN } ?: return
+        val old = shown.photos.find { it.photo == key }?.recipe ?: return
+        val original = original(key) ?: return
+        val crop = if (on) recipe(shown, key, original)?.crop else null
+        val new = old.copy(crop = crop)
+        previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new).picture())
+        shelf.change(id) { it.cropped(key, crop, now) }
+    }
+
+    /** What to notify the user of now, or null. Asking counts as telling. */
+    fun tell(): Words? {
+        val next = next() ?: return null
+        val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
+        val time = Notifier.time(clock(), notes.current.lastNotified, isNews)
+        if (time == null || time > now) return null
+        val taken = taken(next.photos.first().photo) ?: return null
+        notes.change { it.copy(lastNotified = now, lastTold = next.id) }
+        return Front.words(next, taken, clock())
+    }
+
+    /** Saves the full version of everything that was kept. What fails is tried again next time. */
+    suspend fun saveKept() = saving.withLock {
+        for (suggestion in shelf.all.value.filter { it.state == State.KEPT }) {
+            var done = true
+            for (photo in suggestion.photos.filter { it.kept == true }) {
+                currentCoroutineContext().ensureActive()
+                val original = original(photo.photo)
+                val recipe = photo.recipe
+                // An original that is gone is dealt with by tidy, which knows if the library can be read at all.
+                if (original == null || recipe == null) { done = false; continue }
+                val current = if (looked[original.mediaId]?.isCurrent(original) == true) recipe else {
+                    looked.add(listOf(lookAt(original)))
+                    recipe(suggestion, photo.photo, original) ?: recipe
+                }
+                try {
+                    album.save(original, current, copyName(suggestion.id, photo.photo))
+                } catch (_: IOException) {
+                    done = false
+                }
+            }
+            if (done) shelf.change(suggestion.id) { it.saved(now) }
+        }
+    }
+
+    // Before the work starts
+
+    private suspend fun tidy(photos: List<LibraryPhoto>) {
+        looked.keepOnly(photos.mapTo(HashSet()) { it.mediaId })
+        shelf.all.value.forEach { suggestion -> shelf.change(suggestion.id) { it.expired(now) } }
+
+        val byId = photos.associateBy { it.mediaId }
+        val open = shelf.all.value.filter { it.state in OPEN }
+        // On a new phone the buffer may be older than the look book. Then the photos have to be found again first.
+        val isComplete = photos.all { looked[it.mediaId] != null }
+        for (suggestion in open) for (photo in suggestion.photos) {
+            val known = looked.withKey(photo.photo)
+            if (known == null) {
+                // What was kept gets time to come back, for instance when the user lets the app see fewer photos for a while.
+                val isWaitedFor = suggestion.state == State.KEPT && now - (suggestion.decidedAt ?: now) <= Proposals.UNDO_DAYS * DAY
+                if (isComplete && !isWaitedFor) drop(suggestion.id, photo.photo)
+                continue
+            }
+            val current = byId.getValue(known.mediaId)
+            if (known.isCurrent(current)) continue
+            currentCoroutineContext().ensureActive()
+            val again = lookAt(current)
+            looked.add(listOf(again))
+            val isSamePicture = again.look == known.look && again.measured == known.measured
+            if (!isSamePicture && suggestion.state != State.KEPT) redevelop(suggestion.id, photo.photo)
+        }
+        val wanted = shelf.all.value.filter { it.state == State.WAITING || it.state == State.SHOWN }
+            .flatMap { it.photos }.filter { it.recipe != null }.mapTo(HashSet()) { it.photo }
+        previews.keepOnly(wanted)
+        for (key in wanted) if (!previews.has(key)) shelf.all.value.find { s -> s.state in OPEN && s.photos.any { it.photo == key } }?.let { redevelop(it.id, key) }
+    }
+
+    /** Back to waiting, until the photo is developed again. */
+    private fun redevelop(id: String, key: String) {
+        shelf.change(id) { old ->
+            old.copy(state = State.WAITING, shownAt = null, changedAt = now, photos = old.photos.map { if (it.photo == key) it.copy(recipe = null) else it })
+        }
+    }
+
+    /** The original is gone, so there is nothing to suggest. */
+    private fun drop(id: String, key: String) {
+        val left = shelf.change(id) { old -> old.copy(photos = old.photos.filter { it.photo != key }, changedAt = now) }
+        if (left?.photos?.isEmpty() == true) shelf.remove(id)
+    }
+
+    // Looking
+
+    private suspend fun lookAt(photo: LibraryPhoto): LookedAt {
+        val known = looked[photo.mediaId]
+        val sighting = library.look(photo) ?: return LookedAt(
+            photo.mediaId, photo.modified, photo.size, known?.key ?: "broken-${photo.mediaId}", photo.addedAt, 0,
+            score = 0.0, look = "0", measured = List(8) { 0.0 }, isBroken = true,
+        )
+        val look = Look.of(sighting.picture)
+        val takenLocal = sighting.takenLocal
+        val fingerprint = if (takenLocal != null) Fingerprint.of(takenLocal, sighting.camera, look) else Fingerprint.withoutTime(photo.addedAt, look)
+        return LookedAt(
+            photo.mediaId, photo.modified, photo.size,
+            // The key is kept when the photo is edited, and taken over from the buffer after a move to a new phone.
+            key = known?.key ?: Fingerprint.match(fingerprint, lost(fingerprint)) ?: fingerprint,
+            taken = if (takenLocal != null) takenLocal - sighting.offset else photo.addedAt, offset = sighting.offset,
+            latitude = sighting.latitude, longitude = sighting.longitude,
+            score = if (photo.isScreenshot) 0.0 else eyes.score(sighting.picture),
+            look = look.toString(16), measured = measure(sighting.picture).values, isScreenshot = photo.isScreenshot,
+        )
+    }
+
+    /** Photos in the buffer that no photo in the library answers to yet. */
+    private fun lost(fingerprint: String): List<String> {
+        val start = fingerprint.substringBeforeLast("-")
+        return shelf.all.value.flatMap { it.photos }.map { it.photo }.filter { it.startsWith(start) && looked.withKey(it) == null }
+    }
+
+    private fun measure(picture: Picture): Measured {
+        val longest = maxOf(picture.width, picture.height)
+        val small = if (longest <= MEASURE_AT) picture
+        else picture.resized((picture.width * MEASURE_AT / longest).coerceAtLeast(1), (picture.height * MEASURE_AT / longest).coerceAtLeast(1))
+        return Measured.of(small.argb.map { Colour(it shr 16 and 255, it shr 8 and 255, it and 255) })
+    }
+
+    // Picking and developing
+
+    /** One photo. False if there is nothing to do. */
+    private suspend fun developNext(random: SeededRandom, hasSeenAll: Boolean, onStep: (Step) -> Unit): Boolean {
+        val open = shelf.all.value.filter { it.state == State.WAITING }
+        // A photo that hasn't been found again after a move waits until everything has been seen.
+        val started = open.firstNotNullOfOrNull { s -> s.photos.find { it.recipe == null && looked.withKey(it.photo) != null }?.let { s to it.photo } }
+        if (started != null) {
+            if (develop(started.first, started.second)) onStep(Step.DEVELOPED)
+            return true
+        }
+        val hasRoom = if (hasSeenAll) Suggestion.hasRoom(shelf.all.value) else open.size < EARLY && looked.all.size >= ENOUGH
+        if (!hasRoom) return false
+        val next = pick(random, hasSeenAll) ?: return false
+        shelf.add(next)
+        return true
+    }
+
+    private fun pick(random: SeededRandom, hasSeenAll: Boolean): Suggestion? {
+        val facts = facts()
+        fun new(kind: Kind, photos: List<PhotoFacts>) = Suggestion.new(UUID.randomUUID().toString(), kind, photos.map { it.id }, now, notes.current.device)
+
+        fun series(): Suggestion? {
+            // Half a trip is no trip, so this waits until everything has been seen.
+            if (!hasSeenAll) return null
+            val found = SeriesFinder.find(facts, clock())
+            if (found.isEmpty()) return null
+            val group = found[random.nextIndex(found.size)]
+            // Too few good ones for a series: the best of them on its own.
+            return SeriesFinder.choose(group.photos)?.let { new(group.kind, it) } ?: new(Kind.SINGLE, listOf(group.photos.maxBy { it.rank }))
+        }
+
+        fun single(): Suggestion? {
+            val pick = Picker.single(facts, clock(), taste, random) ?: return null
+            return new(Kind.SINGLE, facts.filter { it.id == pick.photo }).also { made ->
+                notes.change { it.copy(reasons = it.reasons + (made.id to pick.reason.key)) }
+            }
+        }
+        return if (random.nextDouble() < Picker.seriesShare(taste)) series() ?: single() else single() ?: series()
+    }
+
+    private fun facts(): List<PhotoFacts> {
+        val decidedOrOpen = shelf.all.value.filter { !it.maySuggestAgain(now) }
+        val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
+        val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
+        val photos = looked.all.filter { !it.isBroken && !it.isScreenshot }.distinctBy { it.key }
+        if (photos.isEmpty()) return emptyList()
+        val ranks = ranks(photos.map { it.score })
+        return photos.mapIndexed { i, photo ->
+            PhotoFacts(
+                photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16),
+                isUnavailable = photo.key in taken, wasInSeries = photo.key in inSeries,
+            )
+        }
+    }
+
+    /** False if the photo can't be developed, and is out of the buffer. */
+    private suspend fun develop(suggestion: Suggestion, key: String): Boolean {
+        val original = original(key)
+        val recipe = original?.let { recipe(suggestion, key, it) }
+        val picture = recipe?.let { library.picture(original, PREVIEW_AT) }
+        if (picture == null) {
+            looked.withKey(key)?.let { looked.add(listOf(it.copy(isBroken = true))) }
+            drop(suggestion.id, key)
+            return false
+        }
+        // The preview first: a recipe in the buffer always has one.
+        previews.save(key, Renderer(picture, recipe).picture())
+        currentCoroutineContext().ensureActive()
+        return shelf.change(suggestion.id) { it.developed(key, recipe, now) } != null
+    }
+
+    /** The same photo and taste give the same recipe. Null if the photo can't be opened. */
+    private suspend fun recipe(suggestion: Suggestion, key: String, original: LibraryPhoto): Recipe? {
+        val known = looked.withKey(key) ?: return null
+        val picture = library.picture(original, SEE_AT) ?: return null
+        val faces = eyes.faces(picture)
+        val scene = Seeing.scene(picture, faces, eyes.things(picture))
+        val others = suggestion.photos.filter { it.photo != key }
+        val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, known, faces.isNotEmpty())
+        currentCoroutineContext().ensureActive()
+        val touch = if (others.any { it.recipe?.touch != null }) null else Touch.choose(scene, SeededRandom(known.look.toULong(16)))
+        return Recipe(balance = Balance.of(known.light), style = style, crop = Cropper.choose(scene), touch = touch)
+    }
+
+    /** One look for the whole series, chosen from all the photos together. */
+    private suspend fun style(others: List<LookedAt>, photo: LookedAt, hasFaces: Boolean) = StyleName.choose(
+        (others + photo).map { it.light },
+        hasFaces || others.any { other -> original(other.key)?.let { library.picture(it, SEE_AT) }?.let(eyes::faces)?.isNotEmpty() == true },
+        taste,
+    ).style
+
+    /** The same for the same photo, and different for photos that look alike. */
+    private fun copyName(id: String, key: String) = "${id.take(8)}-${UUID.nameUUIDFromBytes(key.toByteArray()).toString().take(8)}"
+
+    companion object {
+        /** The longer side in pixels of a preview, and of the copy the models see. */
+        const val PREVIEW_AT = 1600
+        const val SEE_AT = 640
+        private val UNTOUCHED = Style("none", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)
+        private const val MEASURE_AT = 128
+        private const val BATCH = 25
+        /** Photos to look at before the first is picked, and how many may wait until all are looked at. */
+        private const val ENOUGH = 50
+        private const val EARLY = 3
+        private val OPEN = setOf(State.WAITING, State.SHOWN, State.KEPT)
+    }
+}

@@ -14,8 +14,15 @@ final class BackgroundScheduler {
 
     /// Must be called before the app has finished launching.
     func register() {
-        register(Self.processingID, source: .processing, limit: 30 * 60)
-        register(Self.refreshID, source: .refresh, limit: 20)
+        register(Self.processingID, source: .processing, limit: { Self.processingLimit(after: WakeLog.shared.entries) })
+        register(Self.refreshID, source: .refresh, limit: { 20 })
+    }
+
+    /// iOS stops a processing task after about five minutes. Every other run stops by itself before that,
+    /// so the log shows whether the next run then comes sooner. `entries` are newest first.
+    static func processingLimit(after entries: [WakeEntry]) -> TimeInterval {
+        let previous = entries.first { $0.source == .processing }
+        return previous?.outcome == .finished ? 30 * 60 : 4 * 60
     }
 
     /// Submitting again replaces a waiting request, so only ask for what is missing.
@@ -48,9 +55,11 @@ final class BackgroundScheduler {
         }
     }
 
-    private func register(_ identifier: String, source: WakeSource, limit: TimeInterval) {
+    private func register(_ identifier: String, source: WakeSource,
+                          limit: @escaping @MainActor () -> TimeInterval) {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
             MainActor.assumeIsolated {
+                let limit = limit()
                 let work = Task { @MainActor in
                     // Queue the next one first, in case this run is killed.
                     await self.submit(identifier)

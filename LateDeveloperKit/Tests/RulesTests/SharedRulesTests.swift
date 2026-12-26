@@ -296,7 +296,8 @@ struct SharedRulesTests {
     // buffer.json
 
     @Test func suggestionsMoveOnlyWhereTheyMay() throws {
-        let recipe = Recipe(balance: .none, style: StyleName.muted.style)
+        let crop = Crop(x: 0.1, y: 0.1, width: 0.8, height: 0.8, angle: 0)
+        let recipe = Recipe(balance: .none, style: StyleName.muted.style, crop: crop)
         for item in try Shared.cases("buffer.json", "steps") {
             let ids = (1...Int(item["photos"].number!)).map { "p\($0)" }
             var suggestion = Suggestion(id: "id", kind: ids.count == 1 ? .single : .trip, photos: ids, now: 0, device: "test")
@@ -311,6 +312,8 @@ struct SharedRulesTests {
                 case "saved": suggestion.saved(now: now)
                 case "undo": suggestion.undone(now: now)
                 case "expire": suggestion.expired(now: now)
+                case "uncrop": suggestion.cropped(names![0], to: nil, now: now)
+                case "crop": suggestion.cropped(names![0], to: crop, now: now)
                 default: throw CocoaError(.coderInvalidValue)
                 }
                 #expect(next?.state.rawValue == step[2].text, "\(item["name"]) \(step)")
@@ -321,6 +324,7 @@ struct SharedRulesTests {
             }
             if !item["kept"].isNull { #expect(suggestion.photos.filter { $0.kept == true }.map(\.photo) == item["kept"].texts, "\(item["name"])") }
             if !item["recipes"].isNull { #expect(suggestion.photos.filter { $0.recipe != nil }.map(\.photo) == item["recipes"].texts, "\(item["name"])") }
+            if !item["cropped"].isNull { #expect(suggestion.photos.filter { $0.recipe?.crop != nil }.map(\.photo) == item["cropped"].texts, "\(item["name"])") }
             if !item["left"].isNull { #expect(suggestion.photos.map(\.photo) == item["left"].texts, "\(item["name"])") }
         }
     }
@@ -339,7 +343,15 @@ struct SharedRulesTests {
             let waiting = Suggestion(id: "id", kind: .single, photos: ["p"], now: 0, device: "test")
             var shown = waiting
             shown.state = .shown
-            #expect(Suggestion.hasRoom(in: Array(repeating: waiting, count: Int(pair[0].number!)) + [shown]) == pair[1].flag, "\(pair)")
+            let asked = Suggestion(id: "id", kind: .asked, photos: ["p"], now: 0, device: "test")
+            #expect(Suggestion.hasRoom(in: Array(repeating: waiting, count: Int(pair[0].number!)) + [shown, asked]) == pair[1].flag, "\(pair)")
+        }
+    }
+
+    @Test func learnsOnlyTheStyleFromWhatTheUserPicked() throws {
+        for item in try Shared.cases("buffer.json", "learns") {
+            let kind = try #require(item["kind"].text.flatMap(Suggestion.Kind.init))
+            #expect(Taste.keys(kind, style: item["style"].text, reason: item["reason"].text) == item["keys"].texts, "\(item)")
         }
     }
 

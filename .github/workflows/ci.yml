@@ -54,7 +54,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 50
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -81,18 +81,29 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
           xcrun simctl bootstatus "$UDID" -b >/dev/null
-      - name: Test
-        timeout-minutes: 25
-        run: |
-          failed=0
-          ci/run-tests.sh 420 SummaryTests EntryTests RecorderTests LogFileTests \
-            VerdictsTests TellingPlanTests FoundTests DarkroomModelTests || failed=1
-          ci/run-tests.sh 180 PictureTests || failed=1
-          ci/run-tests.sh 180 VisionTests || failed=1
-          ci/run-tests.sh 240 DarkroomTests || failed=1
-          exit $failed
+      # One step for each group, so that a stuck one doesn't hide the others.
+      - name: Test the log
+        timeout-minutes: 8
+        run: ci/run-tests.sh 300 SummaryTests EntryTests RecorderTests LogFileTests
+      - name: Test pictures
+        if: success() || failure()
+        timeout-minutes: 5
+        run: ci/run-tests.sh 120 PictureTests
+      - name: Test the darkroom
+        if: success() || failure()
+        timeout-minutes: 6
+        run: ci/run-tests.sh 180 DarkroomTests
+      - name: Test Vision
+        if: success() || failure()
+        timeout-minutes: 5
+        run: ci/run-tests.sh 120 VisionTests
+      - name: Test the screens
+        if: success() || failure()
+        timeout-minutes: 6
+        run: ci/run-tests.sh 180 VerdictsTests TellingPlanTests FoundTests DarkroomModelTests
       - name: Screenshots
         if: success() || failure()
+        timeout-minutes: 10
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app

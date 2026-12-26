@@ -283,7 +283,8 @@ class SharedRulesTest {
     @Test fun suggestionsMoveOnlyWhereTheyMay() = Shared.cases("buffer.json", "steps").forEach { case ->
         val name = case.text("name")!!
         val ids = (1..case.number("photos")!!.toInt()).map { "p$it" }
-        val recipe = Recipe(balance = Balance.none, style = StyleName.MUTED.style)
+        val crop = Crop(0.1, 0.1, 0.8, 0.8, 0.0)
+        val recipe = Recipe(balance = Balance.none, style = StyleName.MUTED.style, crop = crop)
         var item = Suggestion.new("id", if (ids.size == 1) Kind.SINGLE else Kind.TRIP, ids, now = 0, device = "test")
         case.list("steps").forEach { step ->
             val (action, day, state) = step as JsonArray
@@ -296,6 +297,8 @@ class SharedRulesTest {
                 "saved" -> item.saved(now)
                 "undo" -> item.undone(now)
                 "expire" -> item.expired(now)
+                "uncrop" -> item.cropped(names!!.single(), null, now)
+                "crop" -> item.cropped(names!!.single(), crop, now)
                 else -> error(verb)
             }
             assertEquals("$name: $step", (state as JsonPrimitive).takeIf { it.isString }?.content, next?.state?.key)
@@ -306,6 +309,7 @@ class SharedRulesTest {
         }
         case.at("kept")?.let { assertEquals(name, it.texts, item.photos.filter { p -> p.kept == true }.map { p -> p.photo }) }
         case.at("recipes")?.let { assertEquals(name, it.texts, item.photos.filter { p -> p.recipe != null }.map { p -> p.photo }) }
+        case.at("cropped")?.let { assertEquals(name, it.texts, item.photos.filter { p -> p.recipe?.crop != null }.map { p -> p.photo }) }
         case.at("left")?.let { assertEquals(name, it.texts, item.photos.map { p -> p.photo }) }
     }
 
@@ -319,7 +323,11 @@ class SharedRulesTest {
     @Test fun roomInTheBuffer() = Shared.read("buffer.json").list("room").forEach { pair ->
         val (waiting, room) = pair as JsonArray
         val item = Suggestion.new("id", Kind.SINGLE, listOf("p"), now = 0, device = "test")
-        assertEquals("$pair", room.text == "true", Suggestion.hasRoom(List(waiting.number.toInt()) { item } + item.copy(state = State.SHOWN)))
+        assertEquals("$pair", room.text == "true", Suggestion.hasRoom(List(waiting.number.toInt()) { item } + item.copy(state = State.SHOWN) + item.copy(kind = Kind.ASKED)))
+    }
+
+    @Test fun learnsOnlyTheStyleFromWhatTheUserPicked() = Shared.cases("buffer.json", "learns").forEach { case ->
+        assertEquals("$case", case.at("keys")!!.texts, Taste.keys(Kind.of(case.text("kind")!!)!!, case.text("style"), case.text("reason")))
     }
 
     // telling.json

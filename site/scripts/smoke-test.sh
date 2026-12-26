@@ -85,12 +85,17 @@ else
     done
     image=$(grep -Eo 'https://latedeveloper\.dk/img/share-[a-z]+\.png' "$body" | head -n 1)
     curl -fsS -o /dev/null "$base${image#https://latedeveloper.dk}" || fail "$path has no sharing picture"
+    if [[ $path = / || $path = /da/ ]]; then
+      grep -o '<script type="\?application/ld+json"\?>[^<]*' "$body" | sed 's/^[^>]*>//' | node -e '
+        const { author } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+        if (author["@id"] !== "https://tommyeriksen.dk/#person") process.exit(1)' || fail "$path does not name its author"
+    fi
     lang=en; [[ $path = /da/* ]] && lang=da
     curl -fsS "$base/$lang/sitemap.xml" | grep -q "<loc>https://latedeveloper.dk$path</loc>" || fail "$path is not in the sitemap"
   done
 fi
 
-echo "www redirects to the apex ..."
+echo "www redirects to the apex, and the front page picks a language ..."
 node --input-type=module - <<'JS'
 import { readFileSync } from "node:fs";
 const source = readFileSync("worker/index.js", "utf8");
@@ -100,6 +105,25 @@ const to = async (url) => (await worker.fetch(new Request(url), env)).headers.ge
 const got = await to("http://www.latedeveloper.dk/privacy/?a=1");
 if (got !== "https://latedeveloper.dk/privacy/?a=1") throw new Error(`www goes to ${got}`);
 if (await to("https://latedeveloper.dk/")) throw new Error("the apex should not redirect");
+const lands = async (path, language, from) => {
+  const headers = { ...(language && { "Accept-Language": language }), ...(from && { "Sec-Fetch-Site": from }) };
+  return (await worker.fetch(new Request(`https://latedeveloper.dk${path}`, { headers }), env)).headers.get("Location");
+};
+for (const [path, language, from, want] of [
+  ["/", "da-DK,da;q=0.9,en-US;q=0.8,en;q=0.7", "none", "/da/"],
+  ["/?a=1", "da", "cross-site", "/da/?a=1"],
+  ["/", "de,da;q=0.8,en;q=0.5", "none", "/da/"],
+  ["/", "en-GB,en;q=0.9,da;q=0.8", "none", null],
+  ["/", "de", "none", null],
+  ["/", "da;q=0", "none", null],
+  ["/", "da", "same-origin", null], // picked English on the site
+  ["/", "da", null, null],
+  ["/", null, null, null], // search engines
+  ["/privacy/", "da", "none", null],
+]) {
+  const got = await lands(path, language, from);
+  if (got !== want) throw new Error(`${path} [${language}, ${from}] goes to ${got}, not ${want}`);
+}
 const robots = async (url) => (await worker.fetch(new Request(url), env)).headers.get("X-Robots-Tag");
 if (await robots("https://latedeveloper-staging.x.workers.dev/") !== "noindex") throw new Error("staging can be indexed");
 if (await robots("https://latedeveloper.dk/")) throw new Error("the apex has an X-Robots-Tag");

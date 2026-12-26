@@ -34,6 +34,8 @@ private struct SampleView: View {
                 MoreView(model: model)
             } else if let model {
                 RootView(model: model)
+            } else {
+                Color.clear   // an empty group never starts its task
             }
         }
         .task {

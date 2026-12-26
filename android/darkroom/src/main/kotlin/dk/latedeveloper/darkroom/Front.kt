@@ -1,0 +1,50 @@
+package dk.latedeveloper.darkroom
+
+import dk.latedeveloper.rules.Caption
+import dk.latedeveloper.rules.Moment
+import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Suggestion
+
+data class Words(val title: String, val line: String)
+
+/** What the user meets first. */
+object Front {
+    /** The one to show: opened and not decided on, or else the one that has been ready the longest. */
+    fun next(all: List<Suggestion>, now: Long): Suggestion? =
+        all.filter { it.state == State.SHOWN }.minByOrNull { it.shownAt ?: 0 }
+            ?: all.filter { it.isReady(now) }.minByOrNull { it.createdAt }
+
+    fun words(item: Suggestion, taken: Moment, now: Moment): Words {
+        val developed = item.photos.filter { it.recipe != null }
+        val found = Caption.found(item.kind, taken, now, developed.size)
+        if (!item.kind.isSeries) return Words(found, developed.firstOrNull()?.recipe?.let(Caption::done).orEmpty())
+        // "Found that trip from last July. Five of them."
+        return Words(found.substringBefore(". ") + ".", found.substringAfter(". "))
+    }
+}
+
+/** Going through a series. Nothing is decided until it is handed to [Darkroom.decide]. */
+data class Review(val photos: List<String>, val verdicts: Map<String, Boolean> = emptyMap(), val current: String = photos.first()) {
+    val kept: Set<String> get() = verdicts.filterValues { it }.keys
+    val binned: Set<String> get() = verdicts.filterValues { !it }.keys
+    val isDone: Boolean get() = verdicts.size == photos.size
+
+    fun look(photo: String) = copy(current = photo)
+    fun keep() = judge(true)
+    fun bin() = judge(false)
+    fun keepRest() = copy(verdicts = photos.associateWith { verdicts[it] ?: true })
+
+    /** Asks about the first binned photo again. */
+    fun putOneBack(): Review {
+        val back = photos.firstOrNull { verdicts[it] == false } ?: return this
+        return copy(verdicts = verdicts - back, current = back)
+    }
+
+    private fun judge(keep: Boolean): Review {
+        val next = verdicts + (current to keep)
+        val at = photos.indexOf(current)
+        // The next one without an answer, from here to the end and then from the start.
+        val left = (photos.drop(at + 1) + photos.take(at)).firstOrNull { it !in next }
+        return copy(verdicts = next, current = left ?: current)
+    }
+}
