@@ -85,6 +85,11 @@ else
     done
     image=$(grep -Eo 'https://latedeveloper\.dk/img/share-[a-z]+\.png' "$body" | head -n 1)
     curl -fsS -o /dev/null "$base${image#https://latedeveloper.dk}" || fail "$path has no sharing picture"
+    if [[ $path = / || $path = /da/ ]]; then
+      grep -o '<script type="\?application/ld+json"\?>[^<]*' "$body" | sed 's/^[^>]*>//' | node -e '
+        const { author } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+        if (author["@id"] !== "https://tommyeriksen.dk/#person") process.exit(1)' || fail "$path does not name its author"
+    fi
     lang=en; [[ $path = /da/* ]] && lang=da
     curl -fsS "$base/$lang/sitemap.xml" | grep -q "<loc>https://latedeveloper.dk$path</loc>" || fail "$path is not in the sitemap"
   done
