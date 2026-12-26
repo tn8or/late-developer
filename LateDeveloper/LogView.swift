@@ -16,8 +16,9 @@ struct LogView: View {
             }
             .navigationTitle("Late Developer")
             .toolbar {
-                ShareLink(item: CSV.export(log.entries),
-                          preview: SharePreview("Late Developer log"))
+                let phone = Phone.current
+                let file = LogFile(phone: phone, csv: CSV.export(log.entries, from: phone))
+                ShareLink(item: file, preview: SharePreview(file.name))
                     .disabled(log.entries.isEmpty)
             }
         }

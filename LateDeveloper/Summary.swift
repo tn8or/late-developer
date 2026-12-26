@@ -33,16 +33,17 @@ struct Summary: Equatable {
 }
 
 enum CSV {
-    static func export(_ entries: [WakeEntry], timeZone: TimeZone = .current) -> String {
+    static func export(_ entries: [WakeEntry], from phone: Phone, timeZone: TimeZone = .current) -> String {
         let dates = ISO8601DateFormatter()
         dates.timeZone = timeZone
-        let header = ["start", "last_seen", "source", "outcome", "active_seconds", "longest_freeze_seconds",
+        let header = ["model", "ios", "start", "last_seen", "source", "outcome", "active_seconds", "longest_freeze_seconds",
                       "in_car", "battery_start", "battery_end", "power_start", "power_end",
                       "locked_start", "locked_end", "thermal_start", "thermal_end",
                       "low_power_mode", "audio_start", "audio_end",
                       "build", "photos_looked", "photos_developed", "photo_seconds", "detail"]
         let rows = entries.sorted { $0.start < $1.start }.map { e in
-            [dates.string(from: e.start), dates.string(from: e.lastBeat), e.source.rawValue, e.outcome.rawValue,
+            [phone.model, e.startState.system ?? "",
+             dates.string(from: e.start), dates.string(from: e.lastBeat), e.source.rawValue, e.outcome.rawValue,
              String(Int(e.activeSeconds)), String(Int(e.longestFreeze)), String(e.wasInCar),
              percent(e.startState.batteryLevel), percent(e.endState.batteryLevel),
              String(e.startState.onPower), String(e.endState.onPower),
