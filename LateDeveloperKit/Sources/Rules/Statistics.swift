@@ -1,5 +1,5 @@
 /// What the anonymous statistics say about one photo: rough values, so nothing in them points to a particular photo.
-/// The privacy policy lists these fields. Don't add one without changing the policy first.
+/// The privacy policy has to list every field, so change the policy before adding one.
 public struct Edit: Codable, Hashable, Sendable {
     public enum Light: String, Codable, Sendable { case darker, little, some, much }
     public enum Colour: String, Codable, Sendable { case little, some, much }
