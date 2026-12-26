@@ -58,10 +58,16 @@ struct SummaryTests {
     @Test func csvQuotesAwkwardFields() {
         var entry = run(at: start, seconds: 60)
         entry.detail = "Stopped, \"politely\""
-        let lines = CSV.export([entry], timeZone: .gmt).split(separator: "\n")
+        let lines = CSV.export([entry], from: Phone(model: "iPhone13,2", system: "27.0"), timeZone: .gmt).split(separator: "\n")
         #expect(lines.count == 2)
-        #expect(lines[1].hasPrefix("2027-01-15T08:00:00Z,2027-01-15T08:01:00Z,processing,finished,60,0,"))
+        #expect(lines[1].hasPrefix("\"iPhone13,2\",27.0,2027-01-15T08:00:00Z,2027-01-15T08:01:00Z,processing,finished,60,0,"))
         #expect(lines[1].hasSuffix(",\"Stopped, \"\"politely\"\"\""))
+    }
+}
+
+struct LogFileTests {
+    @Test func fileIsNamedAfterThePhone() {
+        #expect(LogFile(phone: Phone(model: "iPhone13,2", system: "27.0"), csv: "").name == "late-developer-iPhone13-2.csv")
     }
 }
 
