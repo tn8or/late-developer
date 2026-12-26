@@ -281,7 +281,7 @@ class ScreensTest {
         "Found that trip from last July." to "Fandt den der tur fra sidste juli.",
         "Five of them." to "Fem billeder.",
         "Put a little light on the subject." to "Satte lidt lys på motivet.",
-        "Levelled the horizon." to "Rettede horisonten op.",
+        "Straightened it up." to "Rettede det op.",
         "Took the colour out." to "Tog farven ud.",
         "Lifted the shadows a bit." to "Løftede skyggerne lidt.",
     ))
@@ -297,9 +297,9 @@ class ScreensTest {
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2),
             "ready" to Page.Ready(Words(say("Found one from last July."), say("Put a little light on the subject.")), photos.take(1), 1),
-            "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Levelled the horizon.")), photos.slice(1..1)),
+            "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Straightened it up.")), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),
-            "look" to Page.Look(Review(listOf("a")), false, say("Levelled the horizon."), photos[0], photos[2], Cropped(photos[0], crop)),
+            "look" to Page.Look(Review(listOf("a")), false, say("Straightened it up."), photos[0], photos[2], Cropped(photos[0], crop)),
             "look-tall" to Page.Look(Review(listOf("a")), false, say("Took the colour out."), photos[1], photos[1]),
             "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), strip),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
