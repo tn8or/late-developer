@@ -32,7 +32,7 @@ const icon = async (size, square) => {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
   await page.goto(`${base}/img/icon.svg`);
   // iOS rounds the corners itself and shows transparent ones as black.
-  if (square) await page.evaluate(() => document.querySelector("rect").setAttribute("rx", "0"));
+  if (square) await page.evaluate(() => document.querySelector("g[clip-path]").removeAttribute("clip-path"));
   const png = await page.screenshot({ omitBackground: true });
   await page.close();
   return png;
