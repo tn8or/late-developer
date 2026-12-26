@@ -56,9 +56,13 @@ class MainActivity : ComponentActivity() {
             }
             val page by photos.page.collectAsState()
             val now = page ?: return@setContent
-            LaunchedEffect(now is Page.Working || now is Page.Look, now is Page.Log) { colourBars(now) }
+            LaunchedEffect(now is Page.Working || now is Page.Look, now is Page.Log || now is Page.Licences) { colourBars(now) }
             BackHandler(enabled = now !is Page.Access && now !is Page.Working && now !is Page.Nothing && now !is Page.Ready, onBack = actions::back)
-            if (now is Page.Log) Log(actions) else PhotoPage(now, actions)
+            when (now) {
+                Page.Log -> Log(actions)
+                Page.Licences -> LicencesScreen(actions::back)
+                else -> PhotoPage(now, actions)
+            }
         }
     }
 
@@ -72,13 +76,14 @@ class MainActivity : ComponentActivity() {
             waitingFor = waitingFor,
             onShare = ::share,
             onBack = actions::back,
+            onLicences = actions::openLicences,
         )
     }
 
-    /** Dark signs on the bright pages, light ones in the darkroom, and the phone's own choice for the log. */
+    /** Dark signs on the bright pages, light ones in the darkroom, and the phone's own choice for the log and the licences. */
     private fun colourBars(page: Page) {
         val style = when (page) {
-            Page.Log -> SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+            Page.Log, Page.Licences -> SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
             is Page.Working, is Page.Look -> SystemBarStyle.dark(Color.TRANSPARENT)
             else -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         }

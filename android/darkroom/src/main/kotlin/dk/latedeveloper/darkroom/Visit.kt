@@ -26,6 +26,7 @@ sealed interface Place {
     data object Unreadable : Place
     data object Bin : Place
     data object Log : Place
+    data object Licences : Place
 }
 
 /** What each tap does, one at a time. [check] can be called from anywhere. */
@@ -55,10 +56,12 @@ class Visit(private val room: Darkroom) {
 
     fun openBin() { now.value = Place.Bin }
     fun openLog() { now.value = Place.Log }
+    fun openLicences() { now.value = Place.Licences }
 
-    /** To the front. False if already there, so the phone's own back leaves the app. */
+    /** To the front, or from the licences to the log they were opened from. False if already at the front, so the phone's own back leaves the app. */
     suspend fun back(): Boolean {
         if (now.value == Place.Front) return false
+        if (now.value == Place.Licences) { openLog(); return true }
         moveOn()
         return true
     }

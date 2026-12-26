@@ -69,6 +69,7 @@ class PhotoModel(
             Place.Unreadable -> emit(Page.Unreadable)
             Place.Bin -> emit(binned())
             Place.Log -> emit(Page.Log)
+            Place.Licences -> emit(Page.Licences)
         }
     }
 
@@ -131,6 +132,7 @@ class PhotoModel(
     private fun tap(step: suspend (Visit) -> Unit) { scope.launch(taps) { step(visit) } }
 
     override fun openLog() = tap { it.openLog() }
+    override fun openLicences() = tap { it.openLicences() }
     override fun openBin() = tap { it.openBin() }
     override fun look() = tap { it.look() }
     override fun back() = tap { it.back() }

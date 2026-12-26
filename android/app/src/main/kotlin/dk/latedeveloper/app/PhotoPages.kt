@@ -118,7 +118,7 @@ fun PhotoPage(page: Page, actions: Actions) {
             Primary("Back to the darkroom", onClick = actions::moveOn)
         }
         is Page.Bin -> BinPage(page, actions)
-        Page.Log -> Unit   // drawn by LogScreen
+        Page.Log, Page.Licences -> Unit   // drawn by LogScreen and LicencesScreen
     }
 }
 
