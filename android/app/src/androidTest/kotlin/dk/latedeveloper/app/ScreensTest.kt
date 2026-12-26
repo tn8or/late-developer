@@ -1,11 +1,13 @@
 package dk.latedeveloper.app
 
 import android.Manifest
+import android.app.LocaleManager
 import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.LocaleList
 import android.os.SystemClock
 import android.provider.MediaStore.Images.Media
 import android.util.Log
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.then
+import androidx.compose.ui.text.intl.LocaleList as ComposeLocales
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -43,6 +47,7 @@ import dk.latedeveloper.photos.PhoneAlbum
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -50,6 +55,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -132,7 +138,7 @@ class ScreensTest {
 
     @Test fun theNotificationOpensThePhoto() {
         shoot(2)
-        val words = app.darkroom.room.words(app.darkroom.room.next()!!)!!
+        val words = app.darkroom.room.words(app.darkroom.room.next()!!, Language.ENGLISH)!!
         Telling.show(app, words)
         val manager = app.getSystemService(NotificationManager::class.java)
         compose.waitUntil("the notification", 10_000) { manager.activeNotifications.isNotEmpty() }
@@ -226,8 +232,63 @@ class ScreensTest {
         }
     }
 
+    /** Android's own setting for the app's language, the way someone would change it. Null is the phone's own. */
+    private fun speak(language: String?) {
+        app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(language.orEmpty())
+        val expected = language ?: "en"
+        compose.waitUntil("the app to speak $expected", 20_000) { app.getString(R.string.language) == expected }
+    }
+
+    @Test fun theWholeWayInDanish() {
+        assumeTrue("Android can set one app's language", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        shoot(1)
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                waitFor("Have a look")
+                // While the app is open, so what is already on screen has to change too.
+                speak("da")
+                waitFor("Tag et kig")
+                waitFor("Fandt et billede fra januar 2025.")
+                note("real-ready-da", picture())
+                tap("Tag et kig")
+                waitFor("Efter")
+                note("real-look-da", picture())
+                tap("Kassér det")
+                waitFor("Fair nok.")
+                tap("Tilbage til mørkekammeret")
+                waitFor("Log")
+                tap("Log")
+                waitFor("Del log")
+                note("real-log-da", picture())
+                tap("Licenser")
+                waitFor("De store overskrifter")
+                compose.onNodeWithText("Tilbage").performClick()
+                waitFor("Del log")
+                compose.onNodeWithText("Tilbage").performClick()
+                waitFor("Kasseret")
+            }
+            assertEquals("the log is in English on every phone", "charging", app.inEnglish().getString(R.string.waits_charging))
+        } finally {
+            speak(null)
+        }
+    }
+
+    @Test fun everyPageFits() = everyPageFits("en", mapOf())
+
+    @Test fun everyPageFitsInDanish() = everyPageFits("da", mapOf(
+        "Found one from last July." to "Fandt et billede fra sidste juli.",
+        "Found one from September 2024." to "Fandt et billede fra september 2024.",
+        "Found that trip from last July." to "Fandt den der tur fra sidste juli.",
+        "Five of them." to "Fem billeder.",
+        "Put a little light on the subject." to "Satte lidt lys på motivet.",
+        "Levelled the horizon." to "Rettede horisonten op.",
+        "Took the colour out." to "Tog farven ud.",
+        "Lifted the shadows a bit." to "Løftede skyggerne lidt.",
+    ))
+
     /** Every page on an ordinary phone, and on a small one with large text. All the buttons have to be there. */
-    @Test fun everyPageFits() {
+    private fun everyPageFits(language: String, translated: Map<String, String>) {
+        fun say(english: String) = if (language == "en") english else translated.getValue(english)
         val photos = (1..5).map { landscape(it, 800, if (it == 2) 1000 else 600).asImageBitmap() }
         val five = Review(listOf("a", "b", "c", "d", "e"))
         val strip = five.photos.zip(photos).toMap()
@@ -235,29 +296,31 @@ class ScreensTest {
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2),
-            "ready" to Page.Ready(Words("Found one from last July.", "Put a little light on the subject."), photos.take(1), 1),
-            "ready-tall" to Page.Ready(Words("Found one from September 2024.", "Levelled the horizon."), photos.slice(1..1)),
-            "ready-series" to Page.Ready(Words("Found that trip from last July.", "Five of them."), photos),
-            "look" to Page.Look(Review(listOf("a")), false, "Levelled the horizon.", photos[0], photos[2], Cropped(photos[0], crop)),
-            "look-tall" to Page.Look(Review(listOf("a")), false, "Took the colour out.", photos[1], photos[1]),
-            "look-series" to Page.Look(some, true, "Lifted the shadows a bit.", photos[2], photos[3], Cropped(photos[2], null), strip),
+            "ready" to Page.Ready(Words(say("Found one from last July."), say("Put a little light on the subject.")), photos.take(1), 1),
+            "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Levelled the horizon.")), photos.slice(1..1)),
+            "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),
+            "look" to Page.Look(Review(listOf("a")), false, say("Levelled the horizon."), photos[0], photos[2], Cropped(photos[0], crop)),
+            "look-tall" to Page.Look(Review(listOf("a")), false, say("Took the colour out."), photos[1], photos[1]),
+            "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), strip),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable,
-            "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", "Found one from September 2024.", it) }),
+            "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", say("Found one from September 2024."), it) }),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             for ((name, page) in pages) for (small in listOf(false, true)) {
                 scenario.onActivity { activity ->
                     activity.setContent {
-                        if (!small) PhotoPage(page, Actions)
-                        else DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(320.dp, 600.dp)) then DeviceConfigurationOverride.FontScale(1.3f)) {
-                            PhotoPage(page, Actions)
-                        }
+                        val speaking = DeviceConfigurationOverride.Locales(ComposeLocales(language))
+                        DeviceConfigurationOverride(
+                            if (!small) speaking
+                            else speaking then DeviceConfigurationOverride.ForcedSize(DpSize(320.dp, 600.dp)) then DeviceConfigurationOverride.FontScale(1.3f),
+                        ) { PhotoPage(page, Actions) }
                     }
                 }
                 compose.waitForIdle()
-                note(if (small) "$name-small" else name, picture())
+                note(listOfNotNull(name, "small".takeIf { small }, language.takeIf { it != "en" }).joinToString("-"), picture())
+                if (page == Page.Kept) compose.onNodeWithText(if (language == "da") "Gemt." else "Saved.").assertIsDisplayed()
                 if (page !is Page.Bin) {
                     val buttons = compose.onAllNodes(hasClickAction())
                     for (i in buttons.fetchSemanticsNodes().indices) buttons[i].assertIsDisplayed()

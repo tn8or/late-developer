@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written to sound right in Danish, not to match the English word for word. "Han" is Dodge. -->
+<resources>
+    <!-- The language of these texts, for the sentences the app puts together itself. "en" or "da" -->
+    <string name="language">da</string>
+
+    <!-- The front page -->
+    <string name="open_bin">Kasseret</string>
+    <string name="open_log">Log</string>
+    <string name="nothing_title">Ikke noget at vække dig for.</string>
+    <string name="nothing_line">Han prøver igen, næste gang du lader.</string>
+    <string name="access_title">Han skal kunne se dine billeder.</string>
+    <string name="access_line">Så han kan finde dem, du har glemt. De bliver på telefonen, og originalerne bliver, som de var.</string>
+    <string name="access_allow">Luk ham ind</string>
+    <string name="access_settings">Åbn indstillinger</string>
+    <string name="working_title">Lad døren være lukket.</string>
+    <string name="working_line">Ét billede i bakken. Det er færdigt, når det er færdigt.</string>
+    <string name="working_note">Han arbejder kun, mens du lader.</string>
+    <string name="look">Tag et kig</string>
+    <string name="not_now">Ikke nu</string>
+    <string name="notification_channel">Billeder, der er klar</string>
+
+    <!-- Looking at a photo -->
+    <string name="before_and_after">Før og efter</string>
+    <string name="before">Før</string>
+    <string name="after">Efter</string>
+    <string name="one_of">%1$d af %2$d</string>
+    <string name="bin_it">Kassér det</string>
+    <string name="keep_it">Gem det</string>
+    <string name="keep_all">Gem alle %1$s</string>
+    <string name="keep_rest">Gem resten</string>
+    <string name="original_stays">Originalen bliver, som den var.</string>
+    <string name="undo_crop">Fortryd beskæring</string>
+    <string name="crop_again">Beskær igen</string>
+
+    <!-- After a decision -->
+    <string name="saving_title">Laver en kopi.</string>
+    <string name="saving_line">I fuld størrelse. Det tager ikke lang tid.</string>
+    <string name="saving_note">Du kan godt gå. Han gør den færdig.</string>
+    <string name="not_saved_title">Ikke gemt endnu.</string>
+    <string name="not_saved_line">Han prøver igen, næste gang du lader.</string>
+    <string name="saved_title">Gemt.</string>
+    <string name="thrilled">Sådan ser han ud, når han er ellevild.</string>
+    <string name="binned_title">Fair nok.</string>
+    <string name="binned_line">Kasseret. Du har 30 dage til at fortryde.</string>
+    <string name="back_to_darkroom">Tilbage til mørkekammeret</string>
+    <string name="put_back">Tag det op igen</string>
+    <string name="put_one_back">Tag ét op igen</string>
+    <string name="done_kept_all">Gemmer alle %1$s.</string>
+    <string name="done_binned_all">Alle %1$s er kasseret. Du har 30 dage til at fortryde.</string>
+    <string name="done_some">Gemmer %1$s. Kasserer %2$s.</string>
+    <string name="done_some_line">Sig til nu, hvis du har fortrudt.</string>
+    <string name="fetching_title">Finder det frem.</string>
+    <string name="fetching_line">Han vidste, du kom igen.</string>
+    <string name="bin_title">Kasseret.</string>
+    <string name="bin_line">Bliver ryddet ud efter 30 dage.</string>
+
+    <!-- A photo that was shared to the app -->
+    <string name="developing_title">I bakken.</string>
+    <string name="developing_line">Dit kom foran i køen.</string>
+    <string name="unreadable_title">Det kan han ikke tyde.</string>
+    <string name="unreadable_line">Det kan ikke åbnes som et billede. Prøv et andet.</string>
+
+    <!-- Only for screen readers -->
+    <string name="back">Tilbage</string>
+    <string name="photo_number">Billede %1$d</string>
+    <string name="photo_kept">Billede %1$d, gemt</string>
+    <string name="photo_binned">Billede %1$d, kasseret</string>
+    <string name="compare">Sammenlign før og efter</string>
+    <string name="developed_photo">Det fremkaldte billede</string>
+    <string name="dodge">Dodge, en lille filmrulle i forklæde</string>
+
+    <!-- The licences -->
+    <string name="licences">Licenser</string>
+    <string name="licences_intro">Late Developer er bygget med andres arbejde. Her er, hvad de har lavet, og de vilkår, de deler det på. Selve licenserne er på engelsk.</string>
+    <string name="licence_hide">Skjul %1$s</string>
+
+    <!-- The log -->
+    <string name="share_log">Del log</string>
+    <string name="log_empty">Ikke noget endnu. Sæt laderen til, og lav noget andet.</string>
+    <string name="log_not_saved">Loggen kunne ikke gemmes: %1$s</string>
+    <string name="problem_restricted">Appen må ikke køre i baggrunden, så Android vækker den ikke. Giv den lov under Batteri i appens indstillinger.</string>
+    <string name="problem_battery_saver">Batterisparetilstand er slået til, og den holder arbejde i baggrunden tilbage.</string>
+    <string name="so_far">Indtil nu</string>
+    <string name="good_days">Dage med 10+ minutter</string>
+    <string name="longest_run">Længste kørsel</string>
+    <string name="in_car">På Android Auto</string>
+    <string name="elsewhere">Alle andre steder</string>
+    <string name="checks_without_run">Tjek med strøm, men uden kørsel</string>
+    <string name="graphics">Grafikchip uden for skærmen</string>
+    <string name="graphics_not_tried">ikke prøvet</string>
+    <string name="graphics_worked">virkede %1$d af %2$d</string>
+    <string name="next_run">Næste kørsel: %1$s</string>
+    <string name="graphics_error">Grafikchip: %1$s</string>
+    <string name="graphics_share">grafikchip %1$d/%2$d</string>
+    <string name="locked">låst</string>
+    <string name="unlocked">låst op</string>
+    <string name="on_power">på strøm</string>
+    <string name="on_battery">på batteri</string>
+    <string name="heat">varme: %1$s</string>
+    <string name="heat_light">let</string>
+    <string name="heat_moderate">moderat</string>
+    <string name="heat_severe">kraftig</string>
+    <string name="heat_critical">kritisk</string>
+    <string name="heat_emergency">alarmerende</string>
+    <string name="heat_shutdown">slukker</string>
+    <string name="frozen">frosset i op til %1$s</string>
+    <string name="run_running">kører nu</string>
+    <string name="run_finished">kørte til vores egen grænse</string>
+    <string name="run_unplugged">stoppede, da laderen blev taget fra</string>
+    <string name="run_expired">stoppet af Android</string>
+    <string name="run_killed">sluttede uden varsel</string>
+    <string name="hours">%1$d t %2$d min</string>
+    <string name="minutes">%1$d min %2$d s</string>
+    <string name="seconds">%1$d s</string>
+
+    <!-- What the next run is waiting for -->
+    <string name="waits_running">kører nu</string>
+    <string name="waits_charging">opladning</string>
+    <string name="waits_pause">et minuts pause</string>
+    <string name="waits_standby">at appen bliver brugt mere</string>
+    <string name="waits_restriction">lov til at køre i baggrunden</string>
+    <string name="waits_device">telefonen, fx varme eller batterisparetilstand</string>
+    <string name="waits_better">et bedre øjeblik</string>
+    <string name="waits_quota">en ny kvote</string>
+    <string name="waits_user">dig, efter et tvunget stop</string>
+    <string name="waits_turn">at det bliver dens tur</string>
+    <string name="waits_other">årsag %1$d</string>
+</resources>

@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import dk.latedeveloper.log.Csv
@@ -72,7 +73,7 @@ class MainActivity : ComponentActivity() {
         val writeError by app.log.writeError.collectAsState()
         LogScreen(
             entries = entries,
-            problems = problems + listOfNotNull(writeError?.let { "The log could not be saved: $it" }),
+            problems = problems + listOfNotNull(writeError?.let { stringResource(R.string.log_not_saved, it) }),
             waitingFor = waitingFor,
             onShare = ::share,
             onBack = actions::back,
@@ -142,9 +143,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         waitingFor = Jobs.waitingFor(this)
         problems = listOfNotNull(
-            "Background use is restricted for this app, so Android will not wake it. Allow it under Battery in the app's settings."
+            getString(R.string.problem_restricted)
                 .takeIf { getSystemService(ActivityManager::class.java).isBackgroundRestricted },
-            "Battery saver is on, which holds back background work."
+            getString(R.string.problem_battery_saver)
                 .takeIf { getSystemService(PowerManager::class.java).isPowerSaveMode },
         )
     }
