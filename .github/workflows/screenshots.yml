@@ -9,6 +9,7 @@ on:
     paths:
       - design/screenshots/**
       - design/photos/originals/**
+      - site/static/img/photos/before.jpg
       - android/app/src/main/kotlin/dk/latedeveloper/app/PhotoPages.kt
       - android/app/src/androidTest/kotlin/dk/latedeveloper/app/StoreScreenshots.kt
       - .github/workflows/screenshots.yml

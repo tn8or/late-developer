@@ -1,7 +1,6 @@
 package dk.latedeveloper.app
 
 import android.Manifest
-import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -49,7 +48,7 @@ class StoreScreenshots {
 
     @Test fun takeThem() {
         shell("mkdir -p $FOLDER")
-        shoot("before", "2017:06:03 17:20:00", null)
+        shoot("before", "2014:10:01 18:10:00", null)
         runBlocking { app.darkroom.room.run() }
 
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -101,7 +100,7 @@ class StoreScreenshots {
     }
 
     private fun shoot(name: String, taken: String, place: Pair<Double, Double>?) {
-        val photo = instrumentation.context.assets.open("$name.jpg").use(BitmapFactory::decodeStream)
+        val photo = instrumentation.context.assets.open("$name.jpg").use { it.readBytes() }
         library.shoot(name, photo, taken, place)
     }
 
