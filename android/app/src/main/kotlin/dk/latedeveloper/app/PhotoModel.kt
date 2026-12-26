@@ -1,6 +1,7 @@
 package dk.latedeveloper.app
 
 import android.graphics.ImageDecoder
+import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import dk.latedeveloper.darkroom.Place
@@ -9,6 +10,7 @@ import dk.latedeveloper.photos.PhoneDarkroom
 import dk.latedeveloper.photos.toBitmap
 import dk.latedeveloper.rules.Caption
 import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Recipe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +36,7 @@ class PhotoModel(
     private val scope: CoroutineScope,
     isWorking: StateFlow<Boolean>,
     access: StateFlow<Access>,
+    language: StateFlow<Language>,
 ) : Actions {
     private val room = darkroom.room
     private val visit = Visit(room)
@@ -47,49 +50,53 @@ class PhotoModel(
     }
 
     /** Null until the first page is ready. */
-    val page: StateFlow<Page?> = combine(visit.place, room.shelf.all, isWorking, access) { place, _, working, access ->
+    val page: StateFlow<Page?> = combine(visit.place, room.shelf.all, isWorking, access, language) { place, _, working, access, language ->
         visit.check()
-        Now(place, working, access)
+        Now(place, working, access, language)
     }.transformLatest { page(it) }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private data class Now(val place: Place, val isWorking: Boolean, val access: Access)
+    private data class Now(val place: Place, val isWorking: Boolean, val access: Access, val language: Language)
 
     private suspend fun FlowCollector<Page>.page(now: Now) {
         when (val place = now.place) {
             Place.Front -> emit(front(now))
-            is Place.Look -> look(place)
+            is Place.Look -> look(place, now.language)
             is Place.Done -> emit(Page.Done(place.id, place.review))
             Place.Saving -> emit(Page.Saving())
             Place.NotSaved -> emit(Page.Saving(failed = true))
             Place.Kept -> emit(Page.Kept)
             is Place.Binned -> emit(Page.Binned(place.id))
             Place.Fetching -> emit(Page.Fetching)
-            Place.Bin -> emit(binned())
+            Place.Developing -> emit(Page.Developing)
+            Place.Unreadable -> emit(Page.Unreadable)
+            Place.Bin -> emit(binned(now.language))
             Place.Log -> emit(Page.Log)
             Place.Licences -> emit(Page.Licences)
         }
     }
 
     private fun front(now: Now): Page {
-        if (now.access != Access.ALLOWED) return Page.Access(wasRefused = now.access == Access.REFUSED)
+        val hasAccess = now.access == Access.ALLOWED
         val inBin = room.binned().size
-        val next = room.next()
-        val words = next?.let(room::words)
+        // A photo that was shared to the app can be looked at without access to the rest.
+        val next = room.next()?.takeIf { hasAccess || it.kind == Kind.ASKED }
+        val words = next?.let { room.words(it, now.language) }
         return when {
             next != null && words != null ->
                 Page.Ready(words, next.photos.mapNotNull { photo -> photo.recipe?.let { developed(photo.photo, it, 900) } }, inBin)
+            !hasAccess -> Page.Access(wasRefused = now.access == Access.REFUSED)
             now.isWorking -> Page.Working(inBin)
             else -> Page.Nothing(inBin)
         }
     }
 
-    private suspend fun FlowCollector<Page>.look(place: Place.Look) {
+    private suspend fun FlowCollector<Page>.look(place: Place.Look, language: Language) {
         val item = room.shelf[place.id] ?: return
         val key = place.review.current
         val recipe = item.photos.find { it.photo == key }?.recipe ?: return
-        val isSeries = item.kind != Kind.SINGLE
+        val isSeries = item.kind.isSeries
         val look = Page.Look(
-            place.review, isSeries, Caption.done(recipe), before = null, after = null,
+            place.review, isSeries, Caption.done(recipe, language), before = null, after = null,
             strip = if (!isSeries) emptyMap() else item.photos.mapNotNull { photo ->
                 photo.recipe?.let { developed(photo.photo, it, 200) }?.let { photo.photo to it }
             }.toMap(),
@@ -107,9 +114,9 @@ class PhotoModel(
         emit(look.copy(before = before, after = developed(key, recipe, 1600), crop = whole?.let { Cropped(it, recipe.crop) }))
     }
 
-    private suspend fun binned() = Page.Bin(room.binned().mapNotNull { item ->
+    private suspend fun binned(language: Language) = Page.Bin(room.binned().mapNotNull { item ->
         val key = item.photos.first().photo
-        val words = room.words(item) ?: return@mapNotNull null
+        val words = room.words(item, language) ?: return@mapNotNull null
         Page.Bin.Item(item.id, words.title, picture("whole $key") {
             room.original(key)?.let { darkroom.library.picture(it, 320) }?.toBitmap()?.asImageBitmap()
         })
@@ -139,6 +146,9 @@ class PhotoModel(
     override fun putBack(id: String) = tap { it.putBack(id) }
     override fun putOneBack() = tap { it.putOneBack() }
     override fun moveOn() = tap { it.moveOn() }
+
+    /** A photo was shared to the app. */
+    fun develop(shared: Uri?) = tap { visit -> visit.ask { shared?.let { darkroom.library.hand(it) } } }
 
     /** The app is out of sight. */
     fun leave() {

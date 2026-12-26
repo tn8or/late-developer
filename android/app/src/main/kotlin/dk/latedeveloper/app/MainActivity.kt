@@ -23,7 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
 import dk.latedeveloper.log.Csv
 import dk.latedeveloper.log.WakeEntry
 import dk.latedeveloper.photos.PhoneLibrary
@@ -44,7 +46,7 @@ class MainActivity : ComponentActivity() {
             setContent { LogScreen(sample, problems, waitingFor, ::share) }
             return
         }
-        if (savedInstanceState == null) lookIfAsked(intent)
+        if (savedInstanceState == null) open(intent)
         setContent {
             // Nothing is drawn until the photos are loaded, which can take a moment with a large library.
             val photos = produceState<PhotoModel?>(null) { value = app.photos.await() }.value ?: return@setContent
@@ -71,7 +73,7 @@ class MainActivity : ComponentActivity() {
         val writeError by app.log.writeError.collectAsState()
         LogScreen(
             entries = entries,
-            problems = problems + listOfNotNull(writeError?.let { "The log could not be saved: $it" }),
+            problems = problems + listOfNotNull(writeError?.let { stringResource(R.string.log_not_saved, it) }),
             waitingFor = waitingFor,
             onShare = ::share,
             onBack = actions::back,
@@ -91,12 +93,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        lookIfAsked(intent)
+        open(intent)
     }
 
     /** From the notification. */
-    private fun lookIfAsked(intent: Intent) {
+    private fun open(intent: Intent) {
+        // From the notification.
         if (intent.getBooleanExtra(LOOK, false)) app.withPhotos { it.look() }
+        // Android repeats an old intent when the app is opened from the list of recent apps.
+        val isOld = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (intent.action != Intent.ACTION_SEND || isOld) return
+        val shared = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        app.withPhotos { it.develop(shared) }
     }
 
     private fun askForAccess() {
@@ -135,9 +143,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         waitingFor = Jobs.waitingFor(this)
         problems = listOfNotNull(
-            "Background use is restricted for this app, so Android will not wake it. Allow it under Battery in the app's settings."
+            getString(R.string.problem_restricted)
                 .takeIf { getSystemService(ActivityManager::class.java).isBackgroundRestricted },
-            "Battery saver is on, which holds back background work."
+            getString(R.string.problem_battery_saver)
                 .takeIf { getSystemService(PowerManager::class.java).isPowerSaveMode },
         )
     }

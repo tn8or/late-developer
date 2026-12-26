@@ -50,6 +50,8 @@ class DrawnPhotos : ExternalResource() {
         // This test app's own storage.
         File(context.filesDir, "darkroom").deleteRecursively()
         File(context.noBackupFilesDir, "previews").deleteRecursively()
+        File(context.noBackupFilesDir, "handed").deleteRecursively()
+        File(context.cacheDir, "export").deleteRecursively()
         scratch.deleteRecursively()
     }
 

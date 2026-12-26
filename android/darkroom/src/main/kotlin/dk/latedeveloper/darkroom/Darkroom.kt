@@ -6,6 +6,7 @@ import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Notifier
@@ -35,7 +36,10 @@ import java.io.IOException
 import java.util.UUID
 
 /** A photo as the phone's library lists it, before it is opened. */
-data class LibraryPhoto(val mediaId: Long, val modified: Long, val size: Long, val addedAt: Long, val isScreenshot: Boolean)
+data class LibraryPhoto(val mediaId: Long, val modified: Long, val size: Long, val addedAt: Long, val isScreenshot: Boolean) {
+    /** Shared to the app, which has a private copy of it. The library's own numbers are never below zero. */
+    val isHanded: Boolean get() = mediaId < 0
+}
 
 /** What a photo's file says about itself, and a small copy of it. */
 class Sighting(
@@ -51,8 +55,12 @@ class Sighting(
 interface Library {
     /** Null without access. The app's own copies are not in it. */
     suspend fun photos(): List<LibraryPhoto>?
-    /** One of [photos], or null if it is gone. */
+    /** One of [photos] or [handed], or null if it is gone. */
     suspend fun photo(mediaId: Long): LibraryPhoto?
+    /** The private copies of photos that were shared to the app. Needs no access. */
+    suspend fun handed(): List<LibraryPhoto>
+    /** Deletes one of [handed]. Never anything in the library. */
+    suspend fun letGo(mediaId: Long)
     /** Null if it can't be opened. */
     suspend fun look(photo: LibraryPhoto): Sighting?
     /** Turned the right way up, with the longer side at most [longest]. Null if it can't be opened. */
@@ -76,6 +84,9 @@ interface Album {
     @Throws(IOException::class)
     suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String)
 }
+
+/** A suggestion, and the photo in it that the user asked for. */
+class Asked(val item: Suggestion, val photo: String)
 
 /**
  * From photo library to buffer to saved copy, in steps so small that a run can be stopped at any time
@@ -105,8 +116,12 @@ class Darkroom(
     suspend fun run(onStep: (Step) -> Unit = {}) = running.withLock { work(onStep) }
 
     private suspend fun work(onStep: (Step) -> Unit) {
-        val photos = library.photos() ?: return
+        val photos = library.photos()
+        // What was shared to the app needs no access to the library.
         saveKept()
+        shelf.all.value.forEach { suggestion -> shelf.change(suggestion.id) { it.expired(now) } }
+        letGo()
+        if (photos == null) return
         // An empty library is more likely one that can't be seen right now. Nothing is thrown away because of it.
         if (photos.isEmpty()) return
         tidy(photos)
@@ -138,7 +153,7 @@ class Darkroom(
     fun next(): Suggestion? = Front.next(shelf.all.value, now)
 
     /** The title and line for a suggestion. */
-    fun words(item: Suggestion): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock()) }
+    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language) }
 
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
@@ -159,12 +174,8 @@ class Darkroom(
         val kept = decided.state == State.KEPT
         val reason = notes.current.reasons[id]
         val style = shown.photos.firstNotNullOfOrNull { it.recipe?.style?.name }
-        val keys = listOfNotNull(
-            if (shown.kind == Kind.SINGLE) "kind.single" else "kind.series",
-            style?.let { "style.$it" }, reason?.let { "reason.$it" },
-        )
         notes.change { noted ->
-            noted.copy(taste = keys.fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id)
+            noted.copy(taste = Taste.keys(shown.kind, style, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id)
         }
         return decided
     }
@@ -172,9 +183,42 @@ class Darkroom(
     /** Takes back a rejection and develops the photos again at once. */
     suspend fun putBack(id: String): Suggestion? {
         shelf.change(id) { it.undone(now) } ?: return null
+        return showNow(id)
+    }
+
+    /**
+     * Develops a photo that was shared to the app, at once. [photo] is one of [Library.handed].
+     * Null if it can't be read, and then the copy is gone.
+     */
+    suspend fun ask(photo: LibraryPhoto): Asked? {
+        val seen = lookAt(photo)
+        if (seen.isBroken) { library.letGo(photo.mediaId); return null }
+        val known = known(seen)
+        if (known == null) looked.add(listOf(seen)) else library.letGo(photo.mediaId)
+        val key = (known ?: seen).key
+
+        val before = shelf.all.value.filter { item -> item.photos.any { it.photo == key } }
+        val item = before.firstOrNull { it.state == State.SHOWN } ?: before.firstOrNull { it.state == State.WAITING }
+            ?: before.firstOrNull { it.photos.size == 1 && it.undone(now) != null }?.let { binned -> shelf.change(binned.id) { it.undone(now) } }
+            ?: Suggestion.new(UUID.randomUUID().toString(), Kind.ASKED, listOf(key), now, notes.current.device).also(shelf::add)
+        return showNow(item.id)?.takeIf { shown -> shown.photos.any { it.photo == key } }?.let { Asked(it, key) }
+    }
+
+    /** The photo that [seen] is a copy of, if the app knows it and can still open it. Null if there is any doubt. */
+    private suspend fun known(seen: LookedAt): LookedAt? {
+        val others = looked.all.filter { !it.isBroken && it.mediaId != seen.mediaId }
+        val same = others.firstOrNull { it.size == seen.size && it.look == seen.look && it.measured == seen.measured }
+            // Sent through another app it can be a different file, but an edited one is a different photo.
+            ?: others.filter { it.isSameShot(seen) }.singleOrNull()
+        return same?.takeIf { known -> library.photo(known.mediaId)?.let(known::isCurrent) == true }
+    }
+
+    /** Develops what is missing, and shows it. */
+    private suspend fun showNow(id: String): Suggestion? {
         while (true) {
             val open = shelf[id] ?: return null
-            val photo = open.photos.firstOrNull { it.recipe == null } ?: return show(id)
+            if (open.state != State.WAITING) return open.takeIf { it.state == State.SHOWN }
+            val photo = open.photos.firstOrNull { it.recipe == null } ?: return show(id) ?: shelf[id]?.takeIf { it.state == State.SHOWN }
             develop(open, photo.photo)
         }
     }
@@ -187,21 +231,19 @@ class Darkroom(
         val crop = if (on) recipe(shown, key, original)?.crop else null
         val new = old.copy(crop = crop)
         previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new).picture())
-        shelf.change(id) { item ->
-            if (item.state != State.SHOWN) null
-            else item.copy(changedAt = now, photos = item.photos.map { if (it.photo == key) it.copy(recipe = new) else it })
-        }
+        shelf.change(id) { it.cropped(key, crop, now) }
     }
 
     /** What to notify the user of now, or null. Asking counts as telling. */
-    fun tell(): Words? {
-        val next = next() ?: return null
+    fun tell(language: Language): Words? {
+        // Whoever asked for a photo knows about it.
+        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, now) ?: return null
         val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
         val time = Notifier.time(clock(), notes.current.lastNotified, isNews)
         if (time == null || time > now) return null
         val taken = taken(next.photos.first().photo) ?: return null
         notes.change { it.copy(lastNotified = now, lastTold = next.id) }
-        return Front.words(next, taken, clock())
+        return Front.words(next, taken, clock(), language)
     }
 
     /** Saves the full version of everything that was kept. What fails is tried again next time. */
@@ -231,8 +273,8 @@ class Darkroom(
     // Before the work starts
 
     private suspend fun tidy(photos: List<LibraryPhoto>) {
-        looked.keepOnly(photos.mapTo(HashSet()) { it.mediaId })
-        shelf.all.value.forEach { suggestion -> shelf.change(suggestion.id) { it.expired(now) } }
+        val there = photos.mapTo(HashSet()) { it.mediaId }
+        looked.keepOnly { it in there || it < 0 }
 
         val byId = photos.associateBy { it.mediaId }
         val open = shelf.all.value.filter { it.state in OPEN }
@@ -246,7 +288,8 @@ class Darkroom(
                 if (isComplete && !isWaitedFor) drop(suggestion.id, photo.photo)
                 continue
             }
-            val current = byId.getValue(known.mediaId)
+            // A private copy never changes.
+            val current = byId[known.mediaId] ?: continue
             if (known.isCurrent(current)) continue
             currentCoroutineContext().ensureActive()
             val again = lookAt(current)
@@ -258,6 +301,17 @@ class Darkroom(
             .flatMap { it.photos }.filter { it.recipe != null }.mapTo(HashSet()) { it.photo }
         previews.keepOnly(wanted)
         for (key in wanted) if (!previews.has(key)) shelf.all.value.find { s -> s.state in OPEN && s.photos.any { it.photo == key } }?.let { redevelop(it.id, key) }
+    }
+
+    /** Deletes the private copies that nothing can need any more. */
+    private suspend fun letGo() {
+        val needed = shelf.all.value.filter { it.state in OPEN || it.undone(now) != null }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
+        for (photo in library.handed()) {
+            // A new one may be on its way into the buffer.
+            if (now - photo.addedAt < HANDED_FOR || looked[photo.mediaId]?.key in needed) continue
+            library.letGo(photo.mediaId)
+            looked.keepOnly { it != photo.mediaId }
+        }
     }
 
     /** Back to waiting, until the photo is developed again. */
@@ -286,11 +340,12 @@ class Darkroom(
         val fingerprint = if (takenLocal != null) Fingerprint.of(takenLocal, sighting.camera, look) else Fingerprint.withoutTime(photo.addedAt, look)
         return LookedAt(
             photo.mediaId, photo.modified, photo.size,
+            // A private copy only lives on this phone, so its number will do.
             // The key is kept when the photo is edited, and taken over from the buffer after a move to a new phone.
-            key = known?.key ?: Fingerprint.match(fingerprint, lost(fingerprint)) ?: fingerprint,
+            key = known?.key ?: if (photo.isHanded) "asked${photo.mediaId}" else Fingerprint.match(fingerprint, lost(fingerprint)) ?: fingerprint,
             taken = if (takenLocal != null) takenLocal - sighting.offset else photo.addedAt, offset = sighting.offset,
             latitude = sighting.latitude, longitude = sighting.longitude,
-            score = if (photo.isScreenshot) 0.0 else eyes.score(sighting.picture),
+            score = if (photo.isScreenshot || photo.isHanded) 0.0 else eyes.score(sighting.picture),
             look = look.toString(16), measured = measure(sighting.picture).values, isScreenshot = photo.isScreenshot,
         )
     }
@@ -352,8 +407,8 @@ class Darkroom(
     private fun facts(): List<PhotoFacts> {
         val decidedOrOpen = shelf.all.value.filter { !it.maySuggestAgain(now) }
         val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
-        val inSeries = decidedOrOpen.filter { it.kind != Kind.SINGLE }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
-        val photos = looked.all.filter { !it.isBroken && !it.isScreenshot }.distinctBy { it.key }
+        val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
+        val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && it.mediaId >= 0 }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
         val ranks = ranks(photos.map { it.score })
         return photos.mapIndexed { i, photo ->
@@ -413,6 +468,8 @@ class Darkroom(
         /** Photos to look at before the first is picked, and how many may wait until all are looked at. */
         private const val ENOUGH = 50
         private const val EARLY = 3
+        /** Seconds that a private copy is left alone after it came in. */
+        private const val HANDED_FOR = 3600L
         private val OPEN = setOf(State.WAITING, State.SHOWN, State.KEPT)
     }
 }

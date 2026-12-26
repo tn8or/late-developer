@@ -15,56 +15,96 @@ object Notifier {
     }
 }
 
-/** The app's voice: British English, short, a little dry. Built from what is known, so it is always true. */
+enum class Language { ENGLISH, DANISH }
+
+/**
+ * The app's voice: short and a little dry, in British English or Danish. Built from what is known, so it is always true.
+ * The Danish is written to sound right in Danish, not to match word for word.
+ */
 object Caption {
     /** [person] only when the user has named them. A missing fact is left out. */
-    fun found(kind: Kind, taken: Moment, now: Moment, count: Int, place: String? = null, person: String? = null): String {
-        val company = person?.let { " with $it" }.orEmpty()
-        val time = time(taken, now)
-        val start = when (kind) {
-            Kind.SINGLE -> "Found one$company from $time."
-            Kind.TRIP -> "Found that trip" + place?.let { " to $it" }.orEmpty() + "$company from $time."
-            Kind.EVENT -> "Found that day" + place?.let { " in $it" }.orEmpty() + "$company from $time."
-            Kind.EARLIER_YEAR -> "Found this week in ${taken.date.year}$company."
+    fun found(
+        kind: Kind, taken: Moment, now: Moment, count: Int, place: String? = null, person: String? = null,
+        language: Language = Language.ENGLISH,
+    ): String {
+        val time = time(taken, now, language)
+        val year = taken.date.year
+        val number = number(count, language)
+        return when (language) {
+            Language.ENGLISH -> {
+                val company = person?.let { " with $it" }.orEmpty()
+                when (kind) {
+                    Kind.SINGLE -> "Found one$company from $time."
+                    Kind.TRIP -> "Found that trip" + place?.let { " to $it" }.orEmpty() + "$company from $time."
+                    Kind.EVENT -> "Found that day" + place?.let { " in $it" }.orEmpty() + "$company from $time."
+                    Kind.EARLIER_YEAR -> "Found this week in $year$company."
+                    Kind.ASKED -> "This one was your idea."
+                } + if (kind.isSeries) " $number of them." else ""
+            }
+            Language.DANISH -> {
+                val company = person?.let { " med $it" }.orEmpty()
+                when (kind) {
+                    Kind.SINGLE -> "Fandt et billede$company fra $time."
+                    Kind.TRIP -> "Fandt den der tur" + place?.let { " til $it" }.orEmpty() + "$company fra $time."
+                    Kind.EVENT -> "Fandt den der dag" + place?.let { " i $it" }.orEmpty() + "$company fra $time."
+                    Kind.EARLIER_YEAR -> "Fandt den her uge i $year$company."
+                    Kind.ASKED -> "Det her var din idé."
+                } + if (kind.isSeries) " $number ${if (count == 1) "billede" else "billeder"}." else ""
+            }
         }
-        return if (kind == Kind.SINGLE) start else "$start ${number(count)} of them."
     }
 
     /** The one thing that changed the photo most. */
-    fun done(recipe: Recipe): String {
+    fun done(recipe: Recipe, language: Language = Language.ENGLISH): String {
         val crop = recipe.crop
-        return when {
-            recipe.touch?.kind == Touch.FISHEYE -> "Gave it a slight bulge."
-            recipe.touch?.kind == Touch.LIGHT -> "Put a little light on the subject."
-            recipe.style.saturation == 0.0 -> "Took the colour out."
-            crop != null && crop.angle != 0.0 -> "Levelled the horizon."
-            crop != null -> "Cropped it a little."
-            recipe.balance.shadows >= 0.1 -> "Lifted the shadows a bit."
-            recipe.balance.exposure >= 0.2 -> "Brightened it a touch."
-            recipe.balance.exposure <= -0.2 -> "Toned it down a touch."
-            else -> "Calmed the colours a bit."
+        val (english, danish) = when {
+            recipe.touch?.kind == Touch.FISHEYE -> "Gave it a slight bulge." to "Gav det en lille bule."
+            recipe.touch?.kind == Touch.LIGHT -> "Put a little light on the subject." to "Satte lidt lys på motivet."
+            recipe.style.saturation == 0.0 -> "Took the colour out." to "Tog farven ud."
+            crop != null && crop.angle != 0.0 -> "Straightened it up." to "Rettede det op."
+            crop != null -> "Cropped it a little." to "Beskar det lidt."
+            recipe.balance.shadows >= 0.1 -> "Lifted the shadows a bit." to "Løftede skyggerne lidt."
+            recipe.balance.exposure >= 0.2 -> "Brightened it a touch." to "Gjorde det en anelse lysere."
+            recipe.balance.exposure <= -0.2 -> "Toned it down a touch." to "Gjorde det en anelse mørkere."
+            else -> "Calmed the colours a bit." to "Dæmpede farverne lidt."
         }
+        return if (language == Language.DANISH) danish else english
     }
 
-    fun ready(count: Int): String = "${number(count)} ${if (count == 1) "photo" else "photos"} ready."
+    fun ready(count: Int, language: Language = Language.ENGLISH): String = number(count, language) + when (language) {
+        Language.ENGLISH -> if (count == 1) " photo ready." else " photos ready."
+        Language.DANISH -> if (count == 1) " billede klar." else " billeder klar."
+    }
 
-    private fun time(taken: Moment, now: Moment): String {
+    /** In words up to twelve, with a capital letter. */
+    fun number(count: Int, language: Language = Language.ENGLISH): String =
+        NUMBERS.getValue(language).getOrNull(count - 1) ?: "$count"
+
+    private fun time(taken: Moment, now: Moment, language: Language): String {
         val then = taken.date
         val today = now.date
-        val month = MONTHS[then.month - 1]
+        val isDanish = language == Language.DANISH
+        val month = MONTHS.getValue(language)[then.month - 1]
         return when ((today.year - then.year) * 12 + today.month - then.month) {
-            in Int.MIN_VALUE..0 -> "this month"
-            1 -> "last month"
-            in 2..11 -> "last $month"
+            in Int.MIN_VALUE..0 -> if (isDanish) "denne måned" else "this month"
+            1 -> if (isDanish) "sidste måned" else "last month"
+            in 2..11 -> if (isDanish) "sidste $month" else "last $month"
             else -> "$month ${then.year}"
         }
     }
 
-    private fun number(count: Int): String = NUMBERS.getOrNull(count - 1) ?: "$count"
-
-    private val NUMBERS = listOf("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve")
-    private val MONTHS = listOf(
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December",
+    private val NUMBERS = mapOf(
+        Language.ENGLISH to listOf("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"),
+        Language.DANISH to listOf("Ét", "To", "Tre", "Fire", "Fem", "Seks", "Syv", "Otte", "Ni", "Ti", "Elleve", "Tolv"),
+    )
+    private val MONTHS = mapOf(
+        Language.ENGLISH to listOf(
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December",
+        ),
+        Language.DANISH to listOf(
+            "januar", "februar", "marts", "april", "maj", "juni",
+            "juli", "august", "september", "oktober", "november", "december",
+        ),
     )
 }

@@ -66,6 +66,8 @@ Once a minute during a run, unless the app is on screen, it draws a 12-megapixel
 
 While it runs, the app also works in the darkroom, and that is what you see when you open it. The log is under *Log*. How many photos a run looked at and developed is in the CSV.
 
+You can also share a photo to Late Developer from any app, and it is developed at once, on battery too. If the app recognises it, it works from the original in your library. If not, it keeps a private copy until you have saved it, or can no longer change your mind.
+
 ### Put it on your phone
 
 You need Android 12 or later.
@@ -84,6 +86,14 @@ An APK from *Actions* is signed with a new key every time. To replace it with a 
 - **Checks on power without a run** counts the times the phone had power that Android didn't let the app use. The checks are only in the CSV, with the reason on Android 16 and later.
 - **Waits for: charging,** while the phone is on power, is normal at first. Below 90% Android doesn't count the phone as charging until it has seen the level rise for a while, so a short drive can end before a run starts.
 - **Ended without warning** comes with Android's own reason, if it gave one. Android keeps the job, but the next run can take a few minutes to start on a phone nobody touches.
+
+### Languages
+
+The app is in Danish when the phone, or the app under *App languages* in Android's settings, is set to Danish. Otherwise it is in English.
+
+- Texts on the screens are in `app/src/main/res/values/strings.xml` and `values-da/strings.xml`. Add every new one to both.
+- Sentences about the photos come from `Caption`, in Swift and Kotlin, with their cases in `shared-tests/telling.json`.
+- The shared log is always in English, so logs from different phones can be compared.
 
 ### Test it
 
