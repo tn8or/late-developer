@@ -8,7 +8,7 @@ only=(); for suite in "$@"; do only+=("-only-testing:LateDeveloperTests/$suite")
 
 echo "$(date +%T) Testing ${*:-everything}"
 xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-  -destination "id=$UDID" -derivedDataPath build ${only[@]+"${only[@]}"} >"$log" 2>&1 </dev/null &
+  -destination "id=$UDID" -destination-timeout 120 -derivedDataPath build ${only[@]+"${only[@]}"} >"$log" 2>&1 </dev/null &
 tests=$!
 
 # xcodebuild doesn't stop when it is asked nicely, so it is killed when the time is up.
