@@ -1,0 +1,121 @@
+import Foundation
+import Testing
+@testable import LateDeveloper
+
+private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+private func state(onPower: Bool = true, inCar: Bool = false) -> PhoneState {
+    PhoneState(batteryLevel: 0.5, onPower: onPower, locked: true, thermal: "nominal",
+               lowPowerMode: false, audioOutput: "", inCar: inCar)
+}
+
+private func run(at date: Date, seconds: TimeInterval, inCar: Bool = false) -> WakeEntry {
+    var entry = WakeEntry(source: .processing, start: date, state: state(inCar: inCar))
+    entry.beat(at: date.addingTimeInterval(seconds), state: state(), interval: seconds)
+    entry.outcome = .finished
+    return entry
+}
+
+private func tempFolder() -> URL { .temporaryDirectory.appending(path: UUID().uuidString) }
+
+struct EntryTests {
+    @Test func frozenTimeIsNotCountedAsRunning() {
+        var entry = WakeEntry(source: .shortcut, start: start, state: state())
+        entry.beat(at: start.addingTimeInterval(10), state: state(), interval: 10)
+        entry.beat(at: start.addingTimeInterval(610), state: state(), interval: 10)
+        entry.beat(at: start.addingTimeInterval(620), state: state(), interval: 10)
+        #expect(entry.activeSeconds == 20)
+        #expect(entry.longestFreeze == 600)
+    }
+
+    @Test func lateBatteryStateIsNotARemovedCharger() {
+        var entry = WakeEntry(source: .shortcut, start: start, state: state(onPower: false))
+        #expect(!entry.chargerWasRemoved)
+        entry.beat(at: start.addingTimeInterval(10), state: state(onPower: true), interval: 10)
+        #expect(!entry.chargerWasRemoved)
+        entry.beat(at: start.addingTimeInterval(20), state: state(onPower: false), interval: 10)
+        #expect(entry.chargerWasRemoved)
+    }
+}
+
+struct SummaryTests {
+    @Test func splitsCarFromDeskAndCountsGoodDays() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let day = calendar.startOfDay(for: start).addingTimeInterval(8 * 3600)
+        let summary = Summary([
+            run(at: day, seconds: 400, inCar: true),
+            run(at: day.addingTimeInterval(3600), seconds: 300),
+            run(at: day.addingTimeInterval(86_400), seconds: 30),
+        ], now: day.addingTimeInterval(2 * 86_400), calendar: calendar)
+        #expect(summary.days == 3)
+        #expect(summary.goodDays == 1)
+        #expect(summary.longest == 400)
+        #expect(summary.secondsInCar == 400)
+        #expect(summary.secondsElsewhere == 330)
+    }
+
+    @Test func csvQuotesAwkwardFields() {
+        var entry = run(at: start, seconds: 60)
+        entry.detail = "Stopped, \"politely\""
+        let lines = CSV.export([entry], timeZone: .gmt).split(separator: "\n")
+        #expect(lines.count == 2)
+        #expect(lines[1].hasPrefix("2027-01-15T08:00:00Z,2027-01-15T08:01:00Z,processing,finished,60,0,"))
+        #expect(lines[1].hasSuffix(",\"Stopped, \"\"politely\"\"\""))
+    }
+}
+
+@MainActor
+struct RecorderTests {
+    @Test func unfinishedRunIsMarkedKilledOnNextLaunch() {
+        let folder = tempFolder()
+        let entry = WakeEntry(source: .processing, start: start, state: state())
+        WakeLog(folder: folder).save(entry)
+        #expect(WakeLog(folder: folder).entry(entry.id)?.outcome == .killed)
+        #expect(WakeLog(folder: folder).entry(entry.id)?.outcome == .killed)
+    }
+
+    @Test func runsToItsLimit() async {
+        let log = WakeLog(folder: tempFolder())
+        let outcome = await WakeRecorder(log: log, interval: 0.05, state: { state() })
+            .run(source: .processing, limit: 0.2)
+        #expect(outcome == .finished)
+        #expect(log.entries.first?.outcome == .finished)
+    }
+
+    @Test func cancellingIsLoggedAsStoppedByIOS() async {
+        let log = WakeLog(folder: tempFolder())
+        let recorder = WakeRecorder(log: log, interval: 0.05, state: { state() })
+        let work = Task { await recorder.run(source: .processing, limit: 60) }
+        try? await Task.sleep(for: .seconds(0.2))
+        work.cancel()
+        #expect(await work.value == .expired)
+        #expect(log.entries.first?.outcome == .expired)
+    }
+
+    @Test func removingTheChargerStopsTheRun() async {
+        let log = WakeLog(folder: tempFolder())
+        var readings = 0
+        let recorder = WakeRecorder(log: log, interval: 0.05, state: {
+            readings += 1
+            return state(onPower: readings < 3)
+        })
+        #expect(await recorder.run(source: .shortcut, limit: 60) == .unplugged)
+    }
+
+    @Test func aReasonIsKeptAndARunThatNeverStartedIsFailed() async {
+        let log = WakeLog(folder: tempFolder())
+        let recorder = WakeRecorder(log: log, interval: 0.05, state: { state() })
+        let id = UUID()
+        let work = Task { await recorder.run(id: id, source: .shortcut, limit: 0.3) }
+        try? await Task.sleep(for: .seconds(0.1))
+        recorder.explain(id, source: .shortcut, reason: "timeout")
+        _ = await work.value
+        #expect(log.entry(id)?.detail == "timeout")
+        #expect(log.entry(id)?.outcome == .finished)
+
+        let missing = UUID()
+        recorder.explain(missing, source: .shortcut, reason: "refused")
+        #expect(log.entry(missing)?.outcome == .failed)
+    }
+}
