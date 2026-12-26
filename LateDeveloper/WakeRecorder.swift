@@ -11,9 +11,13 @@ struct WakeRecorder {
     /// `work` runs alongside and is cancelled when the time is up. This is the one place that decides how background time is spent.
     @discardableResult
     func run(id: UUID = UUID(), source: WakeSource, limit: TimeInterval,
-             work: @escaping @Sendable () async -> Void = {},
+             work: @escaping @Sendable (WorkTally) async -> Void = { _ in },
              onBeat: @MainActor (TimeInterval) -> Void = { _ in }) async -> WakeOutcome {
-        let working = Task(priority: .utility, operation: work)
+        let tally = WorkTally()
+        let working = Task(priority: .utility) {
+            await work(tally)
+            await tally.finish()
+        }
         defer { working.cancel() }
         var entry = WakeEntry(id: id, source: source, start: .now, state: state())
         log.save(entry)
@@ -21,8 +25,12 @@ struct WakeRecorder {
         while entry.outcome == .running {
             let elapsed = Date.now.timeIntervalSince(entry.start)
             let pause = min(interval, max(0, limit - elapsed))
+            let wasWorking = !tally.isFinished
             let cancelled = (try? await Task.sleep(for: .seconds(pause))) == nil
             entry.beat(at: .now, state: state(), interval: interval)
+            let workedBefore = entry.work?.activeSeconds ?? 0
+            entry.work = tally.work
+            entry.work?.activeSeconds = wasWorking ? entry.activeSeconds : workedBefore
 
             if cancelled {
                 entry.outcome = .expired
@@ -55,8 +63,27 @@ struct WakeRecorder {
     }
 }
 
+/// Counts what a run gets done, for the log.
+@MainActor
+final class WorkTally {
+    private(set) var work: PhotoWork?
+    private(set) var isFinished = false
+
+    func start() { work = PhotoWork() }
+    func finish() { isFinished = true }
+
+    func add(_ step: Darkroom.Step) {
+        switch step {
+        case .looked(let count): work?.looked += count
+        case .developed, .saved: work?.developed += 1
+        case .planned, .idle: break
+        }
+    }
+}
+
 /// Develops photos, if the user has let the app see them.
-@Sendable func workInDarkroom() async {
-    guard ApplePhotos.isAllowed else { return }
-    await Darkroom.shared?.work()
+@Sendable func workInDarkroom(_ tally: WorkTally) async {
+    guard ApplePhotos.isAllowed, let darkroom = Darkroom.shared else { return }
+    await tally.start()
+    await darkroom.work { await tally.add($0) }
 }

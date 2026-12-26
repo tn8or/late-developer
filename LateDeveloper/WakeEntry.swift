@@ -29,6 +29,15 @@ struct PhoneState: Codable, Equatable {
     var inCar: Bool             // the audio route is CarPlay
 }
 
+/// What a run got done with the photos.
+struct PhotoWork: Codable, Equatable {
+    var looked = 0
+    /// Photos developed, or saved as a full copy.
+    var developed = 0
+    /// Running time until there was nothing left to do. After that the run only counts time.
+    var activeSeconds: TimeInterval = 0
+}
+
 /// One time the app was woken, updated while it runs.
 struct WakeEntry: Codable, Identifiable, Equatable {
     var id: UUID
@@ -44,6 +53,10 @@ struct WakeEntry: Codable, Identifiable, Equatable {
     var longestFreeze: TimeInterval = 0
     var wasOnPower: Bool
     var wasInCar: Bool
+    /// Nil if the run only counted time, as all runs did in the first builds.
+    var work: PhotoWork?
+    /// The app's build number, nil in entries from the first builds.
+    var build: String?
 
     init(id: UUID = UUID(), source: WakeSource, start: Date, state: PhoneState,
          outcome: WakeOutcome = .running, detail: String? = nil) {
@@ -57,6 +70,7 @@ struct WakeEntry: Codable, Identifiable, Equatable {
         self.endState = state
         self.wasOnPower = state.onPower
         self.wasInCar = state.inCar
+        self.build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
     }
 
     /// Records that we are still alive. A gap well above `interval` means that iOS froze us.

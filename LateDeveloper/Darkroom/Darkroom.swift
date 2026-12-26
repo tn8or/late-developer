@@ -6,7 +6,7 @@ import Rules
 /// so it doesn't matter how much time iOS gives the app, or in how many pieces.
 actor Darkroom {
     enum Step: Equatable {
-        case looked, planned, developed, saved, idle
+        case looked(Int), planned, developed, saved, idle
     }
 
     struct Progress: Equatable, Sendable {
@@ -110,19 +110,17 @@ actor Darkroom {
         let unseen = photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
         let ready = store.suggestions.values.count { $0.isReady(now: seconds) }
         if !unseen.isEmpty, store.surveyed.count < Self.looksBeforePlanning || ready >= Self.readyBeforeLookingOn {
-            try await look(at: unseen)
-            return .looked
+            return .looked(try await look(at: unseen))
         }
         if Suggestion.hasRoom(in: Array(store.suggestions.values)), try await plan() { return .planned }
         if !unseen.isEmpty {
-            try await look(at: unseen)
-            return .looked
+            return .looked(try await look(at: unseen))
         }
         return .idle
     }
 
-    /// A few photos, from all over the library, so that ranks mean something early on.
-    private func look(at unseen: [LibraryPhoto]) async throws {
+    /// A few photos, from all over the library, so that ranks mean something early on. Gives how many it could see.
+    private func look(at unseen: [LibraryPhoto]) async throws -> Int {
         var found: [Surveyed] = []
         for photo in unseen.map({ (fingerprint($0.id), $0) }).sorted(by: { $0.0 < $1.0 }).prefix(Self.glancesPerStep).map(\.1) {
             guard let image = try? await library.picture(of: photo.id, longestSide: Self.glanceSide, mayDownload: false) else {
@@ -133,6 +131,7 @@ actor Darkroom {
             found.append(Surveyed(id: photo.id, score: glance.score, look: differenceHash(of: image), isDocument: glance.isDocument))
         }
         try store.add(found)
+        return found.count
     }
 
     private func plan() async throws -> Bool {

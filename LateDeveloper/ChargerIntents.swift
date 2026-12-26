@@ -4,7 +4,7 @@ import AppIntents
 /// and iOS shows the progress as a Live Activity.
 struct ChargerConnectedIntent: LongRunningIntent, CancellableIntent {
     static let title: LocalizedStringResource = "Charger Connected"
-    static let description = IntentDescription("Logs how long Late Developer may run after you plug in.")
+    static let description = IntentDescription("Develops photos after you plug in, and logs how long it may run.")
 
     private static let limit: TimeInterval = 30 * 60
 

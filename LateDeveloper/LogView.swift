@@ -112,6 +112,7 @@ private struct WakeRow: View {
             state.batteryLevel.map { "\(Int(($0 * 100).rounded()))%" },
             state.onPower ? "on power" : "on battery",
             entry.endState.thermal == "nominal" ? nil : "heat: \(entry.endState.thermal)",
+            entry.work.map { "looked at \($0.looked), developed \($0.developed)" },
             entry.longestFreeze > 0 ? "frozen up to \(entry.longestFreeze.short)" : nil,
         ].compactMap { $0 }
     }
