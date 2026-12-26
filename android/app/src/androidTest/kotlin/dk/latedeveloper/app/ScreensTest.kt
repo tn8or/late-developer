@@ -236,9 +236,9 @@ class ScreensTest {
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2),
             "ready" to Page.Ready(Words("Found one from last July.", "Put a little light on the subject."), photos.take(1), 1),
-            "ready-tall" to Page.Ready(Words("Found one from September 2024.", "Levelled the horizon."), photos.slice(1..1)),
+            "ready-tall" to Page.Ready(Words("Found one from September 2024.", "Straightened it up."), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words("Found that trip from last July.", "Five of them."), photos),
-            "look" to Page.Look(Review(listOf("a")), false, "Levelled the horizon.", photos[0], photos[2], Cropped(photos[0], crop)),
+            "look" to Page.Look(Review(listOf("a")), false, "Straightened it up.", photos[0], photos[2], Cropped(photos[0], crop)),
             "look-tall" to Page.Look(Review(listOf("a")), false, "Took the colour out.", photos[1], photos[1]),
             "look-series" to Page.Look(some, true, "Lifted the shadows a bit.", photos[2], photos[3], Cropped(photos[2], null), strip),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),

@@ -25,7 +25,7 @@
     {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Gave it a slight bulge.", "danish": "Gav det en lille bule."},
     {"name": "light", "recipe": {"touch": "light"}, "text": "Put a little light on the subject.", "danish": "Satte lidt lys på motivet."},
     {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out.", "danish": "Tog farven ud."},
-    {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Levelled the horizon.", "danish": "Rettede horisonten op."},
+    {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Straightened it up.", "danish": "Rettede det op."},
     {"name": "crop", "recipe": {"angle": 0, "area": 0.7, "shadows": 0.3}, "text": "Cropped it a little.", "danish": "Beskar det lidt."},
     {"name": "shadows", "recipe": {"shadows": 0.25, "exposure": 0.5}, "text": "Lifted the shadows a bit.", "danish": "Løftede skyggerne lidt."},
     {"name": "brighter", "recipe": {"exposure": 0.3}, "text": "Brightened it a touch.", "danish": "Gjorde det en anelse lysere."},

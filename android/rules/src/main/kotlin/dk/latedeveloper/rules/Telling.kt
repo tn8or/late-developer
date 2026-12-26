@@ -61,7 +61,7 @@ object Caption {
             recipe.touch?.kind == Touch.FISHEYE -> "Gave it a slight bulge." to "Gav det en lille bule."
             recipe.touch?.kind == Touch.LIGHT -> "Put a little light on the subject." to "Satte lidt lys på motivet."
             recipe.style.saturation == 0.0 -> "Took the colour out." to "Tog farven ud."
-            crop != null && crop.angle != 0.0 -> "Levelled the horizon." to "Rettede horisonten op."
+            crop != null && crop.angle != 0.0 -> "Straightened it up." to "Rettede det op."
             crop != null -> "Cropped it a little." to "Beskar det lidt."
             recipe.balance.shadows >= 0.1 -> "Lifted the shadows a bit." to "Løftede skyggerne lidt."
             recipe.balance.exposure >= 0.2 -> "Brightened it a touch." to "Gjorde det en anelse lysere."
