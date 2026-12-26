@@ -78,7 +78,13 @@ jobs:
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - name: Test
         run: |
-          xcodebuild test -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build
+          # The tests save photos in the simulator's own library, so say yes to that first.
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
+          xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
+          TEST_RUNNER_PHOTOS_ALLOWED=1 xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build
       - name: Screenshot
         run: |

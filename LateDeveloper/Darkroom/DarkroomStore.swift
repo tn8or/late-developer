@@ -1,0 +1,115 @@
+import Foundation
+import Rules
+
+/// What a quick look at a photo told us.
+struct Surveyed: Codable, Equatable, Sendable {
+    var id: String
+    var score: Double?
+    var look: UInt64?
+    var isDocument: Bool
+}
+
+/// Everything the darkroom remembers, in small files that can be written while the phone is locked.
+struct DarkroomStore {
+    private struct Notes: Codable {
+        var device = UUID().uuidString
+        var weights: [String: Double] = [:]
+        /// Photos of kept suggestions whose copies are saved already, so a stop halfway doesn't save them twice.
+        var savedCopies: [String: [String]] = [:]
+    }
+
+    private(set) var surveyed: [String: Surveyed] = [:]
+    private(set) var suggestions: [String: Suggestion] = [:]
+    private var notes = Notes()
+    private let folder: URL
+
+    init(folder: URL) throws {
+        self.folder = folder
+        for name in ["suggestions", "previews"] {
+            try FileManager.default.createDirectory(at: folder.appending(path: name), withIntermediateDirectories: true)
+        }
+        var previews = folder.appending(path: "previews")
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try previews.setResourceValues(values)
+
+        if let data = try? Data(contentsOf: notesFile), let stored = try? JSONDecoder().decode(Notes.self, from: data) {
+            notes = stored
+        } else {
+            try write(JSONEncoder().encode(notes), to: notesFile)
+        }
+        // One line per photo. A line cut short by a sudden stop is skipped, and the photo looked at again.
+        for line in ((try? Data(contentsOf: surveyFile)) ?? Data()).split(separator: UInt8(ascii: "\n")) {
+            if let photo = try? JSONDecoder().decode(Surveyed.self, from: Data(line)) { surveyed[photo.id] = photo }
+        }
+        for file in try FileManager.default.contentsOfDirectory(at: folder.appending(path: "suggestions"), includingPropertiesForKeys: nil) {
+            // Written by a newer version of the app, or damaged: leave it alone.
+            guard let suggestion = try? Suggestion.decode(Data(contentsOf: file)) else { continue }
+            suggestions[suggestion.id] = suggestion
+        }
+    }
+
+    var device: String { notes.device }
+    var taste: Taste { Taste(weights: notes.weights) }
+
+    mutating func add(_ photos: [Surveyed]) throws {
+        var lines = Data("\n".utf8)
+        for photo in photos {
+            surveyed[photo.id] = photo
+            lines += try JSONEncoder().encode(photo) + Data("\n".utf8)
+        }
+        if !FileManager.default.fileExists(atPath: surveyFile.path) { try write(Data(), to: surveyFile) }
+        let file = try FileHandle(forWritingTo: surveyFile)
+        defer { try? file.close() }
+        try file.seekToEnd()
+        try file.write(contentsOf: lines)
+    }
+
+    mutating func save(_ suggestion: Suggestion) throws {
+        try write(suggestion.encoded(), to: suggestionFile(suggestion.id))
+        let dropped = Set((suggestions[suggestion.id]?.photos ?? []).filter { $0.recipe != nil }.map(\.photo))
+            .subtracting(suggestion.photos.filter { $0.recipe != nil }.map(\.photo))
+        suggestions[suggestion.id] = suggestion
+        for photo in dropped { try? FileManager.default.removeItem(at: preview(photo, in: suggestion.id)) }
+    }
+
+    mutating func remove(_ suggestion: Suggestion) throws {
+        try FileManager.default.removeItem(at: suggestionFile(suggestion.id))
+        suggestions[suggestion.id] = nil
+        for photo in suggestion.photos { try? FileManager.default.removeItem(at: preview(photo.photo, in: suggestion.id)) }
+    }
+
+    mutating func learn(_ taste: Taste) throws {
+        notes.weights = taste.weights
+        try saveNotes()
+    }
+
+    func isCopySaved(_ photo: String, in suggestion: String) -> Bool { notes.savedCopies[suggestion]?.contains(photo) ?? false }
+
+    mutating func markCopySaved(_ photo: String, in suggestion: String) throws {
+        notes.savedCopies[suggestion, default: []].append(photo)
+        try saveNotes()
+    }
+
+    func preview(_ photo: String, in suggestion: String) -> URL {
+        folder.appending(path: "previews/\(suggestion)-\(String(fingerprint(photo), radix: 16)).heic")
+    }
+
+    func writePreview(_ data: Data, of photo: String, in suggestion: String) throws {
+        try write(data, to: preview(photo, in: suggestion))
+    }
+
+    private var surveyFile: URL { folder.appending(path: "survey.jsonl") }
+    private var notesFile: URL { folder.appending(path: "notes.json") }
+    private func suggestionFile(_ id: String) -> URL { folder.appending(path: "suggestions/\(id).json") }
+    private func saveNotes() throws { try write(JSONEncoder().encode(notes), to: notesFile) }
+
+    private func write(_ data: Data, to file: URL) throws {
+        try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+}
+
+/// FNV-1a: the same number for the same text every time the app runs, unlike Swift's own hash.
+func fingerprint(_ text: String) -> UInt64 {
+    text.utf8.reduce(0xcbf2_9ce4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
+}

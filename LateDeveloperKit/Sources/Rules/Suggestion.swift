@@ -1,16 +1,5 @@
 import Foundation
 
-public enum Kind: String, Codable, Sendable {
-    case single, trip, event, earlierYear
-}
-
-public enum State: String, Codable, Sendable {
-    case waiting, shown
-    /// The user said yes, and the full copy isn't saved yet.
-    case kept
-    case saved, rejected, expired
-}
-
 public struct SuggestedPhoto: Codable, Equatable, Sendable {
     /// An identity that will hold across devices: Apple's cloud identifier, or the app's fingerprint on Android.
     public var photo: String
@@ -22,7 +11,18 @@ public struct SuggestedPhoto: Codable, Equatable, Sendable {
 /// One photo or one series in the buffer. Times are seconds since 1970.
 /// Each step gives a new suggestion, or nil if it isn't allowed now.
 /// `changedAt` and `device` are for sync, which comes later. Names of people are never stored here.
-public struct Suggestion: Codable, Equatable, Sendable {
+public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case single, trip, event, earlierYear
+    }
+
+    public enum State: String, Codable, Sendable {
+        case waiting, shown
+        /// The user said yes, and the full copy isn't saved yet.
+        case kept
+        case saved, rejected, expired
+    }
+
     /// The stored format. shared-tests/recipes.json pins it down.
     static let currentVersion = 1
 

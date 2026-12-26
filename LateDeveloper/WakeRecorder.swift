@@ -8,9 +8,13 @@ struct WakeRecorder {
     var state: @MainActor () -> PhoneState = { .current() }
 
     /// Runs until `limit`, until the charger is removed, or until the surrounding task is cancelled.
+    /// `work` runs alongside and is cancelled when the time is up. This is the one place that decides how background time is spent.
     @discardableResult
     func run(id: UUID = UUID(), source: WakeSource, limit: TimeInterval,
+             work: @escaping @Sendable () async -> Void = {},
              onBeat: @MainActor (TimeInterval) -> Void = { _ in }) async -> WakeOutcome {
+        let working = Task(priority: .utility, operation: work)
+        defer { working.cancel() }
         var entry = WakeEntry(id: id, source: source, start: .now, state: state())
         log.save(entry)
 
@@ -49,4 +53,10 @@ struct WakeRecorder {
                                outcome: .failed, detail: reason))
         }
     }
+}
+
+/// Develops photos, if the user has let the app see them.
+@Sendable func workInDarkroom() async {
+    guard ApplePhotos.isAllowed else { return }
+    await Darkroom.shared?.work()
 }

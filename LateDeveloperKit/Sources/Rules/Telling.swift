@@ -13,7 +13,7 @@ public enum Notifier {
 /// The app's voice: British English, short, a little dry. Built from what is known, so it is always true.
 public enum Caption {
     /// `person` only when the user has named them. A missing fact is left out.
-    public static func found(_ kind: Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, person: String? = nil) -> String {
+    public static func found(_ kind: Suggestion.Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, person: String? = nil) -> String {
         let company = person.map { " with \($0)" } ?? ""
         let time = time(taken, now: now)
         let start = switch kind {

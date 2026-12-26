@@ -13,8 +13,8 @@ struct ChargerConnectedIntent: LongRunningIntent, CancellableIntent {
         do {
             try await performBackgroundTask {
                 progress.totalUnitCount = Int64(Self.limit)
-                progress.localizedDescription = "Pretending to develop photos"
-                await WakeRecorder().run(id: id, source: .shortcut, limit: Self.limit) { elapsed in
+                progress.localizedDescription = "Developing photos"
+                await WakeRecorder().run(id: id, source: .shortcut, limit: Self.limit, work: workInDarkroom) { elapsed in
                     progress.completedUnitCount = min(Int64(elapsed), Int64(Self.limit))
                     progress.localizedAdditionalDescription = "\(Int(elapsed) / 60) min so far"
                 }
