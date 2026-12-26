@@ -79,6 +79,7 @@ An APK from *Actions* is signed with a new key every time. To replace it with a 
 - **Days with 10+ minutes** is still the number that matters.
 - **On Android Auto** only covers Android Auto. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
 - **Checks on power without a run** counts the times the phone had power that Android didn't let the app use. The checks are only in the CSV, with the reason on Android 16 and later.
+- **Waits for: charging,** while the phone is on power, is normal at first. Below 90% Android doesn't count the phone as charging until it has seen the level rise for a while, so a short drive can end before a run starts.
 - **Ended without warning** comes with Android's own reason, if it gave one.
 
 ### Test it
