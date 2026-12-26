@@ -26,13 +26,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dk.latedeveloper.rules.Edit
 import dk.latedeveloper.rules.Statistics
-import dk.latedeveloper.rules.StyleName
 
 /** Turns the anonymous statistics on and off, and shows everything that is waiting to be sent. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +61,7 @@ fun StatisticsScreen(statistics: Statistics, actions: Actions) {
                 }
                 item { Text(stringResource(R.string.statistics_what)) }
                 item { Text(stringResource(R.string.statistics_never)) }
+                item { val policy = policy(); TextButton(onClick = policy) { Text(stringResource(R.string.policy)) } }
                 if (statistics.edits.isEmpty()) item { Text(stringResource(R.string.statistics_none)) }
                 else {
                     item { Text(stringResource(R.string.statistics_waiting), style = MaterialTheme.typography.titleMedium) }
@@ -78,7 +79,7 @@ private fun EditCard(edit: Edit) = Card(Modifier.fillMaxWidth()) {
         Text(pluralStringResource(R.plurals.statistics_photos, edit.count, edit.count), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(
             R.string.statistics_edit,
-            StyleName.of(edit.style)?.let { stringResource(name(it)) } ?: edit.style,
+            name(edit.style)?.let { stringResource(it) } ?: edit.style,
             stringResource(when (edit.light) {
                 Edit.Light.DARKER -> R.string.statistics_darker
                 Edit.Light.LITTLE -> R.string.statistics_little
@@ -102,9 +103,21 @@ private fun EditCard(edit: Edit) = Card(Modifier.fillMaxWidth()) {
     }
 }
 
-@StringRes private fun name(style: StyleName): Int = when (style) {
-    StyleName.MUTED -> R.string.statistics_muted
-    StyleName.WARM -> R.string.statistics_warm
-    StyleName.COOL -> R.string.statistics_cool
-    StyleName.MONO -> R.string.statistics_mono
+/** By the word that is sent, so a style without a name here is shown as that word. */
+@StringRes private fun name(style: String): Int? = when (style) {
+    "muted" -> R.string.statistics_muted
+    "warm" -> R.string.statistics_warm
+    "cool" -> R.string.statistics_cool
+    "mono" -> R.string.statistics_mono
+    "vivid" -> R.string.statistics_vivid
+    else -> null
+}
+
+/** Opens the privacy policy in the browser. */
+@Composable
+fun policy(): () -> Unit {
+    val browser = LocalUriHandler.current
+    val address = stringResource(R.string.policy_address)
+    // Without a browser there is nothing to open it in.
+    return { try { browser.openUri(address) } catch (_: IllegalArgumentException) { } }
 }

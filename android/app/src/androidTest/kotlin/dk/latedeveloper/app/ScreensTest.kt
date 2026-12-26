@@ -17,6 +17,10 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -48,6 +52,7 @@ import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Statistics
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -265,6 +270,21 @@ class ScreensTest {
             waitFor("Nothing is waiting to be sent.")
             assertEquals(false, tally.current.choice)
         }
+    }
+
+    @Test fun thePolicyOpensFromTheQuestionAndFromTheStatistics() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val screens = listOf<@Composable () -> Unit>({ PhotoPage(Page.Question, Actions) }, { StatisticsScreen(Statistics(), Actions) })
+            for (screen in screens) {
+                scenario.onActivity { it.setContent { CompositionLocalProvider(LocalUriHandler provides browser) { screen() } } }
+                compose.waitForIdle()
+                compose.onNodeWithText("Privacy policy").performClick()
+                compose.waitForIdle()
+            }
+        }
+        assertEquals(List(2) { "https://latedeveloper.dk/privacy/" }, opened)
     }
 
     @Test fun nothingIsSentFromATestAndNoOtherServerIsTrusted() {

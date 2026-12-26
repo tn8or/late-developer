@@ -4,6 +4,8 @@
     <string name="statistics_title">Help Dodge get better?</string>
     <string name="statistics_what">Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is an Android phone.</string>
     <string name="statistics_never">Never photos, places, dates, names or anything that can be traced to you. You can turn it off again, but we can’t find and delete what has been sent.</string>
+    <string name="policy">Privacy policy</string>
+    <string name="policy_address">https://latedeveloper.dk/privacy/</string>
     <string name="statistics_yes">Yes, send them</string>
     <string name="statistics_no">No thanks</string>
 
@@ -22,6 +24,7 @@
     <string name="statistics_warm">warm</string>
     <string name="statistics_cool">cool</string>
     <string name="statistics_mono">black and white</string>
+    <string name="statistics_vivid">vivid</string>
     <string name="statistics_darker">darker</string>
     <string name="statistics_little">little change</string>
     <string name="statistics_some">some change</string>
