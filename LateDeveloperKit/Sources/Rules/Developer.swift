@@ -31,12 +31,15 @@ extension Balance {
         let pale = min(max((0.55 - m.saturation) / 0.25, 0), 1)
         if bright < 0.92 { stops = max(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright))) }
         // Light parts slow down before white, see `brightened`, but too much would still wash them out.
-        if stops > 0 { stops = min(stops, max(log2(1.3 / toLight(bright)), 0)) }
+        if stops > 0 { stops = min(stops, max(log2(1 / toLight(bright)), 0)) }
+        // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
+        let mood = 0.65 * min(max((m.saturation - 0.4) / 0.1, 0), 1) * min(max((0.85 - m.p95) / 0.15, 0), 1)
+        if stops > 0 { stops *= 1 - mood }
         exposure = min(max(stops, -0.25), 1).toFourDecimals
         // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
-        shadows = min(12 * pow(max(0.4 - cleared(m.p25), 0), 2), 1.2).toFourDecimals
+        shadows = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), 1.5).toFourDecimals
         self.haze = haze.toFourDecimals
-        colour = (1 + 0.35 * flat * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
+        colour = (1 + 0.35 * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
 
         // A cast is removed only in part, and strong colours are taken to be meant.
         func gain(_ channel: Double) -> Double {
@@ -84,14 +87,19 @@ public struct Developer: Sendable {
         let clear = withoutHaze(fromLight(light), balance.haze)
         let before = min(fromLight(brightened(toLight(clear), gain)), 1)
         let dark = 1 - before
-        let after = curve.at(before + balance.shadows * before * dark * dark * dark)
+        // What is nearly black gets the least, so black stays black and its noise stays hidden.
+        let after = curve.at(before + balance.shadows * before * before / (before + 0.03) * dark * dark * dark)
         let scale = light > 1e-6 ? toLight(after) / light : 0
 
-        func finish(_ channel: Double, _ warmth: Double) -> Double {
-            let value = scale > 0 ? fromLight(channel * scale) : after
-            return (after + (value - after) * saturation) * warmth
-        }
-        return (finish(red, 1 + style.warmth), finish(green, 1), finish(blue, 1 - style.warmth))
+        let r = scale > 0 ? fromLight(red * scale) : after
+        let g = scale > 0 ? fromLight(green * scale) : after
+        let b = scale > 0 ? fromLight(blue * scale) : after
+
+        // Pale colours gain the most, and what is already strong much less, so yellow wood and green grass don't glow.
+        let most = max(r, g, b)
+        let strong = most > 0 ? (most - min(r, g, b)) / most : 0
+        let more = saturation > 1 ? 1 + (saturation - 1) * (1 - 0.8 * strong) : saturation
+        return ((after + (r - after) * more) * (1 + style.warmth), after + (g - after) * more, (after + (b - after) * more) * (1 - style.warmth))
     }
 }
 

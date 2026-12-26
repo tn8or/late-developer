@@ -7,9 +7,9 @@ package dk.latedeveloper.rules
  */
 enum class StyleName(val key: String, curve: List<Double>, saturation: Double, warmth: Double) {
     MUTED("muted", listOf(0.0, 0.225, 0.52, 0.8, 1.0), 0.95, 0.0),
-    VIVID("vivid", listOf(0.0, 0.205, 0.525, 0.825, 1.0), 1.35, 0.0),
-    WARM("warm", listOf(0.0, 0.225, 0.53, 0.81, 1.0), 1.18, 0.02),
-    COOL("cool", listOf(0.0, 0.22, 0.515, 0.805, 1.0), 1.18, -0.02),
+    VIVID("vivid", listOf(0.0, 0.205, 0.525, 0.825, 1.0), 1.42, 0.0),
+    WARM("warm", listOf(0.0, 0.225, 0.53, 0.81, 1.0), 1.25, 0.02),
+    COOL("cool", listOf(0.0, 0.22, 0.515, 0.805, 1.0), 1.25, -0.02),
     MONO("mono", listOf(0.0, 0.19, 0.5, 0.81, 1.0), 0.0, 0.0);
 
     val style = Style(key, curve, saturation, warmth)

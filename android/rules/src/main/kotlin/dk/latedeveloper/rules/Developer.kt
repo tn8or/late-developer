@@ -37,10 +37,13 @@ fun Balance.Companion.of(m: Measured): Balance {
     val pale = ((0.55 - m.saturation) / 0.25).coerceIn(0.0, 1.0)
     if (bright < 0.92) stops = maxOf(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright)))
     // Light parts slow down before white, see [brightened], but too much would still wash them out.
-    if (stops > 0) stops = minOf(stops, log2(1.3 / toLight(bright)).coerceAtLeast(0.0))
+    if (stops > 0) stops = minOf(stops, log2(1 / toLight(bright)).coerceAtLeast(0.0))
+    // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
+    val mood = 0.65 * ((m.saturation - 0.4) / 0.1).coerceIn(0.0, 1.0) * ((0.85 - m.p95) / 0.15).coerceIn(0.0, 1.0)
+    if (stops > 0) stops *= 1 - mood
     // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
-    val shadows = (12 * (0.4 - cleared(m.p25)).coerceAtLeast(0.0).pow(2)).coerceAtMost(1.2)
-    val colour = 1 + 0.35 * flat * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
+    val shadows = (6 * (1 - mood) * (0.38 - cleared(m.p25))).coerceIn(0.0, 1.5)
+    val colour = 1 + 0.35 * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
     // A cast is removed only in part, and strong colours are taken to be meant.
     fun gain(channel: Double): Double =
@@ -81,17 +84,21 @@ class Developer(private val balance: Balance, private val style: Style) {
         val clear = withoutHaze(fromLight(light), balance.haze)
         val before = fromLight(brightened(toLight(clear), gain)).coerceAtMost(1.0)
         val dark = 1 - before
-        val after = curve.at(before + balance.shadows * before * dark * dark * dark)
+        // What is nearly black gets the least, so black stays black and its noise stays hidden.
+        val after = curve.at(before + balance.shadows * before * before / (before + 0.03) * dark * dark * dark)
         val scale = if (light > 1e-6) toLight(after) / light else 0.0
 
-        out[0] = finish(red, scale, after, 1 + style.warmth)
-        out[1] = finish(green, scale, after, 1.0)
-        out[2] = finish(blue, scale, after, 1 - style.warmth)
-    }
+        val r = if (scale > 0) fromLight(red * scale) else after
+        val g = if (scale > 0) fromLight(green * scale) else after
+        val b = if (scale > 0) fromLight(blue * scale) else after
 
-    private fun finish(channel: Double, scale: Double, after: Double, warmth: Double): Double {
-        val value = if (scale > 0) fromLight(channel * scale) else after
-        return (after + (value - after) * saturation) * warmth
+        // Pale colours gain the most, and what is already strong much less, so yellow wood and green grass don't glow.
+        val most = maxOf(r, g, b)
+        val strong = if (most > 0) (most - minOf(r, g, b)) / most else 0.0
+        val more = if (saturation > 1) 1 + (saturation - 1) * (1 - 0.8 * strong) else saturation
+        out[0] = (after + (r - after) * more) * (1 + style.warmth)
+        out[1] = after + (g - after) * more
+        out[2] = (after + (b - after) * more) * (1 - style.warmth)
     }
 }
 

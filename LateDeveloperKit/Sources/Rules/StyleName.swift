@@ -7,9 +7,9 @@ public enum StyleName: String, CaseIterable, Sendable {
     public var style: Style {
         switch self {
         case .muted: Style(name: rawValue, curve: [0, 0.225, 0.52, 0.8, 1], saturation: 0.95, warmth: 0)
-        case .vivid: Style(name: rawValue, curve: [0, 0.205, 0.525, 0.825, 1], saturation: 1.35, warmth: 0)
-        case .warm: Style(name: rawValue, curve: [0, 0.225, 0.53, 0.81, 1], saturation: 1.18, warmth: 0.02)
-        case .cool: Style(name: rawValue, curve: [0, 0.22, 0.515, 0.805, 1], saturation: 1.18, warmth: -0.02)
+        case .vivid: Style(name: rawValue, curve: [0, 0.205, 0.525, 0.825, 1], saturation: 1.42, warmth: 0)
+        case .warm: Style(name: rawValue, curve: [0, 0.225, 0.53, 0.81, 1], saturation: 1.25, warmth: 0.02)
+        case .cool: Style(name: rawValue, curve: [0, 0.22, 0.515, 0.805, 1], saturation: 1.25, warmth: -0.02)
         case .mono: Style(name: rawValue, curve: [0, 0.19, 0.5, 0.81, 1], saturation: 0, warmth: 0)
         }
     }
