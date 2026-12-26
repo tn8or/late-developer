@@ -6,7 +6,9 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.MediaStore.Images.Media
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -82,7 +84,19 @@ class ScreensTest {
 
     private fun waitFor(text: String) = compose.waitUntil("\"$text\"", 60_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
-    private fun picture() = compose.onRoot().captureToImage().asAndroidBitmap()
+    /** The words can be there before Android has drawn the window, and then there is nothing to take a picture of yet. */
+    private fun picture(): Bitmap {
+        val end = SystemClock.uptimeMillis() + 20_000
+        while (true) {
+            try {
+                return compose.onRoot().captureToImage().asAndroidBitmap()
+            } catch (e: Throwable) {
+                if (SystemClock.uptimeMillis() > end) throw e
+                Log.i("LateDeveloperTest", "No picture yet: $e")
+                Thread.sleep(250)
+            }
+        }
+    }
     private fun copies() = drawn.find("${Media.RELATIVE_PATH} = '${PhoneAlbum.FOLDER}'")
 
     private fun shoot(vararg numbers: Int) = runBlocking {

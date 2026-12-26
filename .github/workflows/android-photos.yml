@@ -75,7 +75,8 @@ jobs:
         if: always()
         run: |
           adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E > noted.txt
-          grep -v PICTURE noted.txt | tail -80
+          # Without the test tools' own steps, so the message itself is in view.
+          grep -v PICTURE noted.txt | grep -vE '\sat (android|androidx|java|kotlin|kotlinx|org\.junit)\.' | tail -80
           grep PICTURE noted.txt || true
           tail -20 emulator.log
       - uses: actions/upload-artifact@v7
