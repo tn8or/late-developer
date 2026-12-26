@@ -23,7 +23,7 @@ See it locally with `hugo server`. To run it through the Worker, build with `hug
 ## Anonymous statistics
 People who say yes in the app send a small report about once a week to `POST /statistics`. What it holds is pinned down in `shared-tests/statistics.json`, which the apps check too, and the Worker refuses anything else. A new field needs a new policy first.
 
-Reports are added to weekly totals and not stored one by one. No IP address is stored, and Workers Logs stay off. The totals are in the D1 databases `latedeveloper-statistics` and `latedeveloper-statistics-staging`, created with the EU as jurisdiction, which can't be changed later. Changes to the tables go in `migrations/` and are applied by hand before the deploy, because the deploy token can't touch databases:
+Reports are added to weekly totals and not stored one by one. No IP address is stored, and Workers Logs stay off. The totals are in the D1 databases `latedeveloper-statistics` and `latedeveloper-statistics-staging`, created by `scripts/setup-statistics.sh` with the EU as jurisdiction, which can't be changed later. On Cloudflare's free plan there is room for 100,000 written rows a day, one for each line in a report and one for the report itself. Beyond that the apps get an error and try again another day. Changes to the tables go in `migrations/` and are applied by hand before the deploy, because the deploy token can't touch databases:
 
 ```
 wrangler d1 migrations apply STATISTICS --remote
