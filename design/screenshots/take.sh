@@ -28,13 +28,13 @@ adb wait-for-device
 adb shell settings put global auto_time 0
 adb shell date "$(date -u +%m%d)1000$(date -u +%Y).00"
 adb shell cmd statusbar send-disable-flag notification-icons
+# Demo mode shows a satellite when there is nothing else, and two Wi-Fi signs when asked for one.
+adb shell settings put secure icon_blacklist wifi,mobile,satellite,oem_satellite
 adb shell settings put global sysui_demo_allowed 1
 sleep 2
 demo() { adb shell am broadcast -a com.android.systemui.demo -p com.android.systemui -e command "$@"; }
 demo enter
 demo clock -e hhmm 1000
-# Demo mode shows a satellite unless told not to.
-demo network -e satellite hide
 demo battery -e level 100 -e plugged false
 demo notifications -e visible false
 
