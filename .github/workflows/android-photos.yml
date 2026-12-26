@@ -18,6 +18,15 @@ concurrency:
 
 jobs:
   photos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: photos
+            kotlin: ":rules:test :darkroom:test"
+          - module: app
+            kotlin: ":core:test"
+    name: ${{ matrix.module }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -35,9 +44,9 @@ jobs:
           java-version: 21
           cache: gradle
       - name: Test what doesn't need Android
-        run: ./gradlew :rules:test :darkroom:test
+        run: ./gradlew ${{ matrix.kotlin }}
       - name: Check the libraries, lint and build
-        run: ./gradlew :photos:checkNothingReportsBack :photos:lintDebug :photos:assembleDebugAndroidTest :app:checkNothingReportsBack :app:assembleDebugAndroidTest
+        run: ./gradlew :${{ matrix.module }}:checkNothingReportsBack :${{ matrix.module }}:lintDebug :${{ matrix.module }}:assembleDebugAndroidTest
       - name: Start the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -54,13 +63,10 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-      - name: From pick to saved copy
+      - name: Test on the emulator
         run: |
           adb logcat -G 16M
-          ./gradlew :photos:connectedDebugAndroidTest
-      - name: The screens
-        if: success() || failure()
-        run: ./gradlew :app:connectedDebugAndroidTest
+          ./gradlew :${{ matrix.module }}:connectedDebugAndroidTest
       - name: What the test noted
         if: always()
         run: |
@@ -71,7 +77,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: android-photos-tests
-          path: |
-            android/photos/build/reports
-            android/app/build/reports
+          name: android-${{ matrix.module }}-tests
+          path: android/${{ matrix.module }}/build/reports
