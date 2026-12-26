@@ -17,11 +17,11 @@ const DEVICES = {
 const INK = "#23121B";
 // In the order they stand in the store. The ground is never the colour of the screen on it.
 const SCREENS = {
-  "01-found": { en: "Found while you were busy", da: "Fundet, mens du lavede noget andet", ground: "#FF8D78", dodge: "ready" },
-  "02-before-and-after": { en: "A gentle polish. Nothing redrawn.", da: "Nænsomt fremkaldt. Intet er tegnet om.", ground: "#FFC629" },
+  "01-found": { en: "Found while you were busy", da: "Fundet, mens du lavede noget andet", ground: "#FF8D78" },
+  "02-before-and-after": { en: "A gentle polish.<br>Nothing redrawn.", da: "Nænsomt fremkaldt.<br>Intet er tegnet om.", ground: "#FFC629" },
   "03-trip": { en: "Trips you’d forgotten about", da: "Ture, du havde glemt", ground: "#9ADBD3" },
-  "04-one-by-one": { en: "Keep it or bin it. You decide.", da: "Gem eller kassér. Du bestemmer.", ground: "#FFB3CB" },
-  "05-working": { en: "All on your phone, while it charges", da: "Alt sker på telefonen, mens den lader", ground: "#FFF6EA", dodge: "asleep" },
+  "04-one-by-one": { en: "Keep it or bin it.<br>You decide.", da: "Gem eller kassér.<br>Du bestemmer.", ground: "#FFB3CB" },
+  "05-working": { en: "All on your phone, while it charges", da: "Alt på telefonen,<br>mens den lader", ground: "#FFF6EA" },
   "06-saved": { en: "Your original stays as it was", da: "Originalen bliver, som den var", ground: "#2F5BEA", text: "#fff" },
 };
 const NAMES = Object.keys(SCREENS);
@@ -57,7 +57,7 @@ const film = (at, W, H) => {
 
 const page = (screen, device, language, picture) => {
   const { width: W, height: H, corner } = device;
-  const { ground, text = INK, dodge, [language]: caption } = screen;
+  const { ground, text = INK, [language]: caption } = screen;
   const at = NAMES.indexOf(screen.name);
   const u = W / 100;
   return `<!doctype html><html lang="${language}"><style>
@@ -69,10 +69,8 @@ const page = (screen, device, language, picture) => {
     .stage { position: relative; flex: 1; min-height: 0; padding: ${3 * u}px 0 ${7 * u}px }
     .phone { height: 100%; rotate: ${at % 2 ? 1.6 : -1.6}deg; border: ${1.5 * u}px solid ${INK}; border-radius: ${(corner * 64 + 1.5) * u}px; background: ${INK}; box-shadow: ${1.4 * u}px ${1.8 * u}px 0 rgb(35 18 27 / .28); overflow: hidden }
     .phone img { display: block; height: 100% }
-    .dodge { position: absolute; width: ${25 * u}px; bottom: ${3 * u}px; ${at % 2 ? "right" : "left"}: ${2.5 * u}px }
   </style>${film(at, W, H)}<h1><span>${caption}</span></h1>
-  <div class="stage"><div class="phone"><img src="${picture}"></div></div>
-  ${dodge ? `<img class="dodge" src="${data(new URL(`img/dodge-${dodge}.svg`, site), "image/svg+xml")}">` : ""}</html>`;
+  <div class="stage"><div class="phone"><img src="${picture}"></div></div></html>`;
 };
 
 mkdirSync(out, { recursive: true });
