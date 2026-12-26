@@ -81,24 +81,22 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
           xcrun simctl bootstatus "$UDID" -b >/dev/null
-      # One step for each group, so that a stuck one doesn't hide the others.
+      # One step for each group. The job stops at the first that fails, because the machine can freeze after
+      # a test that got stuck, and then its log is lost.
       - name: Test the log
         timeout-minutes: 8
         run: ci/run-tests.sh 300 SummaryTests EntryTests RecorderTests LogFileTests
       - name: Test pictures
-        if: success() || failure()
         timeout-minutes: 5
         run: ci/run-tests.sh 120 PictureTests
       - name: Test the darkroom
-        if: success() || failure()
         timeout-minutes: 6
         run: ci/run-tests.sh 180 DarkroomTests
       - name: Test Vision
-        if: success() || failure()
         timeout-minutes: 5
         run: ci/run-tests.sh 120 VisionTests
       - name: Screenshot
-        if: success() || failure()
+        timeout-minutes: 5
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
@@ -113,7 +111,6 @@ jobs:
           name: screenshot
           path: screenshot.png
       - name: Test with the simulator's own photo library
-        if: success() || failure()
         # Last, because a simulator that has just been set up is too busy to answer.
         timeout-minutes: 10
         run: |
