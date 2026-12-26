@@ -41,6 +41,7 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 
 - **Days with 10+ minutes** is the number that matters. Most days means that the idea holds.
 - **On CarPlay** only covers CarPlay. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
+- **Ran to our own limit** and **stopped by iOS** take turns for the background task. Compare the time until the next one to see whether stopping early gives a new run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
 
