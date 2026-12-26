@@ -7,19 +7,37 @@ import kotlin.math.pow
 internal fun toLight(value: Double): Double = if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
 internal fun fromLight(light: Double): Double = if (light <= 0.0031308) light * 12.92 else 1.055 * light.pow(1 / 2.4) - 0.055
 
-/** Gentle, and only part of the way: a dark evening should still be an evening, and a white beach stays white. */
+/** Takes about [haze] off everything but white, and less near black, so nothing dark disappears. */
+private fun withoutHaze(value: Double, haze: Double): Double = if (value <= 0) 0.0 else (1 + haze) * value * value / (value + haze)
+
+/**
+ * As much as the photo needs, and only part of the way: a good photo is left almost alone,
+ * a dark evening should still be an evening, and a white beach stays white.
+ */
 fun Balance.Companion.of(m: Measured): Balance {
-    // Between these two the light is left as it is.
-    val middle = m.p50.coerceAtLeast(0.02)
+    // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
+    val flat = ((0.85 - (m.p95 - m.p5)) / 0.5).coerceIn(0.0, 1.0)
+    val haze = (0.6 * flat * (m.p5 - 0.08)).coerceIn(0.0, 0.08)
+    fun cleared(value: Double) = withoutHaze(value, haze).coerceAtLeast(0.02)
+
+    // Between 0.46 and 0.7 the middle is left as it is.
+    val middle = cleared(m.p50)
+    val bright = cleared(m.p95)
     var stops = 0.5 * log2(toLight(middle.coerceIn(0.46, 0.7)) / toLight(middle))
+    // The lightest parts should be nearly white.
+    if (bright < 0.92) stops = maxOf(stops, 0.6 * log2(toLight(0.92) / toLight(bright)))
     // Never brighten so much that light parts burn out.
-    if (stops > 0) stops = minOf(stops, log2(0.95 / toLight(m.p95.coerceAtLeast(0.02))).coerceAtLeast(0.0))
-    val shadows = (0.35 - m.p25).coerceIn(0.0, 0.3)
+    if (stops > 0) stops = minOf(stops, log2(0.95 / toLight(bright)).coerceAtLeast(0.0))
+    val shadows = (0.35 - cleared(m.p25)).coerceIn(0.0, 0.3)
+    val colour = 1 + 0.35 * flat * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
     // A cast is removed only in part, and strong colours are taken to be meant.
     fun gain(channel: Double): Double =
         if (m.saturation > 0.45 || channel <= 0 || m.green <= 0) 1.0 else (m.green / channel).pow(0.3).coerceIn(0.92, 1.08)
-    return Balance(stops.coerceIn(-0.25, 0.7).rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded())
+    return Balance(
+        stops.coerceIn(-0.25, 1.0).rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded(),
+        haze.rounded(), colour.rounded(),
+    )
 }
 
 /**
@@ -28,6 +46,7 @@ fun Balance.Companion.of(m: Measured): Balance {
  */
 class Developer(private val balance: Balance, private val style: Style) {
     private val curve = Curve(style.curve)
+    private val saturation = style.saturation * balance.colour
 
     /** [extraStops] is the light of a touch at this place, see [Geometry.extraStops]. */
     fun develop(colour: Colour, extraStops: Double = 0.0): Colour {
@@ -42,13 +61,14 @@ class Developer(private val balance: Balance, private val style: Style) {
      */
     internal fun develop(redIn: Double, greenIn: Double, blueIn: Double, extraStops: Double, out: DoubleArray) {
         val gain = 2.0.pow(balance.exposure + extraStops)
-        val red = toLight(redIn) * gain * balance.red
-        val green = toLight(greenIn) * gain * balance.green
-        val blue = toLight(blueIn) * gain * balance.blue
+        val red = toLight(redIn) * balance.red
+        val green = toLight(greenIn) * balance.green
+        val blue = toLight(blueIn) * balance.blue
 
-        // Brightness goes through the shadows and the curve, and the colours follow in proportion.
+        // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
         val light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-        val before = fromLight(light).coerceAtMost(1.0)
+        val clear = withoutHaze(fromLight(light), balance.haze)
+        val before = fromLight(toLight(clear) * gain).coerceAtMost(1.0)
         val dark = 1 - before
         val after = curve.at(before + balance.shadows * before * dark * dark * dark)
         val scale = if (light > 1e-6) toLight(after) / light else 0.0
@@ -60,7 +80,7 @@ class Developer(private val balance: Balance, private val style: Style) {
 
     private fun finish(channel: Double, scale: Double, after: Double, warmth: Double): Double {
         val value = if (scale > 0) fromLight(channel * scale) else after
-        return (after + (value - after) * style.saturation) * warmth
+        return (after + (value - after) * saturation) * warmth
     }
 }
 

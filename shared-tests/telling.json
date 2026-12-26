@@ -26,6 +26,7 @@
     {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out."},
     {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Levelled the horizon."},
     {"name": "crop", "recipe": {"angle": 0, "area": 0.7, "shadows": 0.3}, "text": "Cropped it a little."},
+    {"name": "haze", "recipe": {"haze": 0.08, "shadows": 0.25}, "text": "Gave it a little more contrast."},
     {"name": "shadows", "recipe": {"shadows": 0.25, "exposure": 0.5}, "text": "Lifted the shadows a bit."},
     {"name": "brighter", "recipe": {"exposure": 0.3}, "text": "Brightened it a touch."},
     {"name": "darker", "recipe": {"exposure": -0.3}, "text": "Toned it down a touch."},
