@@ -6,6 +6,15 @@ func fromLight(_ light: Double) -> Double { light <= 0.0031308 ? light * 12.92 :
 /// Takes about `haze` off everything but white, and less near black, so nothing dark disappears.
 private func withoutHaze(_ value: Double, _ haze: Double) -> Double { value <= 0 ? 0 : (1 + haze) * value * value / (value + haze) }
 
+/// Brightens by `gain`, but light parts slow down before white, so white fur and clouds keep their detail.
+private func brightened(_ light: Double, _ gain: Double) -> Double {
+    let given = light * gain
+    if gain <= 1 || given <= 0.5 { return given }
+    let steep = (gain - 0.5) / 0.5
+    let way = min((given - 0.5) / (gain - 0.5), 1)
+    return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
+}
+
 extension Balance {
     /// As much as the photo needs, and only part of the way: a good photo is left almost alone,
     /// a dark evening should still be an evening, and a white beach stays white.
@@ -17,14 +26,15 @@ extension Balance {
 
         // Between 0.46 and 0.7 the middle is left as it is.
         let middle = cleared(m.p50), bright = cleared(m.p95)
-        var stops = 0.5 * log2(toLight(min(max(middle, 0.46), 0.7)) / toLight(middle))
+        var stops = 0.7 * log2(toLight(min(max(middle, 0.46), 0.7)) / toLight(middle))
         // The lightest parts should be nearly white, unless they are dark because they are full of colour, like a deep blue sky.
         let pale = min(max((0.55 - m.saturation) / 0.25, 0), 1)
         if bright < 0.92 { stops = max(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright))) }
-        // Never brighten so much that light parts burn out.
-        if stops > 0 { stops = min(stops, max(log2(0.95 / toLight(bright)), 0)) }
+        // Light parts slow down before white, see `brightened`, but too much would still wash them out.
+        if stops > 0 { stops = min(stops, max(log2(1.3 / toLight(bright)), 0)) }
         exposure = min(max(stops, -0.25), 1).toFourDecimals
-        shadows = min(max(2 * (0.35 - cleared(m.p25)), 0), 0.6).toFourDecimals
+        // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
+        shadows = min(12 * pow(max(0.4 - cleared(m.p25), 0), 2), 1.2).toFourDecimals
         self.haze = haze.toFourDecimals
         colour = (1 + 0.35 * flat * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
 
@@ -72,7 +82,7 @@ public struct Developer: Sendable {
         // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
         let light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
         let clear = withoutHaze(fromLight(light), balance.haze)
-        let before = min(fromLight(toLight(clear) * gain), 1)
+        let before = min(fromLight(brightened(toLight(clear), gain)), 1)
         let dark = 1 - before
         let after = curve.at(before + balance.shadows * before * dark * dark * dark)
         let scale = light > 1e-6 ? toLight(after) / light : 0

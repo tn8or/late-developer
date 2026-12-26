@@ -10,6 +10,15 @@ internal fun fromLight(light: Double): Double = if (light <= 0.0031308) light * 
 /** Takes about [haze] off everything but white, and less near black, so nothing dark disappears. */
 private fun withoutHaze(value: Double, haze: Double): Double = if (value <= 0) 0.0 else (1 + haze) * value * value / (value + haze)
 
+/** Brightens by [gain], but light parts slow down before white, so white fur and clouds keep their detail. */
+private fun brightened(light: Double, gain: Double): Double {
+    val given = light * gain
+    if (gain <= 1 || given <= 0.5) return given
+    val steep = (gain - 0.5) / 0.5
+    val way = ((given - 0.5) / (gain - 0.5)).coerceAtMost(1.0)
+    return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
+}
+
 /**
  * As much as the photo needs, and only part of the way: a good photo is left almost alone,
  * a dark evening should still be an evening, and a white beach stays white.
@@ -23,13 +32,14 @@ fun Balance.Companion.of(m: Measured): Balance {
     // Between 0.46 and 0.7 the middle is left as it is.
     val middle = cleared(m.p50)
     val bright = cleared(m.p95)
-    var stops = 0.5 * log2(toLight(middle.coerceIn(0.46, 0.7)) / toLight(middle))
+    var stops = 0.7 * log2(toLight(middle.coerceIn(0.46, 0.7)) / toLight(middle))
     // The lightest parts should be nearly white, unless they are dark because they are full of colour, like a deep blue sky.
     val pale = ((0.55 - m.saturation) / 0.25).coerceIn(0.0, 1.0)
     if (bright < 0.92) stops = maxOf(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright)))
-    // Never brighten so much that light parts burn out.
-    if (stops > 0) stops = minOf(stops, log2(0.95 / toLight(bright)).coerceAtLeast(0.0))
-    val shadows = (2 * (0.35 - cleared(m.p25))).coerceIn(0.0, 0.6)
+    // Light parts slow down before white, see [brightened], but too much would still wash them out.
+    if (stops > 0) stops = minOf(stops, log2(1.3 / toLight(bright)).coerceAtLeast(0.0))
+    // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
+    val shadows = (12 * (0.4 - cleared(m.p25)).coerceAtLeast(0.0).pow(2)).coerceAtMost(1.2)
     val colour = 1 + 0.35 * flat * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
     // A cast is removed only in part, and strong colours are taken to be meant.
@@ -69,7 +79,7 @@ class Developer(private val balance: Balance, private val style: Style) {
         // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
         val light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
         val clear = withoutHaze(fromLight(light), balance.haze)
-        val before = fromLight(toLight(clear) * gain).coerceAtMost(1.0)
+        val before = fromLight(brightened(toLight(clear), gain)).coerceAtMost(1.0)
         val dark = 1 - before
         val after = curve.at(before + balance.shadows * before * dark * dark * dark)
         val scale = if (light > 1e-6) toLight(after) / light else 0.0
