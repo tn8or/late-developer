@@ -21,6 +21,8 @@ import dk.latedeveloper.darkroom.LibraryPhoto
 import dk.latedeveloper.darkroom.Sighting
 import dk.latedeveloper.rules.Picture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -39,14 +41,17 @@ import kotlin.math.roundToInt
 class PhoneLibrary(private val context: Context) : Library {
     private val resolver = context.contentResolver
     private val handedFolder = File(context.noBackupFilesDir, "handed")
+    private val handing = Mutex()
 
-    /** Makes the private copy of what another app shared. Null if it can't be fetched. */
-    suspend fun hand(uri: Uri): LibraryPhoto? = withContext(Dispatchers.IO) {
-        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return@withContext null
+    /** Makes the private copy of what another app shared, one at a time. Null if it can't be fetched. */
+    suspend fun hand(uri: Uri): LibraryPhoto? = handing.withLock { withContext(Dispatchers.IO) { copy(uri) } }
+
+    private fun copy(uri: Uri): LibraryPhoto? {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
         handedFolder.mkdirs()
         val next = File(handedFolder, "next")
-        try {
-            (resolver.openInputStream(uri) ?: return@withContext null).use { from -> next.outputStream().use { from.copyTo(it) } }
+        return try {
+            (resolver.openInputStream(uri) ?: return null).use { from -> next.outputStream().use { from.copyTo(it) } }
             // The number is the time it came in.
             val number = generateSequence(System.currentTimeMillis()) { it + 1 }.first { !handedFile(-it).exists() }
             if (next.renameTo(handedFile(-number))) handedPhoto(-number) else null

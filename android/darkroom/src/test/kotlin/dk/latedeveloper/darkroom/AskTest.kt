@@ -103,6 +103,21 @@ class AskTest {
         assertEquals(State.SHOWN, third.state)
     }
 
+    @Test fun `one that is kept but not saved yet can be asked for again, and is only saved again if it is kept again`() = runBlocking {
+        val first = room.ask(library.hand(1, now))!!.item
+        val key = first.photos.single().photo
+        room.decide(first.id, setOf(key))
+        val second = room.ask(library.hand(1, now))!!.item
+        assertEquals(State.SHOWN, second.state)
+        assertNotEquals(first.id, second.id)
+        room.saveKept()
+        assertEquals(1, album.saved.size)
+        room.decide(second.id, emptySet())
+        room.saveKept()
+        assertEquals(1, album.saved.size)
+        assertEquals(State.SAVED, room.shelf[first.id]!!.state)
+    }
+
     @Test fun `it teaches the app about the style only`() = runBlocking {
         val item = room.ask(library.hand(1, now))!!.item
         val style = item.photos.single().recipe!!.style.name
