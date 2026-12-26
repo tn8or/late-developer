@@ -15,10 +15,15 @@ public enum Proposals {
     public static let restDays = 7
     public static let touchShare = 0.2
     public static let cropMinArea = 0.6
+    /// For a subject that is very small in the photo.
+    public static let cropMinAreaLost = 0.3
     public static let cropMinGain = 0.08
     /// Degrees. Less isn't noticed, more is probably on purpose.
     public static let straightenMin = 0.5
     public static let straightenMax = 8.0
+    /// Degrees, by posts and walls. They are read less exactly than a horizon, but are never a slope.
+    public static let uprightMin = 1.5
+    public static let uprightMax = 10.0
     public static let maxWaiting = 14
     public static let expireDays = 30
     public static let undoDays = 30
@@ -31,8 +36,10 @@ public enum Proposals {
         "seriesWaitDays": Double(seriesWaitDays), "awayKilometres": awayKilometres, "tripGapHours": Double(tripGapHours),
         "tripMaxDays": Double(tripMaxDays), "eventGapHours": Double(eventGapHours), "eventMaxHours": Double(eventMaxHours),
         "eventKilometres": eventKilometres, "eventMinPhotos": Double(eventMinPhotos), "restDays": Double(restDays),
-        "touchShare": touchShare, "cropMinArea": cropMinArea, "cropMinGain": cropMinGain,
-        "straightenMin": straightenMin, "straightenMax": straightenMax, "maxWaiting": Double(maxWaiting),
+        "touchShare": touchShare, "cropMinArea": cropMinArea,
+        "cropMinAreaLost": cropMinAreaLost, "cropMinGain": cropMinGain,
+        "straightenMin": straightenMin, "straightenMax": straightenMax,
+        "uprightMin": uprightMin, "uprightMax": uprightMax, "maxWaiting": Double(maxWaiting),
         "expireDays": Double(expireDays), "undoDays": Double(undoDays), "returnDays": Double(returnDays),
         "quietFromHour": Double(quietFromHour), "quietToHour": Double(quietToHour),
     ]

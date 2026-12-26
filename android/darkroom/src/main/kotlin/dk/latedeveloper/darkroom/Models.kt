@@ -1,8 +1,15 @@
 package dk.latedeveloper.darkroom
 
+import dk.latedeveloper.rules.Balance
 import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.Crop
+import dk.latedeveloper.rules.Cropper
+import dk.latedeveloper.rules.Level
 import dk.latedeveloper.rules.Picture
+import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.Renderer
 import dk.latedeveloper.rules.Scene
+import dk.latedeveloper.rules.Style
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
@@ -145,14 +152,74 @@ private fun sharedPart(a: Box, b: Box): Double {
 object Seeing {
     /** Animals and what people travel in. The rest of the COCO list is mostly furniture and lunch. */
     private val subjects = (1..8).toSet() + (14..23)
-    private const val SMALLEST_SUBJECT = 0.01
+    /** Worth looking for when they are small: planes, boats and animals, but not every parked car. */
+    private val rare = setOf(4, 8) + (14..23)
+    private const val SMALLEST_SUBJECT = 0.05
+    private const val SMALLEST_RARE = 0.003
+    private const val SMALLEST_PERSON = 0.02
+    private const val SURE = 0.6
+
+    /** Looks at the whole photo, and then closer at each corner for animals too small to be seen at first. */
+    fun things(picture: Picture, look: (Picture) -> List<Thing>): List<Thing> {
+        val found = look(picture).toMutableList()
+        for (row in 0..1) for (column in 0..1) {
+            val width = picture.width * 2 / 3
+            val height = picture.height * 2 / 3
+            val left = column * (picture.width - width)
+            val top = row * (picture.height - height)
+            val part = Picture(width, height, IntArray(width * height) { picture.argb[(top + it / width) * picture.width + left + it % width] })
+            for (thing in look(part)) {
+                val box = thing.box
+                // Something cut off by the corner's inner edges is only a part.
+                val isCut = (if (column == 0) box.right > 0.98 else box.x < 0.02) || (if (row == 0) box.bottom > 0.98 else box.y < 0.02)
+                if (thing.kind !in rare || thing.sureness < SURE || isCut) continue
+                val placed = Box(
+                    (left + box.x * width) / picture.width, (top + box.y * height) / picture.height,
+                    box.width * width / picture.width, box.height * height / picture.height,
+                )
+                if (found.none { it.kind in rare && sharedPart(it.box, placed) > 0.3 }) found += thing.copy(box = placed)
+            }
+        }
+        return found
+    }
 
     fun scene(picture: Picture, faces: List<Box>, things: List<Thing>): Scene {
         val people = things.filter { it.kind == Thing.PERSON }.map { it.box }
-        val subject = if (people.isNotEmpty() || faces.isNotEmpty()) around(people + faces)
-        else things.filter { it.kind in subjects && it.box.area >= SMALLEST_SUBJECT }.maxByOrNull { it.box.area }?.box
-        return Scene(picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject, people, faces)
+        val others = things.filter { it.kind in subjects }
+        val group = if (people.isNotEmpty() || faces.isNotEmpty()) emptyList() else group(others)
+        val subject = when {
+            // A face without a person is often a painting or a statue. It is never cut, but it isn't what to crop to.
+            // Nor are people far away, who may only be passing a tower.
+            people.any { it.area >= SMALLEST_PERSON } -> around(people + faces)
+            group.isNotEmpty() -> around(group.map { it.box })
+            else -> null
+        }
+        return Scene(
+            picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject, people, faces,
+            upright = Level.of(picture), things = (others - group.toSet()).map { it.box },
+        )
     }
+
+    /** The subject and the things in a photo that leans, once it is turned level. Null if the subject isn't found again. */
+    fun turned(picture: Picture, scene: Scene, look: (Picture) -> List<Thing>): Scene? {
+        val lean = Cropper.lean(scene)
+        if (lean == 0.0 || scene.subject == null || scene.people.isNotEmpty() || scene.faces.isNotEmpty()) return null
+        val level = Renderer(picture, Recipe(balance = Balance.none, style = asItIs, crop = Crop(0.0, 0.0, 1.0, 1.0, -lean))).picture()
+        val others = things(level, look).filter { it.kind in subjects }
+        val group = group(others)
+        val subject = if (group.isEmpty()) return null else around(group.map { it.box })
+        if (subject.area < scene.subject!!.area / 2) return null
+        return scene.copy(subject = subject, things = (others - group.toSet()).map { it.box })
+    }
+
+    /** The largest, with others of its kind that are nearly as large. */
+    private fun group(others: List<Thing>): List<Thing> {
+        val largest = others.filter { it.box.area >= SMALLEST_SUBJECT || it.kind in rare && it.sureness >= SURE && it.box.area >= SMALLEST_RARE }
+            .maxByOrNull { it.box.area } ?: return emptyList()
+        return others.filter { it.kind == largest.kind && it.box.area >= largest.box.area / 3 }
+    }
+
+    private val asItIs = Style("", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)
 
     private fun around(boxes: List<Box>): Box {
         val left = boxes.minOf { it.x }

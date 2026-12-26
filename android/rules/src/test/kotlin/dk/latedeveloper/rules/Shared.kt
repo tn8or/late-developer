@@ -13,6 +13,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import java.io.File
 import java.time.OffsetDateTime
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** The data in shared-tests/, which the Swift tests check too. */
 object Shared {
@@ -69,7 +73,27 @@ fun scene(o: JsonObject): Scene {
     return Scene(
         width = size[0], height = size[1], horizon = o.number("horizon"), subject = o.at("subject")?.box,
         people = o.list("people").map { it.box }, faces = o.list("faces").map { it.box },
+        upright = o.number("upright"), things = o.list("things").map { it.box },
     )
+}
+
+/** A grey picture with bars, each [x, y, length, thickness, degrees from upright, grey], with soft edges. */
+fun drawing(o: JsonObject): Picture {
+    val (width, height) = o.at("size")!!.numbers.map { it.toInt() }
+    val grey = DoubleArray(width * height) { o.number("grey")!! }
+    for (bar in o.list("bars")) {
+        val (x, y, length, thickness, lean) = bar.numbers
+        val alongX = sin(lean * PI / 180)
+        val alongY = -cos(lean * PI / 180)
+        for (i in grey.indices) {
+            val dx = i % width + 0.5 - x
+            val dy = i / width + 0.5 - y
+            val cover = (length / 2 - abs(dx * alongX + dy * alongY) + 0.5).coerceIn(0.0, 1.0) *
+                (thickness / 2 - abs(dx * alongY - dy * alongX) + 0.5).coerceIn(0.0, 1.0)
+            grey[i] += (bar.numbers[5] - grey[i]) * cover
+        }
+    }
+    return Picture(width, height, IntArray(width * height) { (grey[it] + 0.5).toInt().let { g -> (255 shl 24) or (g shl 16) or (g shl 8) or g } })
 }
 
 /** Same structure and text, and numbers within 0.0001. */
