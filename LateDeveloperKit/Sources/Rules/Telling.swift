@@ -54,7 +54,7 @@ public enum Caption {
         }
     }
 
-    private static func number(_ count: Int) -> String {
+    public static func number(_ count: Int) -> String {
         numbers.indices.contains(count - 1) ? numbers[count - 1] : "\(count)"
     }
 

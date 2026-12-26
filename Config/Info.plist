@@ -13,6 +13,12 @@
 	<string>Late Developer looks for photos you'd forgotten about and develops a copy, all on this iPhone. Your originals are never changed.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>BagelFatOne-Regular.ttf</string>
+		<string>Figtree-Bold.ttf</string>
+		<string>Figtree-Medium.ttf</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

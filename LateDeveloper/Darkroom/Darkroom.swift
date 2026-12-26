@@ -2,6 +2,24 @@ import CoreGraphics
 import Foundation
 import Rules
 
+/// How Dodge tells about a suggestion: a headline and a line below it.
+struct Found: Equatable, Sendable {
+    var title: String
+    var line: String
+
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?) {
+        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count) }
+        if kind == .single {
+            title = text ?? "Found one."
+            line = recipe.map(Caption.done) ?? ""
+        } else {
+            title = text.flatMap { $0.range(of: ". ", options: .backwards).map { end in text![..<end.lowerBound] + "." } }.map(String.init)
+                ?? "Found a few that belong together."
+            line = "\(Caption.number(count)) of them."
+        }
+    }
+}
+
 /// Goes from the photo library to finished suggestions in small steps. It can be stopped after any of them,
 /// so it doesn't matter how much time iOS gives the app, or in how many pieces.
 actor Darkroom {
@@ -20,7 +38,7 @@ actor Darkroom {
     )
 
     private static let glanceSide = 512
-    private static let previewSide = 2_048
+    static let previewSide = 2_048
     private static let glancesPerStep = 10
     /// Enough of the library to tell a good photo from the rest of it.
     private static let looksBeforePlanning = 300
@@ -59,9 +77,21 @@ actor Darkroom {
     func preview(of photo: String, in suggestion: Suggestion) -> URL { store.preview(photo, in: suggestion.id) }
 
     /// The photo as it was, for before and after.
-    func before(_ photo: String) async throws -> CGImage {
+    func before(_ photo: String, side: Int = Darkroom.previewSide) async throws -> CGImage {
         guard let id = await localID(photo) else { throw PhotoLibraryError.missing }
-        return try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: true)
+        return try await library.picture(of: id, longestSide: side, mayDownload: true)
+    }
+
+    /// The words for a suggestion, from what is known about its photos.
+    func found(_ suggestion: Suggestion) async -> Found {
+        if photos.isEmpty { photos = await library.photos() }
+        let developed = suggestion.photos.filter { $0.recipe != nil }
+        var taken: Date?
+        if let first = suggestion.photos.first, let id = await localID(first.photo) { taken = photos.first { $0.id == id }?.taken }
+        return Found(
+            kind: suggestion.kind, taken: taken.map(moment), now: moment(now()),
+            count: developed.isEmpty ? suggestion.photos.count : developed.count, recipe: developed.first?.recipe
+        )
     }
 
     // MARK: Work
