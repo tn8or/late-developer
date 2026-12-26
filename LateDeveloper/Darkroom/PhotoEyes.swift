@@ -48,9 +48,9 @@ struct VisionEyes: PhotoEyes {
         )
     }
 
-    /// Degrees clockwise. Vision counts the other way.
+    /// Degrees clockwise, which is also how Vision counts here, although its boxes have their origin at the bottom left.
     private static func lean(_ horizon: HorizonObservation) -> Double {
-        -horizon.angle.converted(to: .degrees).value
+        horizon.angle.converted(to: .degrees).value
     }
 
     /// Vision has its origin at the bottom left, the rules at the top left.
