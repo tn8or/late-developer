@@ -33,6 +33,8 @@ sleep 2
 demo() { adb shell am broadcast -a com.android.systemui.demo -p com.android.systemui -e command "$@"; }
 demo enter
 demo clock -e hhmm 1000
+# Demo mode shows a satellite unless told not to.
+demo network -e satellite hide -e wifi show -e level 4 -e fully true
 demo battery -e level 100 -e plugged false
 demo notifications -e visible false
 
