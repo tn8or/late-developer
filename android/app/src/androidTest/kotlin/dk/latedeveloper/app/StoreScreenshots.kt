@@ -4,10 +4,8 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.ParcelFileDescriptor
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -32,6 +30,7 @@ import org.junit.runner.RunWith
 /**
  * The pictures for the store, see design/screenshots/README.md. The app finds, develops and saves the demo photos
  * by itself, and every page is reached by tapping, so the pictures can't promise more than the app does.
+ * It reads and taps the screen the way a screen reader does, so the app runs as it does for anyone, on its own clock.
  *
  * Only runs when asked: am instrument -e screenshots 1
  */
@@ -40,10 +39,9 @@ class StoreScreenshots {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as LateDeveloperApp
     private val library = DrawnPhotos()
-    private val compose = createEmptyComposeRule()
     private val permissions = PhoneLibrary.permissions + Manifest.permission.POST_NOTIFICATIONS
 
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(library).around(compose)
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(library)
 
     @Before fun onlyWhenAsked() = assumeTrue("Not asked for", InstrumentationRegistry.getArguments().getString("screenshots") == "1")
 
@@ -72,7 +70,7 @@ class StoreScreenshots {
             }
             findTheTrip()
 
-            waitFor("Found that trip", substring = true)
+            waitFor("Found that trip from April 2017.")
             take("03-trip")
             tap("Have a look")
             waitFor("After")
@@ -88,7 +86,7 @@ class StoreScreenshots {
         val work = CoroutineScope(Dispatchers.Default).launch { app.develop(run) }
         waitFor("Don’t open the door.")
         take("05-working", settle = 2_000)
-        compose.onNodeWithText("Don’t open the door.").assertExists("The work was done before the picture was taken")
+        checkNotNull(find("Don’t open the door.")) { "The work was done before the picture was taken" }
         work.cancelAndJoin()
 
         val shelf = app.darkroom.room.shelf
@@ -109,17 +107,33 @@ class StoreScreenshots {
         library.shoot(name, photo, taken, place)
     }
 
-    private fun waitFor(text: String, substring: Boolean = false) =
-        compose.waitUntil("\"$text\"", 120_000) { compose.onAllNodes(hasText(text, substring)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(text: String): AccessibilityNodeInfo {
+        val end = SystemClock.uptimeMillis() + 120_000
+        while (true) {
+            find(text)?.let { return it }
+            check(SystemClock.uptimeMillis() < end) { "Never saw \"$text\"" }
+            Thread.sleep(100)
+        }
+    }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+    private fun find(text: String): AccessibilityNodeInfo? =
+        instrumentation.uiAutomation.rootInActiveWindow?.let(::everything)?.find { it.text?.toString() == text }
+
+    private fun everything(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
+        yield(node)
+        for (i in 0 until node.childCount) node.getChild(i)?.let { yieldAll(everything(it)) }
+    }
+
+    private fun tap(text: String) {
+        val button = generateSequence(waitFor(text)) { it.parent }.first { it.isClickable }
+        check(button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Could not tap \"$text\"" }
+    }
 
     /**
      * The whole screen with its status bar, which only the shell can take in full size.
-     * An emulator without a graphics chip is seconds behind what Compose says is on screen.
+     * An emulator without a graphics chip is seconds behind what the app says is on screen.
      */
     private fun take(name: String, settle: Long = 5_000) {
-        compose.waitForIdle()
         Thread.sleep(settle)
         shell("screencap -p $FOLDER/$name.png")
     }

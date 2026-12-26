@@ -22,7 +22,7 @@ adb install -r "$APKS/debug/app-debug.apk"
 adb install -r "$APKS/androidTest/debug/app-debug-androidTest.apk"
 adb shell rm -rf $FOLDER
 
-# A tidy status bar: ten o'clock, full signal and nobody else's icons.
+# A tidy status bar: ten o'clock and nobody else's icons.
 adb root > /dev/null
 adb wait-for-device
 adb shell settings put global auto_time 0
@@ -34,8 +34,6 @@ demo() { adb shell am broadcast -a com.android.systemui.demo -p com.android.syst
 demo enter
 demo clock -e hhmm 1000
 demo battery -e level 100 -e plugged false
-demo network -e wifi show -e level 4 -e fully true
-demo network -e mobile show -e level 4 -e datatype none -e fully true
 demo notifications -e visible false
 
 adb shell am instrument -w -e screenshots 1 -e class $APP.StoreScreenshots \
