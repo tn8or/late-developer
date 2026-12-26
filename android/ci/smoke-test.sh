@@ -82,7 +82,7 @@ wait_for 180 "the next run starts by itself" \
 
 adb shell run-as $APP kill -9 "$(adb shell pidof $APP)"
 sleep 5
-adb shell dumpsys jobscheduler $APP | grep -q 'JOB #.*ChargingJob' ||
+adb shell dumpsys jobscheduler $APP | grep 'JOB #.*ChargingJob' ||
   { echo "::error::Android dropped the job when the app was killed"; exit 1; }
 echo "ok: Android keeps the job when the app is killed"
 
