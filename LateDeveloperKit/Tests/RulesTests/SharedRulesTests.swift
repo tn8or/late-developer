@@ -364,13 +364,17 @@ struct SharedRulesTests {
         }
     }
 
+    private let languages: [(Language, String)] = [(.english, "text"), (.danish, "danish")]
+
     @Test func saysWhatItFound() throws {
         for item in try Shared.cases("telling.json", "found") {
-            let text = Caption.found(
-                try #require(item["kind"].text.flatMap(Kind.init)), taken: try #require(item["taken"].moment), now: try #require(item["now"].moment),
-                count: Int(item["count"].number!), place: item["place"].text, person: item["person"].text
-            )
-            #expect(text == item["text"].text)
+            for (language, expected) in languages {
+                let text = Caption.found(
+                    try #require(item["kind"].text.flatMap(Kind.init)), taken: try #require(item["taken"].moment), now: try #require(item["now"].moment),
+                    count: Int(item["count"].number!), place: item["place"].text, person: item["person"].text, in: language
+                )
+                #expect(text == item[expected].text)
+            }
         }
     }
 
@@ -384,13 +388,16 @@ struct SharedRulesTests {
                 crop: r["angle"].number.map { Crop(x: 0, y: 0, width: side, height: side, angle: $0) },
                 touch: r["touch"].text.flatMap(Touch.Kind.init).map { Touch(kind: $0, strength: 0.3) }
             )
-            #expect(Caption.done(recipe) == item["text"].text, "\(item["name"])")
+            for (language, expected) in languages {
+                #expect(Caption.done(recipe, in: language) == item[expected].text, "\(item["name"])")
+            }
         }
     }
 
     @Test func saysHowManyAreReady() throws {
         for pair in try Shared.cases("telling.json", "ready") {
-            #expect(Caption.ready(Int(pair[0].number!)) == pair[1].text)
+            #expect(Caption.ready(Int(pair[0].number!), in: .english) == pair[1].text)
+            #expect(Caption.ready(Int(pair[0].number!), in: .danish) == pair[2].text)
         }
     }
 }
