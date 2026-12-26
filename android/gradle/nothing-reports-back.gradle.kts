@@ -3,7 +3,7 @@
 val allowed = listOf(
     "androidx.", "org.jetbrains", "org.jspecify",
     "com.google.ai.edge.litert",   // runs the bundled models; the plain library, not the one in Play services
-    "com.google.guava:listenablefuture",
+    "com.google.guava:", "com.google.errorprone:", "com.google.j2objc:",   // plain Java helpers that LiteRT uses
 )
 
 val checkNothingReportsBack = tasks.register("checkNothingReportsBack") {
