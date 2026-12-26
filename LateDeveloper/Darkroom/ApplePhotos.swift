@@ -77,13 +77,14 @@ struct ApplePhotos: PhotoLibrary {
 
     func stableIDs(for ids: [String]) async -> [String: String] {
         PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: ids)
-            .compactMapValues { try? $0.get().stringValue }
+            .compactMapValues { try? $0.get().archivalStringValue }
     }
 
     func ids(forStable stableIDs: [String]) async -> [String: String] {
-        let found = PHPhotoLibrary.shared().localIdentifierMappings(for: stableIDs.map(PHCloudIdentifier.init(stringValue:)))
-        return Dictionary(uniqueKeysWithValues: found.compactMap { cloud, local in
-            (try? local.get()).map { (cloud.stringValue, $0) }
+        let clouds = stableIDs.compactMap { stable in PHCloudIdentifier(archivalStringValue: stable).map { (stable, $0) } }
+        let found = PHPhotoLibrary.shared().localIdentifierMappings(for: clouds.map(\.1))
+        return Dictionary(uniqueKeysWithValues: clouds.compactMap { stable, cloud in
+            (try? found[cloud]?.get()).map { (stable, $0) }
         })
     }
 

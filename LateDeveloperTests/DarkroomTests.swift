@@ -72,7 +72,7 @@ struct DarkroomTests {
         let photos = suggestions.flatMap(\.photos).map(\.photo)
         #expect(Set(photos).count == photos.count, "a photo is suggested once")
         for suggestion in suggestions {
-            #expect(Set(suggestion.photos.map(\.recipe?.style)).count == 1, "a series has one look")
+            #expect(Set(suggestion.photos.map { $0.recipe?.style.name }).count == 1, "a series has one look")
             for photo in suggestion.photos {
                 let preview = try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: suggestion)))
                 #expect(preview.width > 0)
@@ -159,7 +159,7 @@ struct PictureTests {
         #expect(CGImageDestinationFinalize(destination))
 
         let upright = try Picture(file: data as Data)
-        #expect([upright.width, upright.height] == [300, 400])
+        #expect(upright.width == 300 && upright.height == 400)
         let copy = try upright.file(detailsFrom: data as Data, quality: 0.9)
         #expect(try Picture(file: copy).width == 300)
 
