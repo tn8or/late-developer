@@ -9,6 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
@@ -123,9 +124,10 @@ class LogTest {
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)   // the virtual clock
 class RunTest {
-    private fun TestScope.run(log: WakeLog, limit: Long, state: () -> PhoneState = { state() }) =
-        WakeRun(log, WakeSource.CHARGING, limit, clock = { START + currentTime }, state = state)
+    private fun TestScope.run(log: WakeLog, limit: Long, phone: () -> PhoneState = { state() }) =
+        WakeRun(log, WakeSource.CHARGING, limit, clock = { START + currentTime }, state = phone)
 
     @Test fun runsToItsLimit() = runTest {
         val log = WakeLog(tempFolder())
