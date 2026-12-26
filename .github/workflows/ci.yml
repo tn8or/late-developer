@@ -193,7 +193,8 @@ jobs:
           }
           shoot log 8 -sampleLog
           for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
-            shoot "$screen" 6 -sample "$screen"
+            case $screen in *Series) wait=16;; *) wait=6;; esac
+            shoot "$screen" $wait -sample "$screen"
           done
           shoot reopened 11 -sample found -reopen
       - uses: actions/upload-artifact@v7

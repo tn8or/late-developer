@@ -15,7 +15,7 @@ struct LookScreen: View {
     }
 
     var body: some View {
-        Stage(room: .looking, title: isSeries ? "\(verdicts.current + 1) of \(verdicts.photos.count)" : "Before and after") {
+        Stage(room: .looking, title: isSeries ? "\(verdicts.current + 1) of \(verdicts.photos.count)" : "Before and after", isWide: true) {
             if let photo, let recipe = photo.recipe {
                 VStack(alignment: .leading, spacing: 12) {
                     Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position)
