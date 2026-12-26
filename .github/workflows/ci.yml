@@ -81,7 +81,21 @@ jobs:
         timeout-minutes: 15
         run: |
           xcodebuild test -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -destination "id=$UDID" -derivedDataPath build
+            -destination "id=$UDID" -derivedDataPath build > test.log 2>&1 &
+          tests=$!
+          # Tests that stand still for two minutes are stuck: show where before giving up.
+          while kill -0 $tests 2>/dev/null; do
+            sleep 5
+            if grep -q "Test run started" test.log && [ $(($(date +%s) - $(stat -f %m test.log))) -gt 120 ]; then
+              grep -E "◇|✔|✘|↳" test.log
+              sample LateDeveloper 2 -mayDie -file stuck.txt >/dev/null || true
+              head -400 stuck.txt
+              exit 1
+            fi
+          done
+          status=0; wait $tests || status=$?
+          cat test.log
+          exit $status
       - name: Screenshot
         run: |
           xcrun simctl bootstatus "$UDID" -b
