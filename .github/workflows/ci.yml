@@ -83,7 +83,7 @@ jobs:
       - name: Check that every text has Danish
         run: ci/check-danish.sh
       - name: Boot the simulator
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: ci/boot-simulator.sh
       # All in one go, because each start of xcodebuild costs minutes on a machine this busy.
       - name: Test
