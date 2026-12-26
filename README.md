@@ -29,6 +29,10 @@ You need Xcode 27 and an iPhone with iOS 27.
 5. Use the phone as usual for a week. Don't swipe the app away in the app switcher, because iOS then stops waking it.
 6. Share the log as CSV with the button in the top corner.
 
+## Send it to TestFlight
+
+Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md). Once the app is installed from TestFlight, set up the automations from steps 3 and 4 above.
+
 ## Reading the log
 
 - **Days with 10+ minutes** is the number that matters. Most days means that the idea holds.
