@@ -2,6 +2,7 @@ package dk.latedeveloper.app
 
 import android.app.ActivityManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import androidx.activity.ComponentActivity
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
     private fun share(entries: List<WakeEntry>) {
         val file = File(cacheDir, "export/late-developer-log.csv")
         file.parentFile?.mkdirs()
-        file.writeText(Csv.export(entries))
+        file.writeText(Csv.export(entries, "${Build.MANUFACTURER} ${Build.MODEL}"))
         val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/csv"
