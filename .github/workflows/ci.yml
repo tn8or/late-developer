@@ -81,7 +81,7 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
       - name: Boot the simulator
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: ci/boot-simulator.sh
       # All in one go, because each start of xcodebuild costs minutes on a machine this busy.
       - name: Test
