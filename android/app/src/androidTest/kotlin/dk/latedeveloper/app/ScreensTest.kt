@@ -16,12 +16,14 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -124,6 +126,29 @@ class ScreensTest {
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.LOOK, true)).use {
             waitFor("Keep it")
             assertEquals("it is gone once the app is open", 0, manager.activeNotifications.size)
+        }
+    }
+
+    @Test fun theLicencesAreInTheApp() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Log")
+            tap("Log")
+            waitFor("Licences")
+            note("real-log", picture())
+            tap("Licences")
+            waitFor("Bagel Fat One")
+            note("licences", picture())
+            val list = compose.onNode(hasScrollAction())
+            for ((name, words) in listOf("MIT and BSD 3-Clause" to "Copyright (c) 2020 Shiqi Yu", "Mozilla Public License 2.0" to "Source Code Form")) {
+                list.performScrollToNode(hasText(name))
+                tap(name)
+                list.performScrollToNode(hasText(words, substring = true))
+                note("licences-${words.takeLast(4).trim()}", picture())
+            }
+            compose.onNodeWithText("Back").performClick()
+            waitFor("Share log")
+            compose.onNodeWithText("Back").performClick()
+            waitFor("Log")
         }
     }
 

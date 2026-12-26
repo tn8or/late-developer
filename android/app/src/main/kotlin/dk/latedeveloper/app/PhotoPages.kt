@@ -114,7 +114,7 @@ fun PhotoPage(page: Page, actions: Actions) {
         }
         Page.Fetching -> Scene(Yellow, Color(0xFFF5A81C), "Digging it out.", "He knew you’d be back.", Mood.WORKING) {}
         is Page.Bin -> BinPage(page, actions)
-        Page.Log -> Unit   // drawn by LogScreen
+        Page.Log, Page.Licences -> Unit   // drawn by LogScreen and LicencesScreen
     }
 }
 
