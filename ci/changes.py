@@ -8,8 +8,8 @@ Reads changed file paths, one per line, on stdin and prints "app=true" or
 "app=false" (the format of $GITHUB_OUTPUT), with the reason on stderr. With
 no paths at all it says true: when in doubt, test.
 
-Only files that can't change the app skip the job: the website and its
-workflow, and the docs. Everything else runs it, including ci/ and any
+Only files that can't change the app skip the job: the website and the
+Android app with their workflows, and the docs. Everything else runs it, including ci/ and any
 other workflow.
 """
 
@@ -19,6 +19,8 @@ import sys
 NOT_APP = (
     "site/",
     ".github/workflows/site.yml",
+    "android/",
+    ".github/workflows/android.yml",
     "docs/",
     "README.md",
 )
@@ -36,7 +38,7 @@ def main() -> None:
     elif app:
         print(f"iPhone job needed for: {', '.join(app[:10])}{' ...' if len(app) > 10 else ''}", file=sys.stderr)
     else:
-        print(f"All {len(paths)} changed files are website or docs only: skipping the iPhone job.", file=sys.stderr)
+        print(f"All {len(paths)} changed files are website, Android or docs only: skipping the iPhone job.", file=sys.stderr)
     print(f"app={'true' if app or not paths else 'false'}")
 
 

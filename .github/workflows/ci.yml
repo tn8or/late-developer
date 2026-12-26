@@ -9,8 +9,8 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  # Whether this change touches the app. A change to only the website or the
-  # docs skips the iPhone job. The run still passes, so ci/wait-for-ci.sh
+  # Whether this change touches the app. A change to only the website,
+  # Android or the docs skips the iPhone job. The run still passes, so ci/wait-for-ci.sh
   # (TestFlight) sees a green run for every commit on main.
   # Rules: ci/changes.py.
   changes:
