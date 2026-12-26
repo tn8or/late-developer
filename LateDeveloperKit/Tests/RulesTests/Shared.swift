@@ -133,6 +133,6 @@ func scene(_ json: JSON) -> Scene {
     )
 }
 
-func isNear(_ a: Colour, _ b: Colour) -> Bool {
-    abs(a.red - b.red) <= 1 && abs(a.green - b.green) <= 1 && abs(a.blue - b.blue) <= 1
+func isNear(_ a: Colour, _ b: Colour, within: Int = 1) -> Bool {
+    abs(a.red - b.red) <= within && abs(a.green - b.green) <= within && abs(a.blue - b.blue) <= within
 }

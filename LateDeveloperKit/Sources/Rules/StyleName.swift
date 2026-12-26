@@ -14,8 +14,8 @@ public enum StyleName: String, CaseIterable, Sendable {
     private func score(_ m: Measured, hasFaces: Bool) -> Double {
         switch self {
         case .muted: 0.5
-        case .warm: 0.35 + min(max(1.5 * (m.red - m.blue), 0), 0.3)
-        case .cool: 0.35 + min(max(1.5 * (m.blue - m.red), 0), 0.3) - (hasFaces ? 0.2 : 0)
+        case .warm: 0.33 + min(max(m.red - m.blue, 0), 0.3)
+        case .cool: 0.33 + min(max(m.blue - m.red, 0), 0.3) - (hasFaces ? 0.2 : 0)
         case .mono: 0.35 + (m.saturation < 0.12 ? 0.3 : 0) + (m.p95 - m.p5 > 0.6 ? 0.1 : 0)
         }
     }

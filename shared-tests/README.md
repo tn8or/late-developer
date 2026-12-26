@@ -10,6 +10,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `series.json` | Finding trips, events and earlier years, and choosing 3 to 7 photos |
 | `developing.json` | Measuring, style, balance, and the colours that come out |
 | `cropping.json` | Straightening, cropping, extra touches, and where each point in the result comes from |
+| `pictures.json` | Whole pictures, from recipe to result |
 | `recipes.json` | The stored format |
 | `buffer.json` | What may happen to a suggestion, and when |
 | `telling.json` | When to notify, and the line of text |
@@ -19,5 +20,5 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 - Times are ISO 8601 with an offset. The offset decides the local day.
 - `"repeat": {"count": 5, "every": 3600}` makes five photos an hour apart, named `id-1` to `id-5`.
 - Boxes are `[x, y, width, height]`, from 0 to 1 with the origin at the top left.
-- Colours may differ by 1 of 255, other numbers by 0.0001.
-- Write what you expect by hand where you can. The colours under `colours` with `"from": "kotlin"` came from the Kotlin side, and Swift has to agree with them. To refill them: `SHARED_TESTS_WRITE=1 gradle -p android/rules test`.
+- Colours may differ by 1 of 255 (2 in `pictures.json`), other numbers by 0.0001.
+- Write what you expect by hand where you can. Colours marked `"from": "kotlin"` came from the Kotlin side, and Swift has to agree with them. To refill them: `SHARED_TESTS_WRITE=1 gradle -p android/rules test`.

@@ -6,6 +6,7 @@
   "style": [
     {"name": "an ordinary photo is muted", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.35, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {}, "style": "muted"},
     {"name": "warm light stays warm", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.6, "green": 0.45, "blue": 0.35}], "faces": false, "weights": {}, "style": "warm"},
+    {"name": "an ordinary indoor lamp is not enough", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.52, "green": 0.45, "blue": 0.38}], "faces": false, "weights": {}, "style": "muted"},
     {"name": "cold light stays cool", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.35, "green": 0.45, "blue": 0.6}], "faces": false, "weights": {}, "style": "cool"},
     {"name": "but not on faces", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.4, "red": 0.35, "green": 0.45, "blue": 0.6}], "faces": true, "weights": {}, "style": "muted"},
     {"name": "almost no colour becomes black and white", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.06, "red": 0.45, "green": 0.45, "blue": 0.44}], "faces": false, "weights": {}, "style": "mono"},

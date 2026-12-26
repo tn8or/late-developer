@@ -11,8 +11,8 @@ enum class StyleName(val key: String, curve: List<Double>, saturation: Double, w
 
     private fun score(m: Measured, hasFaces: Boolean): Double = when (this) {
         MUTED -> 0.5
-        WARM -> 0.35 + (1.5 * (m.red - m.blue)).coerceIn(0.0, 0.3)
-        COOL -> 0.35 + (1.5 * (m.blue - m.red)).coerceIn(0.0, 0.3) - if (hasFaces) 0.2 else 0.0
+        WARM -> 0.33 + (m.red - m.blue).coerceIn(0.0, 0.3)
+        COOL -> 0.33 + (m.blue - m.red).coerceIn(0.0, 0.3) - if (hasFaces) 0.2 else 0.0
         MONO -> 0.35 + (if (m.saturation < 0.12) 0.3 else 0.0) + if (m.p95 - m.p5 > 0.6) 0.1 else 0.0
     }
 
