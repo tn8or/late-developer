@@ -1,0 +1,147 @@
+package dk.latedeveloper.photos
+
+import android.Manifest.permission.ACCESS_MEDIA_LOCATION
+import android.Manifest.permission.READ_EXTERNAL_STORAGE
+import android.Manifest.permission.READ_MEDIA_IMAGES
+import android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.graphics.Bitmap
+import android.graphics.ColorSpace
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.provider.MediaStore.Images.Media
+import androidx.exifinterface.media.ExifInterface
+import dk.latedeveloper.darkroom.Library
+import dk.latedeveloper.darkroom.LibraryPhoto
+import dk.latedeveloper.darkroom.Sighting
+import dk.latedeveloper.rules.Picture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** The photos taken with the phone, or moved to it from another camera: what is in DCIM. Chat pictures and downloads are left alone. */
+class PhoneLibrary(private val context: Context) : Library {
+    private val resolver = context.contentResolver
+
+    override suspend fun photos(): List<LibraryPhoto>? = if (hasAccess(context)) query(null) else null
+
+    override suspend fun photo(mediaId: Long): LibraryPhoto? = if (hasAccess(context)) query(mediaId).firstOrNull() else null
+
+    private suspend fun query(mediaId: Long?): List<LibraryPhoto> = withContext(Dispatchers.IO) {
+        val found = mutableListOf<LibraryPhoto>()
+        var where = "${Media.RELATIVE_PATH} LIKE 'DCIM/%' AND ${Media.SIZE} > 0 AND ${Media.MIME_TYPE} != 'image/gif'"
+        if (mediaId != null) where += " AND ${Media._ID} = $mediaId"
+        resolver.query(
+            COLLECTION, arrayOf(Media._ID, Media.DATE_MODIFIED, Media.SIZE, Media.DATE_ADDED, Media.RELATIVE_PATH),
+            where, null, null,
+        )?.use { rows ->
+            while (rows.moveToNext()) found += LibraryPhoto(
+                mediaId = rows.getLong(0), modified = rows.getLong(1), size = rows.getLong(2), addedAt = rows.getLong(3),
+                isScreenshot = rows.getString(4).contains("screenshot", ignoreCase = true),
+            )
+        }
+        found
+    }
+
+    override suspend fun look(photo: LibraryPhoto): Sighting? = withContext(Dispatchers.IO) {
+        val picture = picture(photo, LOOK_AT) ?: return@withContext null
+        val exif = exif(photo.mediaId)
+        val taken = exif?.taken()
+        val place = exif?.latLong
+        Sighting(
+            takenLocal = taken?.toEpochSecond(ZoneOffset.UTC),
+            offset = taken?.let { exif.offset() ?: ZoneId.systemDefault().rules.getOffset(it) }?.totalSeconds ?: 0,
+            camera = listOfNotNull(exif?.getAttribute(ExifInterface.TAG_MAKE), exif?.getAttribute(ExifInterface.TAG_MODEL)).joinToString(" "),
+            latitude = place?.get(0), longitude = place?.get(1), picture = picture,
+        )
+    }
+
+    override suspend fun picture(photo: LibraryPhoto, longest: Int): Picture? = withContext(Dispatchers.IO) {
+        open(photo.mediaId) { width, height -> longest.toDouble() / max(width, height) }
+    }
+
+    /** The whole photo, or as much of it as [mostPixels] allows. */
+    internal fun fullPicture(mediaId: Long, mostPixels: Long): Picture? =
+        open(mediaId) { width, height -> Math.sqrt(mostPixels / (width.toDouble() * height)) }
+
+    /** Turned the right way up and in ordinary colours. [scale] is never used to enlarge. */
+    private fun open(mediaId: Long, scale: (width: Int, height: Int) -> Double): Picture? {
+        val bitmap = try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri(mediaId))) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+                val share = scale(info.size.width, info.size.height)
+                if (share < 1) decoder.setTargetSize(
+                    (info.size.width * share).roundToInt().coerceAtLeast(1), (info.size.height * share).roundToInt().coerceAtLeast(1))
+            }
+        } catch (_: IOException) {
+            return null
+        } catch (_: SecurityException) {
+            return null
+        }
+        return bitmap.toPicture().also { bitmap.recycle() }
+    }
+
+    /** Null if the file has nothing to say, or can't be opened. */
+    internal fun exif(mediaId: Long): ExifInterface? = try {
+        val uri = uri(mediaId)
+        val whole = if (context.checkSelfPermission(ACCESS_MEDIA_LOCATION) == PERMISSION_GRANTED) MediaStore.setRequireOriginal(uri) else uri
+        resolver.openInputStream(whole)?.use(::ExifInterface)
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    } catch (_: UnsupportedOperationException) {
+        null
+    }
+
+    companion object {
+        internal val COLLECTION: Uri = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        private const val LOOK_AT = 256
+
+        fun uri(mediaId: Long): Uri = ContentUris.withAppendedId(COLLECTION, mediaId)
+
+        /** What to ask the user for. */
+        val permissions: List<String> = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> listOf(READ_MEDIA_IMAGES, READ_MEDIA_VISUAL_USER_SELECTED, ACCESS_MEDIA_LOCATION)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> listOf(READ_MEDIA_IMAGES, ACCESS_MEDIA_LOCATION)
+            else -> listOf(READ_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION)
+        }
+
+        /** To all photos, or to those the user chose. */
+        fun hasAccess(context: Context): Boolean =
+            permissions.any { it != ACCESS_MEDIA_LOCATION && context.checkSelfPermission(it) == PERMISSION_GRANTED }
+    }
+}
+
+private val EXIF_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
+
+internal fun LocalDateTime.toExif(): String = format(EXIF_TIME)
+
+private fun ExifInterface.taken(): LocalDateTime? = try {
+    getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)?.let { LocalDateTime.parse(it.trim(), EXIF_TIME) }
+} catch (_: DateTimeParseException) {
+    null
+}
+
+private fun ExifInterface.offset(): ZoneOffset? =
+    getAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL)?.let { runCatching { ZoneOffset.of(it.trim()) }.getOrNull() }
+
+fun Bitmap.toPicture(): Picture {
+    val pixels = IntArray(width * height)
+    getPixels(pixels, 0, width, 0, 0, width, height)
+    return Picture(width, height, pixels)
+}
+
+fun Picture.toBitmap(): Bitmap = Bitmap.createBitmap(argb, width, height, Bitmap.Config.ARGB_8888)

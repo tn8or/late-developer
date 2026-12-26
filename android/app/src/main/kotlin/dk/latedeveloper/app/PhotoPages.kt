@@ -1,0 +1,482 @@
+package dk.latedeveloper.app
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Loud = FontFamily(Font(R.font.bagel_fat_one))
+private val Plain = FontFamily(Font(R.font.figtree_medium, FontWeight.Medium), Font(R.font.figtree_bold, FontWeight.Bold))
+
+private val Pink = Color(0xFFFFB3CB)
+private val Coral = Color(0xFFFF8D78)
+private val Mint = Color(0xFF9ADBD3)
+private val SafeLight = Color(0xFFFFC2B5)
+private val Round = RoundedCornerShape(16.dp)
+
+@Composable
+fun PhotoPage(page: Page, actions: Actions) {
+    when (page) {
+        is Page.Access -> AccessPage(page, actions)
+        is Page.Working -> WorkingPage(page, actions)
+        is Page.Nothing -> Scene(Mint, Color(0xFF6FC4BA), "Nothing worth waking you for.", "He’ll have another go next time you charge.", Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) }) {}
+        is Page.Ready -> ReadyPage(page, actions)
+        is Page.Look -> LookPage(page, actions)
+        is Page.Done -> DonePage(page, actions)
+        is Page.Saving ->
+            if (page.failed) Scene(Pink, Color(0xFFFF8FB2), "Not saved yet.", "He’ll try again next time you charge.", Mood.SHRUG) { Primary("Back to the darkroom", onClick = actions::moveOn) }
+            else Scene(Pink, Color(0xFFFF8FB2), "Making the print.", "Full size. Won’t be long.", Mood.IDLE) { Note("You can leave. He’ll finish it.", Ink) }
+        Page.Kept -> Scene(Pink, Color(0xFFFF8FB2), "Saved.", "This is him being thrilled.", Mood.PLEASED) { Primary("Back to the darkroom", onClick = actions::moveOn) }
+        is Page.Binned -> Scene(Coral, Color(0xFFFF6F58), "Fair enough.", "Binned. You’ve 30 days to change your mind.", Mood.SHRUG) {
+            Secondary("Put it back") { actions.putBack(page.id) }
+            Primary("Back to the darkroom", onClick = actions::moveOn)
+        }
+        Page.Fetching -> Scene(Yellow, Color(0xFFF5A81C), "Digging it out.", "He knew you’d be back.", Mood.WORKING) {}
+        is Page.Bin -> BinPage(page, actions)
+        Page.Log, Page.Licences -> Unit   // drawn by LogScreen and LicencesScreen
+    }
+}
+
+// The pages
+
+@Composable
+private fun AccessPage(page: Page.Access, actions: Actions) = Scene(
+    Yellow, Color(0xFFF5A81C), "He needs to see your photos.",
+    "To find the ones you forgot. They stay on this phone, and your originals stay as they were.",
+    Mood.IDLE, corner = { Corner(0, Ink, actions) },
+) { Primary(if (page.wasRefused) "Open settings" else "Let him in", text = Yellow, onClick = actions::askForAccess) }
+
+@Composable
+private fun WorkingPage(page: Page.Working, actions: Actions) {
+    val rocking = rememberInfiniteTransition(label = "tray")
+    val tilt by rocking.animateFloat(-1.8f, 1.8f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "tilt")
+    // The text decides how much room is left for Dodge.
+    var textEnds by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize().background(Color(0xFF82191F))) {
+        // Everything in the room is lit by the red lamp.
+        BoxWithConstraints(
+            Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+                drawContent()
+                drawRect(Color(0xFFF0383F), blendMode = BlendMode.Multiply)
+            }.background(Color(0xFF8A4A48)),
+        ) {
+            val table = maxHeight * 0.71f
+            val unit = minOf(maxWidth / 390, maxHeight / 844, (table - with(density) { textEnds.toDp() }) / 285).coerceAtLeast(0.3.dp)
+            Canvas(Modifier.fillMaxSize()) {
+                val top = table.toPx() - 350 * unit.toPx()
+                val cone = Path().apply {
+                    moveTo(size.width * 0.38f, top); lineTo(size.width * 0.62f, top)
+                    lineTo(size.width, table.toPx()); lineTo(0f, table.toPx()); close()
+                }
+                drawPath(cone, Color(0xFFB05A52))
+            }
+            Dodge(Mood.WORKING, Modifier.width(unit * 236).align(Alignment.TopCenter).offset(y = table - unit * 280))
+            Box(Modifier.fillMaxWidth().height(maxHeight - table).align(Alignment.BottomCenter).background(Color(0xFF6E3A40)))
+            Box(Modifier.fillMaxWidth().height(5.dp).offset(y = table).background(Ink))
+            Box(
+                Modifier.align(Alignment.TopCenter).offset(y = table - unit * 34).size(unit * 260, unit * 116).rotate(tilt)
+                    .background(Cream, Round).border(5.dp, Ink, Round).padding(10.dp).background(Color(0xFFD9A79B), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.size(unit * 126, unit * 76).background(Color.White).padding(5.dp).background(Color(0xFFE9D9D0))) }
+        }
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Corner(page.inBin, SafeLight, actions)
+            Box(Modifier.onGloballyPositioned { textEnds = it.positionInRoot().y + it.size.height }) {
+                Heading("Don’t open the door.", "One photo in the tray. Ready when it’s ready.", SafeLight)
+            }
+            Spacer(Modifier.weight(1f))
+            Note("Only works while you’re charging.", SafeLight)
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color(0xFFF5A81C), { Corner(page.inBin, Ink, actions) }) {
+    Heading(page.words.title, page.words.line, Ink)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp)) {
+        if (page.pictures.size == 1) {
+            val picture = page.pictures.single()
+            val shape = (picture.width.toFloat() / picture.height).coerceIn(0.6f, 1.8f)
+            val width = minOf(maxWidth * 0.74f, (maxHeight * 0.66f - 46.dp) * shape + 24.dp)
+            Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                drawPath(Path().apply { moveTo(0f, 0f); quadraticTo(size.width / 2, size.height * 1.4f, size.width, 0f) }, Ink, style = Stroke(4.dp.toPx()))
+            }
+            Print(picture, shape, Modifier.padding(start = 28.dp, top = 14.dp).width(width).rotate(-3f))
+            Dodge(Mood.READY, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).width(minOf(178.dp, maxHeight * 0.36f)))
+        } else {
+            Film(page.pictures, minOf(108.dp, maxHeight * 0.3f), Modifier.padding(top = 8.dp))
+            Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f)), look = -4f, film = false)
+        }
+    }
+    Buttons { Primary("Have a look", text = Yellow, onClick = actions::look) }
+}
+
+@Composable
+private fun LookPage(page: Page.Look, actions: Actions) = Box(Modifier.fillMaxSize().background(Blue)) {
+    var position by remember(page.review.current) { mutableFloatStateOf(0.5f) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Row(Modifier.fillMaxWidth().padding(end = 20.dp), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                BackArrow(Color.White, actions::back)
+                Title(
+                    if (page.isSeries) "${page.review.photos.indexOf(page.review.current) + 1} of ${page.review.photos.size}" else "Before and after",
+                    Color.White, 34.sp, Modifier.padding(start = 24.dp, bottom = 16.dp),
+                )
+            }
+            Dodge(Mood.IDLE, Modifier.width(104.dp), look = (position - 0.5f) * 14, film = !page.isSeries)
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+            val after = page.after
+            val shape = if (after == null) 0.8f else after.width.toFloat() / after.height
+            val width = minOf(maxWidth, maxHeight * shape)
+            Box(Modifier.size(width, width / shape).background(Ink, RoundedCornerShape(18.dp)).padding(4.dp).clip(RoundedCornerShape(14.dp))) {
+                if (after != null && page.before != null) Compare(page.before, after, position) { position = it }
+                page.crop?.let { CropMap(it, Modifier.align(Alignment.BottomStart).padding(10.dp), actions::toggleCrop) }
+            }
+        }
+        Text(page.line, Modifier.padding(horizontal = 24.dp, vertical = 14.dp), Color.White, style = body(18.sp))
+        if (page.isSeries) Strip(page, actions)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), Arrangement.spacedBy(12.dp)) {
+            Push("Bin it", Color.White, Ink, Modifier.weight(1f), actions::bin)
+            Push("Keep it", Yellow, Ink, Modifier.weight(1f), actions::keep)
+        }
+        if (page.isSeries) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = actions::keepRest), Alignment.Center) {
+                Text(if (page.review.verdicts.isEmpty()) "Keep all ${count(page.review.photos.size)}" else "Keep the rest", color = Color.White, style = body(17.sp, FontWeight.Bold))
+            }
+        } else {
+            Note("Your original stays as it was.", Color.White)
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun DonePage(page: Page.Done, actions: Actions) {
+    val kept = page.review.kept.size
+    val binned = page.review.binned.size
+    val (title, line) = when {
+        binned == 0 -> "Keeping all ${count(kept)}." to "This is him being thrilled."
+        kept == 0 -> "Fair enough." to "All ${count(binned)} binned. You’ve 30 days to change your mind."
+        else -> "Keeping ${count(kept)}. Binning ${count(binned)}." to "Speak now if you’ve changed your mind."
+    }
+    val colours = if (kept > 0) Pink to Color(0xFFFF8FB2) else Coral to Color(0xFFFF6F58)
+    Scene(colours.first, colours.second, title, line, if (kept > 0) Mood.PLEASED else Mood.SHRUG) {
+        if (binned > 0) Secondary("Put one back", actions::putOneBack)
+        Primary("Back to the darkroom", onClick = actions::moveOn)
+    }
+}
+
+@Composable
+private fun BinPage(page: Page.Bin, actions: Actions) = Column(Modifier.fillMaxSize().background(Coral).safeDrawingPadding()) {
+    BackArrow(Ink, actions::back)
+    Heading("The bin.", "Emptied after 30 days.", Ink)
+    LazyColumn(Modifier.weight(1f).padding(top = 20.dp)) {
+        items(page.items, key = { it.id }) { item ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                Box(Modifier.size(72.dp).background(Color.White).border(3.dp, Ink).padding(6.dp)) {
+                    item.picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                }
+                if (LocalDensity.current.fontScale > 1.15f) Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
+                    Text(item.words, color = Ink, style = body(16.sp))
+                    Push("Put it back", Color.White, Ink) { actions.putBack(item.id) }
+                } else {
+                    Text(item.words, Modifier.weight(1f), Ink, style = body(16.sp))
+                    Push("Put it back", Color.White, Ink) { actions.putBack(item.id) }
+                }
+            }
+        }
+    }
+}
+
+// The parts
+
+/** A page with a few words, Dodge in one of his moods, and a button or two. */
+@Composable
+private fun Scene(
+    ground: Color, floor: Color, title: String, line: String, mood: Mood,
+    corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
+    buttons: @Composable ColumnScope.() -> Unit,
+) = Ground(ground, floor, corner) {
+    Heading(title, line, Ink)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), Alignment.BottomCenter) {
+        Dodge(mood, Modifier.width(minOf(290.dp, maxHeight * 0.8f, maxWidth * 0.8f)))
+    }
+    Buttons(buttons)
+}
+
+@Composable
+private fun Ground(ground: Color, floor: Color, corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) }, content: @Composable ColumnScope.() -> Unit) =
+    Box(Modifier.fillMaxSize().background(ground)) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.27f).align(Alignment.BottomCenter).background(floor))
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            corner()
+            content()
+        }
+    }
+
+/** The quiet way to the log and the bin. */
+@Composable
+private fun Corner(inBin: Int, colour: Color, actions: Actions) = Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp), Arrangement.End) {
+    if (inBin > 0) Quiet("Bin", colour, actions::openBin)
+    Quiet("Log", colour, actions::openLog)
+}
+
+@Composable
+private fun Quiet(text: String, colour: Color, onClick: () -> Unit) =
+    Box(Modifier.height(48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Alignment.Center) {
+        Text(text, color = colour, style = body(16.sp, FontWeight.Bold))
+    }
+
+@Composable
+private fun Heading(title: String, line: String, colour: Color) = Column(Modifier.padding(horizontal = 24.dp)) {
+    Title(title, colour, 42.sp)
+    if (line.isNotEmpty()) Text(line, Modifier.padding(top = 12.dp), colour, style = body(18.sp).copy(lineBreak = LineBreak.Heading))
+}
+
+@Composable
+private fun Title(text: String, colour: Color, size: TextUnit, modifier: Modifier = Modifier) = Text(
+    text, modifier.semantics { heading() }, colour,
+    style = TextStyle(fontFamily = Loud, fontSize = size, lineHeight = size * 1.05f, lineBreak = LineBreak.Heading),
+)
+
+@Composable
+private fun Note(text: String, colour: Color) =
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), colour, textAlign = TextAlign.Center, style = body(16.sp))
+
+private fun body(size: TextUnit, weight: FontWeight = FontWeight.Medium) =
+    TextStyle(fontFamily = Plain, fontWeight = weight, fontSize = size, lineHeight = size * 1.4f)
+
+@Composable
+private fun Buttons(content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp), content = content)
+
+@Composable private fun Primary(label: String, text: Color = Color.White, onClick: () -> Unit) = Push(label, Ink, text, Modifier.fillMaxWidth(), onClick)
+@Composable private fun Secondary(label: String, onClick: () -> Unit) = Push(label, Color.White, Ink, Modifier.fillMaxWidth(), onClick)
+
+@Composable
+private fun Push(label: String, fill: Color, text: Color, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.heightIn(min = 56.dp).clip(Round).background(fill).border(3.dp, Ink, Round).clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 8.dp),
+    Alignment.Center,
+) { Text(label, color = text, textAlign = TextAlign.Center, style = body(18.sp, FontWeight.Bold)) }
+
+@Composable
+private fun BackArrow(colour: Color, onClick: () -> Unit) = Box(
+    Modifier.padding(start = 12.dp).size(48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Back" }, Alignment.Center,
+) {
+    Canvas(Modifier.size(26.dp)) {
+        val arrow = Path().apply {
+            moveTo(size.width * 0.85f, size.height / 2); lineTo(size.width * 0.15f, size.height / 2)
+            moveTo(size.width * 0.45f, size.height * 0.2f); lineTo(size.width * 0.15f, size.height / 2); lineTo(size.width * 0.45f, size.height * 0.8f)
+        }
+        drawPath(arrow, colour, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** A print on the line, held by two pegs. */
+@Composable
+private fun Print(picture: ImageBitmap, shape: Float, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val fromEdge = minOf(32.dp, maxWidth * 0.15f)
+    Box(Modifier.background(Color.White).border(4.dp, Ink).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 34.dp)) {
+        Image(picture, "The developed photo", Modifier.fillMaxWidth().aspectRatio(shape), contentScale = ContentScale.Crop)
+    }
+    for (side in listOf(Alignment.TopStart, Alignment.TopEnd)) {
+        Box(Modifier.align(side).padding(horizontal = fromEdge).offset(y = (-14).dp).size(14.dp, 34.dp).background(Orange, RoundedCornerShape(4.dp)).border(3.dp, Ink, RoundedCornerShape(4.dp)))
+    }
+}
+
+/** Photos on a strip of film that runs off both edges. */
+@Composable
+private fun Film(pictures: List<ImageBitmap>, height: Dp, modifier: Modifier = Modifier) = FilmBase(height, modifier) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.spacedBy(7.dp)) {
+        for (picture in pictures) Image(picture, null, Modifier.weight(1f).height(height * 0.6f).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+    }
+}
+
+@Composable
+private fun FilmBase(height: Dp, modifier: Modifier, content: @Composable BoxScope.() -> Unit) =
+    Box(modifier.fillMaxWidth().height(height).background(Ink).padding(vertical = 4.dp).background(FilmBrown), Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val hole = Size(9.dp.toPx(), 7.dp.toPx())
+            var x = 4.dp.toPx()
+            while (x < size.width) {
+                drawRect(Cream, Offset(x, 5.dp.toPx()), hole)
+                drawRect(Cream, Offset(x, size.height - 5.dp.toPx() - hole.height), hole)
+                x += 19.dp.toPx()
+            }
+        }
+        content()
+    }
+
+@Composable
+private fun Strip(page: Page.Look, actions: Actions) = FilmBase(104.dp, Modifier.padding(bottom = 14.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(7.dp)) {
+        page.review.photos.forEachIndexed { i, photo ->
+            val verdict = page.review.verdicts[photo]
+            val said = when (verdict) { true -> ", kept"; false -> ", binned"; null -> "" }
+            Box(
+                Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(6.dp)).background(Ink)
+                    .then(if (photo == page.review.current) Modifier.border(4.dp, Yellow, RoundedCornerShape(6.dp)) else Modifier)
+                    .clickable(role = Role.Button) { actions.pick(photo) }.semantics { contentDescription = "Photo ${i + 1}$said" },
+            ) {
+                page.strip[photo]?.let { Image(it, null, Modifier.fillMaxSize().padding(4.dp).alpha(if (verdict == false) 0.35f else 1f), contentScale = ContentScale.Crop) }
+                if (verdict != null) Mark(verdict, Modifier.align(Alignment.BottomEnd).padding(3.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Mark(kept: Boolean, modifier: Modifier) = Canvas(modifier.size(22.dp).background(if (kept) Yellow else Color.White, CircleShape).border(2.dp, Ink, CircleShape)) {
+    val w = size.width
+    val sign = Path().apply {
+        if (kept) { moveTo(w * 0.28f, w * 0.5f); lineTo(w * 0.45f, w * 0.68f); lineTo(w * 0.72f, w * 0.34f) }
+        else { moveTo(w * 0.33f, w * 0.33f); lineTo(w * 0.67f, w * 0.67f); moveTo(w * 0.67f, w * 0.33f); lineTo(w * 0.33f, w * 0.67f) }
+    }
+    drawPath(sign, Ink, style = Stroke(3.dp.toPx()))
+}
+
+/** Before on the left of the handle, after on the right. */
+@Composable
+private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, onMove: (Float) -> Unit) = BoxWithConstraints(
+    Modifier.fillMaxSize()
+        .pointerInput(Unit) { detectTapGestures { onMove((it.x / size.width).coerceIn(0f, 1f)) } }
+        .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume(); onMove((change.position.x / size.width).coerceIn(0f, 1f)) } }
+        .semantics {
+            contentDescription = "Compare before and after"
+            progressBarRangeInfo = ProgressBarRangeInfo(position, 0f..1f)
+            setProgress { onMove(it.coerceIn(0f, 1f)); true }
+        },
+) {
+    Image(after, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    Image(before, null, Modifier.fillMaxSize().drawWithContent { clipRect(right = size.width * position) { this@drawWithContent.drawContent() } }, contentScale = ContentScale.Crop)
+    Box(Modifier.offset(x = maxWidth * position - 2.dp).width(4.dp).fillMaxHeight().background(Color.White))
+    Canvas(Modifier.align(Alignment.CenterStart).offset(x = maxWidth * position - 24.dp).size(48.dp).background(Yellow, CircleShape).border(4.dp, Ink, CircleShape)) {
+        val w = size.width
+        val arrows = Path().apply {
+            moveTo(w * 0.4f, w * 0.36f); lineTo(w * 0.26f, w * 0.5f); lineTo(w * 0.4f, w * 0.64f)
+            moveTo(w * 0.6f, w * 0.36f); lineTo(w * 0.74f, w * 0.5f); lineTo(w * 0.6f, w * 0.64f)
+        }
+        drawPath(arrows, Ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+    }
+    if (maxWidth >= 220.dp) {
+        Tag("Before", Ink, Color.White, Modifier.align(Alignment.TopStart))
+        Tag("After", Color.White, Ink, Modifier.align(Alignment.TopEnd))
+    }
+}
+
+@Composable
+private fun Tag(text: String, fill: Color, colour: Color, modifier: Modifier) =
+    Text(text, modifier.padding(10.dp).background(fill, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp), colour, style = body(14.sp, FontWeight.Bold))
+
+/** The whole photo with a frame around what was kept. Tap to undo the crop, and again to have it back. */
+@Composable
+private fun CropMap(crop: Cropped, modifier: Modifier, onToggle: () -> Unit) = Column(
+    modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).clickable(role = Role.Button, onClick = onToggle).padding(5.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    val shape = crop.whole.width.toFloat() / crop.whole.height
+    Box(Modifier.width(if (shape > 1) 84.dp else 60.dp).aspectRatio(shape).clipToBounds()) {
+        Image(crop.whole, null, Modifier.fillMaxSize())
+        crop.crop?.let { kept -> Canvas(Modifier.fillMaxSize()) {
+            val frame = Rect(
+                Offset((kept.x * size.width).toFloat(), (kept.y * size.height).toFloat()),
+                Size((kept.width * size.width).toFloat(), (kept.height * size.height).toFloat()),
+            )
+            // The photo was turned, so seen from the photo the frame turns the other way.
+            rotate(-kept.angle.toFloat(), center) {
+                clipRect(frame.left, frame.top, frame.right, frame.bottom, ClipOp.Difference) {
+                    drawRect(Ink.copy(alpha = 0.6f), Offset(-size.width, -size.height), size * 3f)
+                }
+                drawRect(Yellow, frame.topLeft, frame.size, style = Stroke(2.dp.toPx()))
+            }
+        } }
+    }
+    Text(if (crop.crop != null) "Undo crop" else "Crop again", color = Ink, style = body(13.sp, FontWeight.Bold))
+}
+
+private fun count(n: Int) = listOf("none", "one", "two", "three", "four", "five", "six", "seven").getOrElse(n) { "$n" }

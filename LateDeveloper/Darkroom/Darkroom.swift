@@ -148,7 +148,7 @@ actor Darkroom {
         for suggestion in store.suggestions.values where !suggestion.maySuggestAgain(now: seconds) {
             let ids = suggestion.photos.compactMap { localIDs[$0.photo] }
             used.formUnion(ids)
-            if suggestion.kind != .single { usedInSeries.formUnion(ids) }
+            if suggestion.kind.isSeries { usedInSeries.formUnion(ids) }
         }
         let facts = zip(seen, places).map { photo, rank in
             PhotoFacts(
@@ -232,9 +232,13 @@ actor Darkroom {
     func decide(_ id: String, keep: Set<String>) throws {
         guard let suggestion = store.suggestions[id], let decided = suggestion.decided(keep: keep, now: seconds) else { return }
         try store.save(decided)
-        var taste = store.taste.after(suggestion.kind == .single ? "kind.single" : "kind.series", kept: decided.state == .kept)
+        var taste = store.taste
+        for key in Taste.keys(suggestion.kind, style: nil, reason: nil) { taste = taste.after(key, kept: decided.state == .kept) }
         for photo in suggestion.photos {
-            if let style = photo.recipe?.style.name { taste = taste.after("style.\(style)", kept: keep.contains(photo.photo)) }
+            // The kind was answered for the whole suggestion, the style for each photo.
+            for key in Taste.keys(.asked, style: photo.recipe?.style.name, reason: nil) {
+                taste = taste.after(key, kept: keep.contains(photo.photo))
+            }
         }
         try store.learn(taste)
     }

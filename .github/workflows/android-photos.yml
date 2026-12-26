@@ -1,0 +1,85 @@
+name: Android photos
+
+# The photo part of the Android app: the plain Kotlin tests, and then on an emulator the whole way
+# from pick to saved copy and through the screens, on photos the tests draw themselves.
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "shared-tests/**", ".github/workflows/android-photos.yml"]
+  pull_request:
+    paths: ["android/**", "shared-tests/**", ".github/workflows/android-photos.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-photos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  photos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: photos
+            kotlin: ":rules:test :darkroom:test"
+          - module: app
+            kotlin: ":core:test"
+    name: ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Test what doesn't need Android
+        run: ./gradlew ${{ matrix.kotlin }}
+      - name: Check the libraries, lint and build
+        run: ./gradlew :${{ matrix.module }}:checkNothingReportsBack :${{ matrix.module }}:lintDebug :${{ matrix.module }}:assembleDebugAndroidTest
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # avdmanager and the emulator look in different places unless told.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          # A download of this size sometimes arrives broken.
+          for try in 1 2 3; do
+            if yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null; then break; fi
+            [ $try -lt 3 ]
+          done
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Test on the emulator
+        run: |
+          adb logcat -G 16M
+          ./gradlew :${{ matrix.module }}:connectedDebugAndroidTest
+      - name: What the test noted
+        if: always()
+        run: |
+          adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E > noted.txt
+          grep -v PICTURE noted.txt | tail -80
+          grep PICTURE noted.txt || true
+          tail -20 emulator.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-${{ matrix.module }}-tests
+          path: android/${{ matrix.module }}/build/reports

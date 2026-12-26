@@ -52,7 +52,7 @@ private struct SuggestionSection: View {
             }
             Button("Not this time", role: .destructive) { Task { await model.decide(suggestion, keep: []) } }
         } header: {
-            Text(suggestion.kind == .single ? "One photo" : "\(developed.count) photos")
+            Text(!suggestion.kind.isSeries ? "One photo" : "\(developed.count) photos")
         }
         .buttonStyle(.borderless)
     }

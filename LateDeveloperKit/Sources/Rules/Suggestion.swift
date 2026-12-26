@@ -14,6 +14,10 @@ public struct SuggestedPhoto: Codable, Equatable, Sendable {
 public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable {
         case single, trip, event, earlierYear
+        /// One photo that the user picked and asked to have developed now.
+        case asked
+
+        public var isSeries: Bool { self != .single && self != .asked }
     }
 
     public enum State: String, Codable, Sendable {
@@ -80,6 +84,12 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
+    /// Undoes the crop of a photo that is being looked at, or puts it back. The rest of the recipe stays, and there is no extra time to answer.
+    public func cropped(_ photo: String, to crop: Crop?, now: Int64) -> Suggestion? {
+        guard state == .shown, let index = photos.firstIndex(where: { $0.photo == photo && $0.recipe != nil }) else { return nil }
+        return changed(now) { $0.photos[index].recipe?.crop = crop }
+    }
+
     /// Keeps all, some or none of the photos. What isn't kept is stored as a decision only.
     public func decided(keep: Set<String>, now: Int64) -> Suggestion? {
         guard state == .shown else { return nil }
@@ -122,8 +132,9 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
         state == .expired && now - (decidedAt ?? now) >= Int64(Proposals.returnDays) * day
     }
 
+    /// What the user asked for takes no room from what the app finds.
     public static func hasRoom(in suggestions: [Suggestion]) -> Bool {
-        suggestions.count { $0.state == .waiting } < Proposals.maxWaiting
+        suggestions.count { $0.state == .waiting && $0.kind != .asked } < Proposals.maxWaiting
     }
 
     private func changed(_ now: Int64, _ change: (inout Suggestion) -> Void) -> Suggestion {

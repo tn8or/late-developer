@@ -13,8 +13,15 @@ data class Taste(val weights: Map<String, Double> = emptyMap()) {
     /** How often something is chosen, from its starting share. */
     internal fun share(key: String, base: Double): Double = base * (1 + 2 * this[key])
 
-    private companion object {
-        const val LIMIT = 0.3
-        const val STEP = 0.25
+    companion object {
+        private const val LIMIT = 0.3
+        private const val STEP = 0.25
+
+        /** What a decision says something about. If the user did the picking, that is only the style. */
+        fun keys(kind: Kind, style: String?, reason: String?): List<String> = listOfNotNull(
+            when { kind == Kind.ASKED -> null; kind.isSeries -> "kind.series"; else -> "kind.single" },
+            style?.let { "style.$it" },
+            reason?.takeIf { kind != Kind.ASKED }?.let { "reason.$it" },
+        )
     }
 }
