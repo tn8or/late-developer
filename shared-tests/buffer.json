@@ -10,7 +10,12 @@
     {"name": "part of a series", "photos": 4, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["keep:p2,p4", 2, "kept"]], "kept": ["p2", "p4"], "recipes": ["p2", "p4"]},
     {"name": "a rejection keeps only the decision", "photos": 3, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["keep:", 2, "rejected"]], "kept": [], "recipes": []},
     {"name": "an unfinished series waits a week, then goes with three", "photos": 5, "steps": [["develop:p1,p2,p3", 0, "waiting"], ["show", 6, null], ["show", 7, "shown"]], "left": ["p1", "p2", "p3"]},
-    {"name": "but not with two", "photos": 5, "steps": [["develop:p1,p2", 0, "waiting"], ["show", 20, null]]}
+    {"name": "but not with two", "photos": 5, "steps": [["develop:p1,p2", 0, "waiting"], ["show", 20, null]]},
+    {"name": "undo a crop", "photos": 3, "steps": [["develop", 0, "waiting"], ["uncrop:p2", 0, null], ["show", 1, "shown"], ["uncrop:p2", 2, "shown"]], "recipes": ["p1", "p2", "p3"], "cropped": ["p1", "p3"]},
+    {"name": "undo a crop and put it back", "photos": 1, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["uncrop:p1", 2, "shown"], ["crop:p1", 3, "shown"]], "cropped": ["p1"]},
+    {"name": "an undone crop stays undone in the copy", "photos": 1, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["uncrop:p1", 2, "shown"], ["keep:p1", 3, "kept"], ["crop:p1", 4, null]], "recipes": ["p1"], "cropped": []},
+    {"name": "undoing a crop gives no extra time", "photos": 1, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["uncrop:p1", 20, "shown"], ["expire", 31, "expired"]]},
+    {"name": "no crop to undo on a photo that isn't there", "photos": 1, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["uncrop:p2", 2, null]]}
   ],
   "suggestAgain": [
     {"state": "rejected", "days": 1000, "again": false},
@@ -18,5 +23,12 @@
     {"state": "expired", "days": 364, "again": false},
     {"state": "expired", "days": 365, "again": true}
   ],
-  "room": [[0, true], [13, true], [14, false]]
+  "room": [[0, true], [13, true], [14, false]],
+  "learns": [
+    {"kind": "single", "reason": "earlierYear", "style": "warm", "keys": ["kind.single", "style.warm", "reason.earlierYear"]},
+    {"kind": "single", "style": "warm", "keys": ["kind.single", "style.warm"]},
+    {"kind": "trip", "style": "mono", "keys": ["kind.series", "style.mono"]},
+    {"kind": "earlierYear", "keys": ["kind.series"]},
+    {"kind": "asked", "reason": "earlierYear", "style": "warm", "keys": ["style.warm"]}
+  ]
 }

@@ -45,7 +45,7 @@ private struct SampleView: View {
             } else if let model {
                 RootView(model: model)
             } else {
-                Color.clear   // without anything to show, the task below never starts
+                Color.clear   // an empty group never starts its task
             }
         }
         .task {

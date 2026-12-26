@@ -31,6 +31,11 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
+    if (url.pathname === "/" && arrivesPreferringDanish(request.headers)) {
+      const headers = { Location: `/da/${url.search}`, "Cache-Control": "private, no-store" };
+      return withHeaders(new Response(null, { status: 302, headers }), url);
+    }
+
     let response = null;
     if (WANTS_MARKDOWN.test(request.headers.get("Accept") || "")) {
       response = await markdown(request, url, env);
@@ -39,6 +44,26 @@ export default {
     return withHeaders(response, url);
   },
 };
+
+// Whether someone who comes to the site from outside would rather have Danish
+// than English. Following a link on the site itself (Sec-Fetch-Site:
+// same-origin) is a choice of language and is left alone, without a cookie.
+// Search engines and old browsers don't send these headers, so they always get
+// the page they ask for.
+function arrivesPreferringDanish(headers) {
+  const from = headers.get("Sec-Fetch-Site");
+  if (!from || from === "same-origin") return false;
+
+  let best = { language: null, q: 0 };
+  for (const part of (headers.get("Accept-Language") || "").split(",")) {
+    const [tag, ...params] = part.trim().toLowerCase().split(/\s*;\s*/);
+    const language = tag.split("-")[0];
+    const weight = params.find((param) => param.startsWith("q="));
+    const q = weight ? Number(weight.slice(2)) || 0 : 1;
+    if ((language === "da" || language === "en") && q > best.q) best = { language, q };
+  }
+  return best.language === "da";
+}
 
 // The Markdown copy of the page at url (/privacy/ → /privacy/index.md), or
 // null when there is none, so the request falls back to the HTML or the asset.
@@ -71,6 +96,7 @@ function withHeaders(original, url) {
   // One URL has both HTML and Markdown, and Cloudflare's cache ignores
   // Vary: Accept, so pages stay out of shared caches.
   headers.append("Vary", "Accept");
+  if (url.pathname === "/") headers.append("Vary", "Accept-Language, Sec-Fetch-Site");
   if (/^text\/(html|markdown)/i.test(type)) {
     headers.set("Cache-Control", "private, no-cache");
   } else if (FINGERPRINTED.test(url.pathname) && (response.ok || response.status === 304)) {

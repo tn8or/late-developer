@@ -1,7 +1,7 @@
 +++
 title = "Late Developer"
 # The title and the text a search result shows.
-page_title = "Late Developer – dine billeder, fremkaldt mens telefonen lader"
+page_title = "Late Developer – dine billeder, fremkaldt mens du laver noget andet"
 description = "Late Developer går dit fotobibliotek igennem, mens telefonen lader, finder et billede, der fortjener et kig mere, og fremkalder det nænsomt. Kommer til iPhone og Android."
 
 [hero]
@@ -14,7 +14,7 @@ door_quip = "Nå. Der røg det billede."
 scene_alt = "Dodge, en lille filmrulle i forklæde, fremkalder et billede under en rød mørkekammerlampe"
 
 [compare]
-heading = "Løftede skyggerne. Lidt mere varme. Så stoppede han."
+heading = "Løftede skyggerne. Lidt mere varme. Lige tilpas."
 text = "Dodge arbejder med lys, farve og beskæring. Intet bliver tegnet om, og ansigter får samme lys som resten af billedet og ikke andet."
 more = "Gem det, og der ligger en kopi ved siden af originalen. Kassér det, og han nævner det ikke igen."
 note = "Træk i håndtaget for at sammenligne. Billedet er en tegning. Han har ikke fået lov at røre et rigtigt endnu."
