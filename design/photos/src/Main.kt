@@ -1,8 +1,9 @@
-import dk.latedeveloper.darkroom.Horizon
-import dk.latedeveloper.darkroom.resized
+import dk.latedeveloper.darkroom.*
 import dk.latedeveloper.rules.*
 import java.awt.image.BufferedImage
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
@@ -13,27 +14,23 @@ import kotlin.math.sin
 // Makes the site's photos from originals/, with the same rules as the app. See README.md.
 
 /** A careless frame inside [photo]: [x] and [y] are its middle, [width] its share of the photo, [lean] degrees clockwise, [stops] of light lost. */
-private class Snapshot(val photo: String, val x: Double, val y: Double, val width: Double, val lean: Double, val stops: Double, val subject: Box)
+private class Snapshot(val photo: String, val x: Double, val y: Double, val width: Double, val lean: Double, val stops: Double)
 
-private val slider = Snapshot("marina", x = 0.51, y = 0.5, width = 0.5, lean = 4.0, stops = 1.4, subject = Box(0.525, 0.615, 0.2, 0.16))
+private val slider = Snapshot("sunset", x = 0.49, y = 0.52, width = 0.54, lean = 7.0, stops = 1.0)
 private val trip = listOf("beacon", "beach", "truck", "steps", "boat")
 
 private const val WIDE = 1000
 private const val TALL = 1200
+private const val SEE_AT = Darkroom.SEE_AT
 
 fun main() {
     val site = File("../../site/static/img/photos").apply { mkdirs() }
 
     val before = snap(read(slider.photo), slider)
-    // On a phone, a model finds these two. Here they are known.
-    val scene = Scene(WIDE.toDouble(), TALL.toDouble(), horizon = slider.lean, subject = inFrame(slider))
-    val light = measured(before)
-    // Warm, as for someone who has kept warm photos before. The rules would start with muted.
-    val recipe = Recipe(balance = Balance.of(light), style = StyleName.WARM.style, crop = Cropper.choose(scene))
-    println("slider: $recipe")
-    val after = Renderer(before, recipe).picture()
+    val recipe = recipes(listOf(before)).single()
+    println("slider: ${Caption.done(recipe)} $recipe")
     write(before, File(site, "before.jpg"))
-    write(after, File(site, "after.jpg"))
+    write(Renderer(before, recipe).picture(), File(site, "after.jpg"))
 
     val photos = trip.map(::read)
     // One look for the whole series, as the app does it.
@@ -72,20 +69,45 @@ private fun snap(photo: Picture, how: Snapshot): Picture {
     return Picture(WIDE, TALL, argb)
 }
 
-/** Where the subject ends up in the frame. */
-private fun inFrame(how: Snapshot): Box {
-    val photo = read(how.photo)
-    val share = how.width * photo.width
-    val turn = how.lean * PI / 180
-    val corners = listOf(how.subject.x, how.subject.right).flatMap { x -> listOf(how.subject.y, how.subject.bottom).map { y -> x to y } }.map { (x, y) ->
-        val across = (x - how.x) * photo.width
-        val down = (y - how.y) * photo.height
-        Point((across * cos(turn) - down * sin(turn)) / share + 0.5, (across * sin(turn) + down * cos(turn)) / share * WIDE / TALL + 0.5)
+/** What the Android app does with each photo when it is on its own: the same models, rules and dice as in Darkroom.kt. */
+private fun recipes(photos: List<Picture>): List<Recipe> {
+    val seen = photos.map { it.resized(SEE_AT * it.width / maxOf(it.width, it.height), SEE_AT * it.height / maxOf(it.width, it.height)) }
+    val forThings = seen.map { Letterbox.fit(it, Yolox.SIZE, Yolox.PADDING) }
+    val forFaces = seen.map { Letterbox.fit(it, YuNet.SIZE, padding = 0) }
+    val things = ask("yolox", forThings.map { byPixel(it.square) }).zip(forThings) { answer, box -> Yolox.things(answer, box) }
+    val faces = ask("yunet", forFaces.map { byChannel(it.square) }).zip(forFaces) { answer, box ->
+        var at = 0
+        YuNet.faces(YuNet.outputSizes.map { size -> answer.copyOfRange(at, at + size).also { at += size } }, box)
     }
-    val left = corners.minOf { it.x }
-    val top = corners.minOf { it.y }
-    return Box(left, top, corners.maxOf { it.x } - left, corners.maxOf { it.y } - top)
+    return photos.indices.map { i ->
+        val scene = Seeing.scene(seen[i], faces[i], things[i])
+        val light = measured(photos[i])
+        Recipe(
+            balance = Balance.of(light), style = StyleName.choose(listOf(light), faces[i].isNotEmpty(), Taste()).style,
+            crop = Cropper.choose(scene), touch = Touch.choose(scene, SeededRandom(Look.of(photos[i]))),
+        )
+    }
 }
+
+/** The models run in Python, since the app's library for them is only for Android. They are not in the repo, see README.md. */
+private fun ask(model: String, questions: List<FloatArray>): List<FloatArray> {
+    val folder = File("build/$model").apply { deleteRecursively(); mkdirs() }
+    val files = questions.mapIndexed { i, numbers ->
+        val bytes = ByteBuffer.allocate(numbers.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        bytes.asFloatBuffer().put(numbers)
+        File(folder, "$i.in").apply { writeBytes(bytes.array()) } to File(folder, "$i.out")
+    }
+    val command = listOf("python3", "see.py", "models/$model.tflite") + files.flatMap { listOf(it.first.path, it.second.path) }
+    check(ProcessBuilder(command).inheritIO().start().waitFor() == 0) { "$model did not run" }
+    return files.map { (_, answer) ->
+        val numbers = ByteBuffer.wrap(answer.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        FloatArray(numbers.remaining()).also(numbers::get)
+    }
+}
+
+// Blue, green, red, as ModelEyes.kt in the app has them.
+private fun byPixel(picture: Picture) = FloatArray(picture.argb.size * 3) { (picture.argb[it / 3] shr 8 * (it % 3) and 255).toFloat() }
+private fun byChannel(picture: Picture) = FloatArray(picture.argb.size * 3) { (picture.argb[it % picture.argb.size] shr 8 * (it / picture.argb.size) and 255).toFloat() }
 
 /** Light and colour, measured on a small copy as the app does. */
 private fun measured(photo: Picture): Measured {

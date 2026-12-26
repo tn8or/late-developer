@@ -14,11 +14,11 @@ door_quip = "Well. There goes that one."
 scene_alt = "Dodge, a small film canister in an apron, develops a photo under a red darkroom lamp"
 
 [compare]
-heading = "Lifted the shadows. Warmed it a touch. Stopped there."
+heading = "Levelled the horizon. Lifted the shadows. Stopped there."
 text = "Dodge works with light, colour and crop. Nothing is redrawn, and faces get the same light as the rest of the photo and nothing else."
 more = "Keep it, and a copy lands next to your original. Bin it, and he won’t bring it up again."
 note = "Drag the handle to compare. It’s a stock photo that we made crooked and dark on purpose. The app’s own rules put it right again."
-alt = "A red dinghy by a jetty in a marina"
+alt = "A boat on the beach as the sun sets over the sea"
 before = "Before"
 after = "After"
 slider = "Compare before and after"
