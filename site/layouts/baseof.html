@@ -51,7 +51,7 @@
 <main>
 {{ block "main" . }}{{ end }}
 </main>
-<footer><p>Late Developer</p><p><a href="{{ $policy }}">{{ T "policy" }}</a></p><p>{{ T "questions" }}: <a href="mailto:{{ site.Params.email }}">{{ site.Params.email }}</a></p></footer>
+<footer><p>Late Developer</p><p><a href="{{ $policy }}">{{ T "policy" }}</a></p><p>{{ T "questions" }}: <a href="mailto:{{ site.Params.email }}">{{ site.Params.email }}</a></p><p>{{ T "made_by" }} <a href="https://tommyeriksen.dk/">Tommy Eriksen</a></p></footer>
 {{- if .IsHome }}{{ with resources.Get "site.js" | minify | fingerprint }}
 <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>{{ end }}{{ end }}
 </body>
