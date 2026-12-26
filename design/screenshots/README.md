@@ -7,7 +7,7 @@ Run the *Screenshots* workflow under *Actions* and download `screenshots`:
 - `framed/` is ready for Google Play: 1080 by 1920, named by language and in the order they stand in the store.
 - `raw/` holds the plain screens, straight from the phone.
 
-Nothing in them is staged. `StoreScreenshots.kt` puts the [demo photos](../photos/README.md) in an emulator's library, and the app finds, develops and saves them by itself. Only the order is helped along: a single photo first, then the trip. The three "home" photos that make the trip a trip are drawn, and never in a picture.
+Nothing in them is staged. `StoreScreenshots.kt` puts the [demo photos](../photos/README.md) in an emulator's library, and the app finds, develops and saves them by itself. Only the order is helped along: a single photo first, then the trip. A trip is only a trip for someone who lives elsewhere, so the library also has twelve plain brown "photos" from another town. They are never in a picture.
 
 The app speaks English only, so the Danish pictures have a Danish caption around an English screen.
 

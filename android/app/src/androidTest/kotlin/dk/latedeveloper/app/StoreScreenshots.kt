@@ -1,6 +1,8 @@
 package dk.latedeveloper.app
 
 import android.Manifest
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -13,7 +15,6 @@ import androidx.test.rule.GrantPermissionRule
 import dk.latedeveloper.log.WakeRun
 import dk.latedeveloper.log.WakeSource
 import dk.latedeveloper.photos.DrawnPhotos
-import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.rules.Kind
 import kotlinx.coroutines.CoroutineScope
@@ -64,7 +65,8 @@ class StoreScreenshots {
             waitFor("Nothing worth waking you for.")
 
             // A day at the beach is a trip only for someone who lives somewhere else.
-            for (day in 1..3) library.shoot("home-$day", landscape(day), "2017:03:0$day 12:00:00", 57.05 to 9.92)
+            // At home they mostly photograph the inside of a pocket, which the app has no wish to show anyone.
+            for (day in 10..21) library.shoot("home-$day", pocket, "2017:03:$day 12:00:00", 57.05 to 9.92)
             for ((i, name) in listOf("beacon", "beach", "truck", "steps", "boat").withIndex()) {
                 shoot(name, "2017:04:14 1${i + 1}:30:00", 56.95 to 8.37)
             }
@@ -76,7 +78,7 @@ class StoreScreenshots {
             waitFor("After")
             tap("Keep it")
             waitFor("2 of 3")
-            take("04-one-by-one", settle = 5_000)
+            take("04-one-by-one")
         }
     }
 
@@ -85,7 +87,8 @@ class StoreScreenshots {
         val run = WakeRun(app.log, WakeSource.CHARGING, 30 * 60_000L, state = app.phone::current)
         val work = CoroutineScope(Dispatchers.Default).launch { app.develop(run) }
         waitFor("Don’t open the door.")
-        take("05-working", settle = 0)
+        take("05-working", settle = 2_000)
+        compose.onNodeWithText("Don’t open the door.").assertExists("The work was done before the picture was taken")
         work.cancelAndJoin()
 
         val shelf = app.darkroom.room.shelf
@@ -99,6 +102,8 @@ class StoreScreenshots {
         error("No trip was found")
     }
 
+    private val pocket: Bitmap = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(60, 40, 35)) }
+
     private fun shoot(name: String, taken: String, place: Pair<Double, Double>?) {
         val photo = instrumentation.context.assets.open("$name.jpg").use { it.readBytes() }
         library.shoot(name, photo, taken, place)
@@ -109,8 +114,11 @@ class StoreScreenshots {
 
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
 
-    /** The whole screen with its status bar, which only the shell can take in full size. */
-    private fun take(name: String, settle: Long = 1_500) {
+    /**
+     * The whole screen with its status bar, which only the shell can take in full size.
+     * An emulator without a graphics chip is seconds behind what Compose says is on screen.
+     */
+    private fun take(name: String, settle: Long = 5_000) {
         compose.waitForIdle()
         Thread.sleep(settle)
         shell("screencap -p $FOLDER/$name.png")
