@@ -47,16 +47,16 @@ dependencies {
 
 apply(from = "../gradle/nothing-reports-back.gradle.kts")
 
-/** Puts the models in the app. Each is one exact file: another file under the same address fails the build. */
-abstract class FetchModels : DefaultTask() {
+/** Puts files in the app that are too large for the repo. Each is one exact file: another file under the same address fails the build. */
+abstract class FetchFiles : DefaultTask() {
     /** File name to "address sha256". */
-    @get:Input abstract val models: MapProperty<String, String>
+    @get:Input abstract val files: MapProperty<String, String>
     @get:OutputDirectory abstract val folder: DirectoryProperty
 
     @TaskAction fun fetch() {
-        for ((name, source) in models.get()) {
+        for ((name, source) in files.get()) {
             val (address, expected) = source.split(" ")
-            val file = folder.file("models/$name").get().asFile
+            val file = folder.file(name).get().asFile
             if (file.exists() && sha256(file.readBytes()) == expected) continue
             val bytes = URI(address).toURL().openStream().use { it.readBytes() }
             val actual = sha256(bytes)
@@ -70,13 +70,21 @@ abstract class FetchModels : DefaultTask() {
 }
 
 // See MODELS.md.
-val fetchModels = tasks.register<FetchModels>("fetchModels") {
+val fetchModels = tasks.register<FetchFiles>("fetchModels") {
     val from = "https://huggingface.co/litert-community"
-    models.put("yunet.tflite", "$from/YuNet-Face-LiteRT/resolve/5f16f9a5d1dcbe483a441887c5df2a52d2ef41c3/yunet_fp16.tflite ced5f52bef6e76ad4a66d1055b2b404336ceafbae8eeac8fed6aa9c7b2e4d776")
-    models.put("yolox.tflite", "$from/yolox-nano-litert/resolve/09eb8bb1879324b9d436979147662c35670efc88/yolox_nano.tflite 3a621c40141760da2435891093616e4d8cfa8748000c72ced4e536d694f970e4")
-    models.put("nima.tflite", "$from/NIMA-LiteRT/resolve/15308061b353e9ef1de4c9d33b8f0fab0a7e350e/nima_aesthetic_fp16.tflite a5051a0fcced735682735e3e0fd58ee54c83ed664282a003f52235b3dbcb9320")
+    files.put("models/yunet.tflite", "$from/YuNet-Face-LiteRT/resolve/5f16f9a5d1dcbe483a441887c5df2a52d2ef41c3/yunet_fp16.tflite ced5f52bef6e76ad4a66d1055b2b404336ceafbae8eeac8fed6aa9c7b2e4d776")
+    files.put("models/yolox.tflite", "$from/yolox-nano-litert/resolve/09eb8bb1879324b9d436979147662c35670efc88/yolox_nano.tflite 3a621c40141760da2435891093616e4d8cfa8748000c72ced4e536d694f970e4")
+    files.put("models/nima.tflite", "$from/NIMA-LiteRT/resolve/15308061b353e9ef1de4c9d33b8f0fab0a7e350e/nima_aesthetic_fp16.tflite a5051a0fcced735682735e3e0fd58ee54c83ed664282a003f52235b3dbcb9320")
+}
+
+// A portrait from NASA, in the public domain, to see that the models find a person. Only in the test.
+val fetchPortrait = tasks.register<FetchFiles>("fetchPortrait") {
+    files.put("portrait.png", "https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.0/skimage/data/astronaut.png 88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5")
 }
 
 androidComponents {
-    onVariants { it.sources.assets?.addGeneratedSourceDirectory(fetchModels, FetchModels::folder) }
+    onVariants {
+        it.sources.assets?.addGeneratedSourceDirectory(fetchModels, FetchFiles::folder)
+        it.androidTest?.sources?.assets?.addGeneratedSourceDirectory(fetchPortrait, FetchFiles::folder)
+    }
 }
