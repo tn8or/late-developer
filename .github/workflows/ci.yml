@@ -124,7 +124,7 @@ jobs:
     timeout-minutes: 30
     env:
       DESTINATION: platform=macOS,arch=arm64
-      ACTION: test-without-building
+      TEST_ACTION: test-without-building
     steps:
       - uses: actions/checkout@v7
         with:
