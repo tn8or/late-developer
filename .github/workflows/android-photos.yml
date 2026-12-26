@@ -47,6 +47,17 @@ jobs:
         run: ./gradlew ${{ matrix.kotlin }}
       - name: Check the libraries, lint and build
         run: ./gradlew :${{ matrix.module }}:checkNothingReportsBack :${{ matrix.module }}:lintDebug :${{ matrix.module }}:assembleDebugAndroidTest
+      - name: TEMPORARY what is in the apk
+        if: matrix.module == 'app'
+        run: |
+          ./gradlew -q :app:assembleDebug
+          mkdir /tmp/u; unzip -q -o app/build/outputs/apk/debug/*.apk -d /tmp/u
+          find /tmp/u/lib -name '*.so' | xargs ls -la
+          (cd /tmp/u; find . -iname '*licen*' -o -iname '*notice*'; ls assets assets/*)
+          for s in /tmp/u/lib/arm64-v8a/*.so; do echo "== $s"; strings -n 5 "$s" > /tmp/s.txt; wc -l < /tmp/s.txt
+            for k in xnn_ XNNPACK pthreadpool cpuinfo ruy gemmlowp flatbuffers Eigen absl farmhash fft2d rdft kai_ kleidi FP16 sentencepiece re2 protobuf SafeInt tomlplusplus tflite ml_drift neon2sse zlib inflate OpenCL icu_ Perfetto third_party/; do echo -n "$k:$(grep -c -- "$k" /tmp/s.txt) "; done; echo
+            grep -oE '(external|third_party)/[A-Za-z0-9_+.-]+' /tmp/s.txt | sort | uniq -c | sort -rn | head -40
+          done
       - name: Start the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

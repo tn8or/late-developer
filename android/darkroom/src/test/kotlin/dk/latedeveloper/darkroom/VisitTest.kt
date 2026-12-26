@@ -48,6 +48,16 @@ class VisitTest {
         assertEquals(Place.Front, visit.place.value)
     }
 
+    @Test fun `back from the licences is the log, and from there the front`() = runBlocking {
+        visit.openLog()
+        visit.openLicences()
+        assertEquals(Place.Licences, visit.place.value)
+        assertTrue(visit.back())
+        assertEquals(Place.Log, visit.place.value)
+        assertTrue(visit.back())
+        assertEquals(Place.Front, visit.place.value)
+    }
+
     @Test fun `keeping a single photo saves it`() = runBlocking {
         val id = single()
         visit.keep()
