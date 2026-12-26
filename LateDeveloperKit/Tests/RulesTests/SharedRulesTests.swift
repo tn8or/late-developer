@@ -213,8 +213,8 @@ struct SharedRulesTests {
         var random = SeededRandom(seed: 1)
         // A dark photo, and the haziest a photo can be. Haze that thick leaves no more shadows than this.
         let balances = [
-            Balance(exposure: 0.5, shadows: 0.25, red: 0.95, green: 1, blue: 1.05),
-            Balance(exposure: 0.5, shadows: 0.18, red: 0.95, green: 1, blue: 1.05, haze: 0.08, colour: 1.35),
+            Balance(exposure: 0.5, shadows: 0.6, red: 0.95, green: 1, blue: 1.05),
+            Balance(exposure: 0.5, shadows: 0.36, red: 0.95, green: 1, blue: 1.05, haze: 0.08, colour: 1.35),
         ]
         for (style, balance) in StyleName.allCases.flatMap({ style in balances.map { (style, $0) } }) {
             let developer = Developer(balance: balance, style: style.style)

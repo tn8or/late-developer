@@ -17,18 +17,19 @@ private fun withoutHaze(value: Double, haze: Double): Double = if (value <= 0) 0
 fun Balance.Companion.of(m: Measured): Balance {
     // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
     val flat = ((0.85 - (m.p95 - m.p5)) / 0.5).coerceIn(0.0, 1.0)
-    val haze = (0.6 * flat * (m.p5 - 0.08)).coerceIn(0.0, 0.08)
+    val haze = (0.6 * flat * (m.p5 - 0.15)).coerceIn(0.0, 0.08)
     fun cleared(value: Double) = withoutHaze(value, haze).coerceAtLeast(0.02)
 
     // Between 0.46 and 0.7 the middle is left as it is.
     val middle = cleared(m.p50)
     val bright = cleared(m.p95)
     var stops = 0.5 * log2(toLight(middle.coerceIn(0.46, 0.7)) / toLight(middle))
-    // The lightest parts should be nearly white.
-    if (bright < 0.92) stops = maxOf(stops, 0.6 * log2(toLight(0.92) / toLight(bright)))
+    // The lightest parts should be nearly white, unless they are dark because they are full of colour, like a deep blue sky.
+    val pale = ((0.55 - m.saturation) / 0.25).coerceIn(0.0, 1.0)
+    if (bright < 0.92) stops = maxOf(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright)))
     // Never brighten so much that light parts burn out.
     if (stops > 0) stops = minOf(stops, log2(0.95 / toLight(bright)).coerceAtLeast(0.0))
-    val shadows = (0.35 - cleared(m.p25)).coerceIn(0.0, 0.3)
+    val shadows = (2 * (0.35 - cleared(m.p25))).coerceIn(0.0, 0.6)
     val colour = 1 + 0.35 * flat * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
     // A cast is removed only in part, and strong colours are taken to be meant.

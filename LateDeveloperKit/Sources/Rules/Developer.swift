@@ -12,18 +12,19 @@ extension Balance {
     public init(for m: Measured) {
         // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
         let flat = min(max((0.85 - (m.p95 - m.p5)) / 0.5, 0), 1)
-        let haze = min(max(0.6 * flat * (m.p5 - 0.08), 0), 0.08)
+        let haze = min(max(0.6 * flat * (m.p5 - 0.15), 0), 0.08)
         func cleared(_ value: Double) -> Double { max(withoutHaze(value, haze), 0.02) }
 
         // Between 0.46 and 0.7 the middle is left as it is.
         let middle = cleared(m.p50), bright = cleared(m.p95)
         var stops = 0.5 * log2(toLight(min(max(middle, 0.46), 0.7)) / toLight(middle))
-        // The lightest parts should be nearly white.
-        if bright < 0.92 { stops = max(stops, 0.6 * log2(toLight(0.92) / toLight(bright))) }
+        // The lightest parts should be nearly white, unless they are dark because they are full of colour, like a deep blue sky.
+        let pale = min(max((0.55 - m.saturation) / 0.25, 0), 1)
+        if bright < 0.92 { stops = max(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright))) }
         // Never brighten so much that light parts burn out.
         if stops > 0 { stops = min(stops, max(log2(0.95 / toLight(bright)), 0)) }
         exposure = min(max(stops, -0.25), 1).toFourDecimals
-        shadows = min(max(0.35 - cleared(m.p25), 0), 0.3).toFourDecimals
+        shadows = min(max(2 * (0.35 - cleared(m.p25)), 0), 0.6).toFourDecimals
         self.haze = haze.toFourDecimals
         colour = (1 + 0.35 * flat * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
 
