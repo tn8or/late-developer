@@ -26,6 +26,10 @@ actor Darkroom {
     private static let looksBeforePlanning = 300
     private static let readyBeforeLookingOn = 3
 
+    /// Its own thread, because reading, drawing and writing pictures would hold up everything else that is async.
+    private let queue = DispatchSerialQueue(label: "dk.latedeveloper.app.darkroom", qos: .utility)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
     private let library: any PhotoLibrary
     private let eyes: any PhotoEyes
     private let now: @Sendable () -> Date
