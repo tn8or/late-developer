@@ -42,12 +42,14 @@ fun LogScreen(
     problems: List<String>,
     waitingFor: String?,
     onShare: (List<WakeEntry>) -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
         Scaffold(topBar = {
             TopAppBar(
                 title = { Text("Late Developer") },
+                navigationIcon = { onBack?.let { TextButton(onClick = it) { Text("Back") } } },
                 actions = {
                     TextButton(onClick = { onShare(entries) }, enabled = entries.isNotEmpty()) { Text("Share log") }
                 },

@@ -15,6 +15,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -27,6 +28,9 @@ android {
         buildConfig = true
     }
 
+    // The photos the tests draw are the same in both modules.
+    sourceSets.named("androidTest") { kotlin.directories.add("../photos/src/sharedTest/kotlin") }
+
     lint {
         warningsAsErrors = false
         abortOnError = true
@@ -35,10 +39,19 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":photos"))
     implementation(libs.coroutines.android)
     implementation(libs.androidx.core)
     implementation(libs.androidx.car)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test)
+    androidTestImplementation(libs.exifinterface)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.junit)
 }
+
+apply(from = "../gradle/nothing-reports-back.gradle.kts")

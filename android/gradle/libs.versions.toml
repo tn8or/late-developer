@@ -22,6 +22,7 @@ androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
 androidx-car = { module = "androidx.car.app:app", version.ref = "car" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-ui-test = { module = "androidx.compose.ui:ui-test-junit4" }
 exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exif" }
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

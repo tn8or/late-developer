@@ -55,6 +55,16 @@ class EntryTest {
         assertTrue(plugged.beat(START + 2 * SECOND, state(onPower = false), SECOND).chargerWasRemoved)
     }
 
+    @Test fun aRunNotesWhatTheDarkroomDid() = kotlinx.coroutines.runBlocking {
+        val log = WakeLog(tempFolder())
+        val run = WakeRun(log, WakeSource.CHARGING, limit = MINUTE, state = { state() })
+        run.note { it.copy(looked = it.looked + 1) }
+        run.note { it.copy(developed = it.developed + 1) }
+        run.beat()
+        assertEquals(PhotoTally(looked = 1, developed = 1), log.entries.value.single().photos)
+        assertTrue(Csv.export(log.entries.value, "Phone X").lines()[1].endsWith(",1,1,"))
+    }
+
     @Test fun gpuTallyKeepsTheChipAndTheLastError() {
         val tally = GpuTally() + GpuResult(12, "Chip") + GpuResult(3, null, "no context")
         assertEquals(GpuTally(tests = 2, failures = 1, slowestMillis = 12, chip = "Chip", lastError = "no context"), tally)

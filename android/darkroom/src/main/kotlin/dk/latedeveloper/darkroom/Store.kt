@@ -130,6 +130,8 @@ data class Noted(
     /** Why each single photo was picked, until it is decided on. */
     val reasons: Map<String, String> = emptyMap(),
     val lastNotified: Long? = null,
+    /** The suggestion it was about. */
+    val lastTold: String? = null,
 )
 
 class Notes(private val file: File) {

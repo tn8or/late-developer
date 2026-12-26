@@ -63,6 +63,8 @@ The Android app in `android/` asks the same question as the iPhone app, and one 
 
 Once a minute during a run, unless the app is on screen, it draws a 12-megapixel picture on the graphics chip and checks the result. The app has no internet permission.
 
+While it runs, the app also works in the darkroom, and that is what you see when you open it. The log is under *Log*. How many photos a run looked at and developed is in the CSV.
+
 ### Put it on your phone
 
 You need Android 12 or later.
@@ -70,7 +72,7 @@ You need Android 12 or later.
 1. Open `android/` in Android Studio and run the app on your phone. Or open the latest *Android* run on `main` under *Actions*, download `late-developer-debug-apk`, unzip it and install it with `adb install app-debug.apk`.
 2. Open the app once from the home screen, then use the phone as usual for a week. Leave the battery settings alone, so the log shows what everyone else would get.
 3. Don't use *Force stop*. Android then stops waking the app until you open it again.
-4. Press *Share log* to get the CSV.
+4. Open *Log* at the top right, then press *Share log* to get the CSV.
 
 An APK from *Actions* is signed with a new key every time. To replace it with a newer one you have to uninstall it first, and that deletes the log, so share it before you do.
 
@@ -88,6 +90,8 @@ An APK from *Actions* is signed with a new key every time. To replace it with a 
 cd android
 ./gradlew :core:test --configure-on-demand   # the log, without the Android SDK
 ./gradlew :app:assembleDebug
+./gradlew :darkroom:test --configure-on-demand   # picking, developing and what each tap does, without the Android SDK
+./gradlew :photos:connectedDebugAndroidTest :app:connectedDebugAndroidTest   # the same on a running emulator. Never touches a real phone
 ci/smoke-test.sh app/build/outputs/apk/debug/app-debug.apk /tmp/smoke   # needs a running emulator
 ```
 

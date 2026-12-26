@@ -27,6 +27,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Shared with the tests of :app.
+    sourceSets.named("androidTest") { kotlin.directories.add("src/sharedTest/kotlin") }
+
     lint {
         abortOnError = true
     }

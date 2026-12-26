@@ -3,7 +3,6 @@ package dk.latedeveloper.photos
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.provider.MediaStore.Images.Media
-import android.util.Base64
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,7 +23,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import kotlin.system.measureTimeMillis
 
@@ -130,16 +128,5 @@ class PhoneDarkroomTest {
                 assertTrue("$person", person.x < 0.15 && person.right > 0.6 && person.y < 0.15 && person.bottom > 0.9)
             }
         }
-    }
-
-    /** A small copy in the log, for readers who can't reach the emulator. */
-    private fun note(name: String, bitmap: Bitmap) {
-        val small = Bitmap.createScaledBitmap(bitmap, 320, 320 * bitmap.height / bitmap.width, true)
-        val text = Base64.encodeToString(ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray(), Base64.NO_WRAP)
-        text.chunked(3000).forEach { Log.i(TAG, "PICTURE $name $it") }
-    }
-
-    private companion object {
-        const val TAG = "LateDeveloperTest"
     }
 }

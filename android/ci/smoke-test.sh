@@ -50,7 +50,17 @@ plug_in() {
   adb shell dumpsys battery
   exit 1
 }
-unplug() { adb emu power ac off; adb emu power status discharging; }
+unplug() {
+  adb emu power ac off
+  adb emu power status discharging
+  for _ in $(seq 15); do
+    [ "$(adb shell cmd jobscheduler get-battery-charging | tr -d '\r')" = false ] && return
+    sleep 2
+  done
+  echo "::error::Android still counts the emulator as charging"
+  adb shell dumpsys battery
+  exit 1
+}
 
 adb install -r "$APK"
 adb logcat -c
@@ -87,8 +97,10 @@ adb shell dumpsys jobscheduler $APP | grep 'JOB #.*ChargingJob' ||
 echo "ok: Android keeps the job when the app is killed"
 
 # Android puts a killed job back in its queue, but doesn't look at the queue until something else
-# happens on the phone. A quiet emulator can go minutes without that, so make it happen.
+# happens on the phone. A quiet emulator can go minutes without that, so make it happen. The pause
+# lets Android finish stopping the job first: a job put back after the charger returns just waits.
 unplug
+sleep 10
 plug_in
 wait_for 120 "a killed run is marked, with Android's reason, and followed by a new one" \
   '[.[] | select(.source == "charging")] | length == 3 and .[1].outcome == "killed" and .[1].detail != null and .[2].outcome == "running"'

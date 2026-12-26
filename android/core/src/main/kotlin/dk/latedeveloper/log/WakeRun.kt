@@ -56,6 +56,12 @@ class WakeRun(
     @Synchronized
     fun add(result: GpuResult) = save(entry.copy(gpu = entry.gpu + result))
 
+    /** Kept until the next heartbeat, so a run through a large library doesn't write a file for every photo. */
+    @Synchronized
+    fun note(step: (PhotoTally) -> PhotoTally) {
+        entry = entry.copy(photos = step(entry.photos))
+    }
+
     private fun save(next: WakeEntry) {
         entry = next
         log.save(next)

@@ -5,14 +5,12 @@ import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
-import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.RecipeJson
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import java.io.IOException
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -21,57 +19,6 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-
-private const val NOW = 1_798_300_000L   // 26 December 2026
-
-private class FakeLibrary : Library {
-    class Entry(var photo: LibraryPhoto, var sighting: Sighting?, val opens: Boolean = true)
-    val entries = mutableMapOf<Long, Entry>()
-    var access = true
-    var looks = 0
-
-    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true) {
-        entries[id] = Entry(
-            LibraryPhoto(id, modified = 1, size = 1, addedAt = taken, isScreenshot = screenshot),
-            Sighting(taken, 0, "Pixel", place?.first, place?.second, scene(id, shade)), opens,
-        )
-    }
-
-    /** Every photo looks different. */
-    fun scene(id: Long, shade: Int = 0) = drawn(120, 90) { x, y ->
-        val block = (x / 14 * 31 + y / 12 * 17 + id * 7919).hashCode() * 2654435 ushr 8 and 127
-        grey((block + 60 + shade).coerceIn(0, 255))
-    }
-
-    override suspend fun photos() = if (access) entries.values.map { it.photo } else null
-    override suspend fun photo(mediaId: Long) = if (access) entries[mediaId]?.photo else null
-    override suspend fun look(photo: LibraryPhoto): Sighting? { looks++; return entries.getValue(photo.mediaId).sighting }
-    override suspend fun picture(photo: LibraryPhoto, longest: Int): Picture? =
-        entries.getValue(photo.mediaId).takeIf { it.opens }?.sighting?.picture
-}
-
-private class FakeEyes : Eyes {
-    var faces = emptyList<Box>()
-    override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
-    override fun faces(picture: Picture) = faces
-    override fun things(picture: Picture) = emptyList<Thing>()
-}
-
-private class FakeAlbum : Album {
-    val saved = mutableListOf<Pair<Long, String>>()
-    var works = true
-    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String) {
-        if (!works) throw IOException("no room")
-        saved += photo.mediaId to name
-    }
-}
-
-private class FakePreviews : Previews {
-    val kept = mutableMapOf<String, Picture>()
-    override fun has(name: String) = name in kept
-    override fun save(name: String, picture: Picture) { kept[name] = picture }
-    override fun keepOnly(names: Set<String>) { kept.keys.retainAll(names) }
-}
 
 class DarkroomTest {
     private val folder = createTempDirectory().toFile()
@@ -242,6 +189,50 @@ class DarkroomTest {
             Sighting(s.takenLocal, 0, "Pixel", null, null, changed(s.picture)) } }
         darkroom().run()
         assertEquals(before, buffer().map { it.photos.single().photo }.toSet())
+    }
+
+    @Test fun `tells about one thing a day, and never twice about the same`() = runBlocking {
+        scattered(5)
+        now = NOW - NOW % DAY + 12 * 3_600
+        val room = darkroom().apply { run() }
+        assertEquals("Found one from", assertNotNull(room.tell()).title.take(14))
+        assertNull(room.tell())
+        now += DAY
+        assertNull(room.tell(), "nobody has looked yet")
+        val opened = Front.next(room.shelf.all.value, now)!!
+        room.show(opened.id)
+        room.decide(opened.id, emptySet())
+        assertNotNull(room.tell())
+        now += DAY + 11 * 3_600
+        val next = Front.next(room.shelf.all.value, now)!!
+        room.show(next.id)
+        room.decide(next.id, emptySet())
+        assertNull(room.tell(), "it is eleven at night")
+    }
+
+    @Test fun `the crop can be undone and put back`() = runBlocking {
+        scattered(5)
+        // A small subject off to the side is worth a crop.
+        eyes.faces = listOf(Box(0.76, 0.72, 0.2, 0.25))
+        val fresh = Darkroom(library, eyes, album, previews, File(folder, "other"), clock = { Moment(now, 0) }, seed = { 7uL }).apply { run() }
+        val item = fresh.show(fresh.shelf.all.value.first().id)!!
+        val photo = item.photos.single()
+        val crop = assertNotNull(photo.recipe!!.crop)
+        fresh.crop(item.id, photo.photo, on = false)
+        val whole = fresh.shelf[item.id]!!
+        assertNull(whole.photos.single().recipe!!.crop)
+        assertEquals(State.SHOWN, whole.state)
+        assertEquals(120, previews.kept.getValue(photo.photo).width)
+        fresh.crop(item.id, photo.photo, on = true)
+        assertEquals(crop, fresh.shelf[item.id]!!.photos.single().recipe!!.crop)
+    }
+
+    @Test fun `says what it did on the way`() = runBlocking {
+        scattered(5)
+        val steps = mutableListOf<Darkroom.Step>()
+        darkroom().run(steps::add)
+        assertEquals(5, steps.count { it == Darkroom.Step.LOOKED })
+        assertEquals(5, steps.count { it == Darkroom.Step.DEVELOPED })
     }
 
     @Test fun `photos that look almost the same get a copy each`() = runBlocking {

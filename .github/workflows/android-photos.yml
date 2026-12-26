@@ -1,7 +1,7 @@
 name: Android photos
 
-# The photo part of the Android app: the plain Kotlin tests, and the whole way from pick to
-# saved copy on an emulator, on photos the test draws itself.
+# The photo part of the Android app: the plain Kotlin tests, and then on an emulator the whole way
+# from pick to saved copy and through the screens, on photos the tests draw themselves.
 on:
   push:
     branches: [main]
@@ -18,6 +18,15 @@ concurrency:
 
 jobs:
   photos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - module: photos
+            kotlin: ":rules:test :darkroom:test"
+          - module: app
+            kotlin: ":core:test"
+    name: ${{ matrix.module }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -35,9 +44,9 @@ jobs:
           java-version: 21
           cache: gradle
       - name: Test what doesn't need Android
-        run: ./gradlew :rules:test :darkroom:test
+        run: ./gradlew ${{ matrix.kotlin }}
       - name: Check the libraries, lint and build
-        run: ./gradlew :photos:checkNothingReportsBack :photos:lintDebug :photos:assembleDebugAndroidTest
+        run: ./gradlew :${{ matrix.module }}:checkNothingReportsBack :${{ matrix.module }}:lintDebug :${{ matrix.module }}:assembleDebugAndroidTest
       - name: Start the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -58,17 +67,19 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-      - name: From pick to saved copy
+      - name: Test on the emulator
         run: |
-          adb logcat -G 8M
-          ./gradlew :photos:connectedDebugAndroidTest
+          adb logcat -G 16M
+          ./gradlew :${{ matrix.module }}:connectedDebugAndroidTest
       - name: What the test noted
         if: always()
         run: |
-          adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E | tail -80
+          adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E > noted.txt
+          grep -v PICTURE noted.txt | tail -80
+          grep PICTURE noted.txt || true
           tail -20 emulator.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: android-photos-tests
-          path: android/photos/build/reports
+          name: android-${{ matrix.module }}-tests
+          path: android/${{ matrix.module }}/build/reports
