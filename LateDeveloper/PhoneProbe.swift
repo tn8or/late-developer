@@ -14,7 +14,8 @@ extension PhoneState {
             thermal: ProcessInfo.processInfo.thermalState.name,
             lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
             audioOutput: outputs.map { "\($0.portType.rawValue): \($0.portName)" }.joined(separator: " + "),
-            inCar: outputs.contains { $0.portType == .carAudio })
+            inCar: outputs.contains { $0.portType == .carAudio },
+            system: device.systemVersion)
     }
 }
 
