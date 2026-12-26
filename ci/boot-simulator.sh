@@ -1,13 +1,16 @@
 #!/bin/bash
-# TEMPORARY: only shows what keeps the machine busy after the simulator has booted, and stops there.
-sysctl -n hw.ncpu hw.memsize; sysctl vm.swapusage vm.loadavg
-xcrun simctl list runtimes | head; xcrun simctl list devices | grep "$UDID"
-xcrun simctl bootstatus "$UDID" -b | tail -3
-SECONDS=0
-while [ $SECONDS -lt 300 ]; do
-  echo "== $(date +%T) $(sysctl -n vm.loadavg) $(sysctl -n vm.swapusage)"
-  ps -Ao pcpu,rss,state,comm -r | sed -n 2,14p | sed 's#/.*/##' | cut -c1-100
-  echo "states: $(ps -Ao state | cut -c1 | sort | uniq -c | tr '\n' ' ')"
-  sleep 30
+# Boots the simulator and waits until it has settled. After its first start it launches hundreds of system
+# processes and widgets, which on a CI machine with 3 cores takes many minutes. Until then tests stand still.
+# Usage: UDID=... ci/boot-simulator.sh
+set -u
+xcrun simctl bootstatus "$UDID" -b >/dev/null
+SECONDS=0 calm=0
+while [ $SECONDS -lt 780 ]; do
+  # How many processes want a core right now. The load average lags minutes behind.
+  busy=$(ps -Ao state | grep -c '^R')
+  echo "$(date +%T) $busy busy"
+  if [ "$busy" -lt 12 ]; then calm=$((calm + 1)); else calm=0; fi
+  [ $calm -ge 3 ] && exit 0
+  sleep 10
 done
-exit 1
+echo "Still busy after $SECONDS seconds. Going on anyway."
