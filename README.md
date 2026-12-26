@@ -31,7 +31,7 @@ You need Xcode 27 and an iPhone with iOS 27.
 
 The automations in steps 3 and 4 are optional. Without them you measure only what iOS gives the app by itself, and the log can't show that the phone was charging while iOS left the app alone.
 
-To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. In iOS 27, automations sync between phones on the same Apple Account but can arrive switched off, so check them in Shortcuts on both.
+To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. Two phones of the same model look alike, so rename the files yourself. In iOS 27, automations sync between phones on the same Apple Account but can arrive switched off, so check them in Shortcuts on both.
 
 ## Send it to TestFlight
 

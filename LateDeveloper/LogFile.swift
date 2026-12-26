@@ -16,7 +16,7 @@ struct Phone {
     }
 }
 
-/// The log as a CSV file, named after the phone so that logs from two phones can be told apart.
+/// The log as a CSV file, named after the phone so that logs from two different models can be told apart.
 struct LogFile: Transferable {
     var phone: Phone
     var csv: String
