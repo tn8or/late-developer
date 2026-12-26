@@ -59,6 +59,7 @@ private func library() -> [LibraryPhoto] {
     return home + trip
 }
 
+@Suite(.timeLimit(.minutes(3)))
 struct DarkroomTests {
     @Test func fillsTheBufferAndStops() async throws {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
@@ -178,6 +179,7 @@ struct PictureTests {
     }
 }
 
+@Suite(.timeLimit(.minutes(3)))
 struct VisionTests {
     /// Light sky over a dark sea that leans clockwise by 4 degrees.
     @Test func aLeaningHorizonIsReadTheRightWay() async throws {
@@ -197,7 +199,7 @@ struct VisionTests {
 }
 
 /// Against the simulator's own library, where CI has said yes to photos.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"))
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
 struct ApplePhotosTests {
     @Test func readsAPhotoAndSavesACopyNextToIt() async throws {
         let taken = Date(timeIntervalSince1970: 1_700_000_000)

@@ -7,7 +7,9 @@ extension RootView {
     @ViewBuilder static var forDisplay: some View {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-sampleLog") {
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            Color.clear   // the tests do their own work
+        } else if arguments.contains("-sampleLog") {
             LogView(log: .forDisplay, scheduler: .shared)
         } else if let index = arguments.firstIndex(of: "-sample"), index + 1 < arguments.count {
             SampleView(screen: arguments[index + 1])
