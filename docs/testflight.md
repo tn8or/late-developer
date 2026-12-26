@@ -2,7 +2,7 @@
 
 Started by hand: *Actions → TestFlight → Run workflow* on `main`. The run:
 
-1. waits until CI has finished for the same commit, and stops if it did not pass;
+1. waits until CI has finished for the same commit, and stops if it did not pass. CI skips the iPhone job for commits that only touch the website or the docs, and such a commit counts as passed;
 2. works out the version from the `v*` tags. The build number is 100 plus the run number, so every upload is higher than the last;
 3. builds the app, signs it with an App Store Connect API key, and checks the signed app;
 4. uploads it. Apple then needs 10-30 minutes before it shows up in TestFlight.
