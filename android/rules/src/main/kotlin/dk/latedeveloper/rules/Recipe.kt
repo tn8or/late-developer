@@ -1,0 +1,86 @@
+package dk.latedeveloper.rules
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
+
+/** How one photo is developed: plain values that both apps apply with the same maths. */
+@Serializable
+data class Recipe(
+    val version: Int = 1,
+    val balance: Balance,
+    val style: Style,
+    val crop: Crop? = null,
+    val touch: Touch? = null,
+)
+
+/** What this photo needs on its own, before the style. */
+@Serializable
+data class Balance(
+    /** In stops. */
+    val exposure: Double,
+    /** How much dark parts are lifted, from 0 to 1. */
+    val shadows: Double,
+    val red: Double,
+    val green: Double,
+    val blue: Double,
+) {
+    companion object {
+        val none = Balance(0.0, 0.0, 1.0, 1.0, 1.0)
+    }
+}
+
+/** The look. The values are stored, not only the name, so a later change of a style leaves old recipes alone. */
+@Serializable
+data class Style(
+    val name: String,
+    /** Brightness out for brightness in at 0, 0.25, 0.5, 0.75 and 1. */
+    val curve: List<Double>,
+    val saturation: Double,
+    /** Above 0 is warmer, below is cooler. */
+    val warmth: Double,
+)
+
+/** The part to keep, from 0 to 1 of the photo after turning it [angle] degrees clockwise about its middle. */
+@Serializable
+data class Crop(val x: Double, val y: Double, val width: Double, val height: Double, val angle: Double)
+
+/** The occasional extra. [x], [y] and [radius] belong to "light": a place in the original, and a share of its longer side. */
+@Serializable
+data class Touch(
+    val kind: String,
+    val strength: Double,
+    val x: Double? = null,
+    val y: Double? = null,
+    val radius: Double? = null,
+) {
+    companion object {
+        const val FISHEYE = "fisheye"
+        const val LIGHT = "light"
+    }
+}
+
+/** The stored format. shared-tests/recipes.json pins it down. */
+object RecipeJson {
+    const val VERSION = 1
+
+    val json = Json {
+        encodeDefaults = true
+        explicitNulls = false
+        ignoreUnknownKeys = true
+    }
+
+    fun encode(suggestion: Suggestion): String = json.encodeToString(Suggestion.serializer(), suggestion)
+
+    /** Null if it was written by a newer version of the app, which must then be left as it is. */
+    fun decode(text: String): Suggestion? {
+        val stored = json.parseToJsonElement(text) as JsonObject
+        if (stored.getValue("version").jsonPrimitive.int > VERSION) return null
+        return json.decodeFromJsonElement(Suggestion.serializer(), stored)
+    }
+}
+
+/** Four decimals are plenty, and keep recipes small and alike. */
+internal fun Double.rounded(): Double = Math.floor(this * 10_000 + 0.5) / 10_000

@@ -1,0 +1,138 @@
+import Foundation
+import Testing
+@testable import Rules
+
+/// The data in shared-tests/, which the Kotlin tests check too.
+enum Shared {
+    static let directory = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent() // RulesTests
+        .deletingLastPathComponent() // Tests
+        .deletingLastPathComponent() // LateDeveloperKit
+        .deletingLastPathComponent() // repository
+        .appendingPathComponent("shared-tests")
+
+    static func read(_ name: String) throws -> JSON {
+        try JSONDecoder().decode(JSON.self, from: Data(contentsOf: directory.appendingPathComponent(name)))
+    }
+
+    static func cases(_ name: String, _ key: String) throws -> [JSON] {
+        let cases = try read(name)[key].array
+        try #require(!cases.isEmpty)
+        return cases
+    }
+}
+
+enum JSON: Codable, Equatable {
+    case null, bool(Bool), number(Double), string(String), list([JSON]), object([String: JSON])
+
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if value.decodeNil() { self = .null }
+        else if let bool = try? value.decode(Bool.self) { self = .bool(bool) }
+        else if let number = try? value.decode(Double.self) { self = .number(number) }
+        else if let string = try? value.decode(String.self) { self = .string(string) }
+        else if let list = try? value.decode([JSON].self) { self = .list(list) }
+        else { self = .object(try value.decode([String: JSON].self)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        switch self {
+        case .null: try value.encodeNil()
+        case .bool(let bool): try value.encode(bool)
+        case .number(let number): try value.encode(number)
+        case .string(let string): try value.encode(string)
+        case .list(let list): try value.encode(list)
+        case .object(let object): try value.encode(object)
+        }
+    }
+
+    init(encoding value: some Encodable) throws {
+        self = try JSONDecoder().decode(JSON.self, from: JSONEncoder().encode(value))
+    }
+
+    subscript(key: String) -> JSON { object[key] ?? .null }
+    subscript(index: Int) -> JSON { array[index] }
+    var isNull: Bool { self == .null }
+    var object: [String: JSON] { if case .object(let object) = self { object } else { [:] } }
+    var array: [JSON] { if case .list(let list) = self { list } else { [] } }
+    var text: String? { if case .string(let string) = self { string } else { nil } }
+    var number: Double? { if case .number(let number) = self { number } else { nil } }
+    var flag: Bool { self == .bool(true) }
+    var numbers: [Double] { array.compactMap(\.number) }
+    var texts: [String] { array.compactMap(\.text) }
+    var data: Data { get throws { try JSONEncoder().encode(self) } }
+
+    func decoded<T: Decodable>(_ type: T.Type) throws -> T { try JSONDecoder().decode(type, from: data) }
+
+    var box: Box? {
+        let n = numbers
+        return n.count == 4 ? Box(x: n[0], y: n[1], width: n[2], height: n[3]) : nil
+    }
+    var colour: Colour { Colour(red: Int(numbers[0]), green: Int(numbers[1]), blue: Int(numbers[2])) }
+    var point: Point { Point(x: numbers[0], y: numbers[1]) }
+
+    var moment: Moment? {
+        guard let text, let date = try? Date(text, strategy: .iso8601) else { return nil }
+        let zone = text.suffix(6)
+        let hours = Int(zone.dropFirst().prefix(2)) ?? 0, minutes = Int(zone.suffix(2)) ?? 0
+        let offset = (hours * 3600 + minutes * 60) * (zone.first == "-" ? -1 : 1)
+        return Moment(seconds: Int64(date.timeIntervalSince1970), offset: offset)
+    }
+
+    /// Same structure and text, and numbers within 0.0001.
+    func isSame(as other: JSON) -> Bool {
+        switch (self, other) {
+        case (.number(let a), .number(let b)): abs(a - b) <= 1e-4
+        case (.list(let a), .list(let b)): a.count == b.count && zip(a, b).allSatisfy { $0.isSame(as: $1) }
+        case (.object(let a), .object(let b)): a.keys == b.keys && a.allSatisfy { $1.isSame(as: b[$0]!) }
+        default: self == other
+        }
+    }
+}
+
+func photos(_ items: JSON) throws -> [PhotoFacts] {
+    try items.array.flatMap { item in
+        let start = try #require(item["at"].moment)
+        let id = try #require(item["id"].text)
+        let place = item["place"].numbers
+        let flags = item["flags"].texts
+        let count = item["repeat"]["count"].number.map { Int($0) }
+        return (0..<(count ?? 1)).map { i in
+            PhotoFacts(
+                id: count == nil ? id : "\(id)-\(i + 1)",
+                taken: Moment(seconds: start.seconds + Int64(i) * Int64(item["repeat"]["every"].number ?? 0), offset: start.offset),
+                latitude: place.first,
+                longitude: place.last,
+                rank: item["rank"].number ?? 0.5,
+                look: item["look"].text.flatMap { UInt64($0, radix: 16) },
+                isScreenshot: flags.contains("screenshot"),
+                isDocument: flags.contains("document"),
+                isUnavailable: flags.contains("unavailable"),
+                wasInSeries: flags.contains("inSeries")
+            )
+        }
+    }
+}
+
+func measured(_ json: JSON) throws -> Measured {
+    func value(_ key: String) throws -> Double { try #require(json[key].number) }
+    return Measured(
+        p5: try value("p5"), p25: try value("p25"), p50: try value("p50"), p95: try value("p95"),
+        saturation: try value("saturation"), red: try value("red"), green: try value("green"), blue: try value("blue")
+    )
+}
+
+func taste(_ json: JSON) -> Taste { Taste(weights: json.object.compactMapValues(\.number)) }
+
+func scene(_ json: JSON) -> Scene {
+    let size = json["size"].isNull ? [4000, 3000] : json["size"].numbers
+    return Scene(
+        width: size[0], height: size[1], horizon: json["horizon"].number, subject: json["subject"].box,
+        people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box)
+    )
+}
+
+func isNear(_ a: Colour, _ b: Colour) -> Bool {
+    abs(a.red - b.red) <= 1 && abs(a.green - b.green) <= 1 && abs(a.blue - b.blue) <= 1
+}
