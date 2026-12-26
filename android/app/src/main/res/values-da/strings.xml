@@ -30,7 +30,7 @@
     <string name="keep_all">Gem alle %1$s</string>
     <string name="keep_rest">Gem resten</string>
     <string name="original_stays">Originalen bliver, som den var.</string>
-    <string name="undo_crop">Fortryd beskæring</string>
+    <string name="undo_crop">Vis hele</string>
     <string name="crop_again">Beskær igen</string>
 
     <!-- After a decision -->
@@ -44,7 +44,7 @@
     <string name="binned_title">Fair nok.</string>
     <string name="binned_line">Kasseret. Du har 30 dage til at fortryde.</string>
     <string name="back_to_darkroom">Tilbage til mørkekammeret</string>
-    <string name="put_back">Tag det op igen</string>
+    <string name="put_back">Fortryd</string>
     <string name="put_one_back">Tag ét op igen</string>
     <string name="done_kept_all">Gemmer alle %1$s.</string>
     <string name="done_binned_all">Alle %1$s er kasseret. Du har 30 dage til at fortryde.</string>

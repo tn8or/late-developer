@@ -90,7 +90,10 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
 
     /** Notifies the user if something is ready and it is a good time. */
     fun tell() {
-        if (!isVisible && Telling.isAllowed(this)) darkroom.room.tell(language())?.let { Telling.show(this, it) }
+        if (isVisible || !Telling.isAllowed(this)) return
+        darkroom.room.tell(language())?.let { Telling.show(this, it) }
+        // The app may have been opened while the picture was loaded, after it cleared what was there.
+        if (isVisible) Telling.clear(this)
     }
 
     override fun onActivityStarted(activity: Activity) = count(+1)
