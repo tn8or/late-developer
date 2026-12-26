@@ -37,6 +37,8 @@ unplug()  { adb shell dumpsys battery unplug; adb shell dumpsys battery set stat
 
 adb install -r "$APK"
 adb logcat -c
+adb shell wm size 540x1200   # a smaller screen gives a smaller screenshot
+adb shell wm density 210
 unplug
 
 adb shell am start -W -n $APP/.MainActivity --ez sampleLog true
