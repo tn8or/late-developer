@@ -1,0 +1,141 @@
+package dk.latedeveloper.photos
+
+import android.content.ContentValues
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Bundle
+import android.provider.MediaStore
+import android.provider.MediaStore.Images.Media
+import androidx.exifinterface.media.ExifInterface
+import dk.latedeveloper.darkroom.Album
+import dk.latedeveloper.darkroom.LibraryPhoto
+import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.Renderer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** Saves developed copies in "Late Developer", next to the original in time and place. The original is only ever read. */
+class PhoneAlbum(private val context: Context, private val library: PhoneLibrary) : Album {
+    private val resolver = context.contentResolver
+
+    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String) {
+        val fileName = "Late Developer $name.jpg"
+        val (finished, halfDone) = copies(fileName)
+        halfDone.forEach { resolver.delete(it, null, null) }
+        if (finished) return
+
+        val folder = File(context.cacheDir, "saving").apply { mkdirs() }
+        val file = File(folder, fileName)
+        try {
+            draw(photo, recipe, file)
+            describe(photo, file)
+            publish(file, fileName)
+        } catch (e: SecurityException) {
+            throw IOException(e)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** If a finished copy exists, and what an interrupted run left behind. */
+    private fun copies(fileName: String): Pair<Boolean, List<Uri>> {
+        var finished = false
+        val halfDone = mutableListOf<Uri>()
+        val query = Bundle().apply {
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${Media.RELATIVE_PATH} = ? AND ${Media.DISPLAY_NAME} = ?")
+            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(FOLDER, fileName))
+            putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
+        }
+        resolver.query(PhoneLibrary.COLLECTION, arrayOf(Media._ID, Media.IS_PENDING), query, null)?.use { rows ->
+            while (rows.moveToNext()) if (rows.getInt(1) == 0) finished = true else halfDone += PhoneLibrary.uri(rows.getLong(0))
+        }
+        return finished to halfDone
+    }
+
+    private suspend fun draw(photo: LibraryPhoto, recipe: Recipe, file: File) = withContext(Dispatchers.Default) {
+        // The original is held as plain numbers, four bytes a pixel. A third of the memory leaves room for the rest of the app.
+        val mostPixels = Runtime.getRuntime().maxMemory() / 3 / 4
+        val original = try {
+            library.fullPicture(photo.mediaId, mostPixels)
+        } catch (_: OutOfMemoryError) {
+            library.fullPicture(photo.mediaId, mostPixels / 3)
+        } ?: throw IOException("The original can't be opened")
+
+        val renderer = Renderer(original, recipe)
+        val result = Bitmap.createBitmap(renderer.width, renderer.height, Bitmap.Config.ARGB_8888)
+        try {
+            // Strips on every core. They touch different rows, so they can't get in each other's way.
+            val strips = (0 until renderer.height step STRIP).toList()
+            val workers = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+            coroutineScope {
+                for (worker in 0 until workers) launch {
+                    for (i in strips.indices) if (i % workers == worker) {
+                        ensureActive()
+                        val first = strips[i]
+                        val end = minOf(first + STRIP, renderer.height)
+                        val rows = renderer.rows(first, end)
+                        synchronized(result) { result.setPixels(rows, 0, renderer.width, 0, first, renderer.width, end - first) }
+                    }
+                }
+            }
+            file.outputStream().use { if (!result.compress(Bitmap.CompressFormat.JPEG, 95, it)) throw IOException("The copy can't be written") }
+        } finally {
+            result.recycle()
+        }
+    }
+
+    /** The date, the place and the camera of the original. */
+    private fun describe(photo: LibraryPhoto, file: File) {
+        val from = library.exif(photo.mediaId)
+        val to = ExifInterface(file)
+        for (tag in COPIED) from?.getAttribute(tag)?.let { to.setAttribute(tag, it) }
+        if (to.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) == null) {
+            to.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, LocalDateTime.ofInstant(Instant.ofEpochSecond(photo.addedAt), ZoneId.systemDefault()).toExif())
+        }
+        to.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
+        to.setAttribute(ExifInterface.TAG_SOFTWARE, "Late Developer")
+        to.saveAttributes()
+    }
+
+    private suspend fun publish(file: File, fileName: String) = withContext(Dispatchers.IO) {
+        val uri = resolver.insert(Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
+            put(Media.DISPLAY_NAME, fileName)
+            put(Media.MIME_TYPE, "image/jpeg")
+            put(Media.RELATIVE_PATH, FOLDER)
+            put(Media.IS_PENDING, 1)
+        }) ?: throw IOException("No room in the photo library")
+        try {
+            (resolver.openOutputStream(uri) ?: throw IOException("The copy can't be written")).use { out -> file.inputStream().use { it.copyTo(out) } }
+            resolver.update(uri, ContentValues().apply { put(Media.IS_PENDING, 0) }, null, null)
+        } catch (e: IOException) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+    }
+
+    companion object {
+        /** Android shows the folder as an album with this name. */
+        const val FOLDER = "Pictures/Late Developer/"
+        private const val STRIP = 64
+
+        private val COPIED = listOf(
+            ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED,
+            ExifInterface.TAG_OFFSET_TIME, ExifInterface.TAG_OFFSET_TIME_ORIGINAL, ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
+            ExifInterface.TAG_SUBSEC_TIME, ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,
+            ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF, ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF,
+            ExifInterface.TAG_GPS_ALTITUDE, ExifInterface.TAG_GPS_ALTITUDE_REF, ExifInterface.TAG_GPS_DATESTAMP, ExifInterface.TAG_GPS_TIMESTAMP,
+            ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_LENS_MAKE, ExifInterface.TAG_LENS_MODEL,
+            ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
+            ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+        )
+    }
+}
