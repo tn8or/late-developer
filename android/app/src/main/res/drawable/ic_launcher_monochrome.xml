@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by design/icon/make-icons.mjs. Change it there. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.3516"
+        android:scaleY="0.3516"
+        android:translateX="11.8125"
+        android:translateY="25.3125">
+        <path
+            android:fillColor="#000000"
+            android:pathData="M108 14h24a6 6 0 0 1 6 6v14a6 6 0 0 1 -6 6h-24a6 6 0 0 1 -6 -6v-14a6 6 0 0 1 6 -6ZM57 34h126a11 11 0 0 1 11 11v2a11 11 0 0 1 -11 11h-126a11 11 0 0 1 -11 -11v-2a11 11 0 0 1 11 -11Z" />
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M57 63h126v84h-126ZM74.5 98a22.5 22.5 0 1 0 45 0a22.5 22.5 0 1 0 -45 0ZM120.5 98a22.5 22.5 0 1 0 45 0a22.5 22.5 0 1 0 -45 0ZM109.5 129.5h21a2.5 2.5 0 0 1 2.5 2.5v0a2.5 2.5 0 0 1 -2.5 2.5h-21a2.5 2.5 0 0 1 -2.5 -2.5v0a2.5 2.5 0 0 1 2.5 -2.5Z" />
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M57 152h126v98h-126ZM98 172h44v18q0 8-8 8h-28q-8 0-8-8Z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M79.5 96A17.5 17.5 0 0 1 114.5 96ZM125.5 96A17.5 17.5 0 0 1 160.5 96ZM89.5 103a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0ZM135.5 103a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0 -15 0Z" />
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M52 72H6l8 11-8 11 8 11-8 11H52ZM19.5 77h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -1.5 1.5h-3a1.5 1.5 0 0 1 -1.5 -1.5v-3a1.5 1.5 0 0 1 1.5 -1.5ZM19.5 105h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -1.5 1.5h-3a1.5 1.5 0 0 1 -1.5 -1.5v-3a1.5 1.5 0 0 1 1.5 -1.5ZM30.5 77h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -1.5 1.5h-3a1.5 1.5 0 0 1 -1.5 -1.5v-3a1.5 1.5 0 0 1 1.5 -1.5ZM30.5 105h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -1.5 1.5h-3a1.5 1.5 0 0 1 -1.5 -1.5v-3a1.5 1.5 0 0 1 1.5 -1.5ZM41.5 77h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -1.5 1.5h-3a1.5 1.5 0 0 1 -1.5 -1.5v-3a1.5 1.5 0 0 1 1.5 -1.5ZM41.5 105h3a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1 -1.5 1.5h-3a1.5 1.5 0 0 1 -1.5 -1.5v-3a1.5 1.5 0 0 1 1.5 -1.5Z" />
+    </group>
+</vector>
