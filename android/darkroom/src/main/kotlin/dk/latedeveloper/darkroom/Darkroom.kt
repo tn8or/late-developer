@@ -4,6 +4,7 @@ import dk.latedeveloper.rules.Balance
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
+import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
@@ -11,6 +12,7 @@ import dk.latedeveloper.rules.Notifier
 import dk.latedeveloper.rules.PhotoFacts
 import dk.latedeveloper.rules.Picker
 import dk.latedeveloper.rules.Picture
+import dk.latedeveloper.rules.Proposals
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.Renderer
 import dk.latedeveloper.rules.SeededRandom
@@ -105,6 +107,8 @@ class Darkroom(
     private suspend fun work(onStep: (Step) -> Unit) {
         val photos = library.photos() ?: return
         saveKept()
+        // An empty library is more likely one that can't be seen right now. Nothing is thrown away because of it.
+        if (photos.isEmpty()) return
         tidy(photos)
         val seed = seed()
         // In a mixed order, so the first ranks say something about the whole library.
@@ -215,7 +219,7 @@ class Darkroom(
                     recipe(suggestion, photo.photo, original) ?: recipe
                 }
                 try {
-                    album.save(original, current, "${suggestion.id.take(8)}-${photo.photo.takeLast(8)}")
+                    album.save(original, current, copyName(suggestion.id, photo.photo))
                 } catch (_: IOException) {
                     done = false
                 }
@@ -237,7 +241,9 @@ class Darkroom(
         for (suggestion in open) for (photo in suggestion.photos) {
             val known = looked.withKey(photo.photo)
             if (known == null) {
-                if (isComplete) drop(suggestion.id, photo.photo)
+                // What was kept gets time to come back, for instance when the user lets the app see fewer photos for a while.
+                val isWaitedFor = suggestion.state == State.KEPT && now - (suggestion.decidedAt ?: now) <= Proposals.UNDO_DAYS * DAY
+                if (isComplete && !isWaitedFor) drop(suggestion.id, photo.photo)
                 continue
             }
             val current = byId.getValue(known.mediaId)
@@ -393,6 +399,9 @@ class Darkroom(
         hasFaces || others.any { other -> original(other.key)?.let { library.picture(it, SEE_AT) }?.let(eyes::faces)?.isNotEmpty() == true },
         taste,
     ).style
+
+    /** The same for the same photo, and different for photos that look alike. */
+    private fun copyName(id: String, key: String) = "${id.take(8)}-${UUID.nameUUIDFromBytes(key.toByteArray()).toString().take(8)}"
 
     companion object {
         /** The longer side in pixels of a preview, and of the copy the models see. */

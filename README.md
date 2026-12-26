@@ -72,7 +72,7 @@ You need Android 12 or later.
 1. Open `android/` in Android Studio and run the app on your phone. Or open the latest *Android* run on `main` under *Actions*, download `late-developer-debug-apk`, unzip it and install it with `adb install app-debug.apk`.
 2. Open the app once from the home screen, then use the phone as usual for a week. Leave the battery settings alone, so the log shows what everyone else would get.
 3. Don't use *Force stop*. Android then stops waking the app until you open it again.
-4. Press *Share log* to get the CSV.
+4. Open *Log* at the top right, then press *Share log* to get the CSV.
 
 An APK from *Actions* is signed with a new key every time. To replace it with a newer one you have to uninstall it first, and that deletes the log, so share it before you do.
 
