@@ -29,6 +29,15 @@ You need Xcode 27 and an iPhone with iOS 27.
 5. Use the phone as usual for a week. Don't swipe the app away in the app switcher, because iOS then stops waking it.
 6. Share the log as CSV with the button in the top corner.
 
+## Send it to TestFlight
+
+The app must exist in App Store Connect with the bundle ID `dk.latedeveloper.app`.
+
+1. In Xcode, choose *Any iOS Device* as the destination and then *Product → Archive*.
+2. In the Organizer, choose *Distribute App → App Store Connect* and upload. Let Xcode manage the build number, because every upload needs a new one.
+3. In App Store Connect, open *TestFlight* and add yourself to an internal testing group. Internal testers don't need a review.
+4. Install it from the TestFlight app, then set up the automations from steps 3 and 4 above.
+
 ## Reading the log
 
 - **Days with 10+ minutes** is the number that matters. Most days means that the idea holds.

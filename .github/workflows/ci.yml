@@ -16,6 +16,11 @@ jobs:
           xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Check what TestFlight requires
+        run: |
+          plist=build/Build/Products/Release-iphoneos/LateDeveloper.app/Info.plist
+          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist"
+          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" = false
       - name: Pick a simulator
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '

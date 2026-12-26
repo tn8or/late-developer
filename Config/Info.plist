@@ -7,6 +7,8 @@
 		<string>dk.latedeveloper.app.processing</string>
 		<string>dk.latedeveloper.app.refresh</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
