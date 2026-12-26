@@ -143,7 +143,7 @@ private struct Compare: View {
         }
     }
 
-    private var crop: Crop { recipe.crop ?? Crop(x: 0, y: 0, width: 1, height: 1, angle: 0) }
+    private var crop: Crop { recipe.crop ?? .whole }
 
     /// The original's. Until that is here it is worked out from the developed photo.
     private var shape: Double {
