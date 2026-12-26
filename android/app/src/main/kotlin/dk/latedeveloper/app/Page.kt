@@ -29,6 +29,10 @@ sealed interface Page {
     data class Binned(val id: String) : Page
     /** Something from the bin is being developed again. */
     data object Fetching : Page
+    /** A photo that was shared to the app is being developed. */
+    data object Developing : Page
+    /** What was shared can't be read as a photo. */
+    data object Unreadable : Page
     data class Bin(val items: List<Item>) : Page {
         data class Item(val id: String, val words: String, val picture: ImageBitmap?)
     }

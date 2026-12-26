@@ -20,6 +20,10 @@ sealed interface Place {
     data class Binned(val id: String) : Place
     /** Something from the bin is being developed again. */
     data object Fetching : Place
+    /** A photo that was shared to the app is being developed. */
+    data object Developing : Place
+    /** What was shared to the app can't be read as a photo. */
+    data object Unreadable : Place
     data object Bin : Place
     data object Log : Place
 }
@@ -34,8 +38,19 @@ class Visit(private val room: Darkroom) {
         open(room.show(next.id) ?: next)
     }
 
-    private fun open(item: Suggestion) {
-        now.value = Place.Look(item.id, Review(item.photos.map { it.photo }))
+    private fun open(item: Suggestion, photo: String = item.photos.first().photo) {
+        now.value = Place.Look(item.id, Review(item.photos.map { it.photo }, current = photo))
+    }
+
+    /** Develops a photo that was shared to the app. [hand] fetches the private copy, or gives null if it can't be read. */
+    suspend fun ask(hand: suspend () -> LibraryPhoto?) {
+        // A series that was gone through counts.
+        moveOn()
+        now.value = Place.Developing
+        val asked = hand()?.let { room.ask(it) }
+        // The user may have moved on in the meantime. Then it waits on the front.
+        if (now.value != Place.Developing) return
+        if (asked == null) now.value = Place.Unreadable else open(asked.item, asked.photo)
     }
 
     fun openBin() { now.value = Place.Bin }

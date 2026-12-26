@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore.Images.Media
 import androidx.activity.compose.setContent
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,17 +39,20 @@ import dk.latedeveloper.photos.PhoneAlbum
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
+import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import java.io.File
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -66,7 +71,7 @@ class ScreensTest {
         private fun empty() = runBlocking {
             val photos = app.photos.await()
             photos.back()
-            withTimeout(60_000) { photos.page.first { it != null && it !is Page.Look && it !is Page.Fetching } }
+            withTimeout(60_000) { photos.page.first { it != null && it !is Page.Look && it !is Page.Fetching && it !is Page.Developing } }
             for (item in app.darkroom.room.shelf.all.value) app.darkroom.room.shelf.remove(item.id)
         }
     }
@@ -127,6 +132,62 @@ class ScreensTest {
         }
     }
 
+    private fun shared(uri: Uri) = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).setClass(app, MainActivity::class.java)
+
+    /** A file that isn't in the library, the way a chat app would share it. */
+    private fun outside(name: String, write: (File) -> Unit): Uri {
+        val file = File(app.cacheDir, "export/$name.jpg").apply { parentFile!!.mkdirs() }.also(write)
+        return FileProvider.getUriForFile(app, "${app.packageName}.files", file)
+    }
+
+    private fun handed() = runBlocking { app.darkroom.library.handed() }
+
+    @Test fun theAppIsInTheShareSheet() {
+        val found = app.packageManager.queryIntentActivities(Intent(Intent.ACTION_SEND).setType("image/jpeg").setPackage(app.packageName), 0)
+        assertEquals(listOf(MainActivity::class.java.name), found.map { it.activityInfo.name })
+    }
+
+    @Test fun aPhotoSharedFromTheLibraryIsDevelopedFromTheOriginal() {
+        shoot(3)
+        for (item in app.darkroom.room.shelf.all.value) app.darkroom.room.shelf.remove(item.id)
+        val id = drawn.find("${Media.DISPLAY_NAME} = 'late-developer-screen-3.jpg'").single().id
+        ActivityScenario.launch<MainActivity>(shared(PhoneLibrary.uri(id))).use {
+            waitFor("After")
+            note("shared-look", picture())
+            val item = app.darkroom.room.shelf.all.value.single()
+            assertEquals(Kind.ASKED, item.kind)
+            assertEquals(id, runBlocking { app.darkroom.room.original(item.photos.single().photo) }!!.mediaId)
+            assertEquals("no copy is needed", 0, handed().size)
+        }
+    }
+
+    @Test fun aPhotoSharedFromAnotherAppCanBeKept() {
+        val uri = outside("late-developer-shared") { file -> file.outputStream().use { landscape(5).compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+        ActivityScenario.launch<MainActivity>(shared(uri)).use {
+            waitFor("After")
+            assertEquals(1, handed().size)
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitFor("This one was your idea.")
+            note("shared-ready", picture())
+            tap("Have a look")
+            waitFor("After")
+            tap("Keep it")
+            waitFor("Saved.")
+            val minutes = (System.currentTimeMillis() - copies().single().taken) / 60_000
+            assertTrue("it is dated when it was shared, $minutes minutes ago", minutes in 0..5)
+        }
+    }
+
+    @Test fun somethingElseIsTurnedDown() {
+        ActivityScenario.launch<MainActivity>(shared(outside("late-developer-not-a-photo") { it.writeText("not a photo") })).use {
+            waitFor("He can’t make that out.")
+            assertEquals(0, handed().size)
+            assertEquals(0, app.darkroom.room.shelf.all.value.size)
+            tap("Back to the darkroom")
+        }
+    }
+
     /** Every page on an ordinary phone, and on a small one with large text. All the buttons have to be there. */
     @Test fun everyPageFits() {
         val photos = (1..5).map { landscape(it, 800, if (it == 2) 1000 else 600).asImageBitmap() }
@@ -144,6 +205,7 @@ class ScreensTest {
             "look-series" to Page.Look(some, true, "Lifted the shadows a bit.", photos[2], photos[3], Cropped(photos[2], null), strip),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
+            "developing" to Page.Developing, "unreadable" to Page.Unreadable,
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", "Found one from September 2024.", it) }),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
