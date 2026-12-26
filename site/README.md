@@ -1,11 +1,13 @@
 # latedeveloper.dk
 
-The website and the privacy policy. Hugo, served by a Cloudflare Worker with static assets, the same recipe as the other tn8or sites, such as [tommyeriksen](https://github.com/tn8or/tommyeriksen). It has its own layouts and no theme. Not live yet (LATE-4).
+The website and the privacy policy. Hugo, served by a Cloudflare Worker with static assets, the same recipe as the other tn8or sites, such as [tommyeriksen](https://github.com/tn8or/tommyeriksen). It has its own layouts and no theme.
 
 | What | Where |
 | --- | --- |
 | Text on the front page | `content/en/_index.md`, `content/da/_index.md` |
 | Privacy policy | `content/en/privacy.md`, `content/da/privacy.md` |
+| Title and text in search results | `page_title` and `description` in the same files |
+| Pictures for shared links, and icons | `scripts/images.mjs` draws them. Run it again if the headline or the icon changes |
 | Headers, Markdown on request, redirects | `worker/index.js` |
 
 See it locally with `hugo server`. To run it through the Worker, build with `hugo --minify` and run `scripts/smoke-test.sh production`.
@@ -21,9 +23,9 @@ See it locally with `hugo server`. To run it through the Worker, build with `hug
 
 The token `CLOUDFLARE_API_TOKEN` lives in two GitHub environments: `cloudflare` (main only) and `cloudflare-staging` (any branch, needs Tommy's approval).
 
-Staging is on workers.dev, open to anyone with the address but kept out of search engines. A deploy doesn't put the site on the real domain. That is set up in Cloudflare:
+Staging is on workers.dev, open to anyone with the address but kept out of search engines with `noindex`. Its robots.txt must let crawlers in, or they never see that. A deploy doesn't put the site on the real domain. That is set up in Cloudflare:
 
 - `latedeveloper.dk` and `www.latedeveloper.dk` are Workers Custom Domains on `latedeveloper`. The Worker sends `www` to the apex.
 - `late-developer.dk` has its own zone, `AAAA 100::` with the proxy on, and a redirect rule to `latedeveloper.dk`.
 
-Before it goes live, Tommy has approved the text and `t@latedeveloper.dk` receives mail.
+The site went live on 2026-12-26. Tommy approves changes to the text before they are merged.

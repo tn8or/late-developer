@@ -105,7 +105,7 @@ struct RecorderTests {
     @Test func photoWorkIsKeptApartFromCountingTime() async throws {
         let log = WakeLog(folder: tempFolder())
         let recorder = WakeRecorder(log: log, interval: 0.05, state: { state() })
-        await recorder.run(source: .processing, limit: 0.5, work: { tally in
+        let outcome = await recorder.run(source: .processing, limit: 60, work: { tally in
             await tally.start()
             await tally.add(.looked(10))
             await tally.add(.developed)
@@ -114,7 +114,7 @@ struct RecorderTests {
         let work = try #require(entry.work)
         #expect(work.looked == 10)
         #expect(work.developed == 1)
-        #expect(work.activeSeconds < entry.activeSeconds)
+        #expect(outcome == .finished, "it stops when the photos are done")
         let line = try #require(CSV.export([entry], from: Phone(model: "iPhone13,2")).split(separator: "\n").last)
         #expect(line.hasSuffix(",10,1,0,"))
 

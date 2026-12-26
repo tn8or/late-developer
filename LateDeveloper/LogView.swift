@@ -142,7 +142,7 @@ private extension WakeOutcome {
     var label: String? {
         switch self {
         case .running: "running now"
-        case .finished: "ran to our own limit"
+        case .finished: "finished"
         case .unplugged: "stopped when unplugged"
         case .expired: "stopped by iOS"
         case .killed: "ended without warning"
