@@ -129,10 +129,13 @@ private struct Compare: View {
         }
         .aspectRatio(shape, contentMode: .fit)
         .overlay(alignment: .top) {
-            HStack {
-                tag("Before", fill: .ink, text: .white).opacity(position > 0.25 ? 1 : 0)
-                Spacer()
-                tag("After", fill: .white, text: .ink).opacity(position < 0.75 ? 1 : 0)
+            // One above the other on a photo too narrow for both.
+            ViewThatFits(in: .horizontal) {
+                HStack { beforeTag; Spacer(); afterTag }
+                VStack(spacing: 6) {
+                    beforeTag.frame(maxWidth: .infinity, alignment: .leading)
+                    afterTag.frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
             .padding(12)
         }
@@ -168,8 +171,11 @@ private struct Compare: View {
         }
     }
 
+    private var beforeTag: some View { tag("Before", fill: .ink, text: .white).opacity(position > 0.25 ? 1 : 0) }
+    private var afterTag: some View { tag("After", fill: .white, text: .ink).opacity(position < 0.75 ? 1 : 0) }
+
     private func tag(_ name: String, fill: Color, text: Color) -> some View {
-        Text(name).font(.tag).padding(.horizontal, 10).padding(.vertical, 4)
+        Text(name).font(.tag).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4)
             .background(fill, in: .rect(cornerRadius: 8)).foregroundStyle(text)
     }
 }
