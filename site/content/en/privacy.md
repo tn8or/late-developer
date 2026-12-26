@@ -78,13 +78,13 @@ The site sets no cookies and has no statistics or content from others. It is hos
 
 ## If you write to us
 
-If you write to [hej@latedeveloper.dk](mailto:hej@latedeveloper.dk), we use your address and your message to answer you, and delete them when the matter is closed. The legal basis is our legitimate interest in answering.
+If you write to [t@latedeveloper.dk](mailto:t@latedeveloper.dk), we use your address and your message to answer you, and delete them when the matter is closed. The legal basis is our legitimate interest in answering.
 
 You can ask to see, correct or delete what you have sent, or object to our using it.
 
 ## Who is responsible
 
-Tommy Eriksen, in Denmark, develops Late Developer and is responsible for the data. Write to [hej@latedeveloper.dk](mailto:hej@latedeveloper.dk).
+Tommy Eriksen, in Denmark, develops Late Developer and is responsible for the data. Write to [t@latedeveloper.dk](mailto:t@latedeveloper.dk).
 
 If you think we handle your data wrongly, you can complain to the Danish Data Protection Agency at [datatilsynet.dk](https://www.datatilsynet.dk/english), or to the authority where you live.
 

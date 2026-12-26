@@ -17,7 +17,7 @@ defaultContentLanguage = "en"
   contentDir = "content/da"
 
 [params]
-  email = "hej@latedeveloper.dk"
+  email = "t@latedeveloper.dk"
 
 # A Markdown copy of every page, which the Worker serves to clients that ask
 # for text/markdown.

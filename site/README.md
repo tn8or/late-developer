@@ -26,4 +26,4 @@ Staging is on workers.dev, open to anyone with the address but kept out of searc
 - `latedeveloper.dk` and `www.latedeveloper.dk` are Workers Custom Domains on `latedeveloper`. The Worker sends `www` to the apex.
 - `late-developer.dk` has its own zone, `AAAA 100::` with the proxy on, and a redirect rule to `latedeveloper.dk`.
 
-Before it goes live, Tommy has approved the text and `hej@latedeveloper.dk` receives mail.
+Before it goes live, Tommy has approved the text and `t@latedeveloper.dk` receives mail.

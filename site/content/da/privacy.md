@@ -78,13 +78,13 @@ Siden sætter ingen cookies og har hverken statistik eller indhold fra andre. De
 
 ## Hvis du skriver til os
 
-Skriver du til [hej@latedeveloper.dk](mailto:hej@latedeveloper.dk), bruger vi din adresse og din besked til at svare dig og sletter dem, når sagen er afsluttet. Retsgrundlaget er vores legitime interesse i at kunne svare.
+Skriver du til [t@latedeveloper.dk](mailto:t@latedeveloper.dk), bruger vi din adresse og din besked til at svare dig og sletter dem, når sagen er afsluttet. Retsgrundlaget er vores legitime interesse i at kunne svare.
 
 Du kan bede om at se, få rettet eller få slettet det, du har sendt, eller gøre indsigelse mod, at vi bruger det.
 
 ## Hvem har ansvaret
 
-Tommy Eriksen i Danmark udvikler Late Developer og er dataansvarlig. Skriv til [hej@latedeveloper.dk](mailto:hej@latedeveloper.dk).
+Tommy Eriksen i Danmark udvikler Late Developer og er dataansvarlig. Skriv til [t@latedeveloper.dk](mailto:t@latedeveloper.dk).
 
 Synes du, at vi behandler dine data forkert, kan du klage til [Datatilsynet](https://www.datatilsynet.dk/).
 
