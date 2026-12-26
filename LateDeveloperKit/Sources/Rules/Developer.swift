@@ -38,10 +38,18 @@ public struct Developer: Sendable {
 
     /// `extraStops` is the light of a touch at this place, see `Geometry.extraStops`.
     public func develop(_ colour: Colour, extraStops: Double = 0) -> Colour {
+        let (red, green, blue) = develop(
+            red: Double(colour.red) / 255, green: Double(colour.green) / 255, blue: Double(colour.blue) / 255, extraStops: extraStops
+        )
+        return Colour(red: Int(red * 255 + 0.5), green: Int(green * 255 + 0.5), blue: Int(blue * 255 + 0.5))
+    }
+
+    /// The same from 0 to 1.
+    func develop(red redIn: Double, green greenIn: Double, blue blueIn: Double, extraStops: Double) -> (Double, Double, Double) {
         let gain = pow(2, balance.exposure + extraStops)
-        let red = toLight(Double(colour.red) / 255) * gain * balance.red
-        let green = toLight(Double(colour.green) / 255) * gain * balance.green
-        let blue = toLight(Double(colour.blue) / 255) * gain * balance.blue
+        let red = toLight(redIn) * gain * balance.red
+        let green = toLight(greenIn) * gain * balance.green
+        let blue = toLight(blueIn) * gain * balance.blue
 
         // Brightness goes through the shadows and the curve, and the colours follow in proportion.
         let light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
@@ -50,12 +58,11 @@ public struct Developer: Sendable {
         let after = curve.at(before + balance.shadows * before * dark * dark * dark)
         let scale = light > 1e-6 ? toLight(after) / light : 0
 
-        func finish(_ channel: Double, _ warmth: Double) -> Int {
+        func finish(_ channel: Double, _ warmth: Double) -> Double {
             let value = scale > 0 ? fromLight(channel * scale) : after
-            let toned = (after + (value - after) * style.saturation) * warmth
-            return Int(min(max(toned, 0), 1) * 255 + 0.5)
+            return min(max((after + (value - after) * style.saturation) * warmth, 0), 1)
         }
-        return Colour(red: finish(red, 1 + style.warmth), green: finish(green, 1), blue: finish(blue, 1 - style.warmth))
+        return (finish(red, 1 + style.warmth), finish(green, 1), finish(blue, 1 - style.warmth))
     }
 }
 

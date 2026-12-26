@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -139,20 +140,70 @@ class SharedRulesTest {
                 assertEquals("$name has expected colours", case.list("in").size, case.list("out").size)
                 case.list("out").zip(out).forEach { (e, a) -> assertColour(name, e.colour, a) }
             }
-            name to out
+            name to out.joinToString(",") { "[${it.red},${it.green},${it.blue}]" }
         }
-        if (write) fillIn(outputs)
+        if (write) fillIn("developing.json", "out", outputs)
     }
 
-    /** Adds "out" to each style's line and leaves the rest of the file as it was written. */
-    private fun fillIn(outputs: Map<String, List<Colour>>) {
-        val file = Shared.file("developing.json")
+    /** Sets [key], last on the line of each case marked "from": "kotlin", and leaves the rest of the file as it was written. */
+    private fun fillIn(name: String, key: String, results: Map<String, String>) {
+        val file = Shared.file(name)
         file.writeText(file.readLines().joinToString("\n", postfix = "\n") { line ->
-            val name = outputs.keys.firstOrNull { line.contains("{\"name\": \"$it\", \"from\": \"kotlin\"") } ?: return@joinToString line
-            val out = outputs.getValue(name).joinToString(",") { "[${it.red},${it.green},${it.blue}]" }
+            val case = results.keys.firstOrNull { line.contains("{\"name\": \"$it\", \"from\": \"kotlin\"") } ?: return@joinToString line
             val end = line.substring(line.trimEnd(',').length)
-            line.trimEnd(',').removeSuffix("}").substringBefore(", \"out\"") + ", \"out\": [$out]}" + end
+            line.trimEnd(',').removeSuffix("}").substringBefore(", \"$key\": [") + ", \"$key\": [${results[case]}]}" + end
         })
+    }
+
+    // pictures.json
+
+    @Test fun drawsTheSamePicture() {
+        val write = System.getenv("SHARED_TESTS_WRITE") == "1"
+        val filled = mutableMapOf<String, String>()
+        Shared.cases("pictures.json", "pictures").forEach { case ->
+            val name = case.text("name")!!
+            val (width, height) = case.at("size")!!.numbers.map { it.toInt() }
+            val picture = Picture(width, height, IntArray(width * height) { i ->
+                val red = (i % width) * 255 / (width - 1)
+                val green = (i / width) * 255 / (height - 1)
+                (255 shl 24) or (red shl 16) or (green shl 8) or 128
+            })
+            val neutral = Style("neutral", listOf(0.0, 0.25, 0.5, 0.75, 1.0), 1.0, 0.0)
+            val renderer = Renderer(picture, Recipe(
+                balance = case.obj("balance")?.let { RecipeJson.json.decodeFromJsonElement(Balance.serializer(), it) } ?: Balance.none,
+                style = StyleName.of(case.text("style")!!)?.style ?: neutral,
+                crop = case.obj("crop")?.let { RecipeJson.json.decodeFromJsonElement(Crop.serializer(), it) },
+                touch = case.obj("touch")?.let { RecipeJson.json.decodeFromJsonElement(Touch.serializer(), it) },
+            ))
+            val result = renderer.picture()
+            assertArrayEquals("$name in strips", result.argb, renderer.rows(0, 10) + renderer.rows(10, renderer.height))
+            assertEquals(name, case.at("out")!!.numbers.map { it.toInt() }, listOf(result.width, result.height))
+            fun colour(x: Int, y: Int) = result.argb[y * result.width + x].let { Colour(it shr 16 and 255, it shr 8 and 255, it and 255) }
+            if (write && case.text("from") == "kotlin") {
+                filled[name] = (0..4).flatMap { row -> (0..4).map { it * (result.width - 1) / 4 to row * (result.height - 1) / 4 } }
+                    .joinToString(", ") { (x, y) -> colour(x, y).let { "[$x, $y, [${it.red}, ${it.green}, ${it.blue}]]" } }
+                return@forEach
+            }
+            assertTrue("$name has samples", case.list("samples").isNotEmpty())
+            case.list("samples").forEach { sample ->
+                val (x, y, expected) = sample as JsonArray
+                assertColour("$name $sample", expected.colour, colour(x.number.toInt(), y.number.toInt()), within = 2)
+            }
+        }
+        if (write) fillIn("pictures.json", "samples", filled)
+    }
+
+    @Test fun theColourTableIsCloseToTheExactColours() {
+        val random = SeededRandom(1uL)
+        for (style in StyleName.entries) {
+            val developer = Developer(Balance(0.5, 0.25, 0.95, 1.0, 1.05), style.style)
+            val table = ColourTable(developer)
+            repeat(5_000) {
+                val colour = Colour(random.nextIndex(256), random.nextIndex(256), random.nextIndex(256))
+                val argb = table.at(colour.red.toDouble(), colour.green.toDouble(), colour.blue.toDouble())
+                assertColour("$style $colour", developer.develop(colour), Colour(argb shr 16 and 255, argb shr 8 and 255, argb and 255), within = 2)
+            }
+        }
     }
 
     // cropping.json

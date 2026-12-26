@@ -161,6 +161,50 @@ struct SharedRulesTests {
         }
     }
 
+    // pictures.json
+
+    @Test func drawsTheSamePicture() throws {
+        for item in try Shared.cases("pictures.json", "pictures") {
+            let width = Int(item["size"].numbers[0]), height = Int(item["size"].numbers[1])
+            var pixels: [UInt8] = []
+            for y in 0..<height {
+                for x in 0..<width { pixels += [UInt8(x * 255 / (width - 1)), UInt8(y * 255 / (height - 1)), 128, 255] }
+            }
+            let neutral = Style(name: "neutral", curve: [0, 0.25, 0.5, 0.75, 1], saturation: 1, warmth: 0)
+            let recipe = Recipe(
+                balance: item["balance"].isNull ? .none : try item["balance"].decoded(Balance.self),
+                style: StyleName(rawValue: item["style"].text!)?.style ?? neutral,
+                crop: item["crop"].isNull ? nil : try item["crop"].decoded(Crop.self),
+                touch: item["touch"].isNull ? nil : try item["touch"].decoded(Touch.self)
+            )
+            let renderer = Renderer(Picture(width: width, height: height, rgba: pixels), recipe)
+            let result = renderer.picture()
+            #expect(renderer.rows(0..<10) + renderer.rows(10..<renderer.height) == result.rgba, "\(item["name"]) in strips")
+            #expect([result.width, result.height].map(Double.init) == item["out"].numbers, "\(item["name"])")
+            #expect(!item["samples"].array.isEmpty)
+            for sample in item["samples"].array {
+                let start = (Int(sample[1].number!) * result.width + Int(sample[0].number!)) * 4
+                let p = result.rgba[start..<start + 4].map(Int.init)
+                let actual = Colour(red: p[0], green: p[1], blue: p[2])
+                #expect(isNear(actual, sample[2].colour, within: 2), "\(item["name"]) \(sample[2].colour) gave \(actual)")
+            }
+        }
+    }
+
+    @Test func theColourTableIsCloseToTheExactColours() {
+        var random = SeededRandom(seed: 1)
+        for style in StyleName.allCases {
+            let developer = Developer(balance: Balance(exposure: 0.5, shadows: 0.25, red: 0.95, green: 1, blue: 1.05), style: style.style)
+            let table = ColourTable(developer)
+            for _ in 0..<5_000 {
+                let colour = Colour(red: random.nextIndex(256), green: random.nextIndex(256), blue: random.nextIndex(256))
+                let (red, green, blue) = table.at(Float(colour.red), Float(colour.green), Float(colour.blue))
+                let actual = Colour(red: Int(red), green: Int(green), blue: Int(blue))
+                #expect(isNear(actual, developer.develop(colour), within: 2), "\(style) \(colour) gave \(actual)")
+            }
+        }
+    }
+
     // cropping.json
 
     @Test func crops() throws {

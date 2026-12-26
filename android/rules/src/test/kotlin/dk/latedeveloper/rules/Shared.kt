@@ -89,7 +89,7 @@ fun assertSameJson(message: String, expected: JsonElement?, actual: JsonElement?
     }
 }
 
-fun assertColour(message: String, expected: Colour, actual: Colour) {
-    val near = listOf(expected.red - actual.red, expected.green - actual.green, expected.blue - actual.blue).all { it in -1..1 }
+fun assertColour(message: String, expected: Colour, actual: Colour, within: Int = 1) {
+    val near = listOf(expected.red - actual.red, expected.green - actual.green, expected.blue - actual.blue).all { it in -within..within }
     if (!near) fail("$message: expected $expected but was $actual")
 }
