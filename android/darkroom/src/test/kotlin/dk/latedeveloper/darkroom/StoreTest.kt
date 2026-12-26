@@ -50,7 +50,7 @@ class StoreTest {
 
     @Test fun `photos that are gone are forgotten`() {
         val file = File(folder, "looked.jsonl")
-        LookBook(file).apply { add(listOf(looked(1), looked(2))); keepOnly(setOf(2)) }
+        LookBook(file).apply { add(listOf(looked(1), looked(2))); keepOnly { it == 2L } }
         assertEquals(listOf(2L), LookBook(file).all.map { it.mediaId })
     }
 

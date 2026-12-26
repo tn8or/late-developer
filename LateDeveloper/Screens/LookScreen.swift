@@ -14,8 +14,12 @@ struct LookScreen: View {
         suggestion.photos.first { verdicts.photos.indices.contains(verdicts.current) && $0.photo == verdicts.photos[verdicts.current] }
     }
 
+    private var title: Text {
+        isSeries ? Text("\(verdicts.current + 1) of \(verdicts.photos.count)") : Text("Before and after")
+    }
+
     var body: some View {
-        Stage(room: .looking, title: isSeries ? "\(verdicts.current + 1) of \(verdicts.photos.count)" : "Before and after", isWide: true) {
+        Stage(room: .looking, title: title, isWide: true) {
             if let photo, let recipe = photo.recipe {
                 VStack(alignment: .leading, spacing: 12) {
                     Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position)
@@ -25,7 +29,7 @@ struct LookScreen: View {
                                 .frame(height: min(dodgeHeight, 150))
                                 .alignmentGuide(.top) { $0[.bottom] - 6 }
                         }
-                    Text(Caption.done(recipe)).font(.reading)
+                    Text(Caption.done(recipe, in: .current)).font(.reading)
                 }
                 .padding(.top, 24)
             }
@@ -40,9 +44,9 @@ struct LookScreen: View {
                     .keyboardShortcut(.return, modifiers: [])
             }
             if isSeries {
-                Button(verdicts.undecided == verdicts.photos.count
-                       ? "Keep all \(Caption.number(verdicts.photos.count).lowercased())" : "Keep the rest") {
-                    answer { await model.keepTheRest() }
+                Button { answer { await model.keepTheRest() } } label: {
+                    verdicts.undecided == verdicts.photos.count
+                        ? Text("Keep all \(Caption.number(verdicts.photos.count, in: .current).lowercased())") : Text("Keep the rest")
                 }
                 .buttonStyle(TextButton())
             }
@@ -74,13 +78,21 @@ struct LookScreen: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Photo \(index + 1)" + (verdicts.isKept(photo).map { $0 ? ", kept" : ", binned" } ?? ""))
+                .accessibilityLabel(label(index + 1, verdicts.isKept(photo)))
                 .accessibilityAddTraits(index == verdicts.current ? .isSelected : [])
             }
         }
         .frame(height: 58)
         .padding(.vertical, 20)
         .background { FilmBase().padding(.horizontal, -60) }
+    }
+
+    private func label(_ number: Int, _ isKept: Bool?) -> Text {
+        switch isKept {
+        case true: Text("Photo \(number), kept")
+        case false: Text("Photo \(number), binned")
+        default: Text("Photo \(number)")
+        }
     }
 
     @ViewBuilder private func mark(_ isKept: Bool?) -> some View {
@@ -174,7 +186,7 @@ private struct Compare: View {
     private var beforeTag: some View { tag("Before", fill: .ink, text: .white).opacity(position > 0.25 ? 1 : 0) }
     private var afterTag: some View { tag("After", fill: .white, text: .ink).opacity(position < 0.75 ? 1 : 0) }
 
-    private func tag(_ name: String, fill: Color, text: Color) -> some View {
+    private func tag(_ name: LocalizedStringResource, fill: Color, text: Color) -> some View {
         Text(name).font(.tag).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4)
             .background(fill, in: .rect(cornerRadius: 8)).foregroundStyle(text)
     }

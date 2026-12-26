@@ -81,6 +81,8 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
           xcrun simctl bootstatus "$UDID" -b >/dev/null
+      - name: Check that every text has Danish
+        run: ci/check-danish.sh
       # One step for each group. The job stops at the first that fails, because the machine can freeze after
       # a test that got stuck, and then its log is lost.
       - name: Test the log
@@ -93,7 +95,7 @@ jobs:
         timeout-minutes: 6
         run: ci/run-tests.sh 180 VerdictsTests TellingPlanTests FoundTests DarkroomModelTests
       - name: Screenshots
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
@@ -112,8 +114,14 @@ jobs:
           for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
             shoot "$screen" 6 -sample "$screen"
           done
+          danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
+          shoot log-danish 6 -sampleLog "${danish[@]}"
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
+            shoot "$screen-danish" 6 -sample "$screen" "${danish[@]}"
+          done
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
           for screen in welcome found look lookSeries; do shoot "$screen-large-text" 6 -sample "$screen"; done
+          for screen in welcome lookSeries; do shoot "$screen-large-text-danish" 6 -sample "$screen" "${danish[@]}"; done
           xcrun simctl ui "$UDID" content_size large
       - uses: actions/upload-artifact@v7
         with:
@@ -138,7 +146,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       DESTINATION: platform=macOS,arch=arm64
     steps:
@@ -165,12 +173,14 @@ jobs:
             -destination "$DESTINATION" -derivedDataPath build -quiet \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
           codesign -d --entitlements - build/Build/Products/Debug/LateDeveloper.app
+      - name: Check that every text has Danish
+        run: ci/check-danish.sh
       - name: Test
         timeout-minutes: 12
         run: ci/run-tests.sh 600
       - name: Screenshots
         if: success() || failure()
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: |
           mkdir screenshots
           shoot() {  # name, seconds to wait, launch arguments
@@ -192,6 +202,13 @@ jobs:
             shoot "$screen" $wait -sample "$screen"
           done
           shoot reopened 11 -sample found -reopen
+          # In Danish, in the smallest window there can be.
+          danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
+          shoot log-danish 8 -sampleLog "${danish[@]}"
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
+            case $screen in *Series) wait=16;; *) wait=6;; esac
+            shoot "$screen-danish" $wait -sample "$screen" -smallest "${danish[@]}"
+          done
       - uses: actions/upload-artifact@v7
         if: success() || failure()
         with:

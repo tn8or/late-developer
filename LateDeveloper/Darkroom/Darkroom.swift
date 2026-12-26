@@ -2,20 +2,26 @@ import CoreGraphics
 import Foundation
 import Rules
 
+extension Language {
+    /// The one the app's other texts are in.
+    static var current: Language { Bundle.main.preferredLocalizations.first?.hasPrefix("da") == true ? .danish : .english }
+}
+
 /// How Dodge tells about a suggestion: a headline and a line below it.
 struct Found: Equatable, Sendable {
     var title: String
     var line: String
 
-    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?) {
-        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count) }
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?, in language: Language = .current) {
+        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count, in: language) }
+        let isDanish = language == .danish
         if !kind.isSeries {
-            title = text ?? "Found one."
-            line = recipe.map(Caption.done) ?? ""
+            title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
+            line = recipe.map { Caption.done($0, in: language) } ?? ""
         } else {
             title = text.flatMap { $0.range(of: ". ", options: .backwards).map { end in text![..<end.lowerBound] + "." } }.map(String.init)
-                ?? "Found a few that belong together."
-            line = "\(Caption.number(count)) of them."
+                ?? (isDanish ? "Fandt nogle, der hører sammen." : "Found a few that belong together.")
+            line = "\(Caption.number(count, in: language)) \(isDanish ? "billeder" : "of them")."
         }
     }
 }
