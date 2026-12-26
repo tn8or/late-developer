@@ -38,23 +38,30 @@ wait_for() {
 
 # A full battery counts as charging as soon as the charger is in. With a lower level Android first
 # waits to see it rise, for up to a quarter of an hour, and a pretend battery never does.
-plug_in() {
-  adb shell dumpsys battery set level 100
-  adb shell dumpsys battery set status 5
-  adb shell dumpsys battery set ac 1
-  for _ in $(seq 15); do
-    [ "$(adb shell cmd jobscheduler get-battery-charging | tr -d '\r')" = true ] && return
-    sleep 2
-  done
-  echo "::error::Android doesn't count the emulator as charging"
-  adb shell dumpsys battery
-  adb shell dumpsys batterystats | grep -i 'charging' | head -20
-  exit 1
+look() {
+  sleep 6
+  echo "== $1: jobscheduler=$(adb shell cmd jobscheduler get-battery-charging) unplugged=$(adb shell cmd deviceidle get charging)"
 }
-unplug()  { adb shell dumpsys battery unplug; adb shell dumpsys battery set status 3; }
-
 adb install -r "$APK"
 adb logcat -c
+look boot
+adb shell dumpsys battery unplug; look "dumpsys unplug"
+adb shell dumpsys battery reset; look "dumpsys reset"
+adb shell dumpsys battery unplug; look "dumpsys unplug"
+adb shell dumpsys battery set -f ac 1; look "dumpsys ac 1 forced"
+adb shell dumpsys battery set -f status 2; look "dumpsys status 2 forced"
+adb shell dumpsys battery set -f usb 1; look "dumpsys usb 1 forced"
+adb shell dumpsys battery reset; look "dumpsys reset"
+adb emu power ac off; adb emu power status discharging; look "emu off"
+adb emu power ac on; adb emu power status charging; look "emu on"
+adb emu power ac off; adb emu power status discharging; look "emu off"
+adb emu power status full; adb emu power ac on; look "emu full"
+adb emu power ac off; adb emu power status discharging; adb emu power capacity 60; look "emu off 60"
+adb emu power ac on; adb emu power status charging; look "emu on 60"
+adb emu power capacity 61; look "emu on 61"
+adb shell dumpsys jobscheduler | grep -i -A6 'BatteryController\|Not low\|charging:' | head -40
+adb shell dumpsys batterystats | grep -iE 'plug=|status=' | tail -30
+exit 1
 adb shell wm size 540x1200   # a smaller screen gives a smaller screenshot
 adb shell wm density 210
 unplug
