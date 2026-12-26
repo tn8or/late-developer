@@ -33,6 +33,7 @@ sealed interface Page {
         data class Item(val id: String, val words: String, val picture: ImageBitmap?)
     }
     data object Log : Page
+    data object Licences : Page
 }
 
 /** The whole photo, small, and the part that was kept. No [crop] once the user has undone it. */
@@ -42,6 +43,7 @@ data class Cropped(val whole: ImageBitmap, val crop: Crop?)
 interface Actions {
     fun askForAccess() = Unit
     fun openLog() = Unit
+    fun openLicences() = Unit
     fun openBin() = Unit
     fun look() = Unit
     fun back() = Unit

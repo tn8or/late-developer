@@ -22,4 +22,7 @@ dependencies {
     testImplementation(libs.coroutines.test)
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    inputs.dir("../app/src/main/assets/licences")   // read by LicencesTest
+}

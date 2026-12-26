@@ -43,6 +43,7 @@ fun LogScreen(
     waitingFor: String?,
     onShare: (List<WakeEntry>) -> Unit,
     onBack: (() -> Unit)? = null,
+    onLicences: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
@@ -64,6 +65,7 @@ fun LogScreen(
             ) {
                 items(problems) { Problem(it) }
                 item { SummaryCard(remember(entries) { Summary.of(entries, System.currentTimeMillis()) }, waitingFor) }
+                onLicences?.let { item { TextButton(onClick = it) { Text("Licences") } } }
                 item { Text("Log", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                 if (runs.isEmpty()) {
                     item { Text("Nothing yet. Plug in and go and do something else.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
