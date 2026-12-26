@@ -1,22 +1,29 @@
 # latedeveloper.dk
 
-The website and the privacy policy. Plain HTML and CSS, no build step. Not live yet (LATE-4).
+The website and the privacy policy. Hugo, served by a Cloudflare Worker with static assets, the same recipe as the other tn8or sites, such as [tommyeriksen](https://github.com/tn8or/tommyeriksen). It has its own layouts and no theme. Not live yet (LATE-4).
 
-| Page | English | Danish |
-| --- | --- | --- |
-| Front page | `public/index.html` | `public/da/index.html` |
-| Privacy policy | `public/privacy.html` | `public/da/privatliv.html` |
+| What | Where |
+| --- | --- |
+| Text on the front page | `content/en/_index.md`, `content/da/_index.md` |
+| Privacy policy | `content/en/privacy.md`, `content/da/privacy.md` |
+| Headers, Markdown on request, redirects | `worker/index.js` |
 
-See it locally with `npx wrangler dev` in this folder.
+See it locally with `hugo server`. To run it through the Worker, build with `hugo --minify` and run `scripts/smoke-test.sh production`.
 
 ## Rules
-- **The policy must match the app.** If the app starts doing something new with data, change both language versions and the date in them before that version is released. Face recognition and sync are described as coming later. Move them when they ship.
+- **The policy must match the app.** If the app starts doing something new with data, change both languages and their `date` before that version is released. Face recognition and sync are described as coming later. Move them when they ship.
 - **The policy says that nothing in the app reports back to others.** Check every library against that before adding it. Google's ML Kit, for one, [sends usage data to Google](https://developers.google.com/ml-kit/android-data-disclosure).
-- **Nothing from others on the site.** No cookies, statistics or outside fonts and scripts. `public/_headers` makes the browser refuse them.
-- Dodge and the cabin photo are drawings from the UI sketches (LATE-2). The fonts are under the SIL Open Font License, see `public/fonts`.
+- **Nothing from others on the site.** No cookies, statistics, visitor logs or outside fonts and scripts. The Worker's security policy blocks them, and the smoke test checks for them. That includes Cloudflare Web Analytics, which the other sites use.
+- Dodge and the cabin photo are drawings from the UI sketches (LATE-2). The fonts are under the SIL Open Font License, see `static/fonts`.
 
-## Going live
-`wrangler.jsonc` has no domains and `workers.dev` is off, so a deploy doesn't publish anything by itself. Before it goes live:
-1. Tommy has approved the text.
-2. `hej@latedeveloper.dk` receives mail. Both the site and the policy point to it.
-3. `latedeveloper.dk` is added as a custom domain, and `late-developer.dk` and the `www` addresses redirect to it.
+## Deploy
+`.github/workflows/site.yml` builds and tests every PR that touches the site. A merge to `main` deploys the Workers `latedeveloper` and `latedeveloper-staging`. A manual run on another branch deploys it to staging.
+
+The token `CLOUDFLARE_API_TOKEN` lives in two GitHub environments: `cloudflare` (main only) and `cloudflare-staging` (any branch, needs Tommy's approval).
+
+Staging is on workers.dev, open to anyone with the address but kept out of search engines. A deploy doesn't put the site on the real domain. That is set up in Cloudflare:
+
+- `latedeveloper.dk` and `www.latedeveloper.dk` are Workers Custom Domains on `latedeveloper`. The Worker sends `www` to the apex.
+- `late-developer.dk` has its own zone, `AAAA 100::` with the proxy on, and a redirect rule to `latedeveloper.dk`.
+
+Before it goes live, Tommy has approved the text and `hej@latedeveloper.dk` receives mail.

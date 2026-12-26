@@ -1,2 +1,6 @@
-.wrangler/
+/public/
+/out/
+/resources/_gen/
+.hugo_build.lock
+/.wrangler/
 node_modules/

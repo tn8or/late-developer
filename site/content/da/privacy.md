@@ -1,0 +1,93 @@
++++
+title = "Privatlivspolitik"
+description = "Hvad Late Developer gør med dine billeder og data, og hvad den ikke gør."
+date = 2026-12-26
+type = "policy"
+slug = "privatliv"
+lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version, og det står der, hvis noget først kommer senere."
+short = [
+  "Dine billeder bliver fremkaldt på din egen enhed. Appen uploader dem aldrig.",
+  "Vi har ingen server og modtager intet fra appen om dig, dine billeder eller din brug af den.",
+  "Genkendelse af ansigter og deling mellem dine enheder er ikke med i den første version. Når de kommer, er begge dele slået fra, til du selv slår dem til.",
+]
++++
+
+## Det kigger appen på
+
+Hvis du giver lov, læser appen dit fotobibliotek. Den ser på selve billederne og på, hvornår og hvor de er taget, så den kan vælge nogle ud, finde serier, der hører sammen, og fremkalde dem.
+
+Den finder ud af, hvor der er ansigter i et billede, så de kan få lov at være i fred. Det bliver ikke gemt og ikke brugt til at se, hvem nogen er.
+
+Det hele sker på din enhed. Stederne i dine billeder bliver ikke slået op på nettet.
+
+## Det gemmer appen
+
+Appen har det her liggende i sit eget lager på din enhed:
+
+- opskriften på hvert forslag, altså værdierne for lys, farve og beskæring
+- et lille eksempelbillede, indtil du vælger, eller forslaget udløber
+- hvad du har gemt og kasseret, så det samme billede ikke bliver foreslået igen
+- hvad den har lært om din smag ud fra de valg
+
+Når du gemmer et billede, lægges en kopi i dit fotobibliotek med originalens dato og sted. Derefter bliver den behandlet som dine andre billeder. Bruger du iCloud-billeder eller Google Fotos, kommer den også med der.
+
+Ligger et billede kun i iCloud, henter din telefon det hos Apple, når det skal bruges. Det foregår mellem din telefon og Apple.
+
+Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder er ikke med.
+
+## Notifikationer
+
+Hvis du tillader notifikationer, laver appen dem på enheden. De kommer ikke forbi os.
+
+## Senere: genkendelse af ansigter
+
+Ikke med i den første version. Når det kommer, er det slået fra, og appen spørger, før den gør noget. Siger du ja, samler appen ansigter, der ligner hinanden, og du kan give dem navne.
+
+- Ansigtsdata og navne bliver på den enhed, der har lavet dem. De bliver aldrig delt mellem dine enheder og er ikke med i sikkerhedskopier.
+- De bliver kun brugt til at finde og beskrive dine billeder for dig. Aldrig til reklamer, og aldrig af andre.
+- Du kan glemme en enkelt person eller slå det hele fra. Slår du det fra, slettes alle ansigtsdata og alle navne på én gang.
+
+## Senere: deling mellem dine enheder
+
+Ikke med i den første version. Når det kommer, er det slået fra, til du selv slår det til. Så bruger det din egen iCloud på Apple-enheder eller en mappe i dit eget Google Drev på Android, som kun appen kan åbne.
+
+- Det omfatter opskrifter, valg, det appen har lært, og hvornår du sidst fik en notifikation. Ikke billeder, eksempelbilleder, ansigtsdata eller navne.
+- På Android omfatter det også det, der skal til for at finde det samme billede på din anden enhed: hvornår det er taget, kameramodellen og et kort tal, der er regnet ud fra billedet. Billedet kan ikke genskabes ud fra tallet.
+- Vi kan ikke se det. Apple eller Google opbevarer det for dig efter din aftale med dem.
+- På Google Drev er det ikke end-to-end-krypteret, så Google har teknisk mulighed for at læse det.
+
+## Hvem får ellers data fra appen
+
+Ingen får noget fra os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer, og ingen dele fra andre, der melder tilbage til dem.
+
+Hvis du slår deling til på Android, når det kommer, logger du ind med Google. Så håndterer Google dit login og kan registrere, at det er brugt.
+
+Apple og Google kan sende udviklere fejlrapporter og generel statistik fra folk, der har sagt ja til det i telefonens indstillinger. De indeholder ikke dine billeder. Du kan slå det fra samme sted.
+
+## Slette og fortryde
+
+- **Adgang til billeder:** tag den tilbage når som helst i telefonens indstillinger. Så holder appen op med at kigge.
+- **Alt, appen har gemt:** slet appen. De billeder, du har gemt, bliver i dit bibliotek, for de er dine.
+- **Delte data, når det kommer:** slet dem i indstillingerne for iCloud eller Google Drev. De forsvinder ikke derfra, fordi du sletter appen.
+
+Det, der ligger på din enhed, bliver der, til du sletter det. Undtagelsen er eksempelbilleder, som ryger, når du vælger, eller forslaget udløber. Vi har ingen kopi, så der er ikke noget, vi kan slette eller sende til dig.
+
+## Denne hjemmeside
+
+Siden sætter ingen cookies og har hverken statistik eller indhold fra andre. Den ligger hos Cloudflare, som behandler din IP-adresse for at kunne vise dig siden og beskytte den mod angreb. Vi gemmer ingen log over besøg og bruger ikke adressen til at finde ud af, hvem du er.
+
+## Hvis du skriver til os
+
+Skriver du til [hej@latedeveloper.dk](mailto:hej@latedeveloper.dk), bruger vi din adresse og din besked til at svare dig og sletter dem, når sagen er afsluttet. Retsgrundlaget er vores legitime interesse i at kunne svare.
+
+Du kan bede om at se, få rettet eller få slettet det, du har sendt, eller gøre indsigelse mod, at vi bruger det.
+
+## Hvem har ansvaret
+
+Tommy Eriksen i Danmark udvikler Late Developer og er dataansvarlig. Skriv til [hej@latedeveloper.dk](mailto:hej@latedeveloper.dk).
+
+Synes du, at vi behandler dine data forkert, kan du klage til [Datatilsynet](https://www.datatilsynet.dk/).
+
+## Ændringer
+
+Hvis appen begynder at gøre noget nyt med data, bliver denne side ændret, før den version kommer ud, og datoen øverst bliver ændret samtidig.

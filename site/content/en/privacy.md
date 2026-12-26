@@ -1,0 +1,93 @@
++++
+title = "Privacy policy"
+description = "What Late Developer does with your photos and data, and what it doesn’t."
+date = 2026-12-26
+type = "policy"
+slug = "privacy"
+lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version and says so where something comes later."
+short = [
+  "Your photos are developed on your own device. The app never uploads them.",
+  "We have no server and receive nothing from the app about you, your photos or how you use it.",
+  "Recognising faces and sharing between your devices are not in the first version. When they come, both are off until you turn them on.",
+]
++++
+
+## What the app looks at
+
+With your permission, the app reads your photo library. It looks at the photos themselves and at when and where they were taken, so it can pick some out, find series that belong together and develop them.
+
+It finds where faces are in a photo so that they are left alone. That is not stored and not used to tell who anyone is.
+
+All of it happens on your device. The places in your photos are not looked up online.
+
+## What the app stores
+
+The app keeps this in its own storage on your device:
+
+- the recipe for each suggestion, which is the values for light, colour and crop
+- a small preview, until you decide or the suggestion expires
+- what you kept and what you binned, so the same photo isn’t suggested again
+- what it has learned about your taste from those choices
+
+When you keep a photo, a copy is saved in your photo library with the original’s date and place. From then on it is treated like your other photos. If you use iCloud Photos or Google Photos, it goes there too.
+
+If a photo is only in iCloud, your phone fetches it from Apple when it’s needed. That is between your phone and Apple.
+
+Recipes and choices may be part of your phone’s own backup, if you have one. Previews are left out.
+
+## Notifications
+
+If you allow notifications, the app makes them on the device. They don’t pass through us.
+
+## Later: recognising faces
+
+Not in the first version. When it comes, it is off, and the app asks before it does anything. If you say yes, the app groups faces that look alike, and you can give them names.
+
+- Face data and names stay on the device that made them. They are never shared between your devices and are left out of backups.
+- They are only used to find and describe your photos for you. Never for advertising, and never by anyone else.
+- You can forget one person, or turn it off. Turning it off deletes all face data and all names at once.
+
+## Later: sharing between your devices
+
+Not in the first version. When it comes, it is off until you turn it on. It then uses your own iCloud on Apple devices, or a folder only the app can open in your own Google Drive on Android.
+
+- It carries recipes, choices, what the app has learned and when you were last notified. Not photos, previews, face data or names.
+- On Android it also carries what is needed to find the same photo on your other device: when it was taken, the camera model and a short number calculated from the photo. The photo can’t be recreated from that number.
+- We can’t see it. Apple or Google stores it for you under your agreement with them.
+- On Google Drive it isn’t end-to-end encrypted, so Google is technically able to read it.
+
+## Who else gets data from the app
+
+No one gets any from us. The app has no ads, no tracking and no analytics tools, and no parts from others that report back to them.
+
+If you turn on sharing on Android once it exists, you sign in with Google. Google then handles your sign-in and may log that it was used.
+
+Apple and Google can send developers crash reports and general statistics from people who have agreed to that in their phone’s settings. These don’t contain your photos. You can turn it off in the same settings.
+
+## Deleting and changing your mind
+
+- **Access to photos:** take it back at any time in your phone’s settings. The app then stops looking.
+- **Everything the app has stored:** delete the app. The photos you kept stay in your library, because they are yours.
+- **Shared data, once that exists:** delete it in your iCloud or Google Drive settings. Deleting the app doesn’t remove it from there.
+
+What is on your device stays until you delete it, except previews, which go when you decide or the suggestion expires. We have no copy, so there is nothing for us to delete or send you.
+
+## This website
+
+The site sets no cookies and has no statistics or content from others. It is hosted by Cloudflare, which handles your IP address in order to show you the page and protect it from attacks. We keep no log of visits and don’t use the address to find out who you are.
+
+## If you write to us
+
+If you write to [hej@latedeveloper.dk](mailto:hej@latedeveloper.dk), we use your address and your message to answer you, and delete them when the matter is closed. The legal basis is our legitimate interest in answering.
+
+You can ask to see, correct or delete what you have sent, or object to our using it.
+
+## Who is responsible
+
+Tommy Eriksen, in Denmark, develops Late Developer and is responsible for the data. Write to [hej@latedeveloper.dk](mailto:hej@latedeveloper.dk).
+
+If you think we handle your data wrongly, you can complain to the Danish Data Protection Agency at [datatilsynet.dk](https://www.datatilsynet.dk/english), or to the authority where you live.
+
+## Changes
+
+If the app starts doing something new with data, this page is changed before that version comes out, and the date at the top changes with it.

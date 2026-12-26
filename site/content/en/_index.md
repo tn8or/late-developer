@@ -1,0 +1,38 @@
++++
+title = "Late Developer"
+description = "Late Developer goes through your photo library while the phone is charging. It finds a photo or a small series worth another look, develops it gently and tells you when there’s something to see."
+
+[hero]
+heading = "Your photos, developed while you were busy."
+lead = "Late Developer goes through your photo library while the phone is charging. It finds a photo or a small series worth another look, develops it gently and tells you when there’s something to see."
+soon = "Not out yet. Coming to iPhone and Android."
+door_open = "Open the door"
+door_shut = "Shut the door"
+door_quip = "Well. There goes that one."
+scene_alt = "Dodge, a small film canister in an apron, develops a photo under a red darkroom lamp"
+
+[compare]
+heading = "Lifted the shadows. Warmed it a touch. Stopped there."
+text = "Dodge works with light, colour and crop. Nothing is redrawn, and faces get the same light as the rest of the photo and nothing else."
+more = "Keep it, and a copy lands next to your original. Bin it, and he won’t bring it up again."
+note = "Drag the handle to compare. The photo is a drawing. He hasn’t been let near a real one yet."
+alt = "A red cabin by a lake on a summer evening"
+before = "Before"
+after = "After"
+slider = "Compare before and after"
+
+[series]
+heading = "“Found that trip from last July. Five of them.”"
+text = "Some photos belong together. He gives them one look and shows them as one thing, and you keep all of it, some of it or none of it."
+alt = "A film strip with five photos from the same lake"
+
+[privacy]
+heading = "Your photos don’t go online. Not through us."
+text = "Everything is developed on your own phone. We have no server, so there’s nowhere for us to put your photos even if we wanted them."
+link = "Read the privacy policy"
+points = [
+  "The original is never changed.",
+  "No account, no ads and no tracking.",
+  "Later on he can learn who’s who, and your devices can share what you’ve chosen. Both are off until you turn them on, and faces never leave the phone.",
+]
++++

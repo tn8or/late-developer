@@ -1,0 +1,144 @@
+# Builds and deploys latedeveloper.dk. Same recipe as tn8or/tommyeriksen.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  pull_request:
+    paths: ["site/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Only PR builds cancel each other; a main build always finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  STAGING_URL: https://latedeveloper-staging.tommy-eriksen.workers.dev/
+  WRANGLER_VERSION: "4.177.0"
+  HUGO_VERSION: "0.173.0"
+
+defaults:
+  run:
+    working-directory: site
+
+jobs:
+  # No secrets here: PR code never runs next to the Cloudflare token.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      deploy: ${{ steps.target.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # A manual run builds the branch tip as of now, not the commit it was
+          # queued with, so it can't redeploy an older commit over a merge.
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || '' }}
+
+      - name: Resolve the commit being built
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # main deploys production and staging. A manual run on another branch
+      # deploys that branch to staging. PRs only build and test.
+      - name: Decide what to build and deploy
+        id: target
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT" != pull_request ] && [ "$REF" = refs/heads/main ]; then
+            echo deploy=main >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            echo deploy=branch >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Hugo
+        uses: peaceiris/actions-hugo@d1c81a15d4e6dca7086a17b9c2565cb70fd576bf # v3.3.0
+        with:
+          hugo-version: ${{ env.HUGO_VERSION }}
+
+      - name: Build site
+        run: |
+          hugo --minify --panicOnWarning --destination out/production
+          HUGO_PARAMS_staging=true hugo --minify --panicOnWarning --baseURL "$STAGING_URL" --destination out/staging
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Install wrangler
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/wrangler" "wrangler@$WRANGLER_VERSION"
+          echo "$RUNNER_TEMP/wrangler/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Smoke test through the Worker
+        run: |
+          port=8787
+          for variant in production staging; do
+            rm -rf public && cp -r "out/$variant" public
+            SMOKE_PORT=$port scripts/smoke-test.sh "$variant"
+            port=$((port + 1))
+          done
+
+      - name: Upload the tested build
+        if: steps.target.outputs.deploy != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: site/out/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Both environments hold CLOUDFLARE_API_TOKEN. `cloudflare` only allows main;
+  # `cloudflare-staging` allows any branch but needs Tommy's approval, so a
+  # workflow changed in a PR can't reach the token unattended.
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ needs.build.outputs.deploy == 'main' && 'cloudflare' || 'cloudflare-staging' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.build.outputs.sha }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: site/out/
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Install wrangler
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/wrangler" "wrangler@$WRANGLER_VERSION"
+          echo "$RUNNER_TEMP/wrangler/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Deploy production
+        if: needs.build.outputs.deploy == 'main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          rm -rf public && mv out/production public
+          wrangler deploy --message "$SHA"
+
+      - name: Deploy staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          rm -rf public && mv out/staging public
+          wrangler deploy --env staging --message "$SHA"
