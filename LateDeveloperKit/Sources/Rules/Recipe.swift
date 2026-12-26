@@ -1,0 +1,65 @@
+/// How one photo is developed: plain values that both apps apply with the same maths.
+public struct Recipe: Codable, Equatable, Sendable {
+    public var version = 1
+    public var balance: Balance
+    public var style: Style
+    public var crop: Crop?
+    public var touch: Touch?
+
+    public init(balance: Balance, style: Style, crop: Crop? = nil, touch: Touch? = nil) {
+        self.balance = balance
+        self.style = style
+        self.crop = crop
+        self.touch = touch
+    }
+}
+
+/// What this photo needs on its own, before the style.
+public struct Balance: Codable, Equatable, Sendable {
+    /// In stops.
+    public var exposure: Double
+    /// How much dark parts are lifted, from 0 to 1.
+    public var shadows: Double
+    public var red: Double
+    public var green: Double
+    public var blue: Double
+
+    public static let none = Balance(exposure: 0, shadows: 0, red: 1, green: 1, blue: 1)
+}
+
+/// The look. The values are stored, not only the name, so a later change of a style leaves old recipes alone.
+public struct Style: Codable, Equatable, Sendable {
+    public var name: String
+    /// Brightness out for brightness in at 0, 0.25, 0.5, 0.75 and 1.
+    public var curve: [Double]
+    public var saturation: Double
+    /// Above 0 is warmer, below is cooler.
+    public var warmth: Double
+}
+
+/// The part to keep, from 0 to 1 of the photo after turning it `angle` degrees clockwise about its middle.
+public struct Crop: Codable, Equatable, Sendable {
+    public var x: Double
+    public var y: Double
+    public var width: Double
+    public var height: Double
+    public var angle: Double
+}
+
+/// The occasional extra. `x`, `y` and `radius` belong to light: a place in the original, and a share of its longer side.
+public struct Touch: Codable, Equatable, Sendable {
+    public enum Kind: String, Codable, Sendable {
+        case fisheye, light
+    }
+
+    public var kind: Kind
+    public var strength: Double
+    public var x: Double?
+    public var y: Double?
+    public var radius: Double?
+}
+
+extension Double {
+    /// Four decimals are plenty, and keep recipes small and alike.
+    var toFourDecimals: Double { (self * 10_000 + 0.5).rounded(.down) / 10_000 }
+}

@@ -1,0 +1,47 @@
+public enum Reason: String, CaseIterable, Sendable {
+    case best, earlierYear, wildCard
+
+    var share: Double {
+        switch self {
+        case .best: 0.6
+        case .earlierYear: 0.25
+        case .wildCard: 0.15
+        }
+    }
+}
+
+public struct Pick: Equatable, Sendable {
+    public var photo: String
+    public var reason: Reason
+}
+
+public enum Picker {
+    /// How often the next suggestion should be a series: even to begin with, then towards what is kept.
+    public static func seriesShare(_ taste: Taste) -> Double {
+        let series = taste.share("kind.series", base: 0.5)
+        return series / (series + taste.share("kind.single", base: 0.5))
+    }
+
+    /// Picks one photo, or nil if nothing is left.
+    public static func single(_ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom) -> Pick? {
+        let candidates = photos.filter { $0.isPhotograph && !$0.isUnavailable }.sorted(by: PhotoFacts.byRank)
+        if candidates.isEmpty { return nil }
+        let fair = candidates.filter { $0.rank >= 0.3 }
+
+        let shares = Reason.allCases.map { taste.share("reason.\($0.rawValue)", base: $0.share) }
+        var left = random.nextDouble() * shares.reduce(0, +)
+        let wanted = zip(Reason.allCases, shares).first { left -= $0.1; return left < 0 }?.0 ?? .best
+
+        let pool: [PhotoFacts] = switch wanted {
+        case .best: []
+        case .earlierYear: top(fair.filter { $0.taken.isSameWeekEarlier(than: now) })
+        case .wildCard: fair.filter { now.seconds - $0.taken.seconds > 365 * day }
+        }
+        // Nothing fits the reason: take one of the best instead, and say so.
+        let (from, reason) = pool.isEmpty ? (top(candidates), .best) : (pool, wanted)
+        return Pick(photo: from[random.nextIndex(from.count)].id, reason: reason)
+    }
+
+    /// The best tenth, at least one.
+    private static func top(_ sorted: [PhotoFacts]) -> [PhotoFacts] { Array(sorted.prefix((sorted.count + 9) / 10)) }
+}

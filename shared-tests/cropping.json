@@ -1,0 +1,28 @@
+{
+  "crop": [
+    {"name": "nothing to go by, nothing cropped", "size": [4000, 3000], "crop": null},
+    {"name": "a good size subject is left alone", "size": [4000, 3000], "subject": [0.3, 0.3, 0.4, 0.4], "crop": null},
+    {"name": "a hair off level is left alone", "size": [4000, 3000], "horizon": 0.3, "crop": null},
+    {"name": "a slope is meant to be there", "size": [4000, 3000], "horizon": 15, "crop": null},
+    {"name": "a crooked horizon is turned back", "size": [4000, 3000], "horizon": 2, "crop": {"x": 0.022, "y": 0.022, "width": 0.9561, "height": 0.9561, "angle": -2}},
+    {"name": "a subject that gets lost", "size": [4000, 3000], "subject": [0.15, 0.4, 0.2, 0.25], "crop": {"x": 0.0, "y": 0.1406, "width": 0.7751, "height": 0.7751, "angle": 0.0}, "contains": [[0.15, 0.4, 0.2, 0.25]], "area": [0.6, 0.9]},
+    {"name": "half a stranger at the edge goes", "size": [4000, 3000], "subject": [0.4, 0.3, 0.3, 0.5], "people": [[0.4, 0.3, 0.3, 0.5], [0, 0.4, 0.06, 0.5]], "crop": {"x": 0.0937, "y": 0.0937, "width": 0.9063, "height": 0.9063, "angle": 0.0}, "contains": [[0.4, 0.3, 0.3, 0.5]], "excludes": [[0, 0.4, 0.06, 0.5]], "area": [0.6, 0.95]},
+    {"name": "whole people at both edges stop the crop", "size": [4000, 3000], "subject": [0.45, 0.4, 0.15, 0.3], "people": [[0.02, 0.3, 0.1, 0.6], [0.87, 0.3, 0.1, 0.6]], "crop": null},
+    {"name": "a face is never cut to level the horizon", "size": [4000, 3000], "horizon": 5, "faces": [[0.01, 0.01, 0.08, 0.1], [0.9, 0.88, 0.08, 0.1]], "crop": null}
+  ],
+  "touch": [
+    {"name": "never on faces", "faces": [[0.4, 0.4, 0.1, 0.1]], "subject": [0.3, 0.3, 0.4, 0.6], "kind": null, "share": 0},
+    {"name": "never on people", "people": [[0.4, 0.4, 0.1, 0.1]], "kind": null, "share": 0},
+    {"name": "light on a subject", "subject": [0.3, 0.3, 0.2, 0.2], "kind": "light", "share": 0.2},
+    {"name": "fisheye when there is no subject", "kind": "fisheye", "share": 0.2}
+  ],
+  "source": [
+    {"name": "no crop, no change", "size": [4000, 3000], "points": [[[0, 0], [0, 0]], [[0.25, 0.75], [0.25, 0.75]], [[1, 1], [1, 1]]]},
+    {"name": "a crop", "size": [4000, 3000], "crop": {"x": 0.1, "y": 0.2, "width": 0.8, "height": 0.8, "angle": 0}, "points": [[[0, 0], [0.1, 0.2]], [[1, 1], [0.9, 1]], [[0.5, 0.5], [0.5, 0.6]]]},
+    {"name": "a quarter turn clockwise brings the left side up", "size": [1000, 1000], "crop": {"x": 0, "y": 0, "width": 1, "height": 1, "angle": 90}, "points": [[[0.5, 0], [0, 0.5]], [[1, 0.5], [0.5, 0]]]},
+    {"name": "fisheye holds the corners and the centre, and enlarges the middle", "size": [1000, 1000], "touch": {"kind": "fisheye", "strength": 0.3}, "points": [[[0, 0], [0, 0]], [[0.5, 0.5], [0.5, 0.5]], [[0.6, 0.5], [0.5706, 0.5]]]}
+  ],
+  "light": [
+    {"touch": {"kind": "light", "strength": 0.4, "x": 0.5, "y": 0.5, "radius": 0.2}, "size": [1000, 500], "stops": [[[0.5, 0.5], 0.4], [[0.7, 0.5], 0], [[0.6, 0.5], 0.225], [[0.5, 0.7], 0.225], [[0, 0], 0]]}
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "find": [
+    {
+      "name": "a trip away from home",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 6, "every": 28800}},
+        {"id": "back", "at": "2026-07-20T12:00:00+02:00", "place": [55.68, 12.57]}
+      ],
+      "series": [{"kind": "trip", "photos": ["skagen-1", "skagen-2", "skagen-3", "skagen-4", "skagen-5", "skagen-6"]}]
+    },
+    {
+      "name": "a photo at home splits two trips",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "a", "at": "2026-07-10T08:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 3, "every": 3600}},
+        {"id": "back", "at": "2026-07-10T20:00:00+02:00", "place": [55.68, 12.57]},
+        {"id": "b", "at": "2026-07-11T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 3, "every": 3600}}
+      ],
+      "series": [{"kind": "trip", "photos": ["a-1", "a-2", "a-3"]}, {"kind": "trip", "photos": ["b-1", "b-2", "b-3"]}]
+    },
+    {
+      "name": "photos without a place are an event, never a trip",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 5, "every": 86400}},
+        {"id": "party", "at": "2026-08-08T18:00:00+02:00", "repeat": {"count": 8, "every": 1200}},
+        {"id": "few", "at": "2026-09-08T18:00:00+02:00", "repeat": {"count": 7, "every": 1200}}
+      ],
+      "series": [{"kind": "event", "photos": ["party-1", "party-2", "party-3", "party-4", "party-5", "party-6", "party-7", "party-8"]}]
+    },
+    {
+      "name": "this week in an earlier year",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "xmas", "at": "2024-12-24T12:00:00+01:00", "repeat": {"count": 3, "every": 86400}},
+        {"id": "two", "at": "2023-12-24T12:00:00+01:00", "repeat": {"count": 2, "every": 86400}}
+      ],
+      "series": [{"kind": "earlierYear", "photos": ["xmas-1", "xmas-2", "xmas-3"]}]
+    },
+    {
+      "name": "a trip that just ended waits a week",
+      "now": "2026-07-15T12:00:00+02:00",
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 6, "every": 28800}}
+      ],
+      "series": []
+    },
+    {
+      "name": "a trip already offered is not offered again with what was left out",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "seen", "at": "2026-07-10T10:00:00+02:00", "place": [57.72, 10.58], "flags": ["inSeries", "unavailable"]},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 6, "every": 28800}}
+      ],
+      "series": []
+    },
+    {
+      "name": "months abroad are not a trip",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2025-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 60, "every": 86400}},
+        {"id": "abroad", "at": "2026-04-01T12:00:00+02:00", "place": [40.4, -3.7], "repeat": {"count": 40, "every": 86400}}
+      ],
+      "series": []
+    }
+  ],
+  "choose": [
+    {
+      "name": "too few good ones",
+      "photos": [
+        {"id": "a", "at": "2026-07-10T12:00:00+02:00", "rank": 0.9},
+        {"id": "b", "at": "2026-07-11T12:00:00+02:00", "rank": 0.8},
+        {"id": "c", "at": "2026-07-12T12:00:00+02:00", "rank": 0.39}
+      ],
+      "chosen": null
+    },
+    {
+      "name": "three good ones, in the order they were taken",
+      "photos": [
+        {"id": "c", "at": "2026-07-12T12:00:00+02:00", "rank": 0.4},
+        {"id": "a", "at": "2026-07-10T12:00:00+02:00", "rank": 0.5},
+        {"id": "b", "at": "2026-07-11T12:00:00+02:00", "rank": 0.9}
+      ],
+      "chosen": ["a", "b", "c"]
+    },
+    {
+      "name": "the best of near-duplicates",
+      "photos": [
+        {"id": "a", "at": "2026-07-10T12:00:00+02:00", "rank": 0.5, "look": "ffff0000ffff0000"},
+        {"id": "a2", "at": "2026-07-10T12:00:05+02:00", "rank": 0.7, "look": "ffff0000ffff0000"},
+        {"id": "b", "at": "2026-07-11T12:00:00+02:00", "rank": 0.9, "look": "00000000ffffffff"},
+        {"id": "c", "at": "2026-07-12T12:00:00+02:00", "rank": 0.6, "look": "0f0f0f0f0f0f0f0f"}
+      ],
+      "chosen": ["a2", "b", "c"]
+    },
+    {
+      "name": "spread over the trip, not one long sunset",
+      "photos": [
+        {"id": "sunset", "at": "2026-07-10T21:00:00+02:00", "rank": 0.95, "repeat": {"count": 12, "every": 300}},
+        {"id": "beach", "at": "2026-07-11T12:00:00+02:00", "rank": 0.6},
+        {"id": "dunes", "at": "2026-07-12T12:00:00+02:00", "rank": 0.6},
+        {"id": "lunch", "at": "2026-07-13T12:00:00+02:00", "rank": 0.6},
+        {"id": "ferry", "at": "2026-07-14T12:00:00+02:00", "rank": 0.6}
+      ],
+      "includes": ["beach", "dunes", "lunch", "ferry"], "count": 6
+    },
+    {
+      "name": "never more than seven",
+      "photos": [{"id": "p", "at": "2026-07-10T08:00:00+02:00", "rank": 0.8, "repeat": {"count": 60, "every": 7200}}],
+      "includes": ["p-1", "p-60"], "count": 7
+    }
+  ]
+}

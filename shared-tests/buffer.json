@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {"name": "keep a photo", "photos": 1, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["keep:p1", 2, "kept"], ["saved", 3, "saved"]]},
+    {"name": "nothing to show before it is developed", "photos": 1, "steps": [["show", 1, null]]},
+    {"name": "no deciding before it is shown", "photos": 1, "steps": [["develop", 0, "waiting"], ["keep:p1", 1, null]]},
+    {"name": "reject and undo in time", "photos": 1, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["keep:", 2, "rejected"], ["undo", 32, "waiting"], ["show", 33, null], ["develop", 33, "waiting"], ["show", 34, "shown"]]},
+    {"name": "undo too late", "photos": 1, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["keep:", 2, "rejected"], ["undo", 33, null]]},
+    {"name": "nobody answers", "photos": 1, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["expire", 30, null], ["expire", 31, "expired"], ["undo", 32, null]]},
+    {"name": "waiting never expires", "photos": 1, "steps": [["develop", 0, "waiting"], ["expire", 90, null]]},
+    {"name": "part of a series", "photos": 4, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["keep:p2,p4", 2, "kept"]], "kept": ["p2", "p4"], "recipes": ["p2", "p4"]},
+    {"name": "a rejection keeps only the decision", "photos": 3, "steps": [["develop", 0, "waiting"], ["show", 1, "shown"], ["keep:", 2, "rejected"]], "kept": [], "recipes": []},
+    {"name": "an unfinished series waits a week, then goes with three", "photos": 5, "steps": [["develop:p1,p2,p3", 0, "waiting"], ["show", 6, null], ["show", 7, "shown"]], "left": ["p1", "p2", "p3"]},
+    {"name": "but not with two", "photos": 5, "steps": [["develop:p1,p2", 0, "waiting"], ["show", 20, null]]}
+  ],
+  "suggestAgain": [
+    {"state": "rejected", "days": 1000, "again": false},
+    {"state": "saved", "days": 1000, "again": false},
+    {"state": "expired", "days": 364, "again": false},
+    {"state": "expired", "days": 365, "again": true}
+  ],
+  "room": [[0, true], [13, true], [14, false]]
+}
