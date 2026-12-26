@@ -1,0 +1,80 @@
+{
+  "light": [
+    {"exposure": 0, "shadows": 0, "light": "little"},
+    {"exposure": 0.19, "shadows": 0.09, "light": "little"},
+    {"exposure": 0.2, "shadows": 0, "light": "some"},
+    {"exposure": 0, "shadows": 0.1, "light": "some"},
+    {"exposure": 0.45, "shadows": 0, "light": "much"},
+    {"exposure": 0.1, "shadows": 0.2, "light": "much"},
+    {"exposure": -0.19, "shadows": 0, "light": "little"},
+    {"exposure": -0.2, "shadows": 0.3, "light": "darker"}
+  ],
+  "colour": [
+    {"red": 1, "blue": 1, "colour": "little"},
+    {"red": 0.981, "blue": 1.019, "colour": "little"},
+    {"red": 1.03, "blue": 1, "colour": "some"},
+    {"red": 1, "blue": 0.97, "colour": "some"},
+    {"red": 0.92, "blue": 1.03, "colour": "much"}
+  ],
+  "crop": [
+    {"size": null, "undone": false, "crop": "none"},
+    {"size": [1, 1], "undone": false, "crop": "little"},
+    {"size": [0.9, 0.9], "undone": false, "crop": "little"},
+    {"size": [0.8, 0.8], "undone": false, "crop": "much"},
+    {"size": null, "undone": true, "crop": "undone"}
+  ],
+  "decided": [
+    {"name": "one photo, kept", "kind": "single", "photos": 1, "keep": ["p1"], "undone": [], "edits": [["none", false, true]]},
+    {"name": "one photo, binned with the crop undone", "kind": "single", "photos": 1, "keep": [], "undone": ["p1"], "edits": [["undone", false, false]]},
+    {"name": "each photo in a series counts on its own", "kind": "trip", "photos": 3, "keep": ["p1", "p3"], "undone": ["p3"], "edits": [["none", true, true], ["none", true, false], ["undone", true, true]]},
+    {"name": "a photo the user asked for doesn't count", "kind": "asked", "photos": 1, "keep": ["p1"], "undone": [], "edits": []}
+  ],
+  "ask": [
+    {"decisions": 9, "choice": null, "ask": false},
+    {"decisions": 10, "choice": null, "ask": true},
+    {"decisions": 50, "choice": false, "ask": false},
+    {"decisions": 50, "choice": true, "ask": false}
+  ],
+  "steps": [
+    {"name": "nothing is counted before a yes", "steps": [["count", 0, 0, false], ["yes", 1, 0, false], ["wait", 30, 0, false]]},
+    {"name": "nothing is counted after a no", "steps": [["no", 0, 0, false], ["count", 1, 0, false], ["wait", 30, 0, false]]},
+    {"name": "a week after the first one", "steps": [["yes", 0, 0, false], ["count", 3, 1, false], ["count", 5, 2, false], ["wait", 9, 2, false], ["wait", 10, 2, true]]},
+    {"name": "a yes said twice changes nothing", "steps": [["yes", 0, 0, false], ["count", 0, 1, false], ["yes", 5, 1, false], ["wait", 7, 1, true]]},
+    {"name": "off deletes what was waiting", "steps": [["yes", 0, 0, false], ["count", 0, 1, false], ["no", 1, 0, false], ["yes", 2, 0, false], ["wait", 30, 0, false]]},
+    {"name": "what is counted while sending waits for the next report", "steps": [["yes", 0, 0, false], ["count", 0, 1, false], ["report", 7, 1, true], ["count", 7, 2, true], ["sent", 8, 1, false], ["wait", 14, 1, false], ["wait", 15, 1, true]]},
+    {"name": "sent, and nothing left", "steps": [["yes", 0, 0, false], ["count", 0, 1, false], ["report", 7, 1, true], ["sent", 7, 0, false], ["wait", 30, 0, false]]},
+    {"name": "turned off while sending", "steps": [["yes", 0, 0, false], ["count", 0, 1, false], ["report", 7, 1, true], ["no", 7, 0, false], ["sent", 8, 0, false]]}
+  ],
+  "stored": [
+    {"edits": []},
+    {"choice": false, "edits": []},
+    {
+      "choice": true,
+      "since": 1798300000,
+      "edits": [{"style": "cool", "light": "little", "colour": "little", "crop": "none", "series": false, "kept": false, "count": 2}]
+    }
+  ],
+  "reports": [
+    {
+      "version": 1,
+      "platform": "iphone",
+      "app": "1.0",
+      "edits": [{"style": "warm", "light": "some", "colour": "little", "crop": "undone", "series": false, "kept": true, "count": 1}]
+    },
+    {
+      "version": 1,
+      "platform": "mac",
+      "app": "1.2.3",
+      "edits": [
+        {"style": "cool", "light": "darker", "colour": "some", "crop": "none", "series": true, "kept": false, "count": 3},
+        {"style": "mono", "light": "much", "colour": "much", "crop": "much", "series": true, "kept": true, "count": 7}
+      ]
+    },
+    {
+      "version": 1,
+      "platform": "android",
+      "app": "0.1",
+      "edits": [{"style": "muted", "light": "little", "colour": "little", "crop": "little", "series": false, "kept": true, "count": 12}]
+    }
+  ]
+}
