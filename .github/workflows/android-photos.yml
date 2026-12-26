@@ -56,7 +56,11 @@ jobs:
           # avdmanager and the emulator look in different places unless told.
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          # A download of this size sometimes arrives broken.
+          for try in 1 2 3; do
+            if yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null; then break; fi
+            [ $try -lt 3 ]
+          done
           echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
