@@ -1,6 +1,8 @@
 +++
 title = "Late Developer"
-description = "Late Developer goes through your photo library while the phone is charging. It finds a photo or a small series worth another look, develops it gently and tells you when there’s something to see."
+# The title and the text a search result shows.
+page_title = "Late Developer – your photos, developed while the phone charges"
+description = "Late Developer goes through your photo library while the phone is charging, finds a photo worth another look and develops it gently. Coming to iPhone and Android."
 
 [hero]
 heading = "Your photos, developed while you were busy."
