@@ -1,7 +1,7 @@
 +++
 title = "Late Developer"
 # The title and the text a search result shows.
-page_title = "Late Developer – dine billeder, fremkaldt mens telefonen lader"
+page_title = "Late Developer – dine billeder, fremkaldt mens du laver noget andet"
 description = "Late Developer går dit fotobibliotek igennem, mens telefonen lader, finder et billede, der fortjener et kig mere, og fremkalder det nænsomt. Kommer til iPhone og Android."
 
 [hero]
