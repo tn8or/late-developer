@@ -7,6 +7,7 @@ pluginManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")   // a copy of Maven Central, which often answers GitHub's machines with 429
         mavenCentral()
         gradlePluginPortal()
     }
@@ -27,6 +28,7 @@ dependencyResolutionManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")   // a copy of Maven Central, which often answers GitHub's machines with 429
         mavenCentral()
     }
 }
