@@ -2,4 +2,10 @@
 <resources>
     <string name="app_name">Late Developer</string>
     <color name="icon_background">#FFC62A</color>
+
+    <!-- The screen draws its own title. -->
+    <style name="Theme.LateDeveloper" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
 </resources>
