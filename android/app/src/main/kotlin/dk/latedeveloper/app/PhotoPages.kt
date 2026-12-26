@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
@@ -64,6 +65,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -127,6 +131,9 @@ private fun AccessPage(page: Page.Access, actions: Actions) = Scene(
 private fun WorkingPage(page: Page.Working, actions: Actions) {
     val rocking = rememberInfiniteTransition(label = "tray")
     val tilt by rocking.animateFloat(-1.8f, 1.8f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "tilt")
+    // The text decides how much room is left for Dodge.
+    var textEnds by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
     Box(Modifier.fillMaxSize().background(Color(0xFF82191F))) {
         // Everything in the room is lit by the red lamp.
         BoxWithConstraints(
@@ -135,8 +142,8 @@ private fun WorkingPage(page: Page.Working, actions: Actions) {
                 drawRect(Color(0xFFF0383F), blendMode = BlendMode.Multiply)
             }.background(Color(0xFF8A4A48)),
         ) {
-            val unit = minOf(maxWidth / 390, maxHeight / 844)
             val table = maxHeight * 0.71f
+            val unit = minOf(maxWidth / 390, maxHeight / 844, (table - with(density) { textEnds.toDp() }) / 285).coerceAtLeast(0.3.dp)
             Canvas(Modifier.fillMaxSize()) {
                 val top = table.toPx() - 350 * unit.toPx()
                 val cone = Path().apply {
@@ -156,7 +163,9 @@ private fun WorkingPage(page: Page.Working, actions: Actions) {
         }
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Corner(page.inBin, SafeLight, actions)
-            Heading("Don’t open the door.", "One photo in the tray. Ready when it’s ready.", SafeLight)
+            Box(Modifier.onGloballyPositioned { textEnds = it.positionInRoot().y + it.size.height }) {
+                Heading("Don’t open the door.", "One photo in the tray. Ready when it’s ready.", SafeLight)
+            }
             Spacer(Modifier.weight(1f))
             Note("Only works while you’re charging.", SafeLight)
             Spacer(Modifier.height(28.dp))
@@ -199,7 +208,7 @@ private fun LookPage(page: Page.Look, actions: Actions) = Box(Modifier.fillMaxSi
             }
             Dodge(Mood.IDLE, Modifier.width(104.dp), look = (position - 0.5f) * 14, film = !page.isSeries)
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
             val after = page.after
             val shape = if (after == null) 0.8f else after.width.toFloat() / after.height
             val width = minOf(maxWidth, maxHeight * shape)
@@ -251,8 +260,13 @@ private fun BinPage(page: Page.Bin, actions: Actions) = Column(Modifier.fillMaxS
                 Box(Modifier.size(72.dp).background(Color.White).border(3.dp, Ink).padding(6.dp)) {
                     item.picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 }
-                Text(item.words, Modifier.weight(1f), Ink, style = body(16.sp))
-                Push("Put it back", Color.White, Ink) { actions.putBack(item.id) }
+                if (LocalDensity.current.fontScale > 1.15f) Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
+                    Text(item.words, color = Ink, style = body(16.sp))
+                    Push("Put it back", Color.White, Ink) { actions.putBack(item.id) }
+                } else {
+                    Text(item.words, Modifier.weight(1f), Ink, style = body(16.sp))
+                    Push("Put it back", Color.White, Ink) { actions.putBack(item.id) }
+                }
             }
         }
     }
@@ -345,12 +359,13 @@ private fun BackArrow(colour: Color, onClick: () -> Unit) = Box(
 
 /** A print on the line, held by two pegs. */
 @Composable
-private fun Print(picture: ImageBitmap, shape: Float, modifier: Modifier) = Box(modifier) {
+private fun Print(picture: ImageBitmap, shape: Float, modifier: Modifier) = BoxWithConstraints(modifier) {
+    val fromEdge = minOf(32.dp, maxWidth * 0.15f)
     Box(Modifier.background(Color.White).border(4.dp, Ink).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 34.dp)) {
         Image(picture, "The developed photo", Modifier.fillMaxWidth().aspectRatio(shape), contentScale = ContentScale.Crop)
     }
     for (side in listOf(Alignment.TopStart, Alignment.TopEnd)) {
-        Box(Modifier.align(side).padding(horizontal = 32.dp).offset(y = (-14).dp).size(14.dp, 34.dp).background(Orange, RoundedCornerShape(4.dp)).border(3.dp, Ink, RoundedCornerShape(4.dp)))
+        Box(Modifier.align(side).padding(horizontal = fromEdge).offset(y = (-14).dp).size(14.dp, 34.dp).background(Orange, RoundedCornerShape(4.dp)).border(3.dp, Ink, RoundedCornerShape(4.dp)))
     }
 }
 
@@ -428,8 +443,10 @@ private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, on
         }
         drawPath(arrows, Ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
     }
-    Tag("Before", Ink, Color.White, Modifier.align(Alignment.TopStart))
-    Tag("After", Color.White, Ink, Modifier.align(Alignment.TopEnd))
+    if (maxWidth >= 220.dp) {
+        Tag("Before", Ink, Color.White, Modifier.align(Alignment.TopStart))
+        Tag("After", Color.White, Ink, Modifier.align(Alignment.TopEnd))
+    }
 }
 
 @Composable
@@ -443,7 +460,7 @@ private fun CropMap(crop: Cropped, modifier: Modifier, onToggle: () -> Unit) = C
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     val shape = crop.whole.width.toFloat() / crop.whole.height
-    Box(Modifier.width(if (shape > 1) 84.dp else 60.dp).aspectRatio(shape)) {
+    Box(Modifier.width(if (shape > 1) 84.dp else 60.dp).aspectRatio(shape).clipToBounds()) {
         Image(crop.whole, null, Modifier.fillMaxSize())
         crop.crop?.let { kept -> Canvas(Modifier.fillMaxSize()) {
             val frame = Rect(
