@@ -9,6 +9,7 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import dk.latedeveloper.darkroom.Thing
 import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
 import dk.latedeveloper.rules.Balance
 import dk.latedeveloper.rules.Recipe
@@ -110,6 +111,23 @@ class PhoneDarkroomTest {
             assertEquals("faces in a landscape", 0, eyes.faces(picture).size)
             for ((name, work) in listOf<Pair<String, () -> Any>>("score" to { eyes.score(picture) }, "faces" to { eyes.faces(picture) }, "things" to { eyes.things(picture) })) {
                 Log.i(TAG, "TIME $name: ${measureTimeMillis { repeat(5) { work() } } / 5} ms")
+            }
+        }
+    }
+
+    /** The whole portrait is square. The upper part is wide, so it also shows that the padding is taken off again. */
+    @Test fun theModelsFindAPerson() {
+        val whole = InstrumentationRegistry.getInstrumentation().context.assets.open("portrait.png").use { BitmapFactory.decodeStream(it) }
+        ModelEyes(context).use { eyes ->
+            for (height in listOf(512, 340)) {
+                val picture = Bitmap.createBitmap(whole, 0, 0, 512, height).toPicture()
+                val face = eyes.faces(picture).single()
+                Log.i(TAG, "PORTRAIT $height: face $face, things ${eyes.things(picture)}, score ${eyes.score(picture)}")
+                // Eyes and mouth are inside, and it is no larger than a head.
+                assertTrue("$face", face.x < 0.38 && face.right > 0.51 && face.y < 95.0 / height && face.bottom > 150.0 / height)
+                assertTrue("$face", face.width < 0.35 && face.height < 220.0 / height)
+                val person = eyes.things(picture).filter { it.kind == Thing.PERSON }.maxBy { it.sureness }.box
+                assertTrue("$person", person.x < 0.15 && person.right > 0.6 && person.y < 0.15 && person.bottom > 0.9)
             }
         }
     }
