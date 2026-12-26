@@ -1,6 +1,8 @@
 +++
 title = "Late Developer"
-description = "Late Developer går dit fotobibliotek igennem, mens telefonen lader. Den finder et billede eller en lille serie, der fortjener et kig mere, fremkalder det nænsomt og siger til, når der er noget at se."
+# The title and the text a search result shows.
+page_title = "Late Developer – dine billeder, fremkaldt mens telefonen lader"
+description = "Late Developer går dit fotobibliotek igennem, mens telefonen lader, finder et billede, der fortjener et kig mere, og fremkalder det nænsomt. Kommer til iPhone og Android."
 
 [hero]
 heading = "Dine billeder, fremkaldt mens du lavede noget andet."

@@ -36,7 +36,7 @@ export default {
       response = await markdown(request, url, env);
     }
     response ??= await env.ASSETS.fetch(request);
-    return withHeaders(response, FINGERPRINTED.test(url.pathname));
+    return withHeaders(response, url);
   },
 };
 
@@ -49,7 +49,7 @@ async function markdown(request, url, env) {
   return response.ok || response.status === 304 ? response : null;
 }
 
-function withHeaders(original, fingerprinted) {
+function withHeaders(original, url) {
   const response = new Response(original.body, original);
   const headers = response.headers;
 
@@ -58,12 +58,22 @@ function withHeaders(original, fingerprinted) {
     headers.set("Content-Type", "text/markdown; charset=utf-8");
   }
 
+  // Search engines should list the page, not its Markdown copy.
+  if (/^text\/markdown/i.test(type)) {
+    const page = url.pathname.replace(/index\.md$/, "").replace(/\/?$/, "/");
+    headers.set("Link", `<${url.origin}${page}>; rel="canonical"`);
+  }
+  // Staging. Covers every file, where the noindex tag only covers the pages.
+  if (url.hostname.endsWith(".workers.dev")) {
+    headers.set("X-Robots-Tag", "noindex");
+  }
+
   // One URL has both HTML and Markdown, and Cloudflare's cache ignores
   // Vary: Accept, so pages stay out of shared caches.
   headers.append("Vary", "Accept");
   if (/^text\/(html|markdown)/i.test(type)) {
     headers.set("Cache-Control", "private, no-cache");
-  } else if (fingerprinted && (response.ok || response.status === 304)) {
+  } else if (FINGERPRINTED.test(url.pathname) && (response.ok || response.status === 304)) {
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
   }
 

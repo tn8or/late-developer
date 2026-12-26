@@ -1,8 +1,13 @@
 # robots.txt (RFC 9309)
-# Staging builds (params.staging) disallow everything.
 # Content signals (https://contentsignals.org/): all uses allowed.
 User-agent: *
+{{- if site.Params.staging }}
+# Staging. Crawlers may read it, or they would never see its noindex.
+Content-Signal: search=no, ai-input=no, ai-train=no
+Allow: /
+{{- else }}
 Content-Signal: search=yes, ai-input=yes, ai-train=yes
-{{ if site.Params.staging }}Disallow: /{{ else }}Allow: /{{ end }}
+Allow: /
 
 Sitemap: {{ "sitemap.xml" | absURL }}
+{{- end }}
