@@ -1,0 +1,31 @@
+// Cloudflare Workers static assets for latedeveloper.dk, same recipe as
+// the other tn8or sites. CI builds Hugo into ./public and runs `wrangler deploy`
+// (production) or `wrangler deploy --env staging`. The domain is attached
+// in Cloudflare (Workers Custom Domains), not here, so the CI token only needs Workers
+// Scripts edit rights and a deploy can't put a new hostname live.
+{
+  "name": "latedeveloper",
+  "account_id": "41d50f6affa3ee547a0a40ce3ced46a9",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "404-page"
+  },
+  // Off, unlike the other sites: Workers Logs would store visitors' requests,
+  // and the privacy policy says we don't keep any.
+  "observability": {
+    "enabled": false
+  },
+  "env": {
+    "staging": {
+      "name": "latedeveloper-staging",
+      "workers_dev": true
+    }
+  }
+}
