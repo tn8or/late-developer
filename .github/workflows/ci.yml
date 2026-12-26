@@ -126,7 +126,8 @@ jobs:
           xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
           TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 300 ApplePhotosTests
 
-  # The same app and the same tests, straight on the Mac.
+  # The same app and the same tests, straight on the Mac. ApplePhotosTests are left out, because
+  # nobody can say yes to photos on a CI machine. They run in the simulator, in the job above.
   mac:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -190,14 +191,3 @@ jobs:
         with:
           name: screenshots-mac
           path: screenshots
-      - name: Test with the Mac's own photo library
-        if: success() || failure()
-        timeout-minutes: 6
-        run: |
-          # What a yes to photos looks like in the privacy settings. Only possible on a CI machine.
-          db="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
-          sqlite3 "$db" "PRAGMA table_info(access)" | cut -d'|' -f2 | tr '\n' ' '
-          sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version) \
-            VALUES ('kTCCServicePhotos', 'dk.latedeveloper.app', 0, 2, 3, 2)"
-          killall tccd || true
-          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 240 ApplePhotosTests

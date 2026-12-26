@@ -46,6 +46,7 @@ private struct MenuBarIcon: View {
     }
 }
 
+@MainActor
 final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         UNUserNotificationCenter.current().delegate = self
@@ -70,13 +71,13 @@ final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     /// A click on "something is ready".
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await MainWindow.open()
+        MainWindow.open()
     }
 
     #if DEBUG
     /// So that CI can check that a closed window comes back.
     private func closeAndReopen() {
-        Task {
+        Task { @MainActor in
             try await Task.sleep(for: .seconds(3))
             NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() }
             try await Task.sleep(for: .seconds(2))
