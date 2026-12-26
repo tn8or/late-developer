@@ -24,7 +24,7 @@
   },
   // Weekly totals of the apps' anonymous statistics, in the EU. See the README.
   "d1_databases": [
-    { "binding": "STATISTICS", "database_name": "latedeveloper-statistics", "database_id": "TODO-production" }
+    { "binding": "STATISTICS", "database_name": "latedeveloper-statistics", "database_id": "29c55aac-4141-49d0-901d-d294f6c298f3" }
   ],
   "ratelimits": [
     { "name": "STATISTICS_LIMIT", "namespace_id": "3401", "simple": { "limit": 10, "period": 60 } }
@@ -34,7 +34,7 @@
       "name": "latedeveloper-staging",
       "workers_dev": true,
       "d1_databases": [
-        { "binding": "STATISTICS", "database_name": "latedeveloper-statistics-staging", "database_id": "TODO-staging" }
+        { "binding": "STATISTICS", "database_name": "latedeveloper-statistics-staging", "database_id": "0c430b1b-2efe-42d0-bff2-909212487744" }
       ],
       "ratelimits": [
         { "name": "STATISTICS_LIMIT", "namespace_id": "3402", "simple": { "limit": 10, "period": 60 } }
