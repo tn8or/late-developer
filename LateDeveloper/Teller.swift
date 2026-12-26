@@ -1,6 +1,6 @@
 import Foundation
 import Rules
-import UIKit
+import SwiftUI
 import UserNotifications
 
 /// Remembers when the user was told, so it happens at most once a day.
@@ -37,9 +37,17 @@ final class Teller {
     private static let key = "tellingPlan"
     private var isBusy = false
 
+    private var isInFront: Bool {
+        #if os(macOS)
+        NSApp.isActive
+        #else
+        UIApplication.shared.applicationState == .active
+        #endif
+    }
+
     func tell(from darkroom: Darkroom?) async {
         // With the app open there is nothing to tell, and several steps may finish at the same time.
-        guard let darkroom, !isBusy, UIApplication.shared.applicationState != .active else { return }
+        guard let darkroom, !isBusy, !isInFront else { return }
         isBusy = true
         defer { isBusy = false }
 
@@ -70,7 +78,7 @@ final class Teller {
         content.sound = .default
         if let photo = suggestion.photos.first(where: { $0.recipe != nil }),
            let image = thumbnail(of: await darkroom.preview(of: photo.photo, in: suggestion), longestSide: 600),
-           let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.8) {
+           let data = jpeg(image, quality: 0.8) {
             // The system moves the file to its own store.
             let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).jpg")
             if (try? data.write(to: file, options: .completeFileProtectionUntilFirstUserAuthentication)) != nil {

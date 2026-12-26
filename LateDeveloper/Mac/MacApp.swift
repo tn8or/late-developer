@@ -1,0 +1,97 @@
+#if os(macOS)
+import SwiftUI
+import UserNotifications
+
+/// The same screens as on the iPhone in a window, and Dodge in the menu bar when the window is closed.
+@main
+struct LateDeveloperMacApp: App {
+    @NSApplicationDelegateAdaptor private var delegate: MacDelegate
+
+    var body: some Scene {
+        Window("Late Developer", id: MainWindow.id) {
+            RootView.forDisplay.frame(minWidth: 460, minHeight: 640)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 560, height: 820)
+        .windowResizability(.contentMinSize)
+
+        MenuBarExtra { DodgeMenu(model: .shared) } label: { MenuBarIcon() }
+    }
+}
+
+/// Opens the window from places that SwiftUI doesn't reach, such as a notification.
+@MainActor
+enum MainWindow {
+    static let id = "main"
+    static var openAction: OpenWindowAction?
+
+    static func open() {
+        // Without a window the app has no place in the Dock, so it needs to be brought back first.
+        NSApp.setActivationPolicy(.regular)
+        openAction?(id: id)
+        NSApp.activate()
+    }
+
+    static func wasClosed() { NSApp.setActivationPolicy(.accessory) }
+}
+
+/// Always there while the app runs, unlike the window.
+private struct MenuBarIcon: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Image(.menuBar)
+            .accessibilityLabel("Late Developer")
+            .onAppear { MainWindow.openAction = openWindow }
+    }
+}
+
+final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        _ = WakeLog.shared   // closes runs that a previous process never finished
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-reopen") { closeAndReopen() }
+        #endif
+        guard RootView.isRealThing else { return }
+        BackgroundScheduler.shared.start()
+        if Self.wasOpenedAtLogin { NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() } }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { MainWindow.open() }
+        return hasVisibleWindows
+    }
+
+    /// A click on "something is ready".
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        await MainWindow.open()
+    }
+
+    #if DEBUG
+    /// So that CI can check that a closed window comes back.
+    private func closeAndReopen() {
+        Task {
+            try await Task.sleep(for: .seconds(3))
+            NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() }
+            try await Task.sleep(for: .seconds(2))
+            print("Closed: policy \(NSApp.activationPolicy().rawValue), windows \(NSApp.windows.count { $0.canBecomeMain && $0.isVisible })")
+            MainWindow.open()
+            try await Task.sleep(for: .seconds(2))
+            print("Reopened: policy \(NSApp.activationPolicy().rawValue), windows \(NSApp.windows.count { $0.canBecomeMain && $0.isVisible })")
+            fflush(stdout)
+        }
+    }
+    #endif
+
+    private static var wasOpenedAtLogin: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication else { return false }
+        return event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+}
+#endif

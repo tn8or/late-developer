@@ -125,3 +125,79 @@ jobs:
         run: |
           xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
           TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 300 ApplePhotosTests
+
+  # The same app and the same tests, straight on the Mac.
+  mac:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DESTINATION: platform=macOS,arch=arm64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select newest stable Xcode
+        uses: ./.github/actions/select-xcode
+      - name: Build for the Mac
+        run: |
+          xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -configuration Release -destination 'generic/platform=macOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Check what TestFlight requires
+        run: |
+          app=build/Build/Products/Release/LateDeveloper.app/Contents
+          plutil -extract CFBundleIconName raw "$app/Info.plist"
+          plutil -extract LSApplicationCategoryType raw "$app/Info.plist"
+          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$app/Info.plist")" = false
+          test -f "$app/Resources/BagelFatOne-Regular.ttf"
+      - name: Build the tests
+        run: |
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "$DESTINATION" -derivedDataPath build -quiet \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
+          codesign -d --entitlements - build/Build/Products/Debug/LateDeveloper.app
+      - name: Test
+        timeout-minutes: 12
+        run: ci/run-tests.sh 600
+      - name: Screenshots
+        if: success() || failure()
+        timeout-minutes: 8
+        run: |
+          mkdir screenshots
+          app=build/Build/Products/Debug/LateDeveloper.app/Contents/MacOS/LateDeveloper
+          shoot() {  # name, seconds to wait, launch arguments
+            local name=$1 wait=$2; shift 2
+            "$app" "$@" > app.log 2>&1 &
+            local pid=$!
+            sleep "$wait"
+            screencapture -x "screenshots/$name.png" || true
+            grep -E "^(Closed|Reopened)" app.log || true
+            kill $pid 2>/dev/null || echo "$name: the app was gone"
+            wait $pid 2>/dev/null || true
+            # A small copy in the log, for readers who can't reach the artifact.
+            sips -s format jpeg -s formatOptions 45 -Z 1100 "screenshots/$name.png" --out small.jpg >/dev/null || return 0
+            echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
+          }
+          shoot log 8 -sampleLog
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
+            shoot "$screen" 6 -sample "$screen"
+          done
+          shoot reopened 11 -sample found -reopen
+      - uses: actions/upload-artifact@v7
+        if: success() || failure()
+        with:
+          name: screenshots-mac
+          path: screenshots
+      - name: Test with the Mac's own photo library
+        if: success() || failure()
+        timeout-minutes: 6
+        run: |
+          # What a yes to photos looks like in the privacy settings. Only possible on a CI machine.
+          db="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
+          sqlite3 "$db" "PRAGMA table_info(access)" | cut -d'|' -f2 | tr '\n' ' '
+          sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version) \
+            VALUES ('kTCCServicePhotos', 'dk.latedeveloper.app', 0, 2, 3, 2)"
+          killall tccd || true
+          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 240 ApplePhotosTests

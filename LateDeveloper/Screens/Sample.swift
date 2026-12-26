@@ -3,6 +3,16 @@ import Rules
 import SwiftUI
 
 extension RootView {
+    /// False in tests and with made-up photos, where the user's own should be left alone.
+    static var isRealThing: Bool {
+        #if DEBUG
+        let info = ProcessInfo.processInfo
+        return info.environment["XCTestConfigurationFilePath"] == nil && !info.arguments.contains { $0.hasPrefix("-sample") }
+        #else
+        return true
+        #endif
+    }
+
     /// The real thing, or one screen with made-up photos when a debug build is launched with -sample and its name.
     @ViewBuilder static var forDisplay: some View {
         #if DEBUG
@@ -14,10 +24,10 @@ extension RootView {
         } else if let index = arguments.firstIndex(of: "-sample"), index + 1 < arguments.count {
             SampleView(screen: arguments[index + 1])
         } else {
-            RootView(model: DarkroomModel())
+            RootView(model: .shared)
         }
         #else
-        RootView(model: DarkroomModel())
+        RootView(model: .shared)
         #endif
     }
 }

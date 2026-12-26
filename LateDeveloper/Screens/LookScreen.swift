@@ -32,8 +32,12 @@ struct LookScreen: View {
         } actions: {
             if isSeries { film }
             HStack(spacing: 12) {
-                Button("Bin it") { answer { await model.judge(keep: false) } }.buttonStyle(BigButton(fill: .white, text: .ink))
-                Button("Keep it") { answer { await model.judge(keep: true) } }.buttonStyle(BigButton(fill: .sunny, text: .ink))
+                Button("Bin it") { answer { await model.judge(keep: false) } }
+                    .buttonStyle(BigButton(fill: .white, text: .ink))
+                    .keyboardShortcut(.delete, modifiers: [])
+                Button("Keep it") { answer { await model.judge(keep: true) } }
+                    .buttonStyle(BigButton(fill: .sunny, text: .ink))
+                    .keyboardShortcut(.return, modifiers: [])
             }
             if isSeries {
                 Button(verdicts.undecided == verdicts.photos.count

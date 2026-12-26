@@ -4,7 +4,6 @@ import SwiftUI
 struct RootView: View {
     @State var model: DarkroomModel
     @State private var showsMore = false
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -26,16 +25,11 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $showsMore) { MoreView(model: model) }
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            Task {
-                switch phase {
-                case .active: await model.start()
-                case .background:
-                    await model.settle()
-                    await Teller.shared.tell(from: Darkroom.shared)
-                default: break
-                }
-            }
+        .onVisit {
+            await model.start()
+        } leave: {
+            await model.settle()
+            await Teller.shared.tell(from: Darkroom.shared)
         }
     }
 
