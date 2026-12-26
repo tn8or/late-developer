@@ -62,7 +62,9 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class ScreensTest {
     private val drawn = DrawnPhotos()
-    private val compose = createEmptyComposeRule()
+    // TEMPORARY: which rule crashes?
+    private val compose = if (InstrumentationRegistry.getArguments().getString("rule") == "old") createEmptyComposeRule()
+        else androidx.compose.ui.test.junit4.v2.createEmptyComposeRule()
     private val permissions = PhoneLibrary.permissions +
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
 
