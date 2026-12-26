@@ -30,11 +30,12 @@ alt = "A film strip with five photos from the same lake"
 
 [privacy]
 heading = "Your photos don’t go online. Not through us."
-text = "Everything is developed on your own phone. We have no server, so there’s nowhere for us to put your photos even if we wanted them."
+text = "Everything is developed on your own phone. There’s nowhere for us to put your photos even if we wanted them."
 link = "Read the privacy policy"
 points = [
   "The original is never changed.",
   "No account, no ads and no tracking.",
+  "You can help Dodge with anonymous statistics about his edits. They are off until you say yes.",
   "Later on he can learn who’s who, and your devices can share what you’ve chosen. Both are off until you turn them on, and faces never leave the phone.",
 ]
 +++
