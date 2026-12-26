@@ -12,7 +12,7 @@ It asks for time in three ways and records each one:
 
 | Source | How it starts | Stops after |
 | --- | --- | --- |
-| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | 30 minutes |
+| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | Every other run after 4 minutes. The rest go on until iOS stops them, about 5 minutes |
 | Charger automation | An automation in Shortcuts (`LongRunningIntent`) | 30 minutes |
 | Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
 
@@ -41,6 +41,7 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 
 - **Days with 10+ minutes** is the number that matters. Most days means that the idea holds.
 - **On CarPlay** only covers CarPlay. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
+- **Ran to our own limit** and **stopped by iOS** take turns for the background task. Compare the time until the next one to see whether stopping early gives a new run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
 
