@@ -28,8 +28,11 @@ android {
         buildConfig = true
     }
 
-    // The photos the tests draw are the same in both modules.
-    sourceSets.named("androidTest") { kotlin.directories.add("../photos/src/sharedTest/kotlin") }
+    // The photos the tests draw are the same in both modules. The real ones are for the store screenshots.
+    sourceSets.named("androidTest") {
+        kotlin.directories.add("../photos/src/sharedTest/kotlin")
+        assets.directories += listOf("../../design/photos/originals", "../../site/static/img/photos")
+    }
 
     lint {
         warningsAsErrors = false
