@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore.Images.Media
+import android.security.NetworkSecurityPolicy
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -17,6 +18,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -48,6 +52,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.fail
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -56,6 +63,9 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
+import java.net.URI
+import javax.net.ssl.SSLException
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -226,6 +236,50 @@ class ScreensTest {
         }
     }
 
+    @Test fun theStatisticsAreOffUntilTurnedOnAndShowWhatIsWaiting() {
+        val tally = app.darkroom.room.tally
+        tally.choose(false)
+        shoot(6)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Log")
+            tap("Log")
+            waitFor("Statistics")
+            tap("Statistics")
+            waitFor("Nothing is waiting to be sent.")
+            compose.onNode(isToggleable()).assertIsOff().performClick()
+            compose.waitUntil("a yes", 10_000) { tally.current.choice == true }
+            compose.onNodeWithText("Back").performClick()
+            waitFor("Share log")
+            compose.onNodeWithText("Back").performClick()
+            waitFor("Have a look")
+            tap("Have a look")
+            waitFor("After")
+            tap("Keep it")
+            waitFor("Saved.")
+            tap("Back to the darkroom")
+            waitFor("Log")
+            tap("Log")
+            waitFor("Statistics")
+            tap("Statistics")
+            waitFor("1 photo")
+            note("statistics", picture())
+            compose.onNode(isToggleable()).assertIsOn().performClick()
+            waitFor("Nothing is waiting to be sent.")
+            assertEquals(false, tally.current.choice)
+        }
+    }
+
+    @Test fun nothingIsSentFromATestAndNoOtherServerIsTrusted() {
+        assertEquals("", BuildConfig.STATISTICS_ADDRESS)
+        assertFalse(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted)
+        try {
+            URI("https://example.com/").toURL().openConnection().getInputStream().close()
+            fail("The app could reach example.com")
+        } catch (e: IOException) {
+            assumeTrue("No network to try it on: $e", e is SSLException)
+        }
+    }
+
     /** Every page on an ordinary phone, and on a small one with large text. All the buttons have to be there. */
     @Test fun everyPageFits() {
         val photos = (1..5).map { landscape(it, 800, if (it == 2) 1000 else 600).asImageBitmap() }
@@ -243,7 +297,7 @@ class ScreensTest {
             "look-series" to Page.Look(some, true, "Lifted the shadows a bit.", photos[2], photos[3], Cropped(photos[2], null), strip),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
-            "developing" to Page.Developing, "unreadable" to Page.Unreadable,
+            "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", "Found one from September 2024.", it) }),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
