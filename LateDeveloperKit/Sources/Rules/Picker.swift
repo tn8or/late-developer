@@ -15,7 +15,31 @@ public struct Pick: Equatable, Sendable {
     public var reason: Reason
 }
 
+/// What to develop next: one photo, or a series in the order it was taken.
+public struct Plan: Equatable, Sendable {
+    public var kind: Kind
+    public var photos: [String]
+}
+
 public enum Picker {
+    /// Nil if nothing is left.
+    public static func next(_ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom) -> Plan? {
+        if random.nextDouble() < seriesShare(taste), let plan = series(photos, now: now, random: &random) { return plan }
+        return single(photos, now: now, taste: taste, random: &random).map { Plan(kind: .single, photos: [$0.photo]) }
+    }
+
+    /// One of the three best series. A trip counts for a little more than the rest.
+    private static func series(_ photos: [PhotoFacts], now: Moment, random: inout SeededRandom) -> Plan? {
+        let choices = SeriesFinder.find(photos, now: now).compactMap { found in
+            SeriesFinder.choose(found.photos).map { chosen in
+                let rank = chosen.map(\.rank).reduce(0, +) / Double(chosen.count) + (found.kind == .trip ? 0.2 : 0)
+                return (rank: rank, plan: Plan(kind: found.kind, photos: chosen.map(\.id)))
+            }
+        }
+        let best = choices.sorted { $0.rank > $1.rank }.prefix(3)
+        return best.isEmpty ? nil : best[random.nextIndex(best.count)].plan
+    }
+
     /// How often the next suggestion should be a series: even to begin with, then towards what is kept.
     public static func seriesShare(_ taste: Taste) -> Double {
         let series = taste.share("kind.series", base: 0.5)

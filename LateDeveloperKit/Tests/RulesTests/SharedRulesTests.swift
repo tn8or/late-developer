@@ -75,6 +75,24 @@ struct SharedRulesTests {
         }
     }
 
+    @Test func mixesSeriesAndSinglePhotos() throws {
+        for item in try Shared.cases("picking.json", "next") {
+            let library = try photos(item["photos"]), now = try #require(item["now"].moment)
+            let seeds = Int(item["seeds"].number!)
+            let plans = (1...seeds).compactMap { seed in
+                var random = SeededRandom(seed: UInt64(seed))
+                return Picker.next(library, now: now, taste: Taste(), random: &random)
+            }
+            let kinds = item["kinds"].object
+            #expect(Set(plans.map(\.kind.rawValue)) == Set(kinds.keys), "\(item["name"])")
+            for (kind, range) in kinds {
+                let share = Double(plans.count { $0.kind.rawValue == kind }) / Double(seeds)
+                #expect(share >= range.numbers[0] && share <= range.numbers[1], "\(item["name"]) \(kind) \(share)")
+            }
+            for plan in plans { #expect(plan.kind == .single ? plan.photos.count == 1 : (3...7).contains(plan.photos.count), "\(plan)") }
+        }
+    }
+
     @Test func seriesShare() throws {
         for item in try Shared.cases("picking.json", "seriesShare") {
             #expect(abs(Picker.seriesShare(taste(item["weights"])) - item["share"].number!) < 1e-9)

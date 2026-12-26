@@ -10,7 +10,27 @@ enum class Reason(val key: String, internal val share: Double) {
 
 data class Pick(val photo: String, val reason: Reason)
 
+/** What to develop next: one photo, or a series in the order it was taken. */
+data class Plan(val kind: Kind, val photos: List<String>)
+
 object Picker {
+    /** Null if nothing is left. */
+    fun next(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom): Plan? {
+        if (random.nextDouble() < seriesShare(taste)) series(photos, now, random)?.let { return it }
+        return single(photos, now, taste, random)?.let { Plan(Kind.SINGLE, listOf(it.photo)) }
+    }
+
+    /** One of the three best series. A trip counts for a little more than the rest. */
+    private fun series(photos: List<PhotoFacts>, now: Moment, random: SeededRandom): Plan? {
+        val best = SeriesFinder.find(photos, now)
+            .mapNotNull { found -> SeriesFinder.choose(found.photos)?.let { found.kind to it } }
+            .sortedByDescending { (kind, chosen) -> chosen.sumOf { it.rank } / chosen.size + if (kind == Kind.TRIP) 0.2 else 0.0 }
+            .take(3)
+        if (best.isEmpty()) return null
+        val (kind, chosen) = best[random.nextIndex(best.size)]
+        return Plan(kind, chosen.map { it.id })
+    }
+
     /** How often the next suggestion should be a series: even to begin with, then towards what is kept. */
     fun seriesShare(taste: Taste): Double {
         val series = taste.share("kind.series", 0.5)

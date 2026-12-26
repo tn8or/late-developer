@@ -34,6 +34,33 @@
       "share": {"best": [0.5, 0.7], "earlierYear": [0.17, 0.33], "wildCard": [0.09, 0.21]}
     }
   ],
+  "next": [
+    {"name": "nothing left", "now": "2026-12-26T12:00:00+01:00", "seeds": 20, "photos": [], "kinds": {}},
+    {
+      "name": "no series to find, so always a single photo",
+      "now": "2026-12-26T12:00:00+01:00", "seeds": 50,
+      "photos": [{"id": "a", "at": "2026-05-01T12:00:00+02:00", "rank": 1}, {"id": "b", "at": "2026-05-09T12:00:00+02:00", "rank": 0.4}],
+      "kinds": {"single": [1, 1]}
+    },
+    {
+      "name": "a trip half of the time",
+      "now": "2026-12-26T12:00:00+01:00", "seeds": 400,
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 6, "every": 28800}}
+      ],
+      "kinds": {"single": [0.42, 0.58], "trip": [0.42, 0.58]}
+    },
+    {
+      "name": "a trip whose photos aren't good enough is not offered",
+      "now": "2026-12-26T12:00:00+01:00", "seeds": 50,
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "rank": 0.2, "repeat": {"count": 6, "every": 28800}}
+      ],
+      "kinds": {"single": [1, 1]}
+    }
+  ],
   "seriesShare": [
     {"weights": {}, "share": 0.5},
     {"weights": {"kind.series": 0.3, "kind.single": -0.3}, "share": 0.8},

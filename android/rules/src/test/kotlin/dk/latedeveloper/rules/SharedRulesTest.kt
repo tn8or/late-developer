@@ -67,6 +67,20 @@ class SharedRulesTest {
         }
     }
 
+    @Test fun mixesSeriesAndSinglePhotos() = Shared.cases("picking.json", "next").forEach { case ->
+        val name = case.text("name")
+        val seeds = case.number("seeds")!!.toInt()
+        val library = photos(case.list("photos"))
+        val plans = (1..seeds).mapNotNull { Picker.next(library, moment(case.text("now")!!), Taste(), SeededRandom(it.toULong())) }
+        val kinds = case.obj("kinds")!!
+        assertEquals(name, kinds.keys, plans.map { it.kind.key }.toSet())
+        kinds.forEach { (kind, range) ->
+            val share = plans.count { it.kind.key == kind } / seeds.toDouble()
+            assertTrue("$name: $kind $share", share in range.numbers[0]..range.numbers[1])
+        }
+        plans.forEach { assertTrue("$name: $it", if (it.kind == Kind.SINGLE) it.photos.size == 1 else it.photos.size in 3..7) }
+    }
+
     @Test fun seriesShare() = Shared.cases("picking.json", "seriesShare").forEach { case ->
         assertEquals(case.number("share")!!, Picker.seriesShare(taste(case.obj("weights"))), 1e-9)
     }
