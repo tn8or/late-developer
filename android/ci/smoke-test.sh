@@ -27,8 +27,8 @@ wait_for() {
       entries
       adb shell dumpsys battery
       # What Android knows about our jobs, without its settings.
-      adb shell dumpsys jobscheduler $APP | sed -n '/^Registered\|^  *Registered\|^[0-9]* registered\|JOB #/,$p' | head -250
-      adb logcat -d -s AndroidRuntime:E JobServiceContext:W | tail -50
+      adb shell dumpsys jobscheduler $APP | sed -n '/^Registered\|^  *Registered\|^[0-9]* registered\|JOB #/,$p' | head -250 || true
+      adb logcat -d -s AndroidRuntime:E JobServiceContext:W | tail -50 || true
       exit 1
     fi
     sleep 2
@@ -36,7 +36,21 @@ wait_for() {
   echo "ok: $2"
 }
 
-plug_in() { adb shell dumpsys battery set level 95; adb shell dumpsys battery set status 2; adb shell dumpsys battery set ac 1; }
+# A full battery counts as charging as soon as the charger is in. With a lower level Android first
+# waits to see it rise, for up to a quarter of an hour, and a pretend battery never does.
+plug_in() {
+  adb shell dumpsys battery set level 100
+  adb shell dumpsys battery set status 5
+  adb shell dumpsys battery set ac 1
+  for _ in $(seq 15); do
+    [ "$(adb shell cmd jobscheduler get-battery-charging | tr -d '\r')" = true ] && return
+    sleep 2
+  done
+  echo "::error::Android doesn't count the emulator as charging"
+  adb shell dumpsys battery
+  adb shell dumpsys batterystats | grep -i 'charging' | head -20
+  exit 1
+}
 unplug()  { adb shell dumpsys battery unplug; adb shell dumpsys battery set status 3; }
 
 adb install -r "$APK"
