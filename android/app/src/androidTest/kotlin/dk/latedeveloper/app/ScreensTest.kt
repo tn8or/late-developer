@@ -53,8 +53,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.fail
-import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,9 +61,9 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.io.File
-import java.io.IOException
-import java.net.URI
-import javax.net.ssl.SSLException
+import java.security.KeyStore
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -272,12 +270,9 @@ class ScreensTest {
     @Test fun nothingIsSentFromATestAndNoOtherServerIsTrusted() {
         assertEquals("", BuildConfig.STATISTICS_ADDRESS)
         assertFalse(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted)
-        try {
-            URI("https://example.com/").toURL().openConnection().getInputStream().close()
-            fail("The app could reach example.com")
-        } catch (e: IOException) {
-            assumeTrue("No network to try it on: $e", e is SSLException)
-        }
+        // Who vouches for a server that isn't named in res/xml/network.xml: nobody.
+        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(null as KeyStore?) }
+        assertEquals(0, trust.trustManagers.filterIsInstance<X509TrustManager>().single().acceptedIssuers.size)
     }
 
     /** Every page on an ordinary phone, and on a small one with large text. All the buttons have to be there. */
