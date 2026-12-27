@@ -11,7 +11,7 @@
 #
 # Needs GH_TOKEN (contents: write), GITHUB_REPOSITORY, VERSION, SHA, BASE
 # (the previous version's tag, or a commit) and BUILD_NUMBER.
-# Optional: NOTES.
+# Optional: NOTES, PLATFORM.
 #
 # The notes come from the merge commits, not from GitHub's generated notes,
 # so the previous version needs no tag: 0.1 predates the tags, and the
@@ -55,7 +55,7 @@ done
 
 BODY=$(
   if [ -n "${NOTES:-}" ]; then printf '%s\n\n' "$NOTES"; fi
-  printf 'Build %s for iPhone, uploaded to TestFlight.\n\n' "$BUILD_NUMBER"
+  printf 'Build %s for %s, uploaded to TestFlight.\n\n' "$BUILD_NUMBER" "${PLATFORM:-iPhone}"
   printf "## What's changed\n\n%s\n" "$CHANGES"
   printf '**Full changes**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "${BASE::12}" "$TAG"
 )
