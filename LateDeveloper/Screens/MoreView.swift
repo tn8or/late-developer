@@ -26,6 +26,7 @@ struct MoreView: View {
                     Button("Statistics") { showsStatistics = true }
                     Button("When he got to work") { showsLog = true }
                 }
+                LibraryShapeRow(model: model)
             }
             .navigationTitle("More")
             #if os(iOS)

@@ -222,7 +222,7 @@ class SharedRulesTest {
 
     @Test fun crops() = Shared.cases("cropping.json", "crop").forEach { case ->
         val name = case.text("name")!!
-        val crop = Cropper.choose(scene(case))
+        val crop = Cropper.choose(scene(case), case.obj("turned")?.let(::scene))
         val area = case.at("area")?.numbers
         assertSameJson(name, case.obj("crop"), crop?.let { RecipeJson.json.encodeToJsonElement(Crop.serializer(), it) })
         if (area == null) return@forEach
@@ -255,6 +255,15 @@ class SharedRulesTest {
             val (point, stops) = pair as JsonArray
             assertEquals("$point", stops.number, geometry.extraStops(Point(point.numbers[0], point.numbers[1])), 1e-4)
         }
+    }
+
+    // level.json
+
+    @Test fun findsHowMuchAPhotoLeans() = Shared.cases("level.json", "level").forEach { case ->
+        val lean = Level.of(drawing(case))
+        val expected = case.number("lean")
+        if (expected == null) assertNull("${case.text("name")}: $lean", lean)
+        else assertEquals(case.text("name"), expected, lean ?: 99.0, 0.01)
     }
 
     // touches.json
