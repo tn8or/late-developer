@@ -44,6 +44,9 @@ public struct Crop: Codable, Equatable, Sendable {
     public var width: Double
     public var height: Double
     public var angle: Double
+
+    /// The whole photo, as it is.
+    public static let whole = Crop(x: 0, y: 0, width: 1, height: 1, angle: 0)
 }
 
 /// The occasional extra. `x`, `y` and `radius` belong to light: a place in the original, and a share of its longer side.
