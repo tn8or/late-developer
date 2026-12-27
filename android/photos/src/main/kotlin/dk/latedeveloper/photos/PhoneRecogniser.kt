@@ -14,7 +14,7 @@ import dk.latedeveloper.rules.Sighting.Kind
  * Tells people and animals apart, with two models that are only loaded when someone is found. Close it after a run.
  * Go through [dk.latedeveloper.darkroom.AddressBook], which only asks when the user has said yes.
  */
-class PhoneRecogniser(context: Context, private val eyes: ModelEyes) : Recogniser, AutoCloseable {
+class PhoneRecogniser(context: Context, private val eyes: ModelEyes) : Recogniser {
     private val sface = Model(context, "sface")
     private val who = Model(context, "who")
 

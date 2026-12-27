@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
             onBack = actions::back,
             onLicences = actions::openLicences,
             onStatistics = actions::openStatistics,
+            onPeople = actions::openPeople,
             onHowFar = (actions::openHowFar).takeIf { Freedom.isChoice },
         )
     }

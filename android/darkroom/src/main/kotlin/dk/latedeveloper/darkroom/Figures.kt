@@ -44,6 +44,14 @@ object AnimalLook {
     fun question(picture: Picture, box: Box): Picture = picture.part(box).resized(SIZE, SIZE)
 }
 
+/** A square around [box] with a little air, moved in from the edges. */
+internal fun Picture.portrait(box: Box): Picture {
+    val side = (maxOf(box.width * width, box.height * height) * 1.3).coerceAtMost(minOf(width, height).toDouble())
+    val left = ((box.x + box.width / 2) * width - side / 2).coerceIn(0.0, width - side)
+    val top = ((box.y + box.height / 2) * height - side / 2).coerceIn(0.0, height - side)
+    return part(Box(left / width, top / height, side / width, side / height))
+}
+
 /** Only what is in [box]. */
 internal fun Picture.part(box: Box): Picture {
     val left = (box.x * width).roundToInt().coerceIn(0, width - 1)

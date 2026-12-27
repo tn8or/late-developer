@@ -45,7 +45,29 @@ sealed interface Page {
     data class Statistics(val statistics: dk.latedeveloper.rules.Statistics) : Page
     /** How far the app may go with a photo. */
     data class HowFar(val chosen: Freedom) : Page
+
+    /** Whether he may get to know people and animals. Nothing is looked for before a yes. */
+    data object MayHeKnow : Page
+    /** The ones with a name. [canAsk] when there is someone new to name. */
+    data class People(val known: List<Known>, val canAsk: Boolean) : Page
+    /** "Who is this?" */
+    data class Who(val group: String, val picture: ImageBitmap?, val photos: Int, val hasOthers: Boolean, val animals: Animals? = null) : Page {
+        /** Some that look alike, by their id, and the names they may have. The answer goes for those that aren't [leftOut]. */
+        data class Animals(val faces: Map<String, ImageBitmap>, val leftOut: Set<String>, val likely: List<Named>)
+        data class Named(val id: String, val name: String)
+    }
+    /** "You know them already." */
+    data class WhichOne(val picture: ImageBitmap?, val known: List<Known>) : Page
+    /** Named just now. [pictures] are of the one he knew and the one he was told about, or only the new one. */
+    data class Met(val name: String, val isNew: Boolean, val pictures: List<ImageBitmap>) : Page
+    /** [faces] are by their id. */
+    data class Someone(val who: Known, val faces: Map<String, ImageBitmap>) : Page
+    /** Before a name is deleted, or everything without a [name]. */
+    data class Forget(val name: String?) : Page
 }
+
+/** A person or an animal with a name. */
+data class Known(val id: String, val name: String, val photos: Int, val picture: ImageBitmap?, val isHidden: Boolean = false)
 
 /** The whole photo, small, and the part that was kept. No [crop] once the user has undone it. */
 data class Cropped(val whole: ImageBitmap, val crop: Crop?)
@@ -59,6 +81,22 @@ interface Actions {
     fun allowStatistics(yes: Boolean) = Unit
     fun openHowFar() = Unit
     fun choose(freedom: Freedom) = Unit
+    fun openPeople() = Unit
+    fun meetPeople() = Unit
+    fun openSomeone(id: String) = Unit
+    fun openForget(id: String?) = Unit
+    fun forget() = Unit
+    fun ask() = Unit
+    fun leaveOut(face: String) = Unit
+    fun name(name: String) = Unit
+    fun knowThem() = Unit
+    fun join(id: String) = Unit
+    fun undoMeeting() = Unit
+    fun notNow() = Unit
+    fun neverAsk() = Unit
+    fun rename(id: String, name: String) = Unit
+    fun notThem(face: String, id: String) = Unit
+    fun hide(id: String, hidden: Boolean) = Unit
     fun openBin() = Unit
     fun look() = Unit
     fun back() = Unit

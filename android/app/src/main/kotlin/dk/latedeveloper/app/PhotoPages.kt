@@ -104,11 +104,11 @@ import dk.latedeveloper.rules.Freedom
 private val Loud = FontFamily(Font(R.font.bagel_fat_one))
 private val Plain = FontFamily(Font(R.font.figtree_medium, FontWeight.Medium), Font(R.font.figtree_bold, FontWeight.Bold))
 
-private val Pink = Color(0xFFFFB3CB)
-private val Coral = Color(0xFFFF8D78)
-private val Mint = Color(0xFF9ADBD3)
+internal val Pink = Color(0xFFFFB3CB)
+internal val Coral = Color(0xFFFF8D78)
+internal val Mint = Color(0xFF9ADBD3)
 private val SafeLight = Color(0xFFFFC2B5)
-private val Round = RoundedCornerShape(16.dp)
+internal val Rounded = RoundedCornerShape(16.dp)
 
 @Composable
 fun PhotoPage(page: Page, actions: Actions) {
@@ -140,6 +140,7 @@ fun PhotoPage(page: Page, actions: Actions) {
         is Page.Bin -> BinPage(page, actions)
         Page.Question -> QuestionPage(actions)
         is Page.HowFar -> HowFarPage(page, actions)
+        Page.MayHeKnow, is Page.People, is Page.Who, is Page.WhichOne, is Page.Met, is Page.Someone, is Page.Forget -> PeoplePages(page, actions)
         Page.Log, Page.Licences, is Page.Statistics -> Unit   // drawn by their own screens
     }
 }
@@ -183,7 +184,7 @@ private fun WorkingPage(page: Page.Working, actions: Actions) {
             Box(Modifier.fillMaxWidth().height(5.dp).offset(y = table).background(Ink))
             Box(
                 Modifier.align(Alignment.TopCenter).offset(y = table - unit * 34).size(unit * 260, unit * 116).rotate(tilt)
-                    .background(Cream, Round).border(5.dp, Ink, Round).padding(10.dp).background(Color(0xFFD9A79B), RoundedCornerShape(8.dp)),
+                    .background(Cream, Rounded).border(5.dp, Ink, Rounded).padding(10.dp).background(Color(0xFFD9A79B), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(unit * 126, unit * 76).background(Color.White).padding(5.dp).background(Color(0xFFE9D9D0))) }
         }
@@ -335,10 +336,10 @@ private fun Step(step: Freedom, isChosen: Boolean, onChoose: () -> Unit) {
         Freedom.WILD -> R.string.far_wild to R.string.far_wild_line
     }
     val frame = if (step.isReady) {
-        Modifier.clip(Round).background(Color.White).border(3.dp, Ink, Round).selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
+        Modifier.clip(Rounded).background(Color.White).border(3.dp, Ink, Rounded).selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
     } else {
         // Filled, so the edge of the floor doesn't show through.
-        Modifier.semantics(mergeDescendants = true) {}.background(Yellow, Round).drawBehind {
+        Modifier.semantics(mergeDescendants = true) {}.background(Yellow, Rounded).drawBehind {
             val line = 3.dp.toPx()
             drawRoundRect(
                 Ink, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(16.dp.toPx() - line / 2),
@@ -364,7 +365,7 @@ private fun Step(step: Freedom, isChosen: Boolean, onChoose: () -> Unit) {
 
 /** A page with a few words, Dodge in one of his moods, and a button or two. */
 @Composable
-private fun Scene(
+internal fun Scene(
     ground: Color, floor: Color, title: String, line: String, mood: Mood,
     corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
     buttons: @Composable ColumnScope.() -> Unit,
@@ -381,7 +382,7 @@ private fun Scene(
 
 /** The floor goes a little further up than the [feet], in pixels from the top, when the buttons below them take a lot of room. */
 @Composable
-private fun Ground(
+internal fun Ground(
     ground: Color, floor: Color, corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
     feet: Float = Float.POSITIVE_INFINITY, content: @Composable ColumnScope.() -> Unit,
 ) =
@@ -404,46 +405,46 @@ private fun Corner(inBin: Int, colour: Color, actions: Actions) = Row(Modifier.f
 }
 
 @Composable
-private fun Quiet(text: String, colour: Color, onClick: () -> Unit) =
+internal fun Quiet(text: String, colour: Color, onClick: () -> Unit) =
     Box(Modifier.height(48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Alignment.Center) {
         Text(text, color = colour, style = body(16.sp, FontWeight.Bold))
     }
 
 @Composable
-private fun Heading(title: String, line: String, colour: Color) = Column(Modifier.padding(horizontal = 24.dp)) {
+internal fun Heading(title: String, line: String, colour: Color) = Column(Modifier.padding(horizontal = 24.dp)) {
     Title(title, colour, 42.sp)
     if (line.isNotEmpty()) Text(line, Modifier.padding(top = 12.dp), colour, style = body(18.sp).copy(lineBreak = LineBreak.Heading))
 }
 
 @Composable
-private fun Title(text: String, colour: Color, size: TextUnit, modifier: Modifier = Modifier) = Text(
+internal fun Title(text: String, colour: Color, size: TextUnit, modifier: Modifier = Modifier) = Text(
     text, modifier.semantics { heading() }, colour,
     style = TextStyle(fontFamily = Loud, fontSize = size, lineHeight = size * 1.05f, lineBreak = LineBreak.Heading),
 )
 
 @Composable
-private fun Note(text: String, colour: Color) =
+internal fun Note(text: String, colour: Color) =
     Text(text, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), colour, textAlign = TextAlign.Center, style = body(16.sp))
 
-private fun body(size: TextUnit, weight: FontWeight = FontWeight.Medium) =
+internal fun body(size: TextUnit, weight: FontWeight = FontWeight.Medium) =
     TextStyle(fontFamily = Plain, fontWeight = weight, fontSize = size, lineHeight = size * 1.4f)
 
 @Composable
-private fun Buttons(content: @Composable ColumnScope.() -> Unit) =
+internal fun Buttons(content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp), content = content)
 
-@Composable private fun Primary(label: String, text: Color = Color.White, onClick: () -> Unit) = Push(label, Ink, text, Modifier.fillMaxWidth(), onClick)
-@Composable private fun Secondary(label: String, onClick: () -> Unit) = Push(label, Color.White, Ink, Modifier.fillMaxWidth(), onClick)
+@Composable internal fun Primary(label: String, text: Color = Color.White, onClick: () -> Unit) = Push(label, Ink, text, Modifier.fillMaxWidth(), onClick)
+@Composable internal fun Secondary(label: String, onClick: () -> Unit) = Push(label, Color.White, Ink, Modifier.fillMaxWidth(), onClick)
 
 @Composable
-private fun Push(label: String, fill: Color, text: Color, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
-    modifier.heightIn(min = 56.dp).clip(Round).background(fill).border(3.dp, Ink, Round).clickable(role = Role.Button, onClick = onClick)
+internal fun Push(label: String, fill: Color, text: Color, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.heightIn(min = 56.dp).clip(Rounded).background(fill).border(3.dp, Ink, Rounded).clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 8.dp),
     Alignment.Center,
 ) { Text(label, color = text, textAlign = TextAlign.Center, style = body(18.sp, FontWeight.Bold)) }
 
 @Composable
-private fun BackArrow(colour: Color, onClick: () -> Unit) {
+internal fun BackArrow(colour: Color, onClick: () -> Unit) {
     val name = stringResource(R.string.back)
     Box(Modifier.padding(start = 12.dp).size(48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = name }, Alignment.Center) {
         Canvas(Modifier.size(26.dp)) {
