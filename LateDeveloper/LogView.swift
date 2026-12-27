@@ -36,15 +36,15 @@ struct LogView: View {
         #if os(iOS)
         let system = [
             UIApplication.shared.backgroundRefreshStatus == .available
-                ? nil : "Background App Refresh is off, so iOS will never wake the app. Turn it on in Settings.",
+                ? nil : String(localized: "Background App Refresh is off, so iOS will never wake the app. Turn it on in Settings."),
             ProcessInfo.processInfo.isLowPowerModeEnabled
-                ? "Low Power Mode is on, which holds back background work." : nil,
-            scheduler.submitError.map { "iOS refused the request for background time: \($0)" },
+                ? String(localized: "Low Power Mode is on, which holds back background work.") : nil,
+            scheduler.submitError.map { String(localized: "iOS refused the request for background time: \($0)") },
         ]
         #else
         let system: [String?] = []
         #endif
-        let problems = (system + [log.writeError.map { "The log could not be saved: \($0)" }]).compactMap { $0 }
+        let problems = (system + [log.writeError.map { String(localized: "The log could not be saved: \($0)") }]).compactMap { $0 }
         if !problems.isEmpty {
             Section {
                 ForEach(problems, id: \.self) { Label($0, systemImage: "exclamationmark.triangle") }
@@ -55,7 +55,7 @@ struct LogView: View {
     private var summary: some View {
         let summary = Summary(log.entries, now: .now)
         return Section {
-            LabeledContent("Days with 10+ minutes", value: "\(summary.goodDays) of \(summary.days)")
+            LabeledContent("Days with 10+ minutes", value: String(localized: "\(summary.goodDays) of \(summary.days)"))
             LabeledContent("Longest run", value: summary.longest.short)
             #if os(iOS)
             LabeledContent("On CarPlay", value: summary.secondsInCar.short)
@@ -131,24 +131,35 @@ private struct WakeRow: View {
         return [
             entry.outcome.label,
             entry.wasInCar ? "CarPlay" : nil,
-            state.locked ? "locked" : "unlocked",
+            state.locked ? String(localized: "locked") : String(localized: "unlocked"),
             state.batteryLevel.map { "\(Int(($0 * 100).rounded()))%" },
-            state.onPower ? "on power" : "on battery",
-            entry.endState.thermal == "nominal" ? nil : "heat: \(entry.endState.thermal)",
-            entry.work.map { "looked at \($0.looked), developed \($0.developed)" },
-            entry.longestFreeze > 0 ? "frozen up to \(entry.longestFreeze.short)" : nil,
+            state.onPower ? String(localized: "on power") : String(localized: "on battery"),
+            heat(entry.endState.thermal),
+            entry.work.map { String(localized: "looked at \($0.looked), developed \($0.developed)") },
+            entry.longestFreeze > 0 ? String(localized: "frozen up to \(entry.longestFreeze.short)") : nil,
         ].compactMap { $0 }
+    }
+
+    /// The log itself keeps the names in English, so that logs can be compared.
+    private func heat(_ name: String) -> String? {
+        switch name {
+        case "nominal": nil
+        case "fair": String(localized: "heat: fair")
+        case "serious": String(localized: "heat: serious")
+        case "critical": String(localized: "heat: critical")
+        default: String(localized: "heat: unknown")
+        }
     }
 }
 
 private extension WakeSource {
     var label: String {
         switch self {
-        case .processing: "Background task"
-        case .refresh: "Background refresh"
-        case .shortcut: "Charger automation"
-        case .mac: "On the Mac"
-        case .unplugged: "Unplugged"
+        case .processing: String(localized: "Background task")
+        case .refresh: String(localized: "Background refresh")
+        case .shortcut: String(localized: "Charger automation")
+        case .mac: String(localized: "On the Mac")
+        case .unplugged: String(localized: "Unplugged")
         }
     }
 
@@ -166,12 +177,12 @@ private extension WakeSource {
 private extension WakeOutcome {
     var label: String? {
         switch self {
-        case .running: "running now"
-        case .finished: "finished"
-        case .unplugged: "stopped when unplugged"
-        case .expired: "stopped by the system"
-        case .killed: "ended without warning"
-        case .failed: "never started"
+        case .running: String(localized: "running now")
+        case .finished: String(localized: "finished")
+        case .unplugged: String(localized: "stopped when unplugged")
+        case .expired: String(localized: "stopped by the system")
+        case .killed: String(localized: "ended without warning")
+        case .failed: String(localized: "never started")
         case .marker: nil
         }
     }

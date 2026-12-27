@@ -13,6 +13,8 @@ final class DarkroomModel {
         case found(Suggestion)
         case look(Suggestion)
         case done(Suggestion)
+        /// Whether the app may send anonymous statistics.
+        case question
         case working, nothing
     }
 
@@ -29,7 +31,9 @@ final class DarkroomModel {
     private(set) var undoneCrops: [String: Crop] = [:]
     private(set) var isCropping = false
     private(set) var mayAskToNotify = false
+    private(set) var statistics = Statistics()
 
+    private var asksAboutStatistics = false
     private var isAllowed: Bool
     private var wasAsked: Bool
     private var openID: String?
@@ -49,8 +53,9 @@ final class DarkroomModel {
     var screen: Screen {
         guard isAllowed else { return wasAsked ? .refused : .welcome }
         if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
+        if asksAboutStatistics { return .question }
         if let next = suggestions.next(at: .now) { return .found(next) }
-        return isWorking ? .working : .nothing
+        return isWorking || round?.isOver == false ? .working : .nothing
     }
 
     /// Turned down lately enough to take back, newest first.
@@ -64,6 +69,7 @@ final class DarkroomModel {
     /// The app came to the front.
     func start() async {
         checkAccess()
+        Task { await darkroom?.sendStatistics() }
         // The answer can take a while, and until the work starts the screen says that there is nothing.
         Task { mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined }
         await work()
@@ -104,6 +110,7 @@ final class DarkroomModel {
         guard let darkroom else { return }
         progress = await darkroom.progress
         suggestions = await darkroom.suggestions
+        statistics = await darkroom.statistics
     }
 
     // MARK: The user's answers
@@ -159,7 +166,15 @@ final class DarkroomModel {
     /// Back to the first screen. Answers that aren't complete are forgotten.
     func close() async {
         await settle()
+        // A quiet moment: the answer is given, and there is no photo on screen.
+        asksAboutStatistics = await darkroom?.shouldAskAboutStatistics ?? false
         openID = nil
+    }
+
+    func allowStatistics(_ yes: Bool) async {
+        try? await darkroom?.allowStatistics(yes)
+        await refresh()
+        asksAboutStatistics = false
     }
 
     func undo(_ suggestion: Suggestion) async {
@@ -167,6 +182,21 @@ final class DarkroomModel {
         await refresh()
         Task { await work() }
     }
+
+    // MARK: One more round, only in test builds (LATE-72)
+
+    /// The one that was asked for, and then how it ended.
+    private(set) var round: Darkroom.Round?
+
+    func oneMoreRound() async {
+        guard isAllowed, let darkroom, round?.isOver != false else { return }
+        round = .looking
+        let ended = await darkroom.oneMoreRound { _ in await self.refresh() }
+        await refresh()
+        round = ended
+    }
+
+    func forgetRound() { if round?.isOver == true { round = nil } }
 
     // MARK: Pictures and words
 

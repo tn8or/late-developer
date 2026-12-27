@@ -37,10 +37,10 @@ extension Edit.Light {
 }
 
 extension Edit.Colour {
-    /// How much of a colour cast was removed.
+    /// How much of a colour cast was removed or how much the colours were brought out, whichever is more.
     init(_ balance: Balance) {
-        let change = max(abs(balance.red - 1), abs(balance.blue - 1))
-        self = change >= 0.05 ? .much : change >= 0.02 ? .some : .little
+        let cast = max(abs(balance.red - 1), abs(balance.blue - 1))
+        self = cast >= 0.05 || balance.colour >= 1.2 ? .much : cast >= 0.02 || balance.colour >= 1.08 ? .some : .little
     }
 }
 

@@ -21,7 +21,7 @@ object Telling {
 
     fun show(app: LateDeveloperApp, words: Words) {
         val manager = app.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Ready photos", NotificationManager.IMPORTANCE_DEFAULT))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, app.getString(R.string.notification_channel), NotificationManager.IMPORTANCE_DEFAULT))
         val picture = app.darkroom.room.next()?.photos?.firstOrNull { it.recipe != null }
             ?.let { PhotoModel.load(app.darkroom.previews.file(it.photo), 1000) }?.asAndroidBitmap()
         val open = PendingIntent.getActivity(
@@ -40,8 +40,8 @@ object Telling {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .addAction(0, "Have a look", open)
-            .addAction(0, "Not now", notNow)
+            .addAction(0, app.getString(R.string.look), open)
+            .addAction(0, app.getString(R.string.not_now), notNow)
             .build())
     }
 
