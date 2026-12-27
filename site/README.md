@@ -17,7 +17,7 @@ See it locally with `hugo server`. To run it through the Worker, build with `hug
 - **The policy says that nothing in the app reports back to others.** Check every library against that before adding it. Google's ML Kit, for one, [sends usage data to Google](https://developers.google.com/ml-kit/android-data-disclosure).
 - **Nothing from others on the site.** No cookies, statistics, visitor logs or outside fonts and scripts. The Worker's security policy blocks them, and the smoke test checks for them. That includes Cloudflare Web Analytics, which the other sites use.
 - **The front page picks a language.** A browser that prefers Danish to English is sent from `/` to `/da/`. Other pages never do that, and a link on the site always opens the language it points to. The Worker does it without cookies, so keep it that way.
-- Dodge is a drawing from the UI sketches (LATE-2). The photos are CC0 and made by `design/photos`, which also lists where they come from. The fonts are under the SIL Open Font License, see `static/fonts`.
+- Dodge is a drawing from the UI sketches (LATE-2). The photos are made by `design/photos`, which also lists where they come from and who owns them. The fonts are under the SIL Open Font License, see `static/fonts`.
 
 ## Deploy
 `.github/workflows/site.yml` builds and tests every PR that touches the site. A merge to `main` deploys the Workers `latedeveloper` and `latedeveloper-staging`. A manual run on another branch deploys it to staging.
