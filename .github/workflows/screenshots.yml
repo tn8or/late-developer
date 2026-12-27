@@ -4,6 +4,8 @@ name: Screenshots
 # and then each screen on a coloured background with a caption. See design/screenshots/README.md.
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-qmcb9g]
   # Also when what they are made of changes, so it breaks before the day they are needed.
   pull_request:
     paths:
