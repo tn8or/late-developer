@@ -89,10 +89,10 @@ func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])], count: Int?
         let all = Set(numbers(series.photos)), new = numbers(Proposed.choose(series.photos, likeness: likeness, faces: faces))
         let before = earlier.max { $0.all.intersection(all).count < $1.all.intersection(all).count }
         let old = before?.chosen ?? numbers(SeriesFinder.choose(series.photos) ?? [])
-        if new.count < 3 && old.isEmpty || !earlier.isEmpty && (Set(old) == Set(new) || before!.all.isDisjoint(with: all)) { continue }
+        if !earlier.isEmpty && (Set(old) == Set(new) || before!.all.isDisjoint(with: all)) { continue }
         // The same order every time, so answers still fit after a new run.
         var random = SeededRandom(seed: UInt64(series.photos[0].taken.seconds.magnitude))
-        if !compared.contains(index) {
+        if !compared.contains(index) || new.count < 3 && old.isEmpty {
             rest.append(Judged(title: title(series), all: numbers(series.photos), a: [], b: []))
             continue
         }

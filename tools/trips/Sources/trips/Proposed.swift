@@ -81,18 +81,19 @@ enum Proposed {
 
     // MARK: Where you usually are
 
-    /// Places with photos from at least a third as many different months as the place with most, half a year to each side.
+    /// Places with photos from at least a third as many different months as the place with most, half a year to each side,
+    /// and a tenth as many days. Without the days, a few short visits would hide real trips nearby.
     static func usualPlaces(_ photos: [PhotoFacts], around time: Int64) -> [Place] {
         let near = photos.filter { abs($0.taken.seconds - time) <= halfYear }
         let places = byMonths(near)
         // Too little to go by around that time, so the whole library decides.
         let known = (places.first?.months ?? 0) >= 3 ? places : byMonths(photos)
         guard let top = known.first else { return [] }
-        return [top.place] + known.dropFirst().filter { $0.months >= 3 && $0.months * 3 >= top.months }.map(\.place)
+        return [top.place] + known.dropFirst().filter { $0.months >= 3 && $0.months * 3 >= top.months && $0.days * 10 >= top.days }.map(\.place)
     }
 
     /// Tenth-of-a-degree squares, the one with photos from most different months first.
-    private static func byMonths(_ photos: [PhotoFacts]) -> [(place: Place, months: Int)] {
+    private static func byMonths(_ photos: [PhotoFacts]) -> [(place: Place, months: Int, days: Int)] {
         let squares = Dictionary(grouping: photos.filter { place($0) != nil }) { photo in
             [(photo.latitude! * 10).rounded(.down), (photo.longitude! * 10).rounded(.down)]
         }.values
@@ -108,7 +109,7 @@ enum Proposed {
             )
         }
         .sorted { ($0.months, $0.days, -$0.first) > ($1.months, $1.days, -$1.first) }
-        .map { ($0.place, $0.months) }
+        .map { ($0.place, $0.months, $0.days) }
     }
 
     // MARK: Trips
