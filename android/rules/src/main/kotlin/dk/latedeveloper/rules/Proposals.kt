@@ -21,7 +21,6 @@ object Proposals {
     const val EVENT_TIMES_USUAL = 3.0
     /** A trip or an event is left alone this long after it ends. */
     const val REST_DAYS = 7
-    const val TOUCH_SHARE = 0.2
     const val CROP_MIN_AREA = 0.6
     const val CROP_MIN_GAIN = 0.08
     /** Degrees. Less isn't noticed, more is probably on purpose. */
@@ -43,7 +42,7 @@ object Proposals {
         "tripQuietDays" to TRIP_QUIET_DAYS, "tripQuietKilometres" to TRIP_QUIET_KILOMETRES, "eventGapHours" to EVENT_GAP_HOURS,
         "eventKilometres" to EVENT_KILOMETRES, "eventMinPhotos" to EVENT_MIN_PHOTOS, "momentMinutes" to MOMENT_MINUTES,
         "eventMinMoments" to EVENT_MIN_MOMENTS, "eventTimesUsual" to EVENT_TIMES_USUAL, "restDays" to REST_DAYS,
-        "touchShare" to TOUCH_SHARE, "cropMinArea" to CROP_MIN_AREA, "cropMinGain" to CROP_MIN_GAIN,
+        "cropMinArea" to CROP_MIN_AREA, "cropMinGain" to CROP_MIN_GAIN,
         "straightenMin" to STRAIGHTEN_MIN, "straightenMax" to STRAIGHTEN_MAX, "maxWaiting" to MAX_WAITING,
         "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,
         "quietFromHour" to QUIET_FROM_HOUR, "quietToHour" to QUIET_TO_HOUR,

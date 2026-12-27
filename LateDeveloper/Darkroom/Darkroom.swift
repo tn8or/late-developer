@@ -251,15 +251,13 @@ actor Darkroom {
             let scene = try await eyes.scene(in: image)
 
             var recipe = Recipe(
-                balance: Balance(for: measured),
+                balance: Balance(for: measured, hasFaces: !scene.faces.isEmpty),
                 style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion),
                 crop: Cropper.choose(scene)
             )
-            // Only one photo in a series may get a touch, and it is the same one every time it's developed.
-            let luck = fingerprint(suggestion.id)
-            if suggestion.photos[Int(luck % UInt64(suggestion.photos.count))].photo == photo {
-                var random = SeededRandom(seed: luck)
-                recipe.touch = Touch.choose(for: scene, random: &random)
+            // Only one photo in a series may get a touch.
+            if suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
+                recipe.touch = Touch.choose(for: scene, picture: picture, depth: nil)
             }
             let preview = try Renderer(picture, recipe).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.

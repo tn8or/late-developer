@@ -14,7 +14,6 @@
   "eventMinMoments": 4,
   "eventTimesUsual": 3,
   "restDays": 7,
-  "touchShare": 0.2,
   "cropMinArea": 0.6,
   "cropMinGain": 0.08,
   "straightenMin": 0.5,
