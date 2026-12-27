@@ -1,3 +1,5 @@
+import Foundation
+
 /// Pixels row by row, four bytes each: red, green, blue, alpha, with the sRGB curve.
 public struct Picture: Sendable {
     public var width: Int
@@ -25,6 +27,8 @@ public struct Renderer: Sendable {
     private let table: ColourTable
     private let clarity: Double
     private let surroundings: Surroundings?
+    /// About how much the light of the recipe brightens a channel, with 255 taken to 1.
+    private let toWhite: Double
 
     public init(_ original: Picture, _ recipe: Recipe) {
         self.original = original
@@ -35,6 +39,7 @@ public struct Renderer: Sendable {
         table = ColourTable(developer)
         clarity = recipe.balance.clarity
         surroundings = clarity > 0 ? Surroundings(original) : nil
+        toWhite = pow(2, recipe.balance.exposure / 2.2) / 255
     }
 
     public func picture() -> Picture { Picture(width: width, height: height, rgba: rows(0..<height)) }
@@ -69,7 +74,11 @@ public struct Renderer: Sendable {
 
                         if let surroundings {
                             let light = brightness(Double(red), Double(green), Double(blue))
-                            let clearer = light + clarity * (light - surroundings.at(source, light: light))
+                            let detail = light - surroundings.at(source, light: light)
+                            // What stands out as lighter gets less and less towards white, so clouds and hazy skies aren't washed out.
+                            let near = min(light * toWhite, 1)
+                            let room = detail > 0 ? 1 - near * near * near * near : 1
+                            let clearer = light + clarity * detail * room
                             // The same for all three, and never past the top of any, so the colour stays the same.
                             let scale = light < 1 ? 1 : Float(min(max(clearer / light, 0), 255 / Double(max(red, green, blue))))
                             red = min(red * scale, 255)

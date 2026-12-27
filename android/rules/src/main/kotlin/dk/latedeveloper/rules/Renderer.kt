@@ -1,5 +1,7 @@
 package dk.latedeveloper.rules
 
+import kotlin.math.pow
+
 /** Pixels row by row as Android stores them: alpha, red, green, blue, with the sRGB curve. */
 class Picture(val width: Int, val height: Int, val argb: IntArray)
 
@@ -17,6 +19,8 @@ class Renderer(private val original: Picture, recipe: Recipe) {
     private val table = ColourTable(developer)
     private val clarity = recipe.balance.clarity
     private val surroundings = if (clarity > 0) Surroundings(original) else null
+    /** About how much the light of the recipe brightens a channel, with 255 taken to 1. */
+    private val toWhite = 2.0.pow(recipe.balance.exposure / 2.2) / 255
 
     fun picture() = Picture(width, height, rows(0, height))
 
@@ -46,7 +50,11 @@ class Renderer(private val original: Picture, recipe: Recipe) {
 
             if (surroundings != null) {
                 val light = brightness(red, green, blue)
-                val clearer = light + clarity * (light - surroundings.at(source, light))
+                val detail = light - surroundings.at(source, light)
+                // What stands out as lighter gets less and less towards white, so clouds and hazy skies aren't washed out.
+                val near = (light * toWhite).coerceAtMost(1.0)
+                val room = if (detail > 0) 1 - near * near * near * near else 1.0
+                val clearer = light + clarity * detail * room
                 // The same for all three, and never past the top of any, so the colour stays the same.
                 val scale = if (light < 1) 1.0 else (clearer / light).coerceIn(0.0, 255 / maxOf(red, green, blue))
                 red *= scale
