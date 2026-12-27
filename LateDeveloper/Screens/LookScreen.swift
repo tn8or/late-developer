@@ -25,6 +25,7 @@ struct LookScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position)
                         .id(photo.photo)
+                        .overlay(alignment: .bottomLeading) { cropButton(photo).padding(12) }
                         .overlay(alignment: .topTrailing) {
                             ZStack {
                                 // With very large text the title needs the room.
@@ -49,12 +50,14 @@ struct LookScreen: View {
                     .buttonStyle(BigButton(fill: .sunny, text: .ink))
                     .keyboardShortcut(.return, modifiers: [])
             }
+            .disabled(model.isCropping)
             if isSeries {
                 Button { answer { await model.keepTheRest() } } label: {
                     verdicts.undecided == verdicts.photos.count
                         ? Text("Keep all \(Caption.number(verdicts.photos.count, in: .current).lowercased())") : Text("Keep the rest")
                 }
                 .buttonStyle(TextButton())
+                .disabled(model.isCropping)
             }
             Text("Your original stays as it was.").font(.small).frame(maxWidth: .infinity)
         }
@@ -62,6 +65,15 @@ struct LookScreen: View {
             CornerButton(title: "Back", symbol: "chevron.left") { Task { await model.close() } }
                 .foregroundStyle(.white)
                 .padding(.leading, 8)
+        }
+    }
+
+    @ViewBuilder private func cropButton(_ photo: SuggestedPhoto) -> some View {
+        let isCropped = photo.recipe?.crop != nil
+        if isCropped || model.undoneCrops[photo.photo] != nil {
+            Button { Task { await model.toggleCrop(of: photo) } } label: { isCropped ? Text("Undo crop") : Text("Crop again") }
+                .buttonStyle(TagButton())
+                .disabled(model.isCropping)
         }
     }
 
@@ -125,6 +137,8 @@ private struct Compare: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var before: CGImage?
     @State private var after: CGImage?
+    /// Belongs to the picture on screen, which changes a moment later than the recipe.
+    @State private var crop = Crop.whole
 
     var body: some View {
         GeometryReader { space in
@@ -165,13 +179,12 @@ private struct Compare: View {
         .accessibilityRepresentation {
             Slider(value: $position, in: 0...1) { Text("Compare before and after") }
         }
-        .task {
+        .task(id: recipe.crop) {
             after = await model.after(photo, in: suggestion, side: 2_048)
-            before = await model.before(photo)
+            crop = recipe.crop ?? .whole
+            if before == nil { before = await model.before(photo) }
         }
     }
-
-    private var crop: Crop { recipe.crop ?? .whole }
 
     /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway,
     /// and on a Mac the photo already gets no more than the height that is left.
