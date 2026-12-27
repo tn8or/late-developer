@@ -15,9 +15,9 @@ scene_alt = "Dodge, en lille filmrulle i forklæde, fremkalder et billede under 
 
 [compare]
 heading = "Rettede det op. Løftede skyggerne. Lige tilpas."
-text = "Dodge arbejder med lys, farve og beskæring. Intet bliver tegnet om, og ansigter får samme lys som resten af billedet og ikke andet."
-more = "Gem det, og der ligger en kopi ved siden af originalen. Kassér det, og han nævner det ikke igen."
-note = "Træk i håndtaget for at sammenligne. Billedet var skævt fra starten, og vi har ikke pillet ved det. Resten har appens egne regler klaret."
+text = "Dodge arbejder med lys, farve og beskæring."
+more = "Gem det, eller kassér det. Originalen rører han ikke."
+note = "Træk i håndtaget for at sammenligne på et foto fra udviklerens egen telefon."
 alt = "En orange kanin med hængeører ligger på et træhus i sin løbegård"
 before = "Før"
 after = "Efter"
