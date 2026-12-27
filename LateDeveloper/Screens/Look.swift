@@ -38,6 +38,11 @@ struct Room {
     var isDark: Bool { text != .ink }
 }
 
+extension EnvironmentValues {
+    /// How tall the room is on this phone, for what must fit in without scrolling.
+    @Entry var stageHeight: Double = 760
+}
+
 /// A room with a headline at the top, something to look at in the middle and buttons at the bottom.
 /// It scrolls if large text needs the space.
 struct Stage<Art: View, Actions: View>: View {
@@ -81,6 +86,7 @@ struct Stage<Art: View, Actions: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
+            .environment(\.stageHeight, space.size.height)
         }
         .foregroundStyle(room.text)
         .background(room.wall.ignoresSafeArea())
@@ -115,6 +121,20 @@ struct TextButton: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(.rect)
             .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// A small label on a photo that can be tapped.
+struct TagButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.tag)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(.white, in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 3) }
+            .foregroundStyle(Color.ink)
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
 

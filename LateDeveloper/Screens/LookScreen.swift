@@ -6,6 +6,7 @@ struct LookScreen: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     @State private var position = 0.5
+    @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
 
     private var verdicts: Verdicts { model.verdicts }
@@ -20,11 +21,17 @@ struct LookScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position)
                         .id(photo.photo)
+                        .overlay(alignment: .bottomLeading) { cropButton(photo).padding(12) }
                         .overlay(alignment: .topTrailing) {
-                            Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries)
-                                .frame(height: min(dodgeHeight, 150))
-                                .alignmentGuide(.top) { $0[.bottom] - 6 }
+                            ZStack {
+                                // With very large text the title needs the room.
+                                if !textSize.isAccessibilitySize {
+                                    Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries).frame(height: min(dodgeHeight, 150))
+                                }
+                            }
+                            .alignmentGuide(.top) { $0[.bottom] - 6 }
                         }
+                        .frame(maxWidth: .infinity)
                     Text(Caption.done(recipe)).font(.reading)
                 }
                 .padding(.top, 24)
@@ -39,12 +46,14 @@ struct LookScreen: View {
                     .buttonStyle(BigButton(fill: .sunny, text: .ink))
                     .keyboardShortcut(.return, modifiers: [])
             }
+            .disabled(model.isCropping)
             if isSeries {
                 Button(verdicts.undecided == verdicts.photos.count
                        ? "Keep all \(Caption.number(verdicts.photos.count).lowercased())" : "Keep the rest") {
                     answer { await model.keepTheRest() }
                 }
                 .buttonStyle(TextButton())
+                .disabled(model.isCropping)
             }
             Text("Your original stays as it was.").font(.small).frame(maxWidth: .infinity)
         }
@@ -52,6 +61,15 @@ struct LookScreen: View {
             CornerButton(title: "Back", symbol: "chevron.left") { Task { await model.close() } }
                 .foregroundStyle(.white)
                 .padding(.leading, 8)
+        }
+    }
+
+    @ViewBuilder private func cropButton(_ photo: SuggestedPhoto) -> some View {
+        let isCropped = photo.recipe?.crop != nil
+        if isCropped || model.undoneCrops[photo.photo] != nil {
+            Button(isCropped ? "Undo crop" : "Crop again") { Task { await model.toggleCrop(of: photo) } }
+                .buttonStyle(TagButton())
+                .disabled(model.isCropping)
         }
     }
 
@@ -103,8 +121,12 @@ private struct Compare: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     @Binding var position: Double
+    @Environment(\.stageHeight) private var stageHeight
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var before: CGImage?
     @State private var after: CGImage?
+    /// Belongs to the picture on screen, which changes a moment later than the recipe.
+    @State private var crop = Crop.whole
 
     var body: some View {
         GeometryReader { space in
@@ -128,6 +150,7 @@ private struct Compare: View {
             .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
         }
         .aspectRatio(shape, contentMode: .fit)
+        .frame(maxWidth: maxHeight * shape)
         .overlay(alignment: .top) {
             // One above the other on a photo too narrow for both.
             ViewThatFits(in: .horizontal) {
@@ -144,13 +167,15 @@ private struct Compare: View {
         .accessibilityRepresentation {
             Slider(value: $position, in: 0...1) { Text("Compare before and after") }
         }
-        .task {
+        .task(id: recipe.crop) {
             after = await model.after(photo, in: suggestion, side: 2_048)
-            before = await model.before(photo)
+            crop = recipe.crop ?? .whole
+            if before == nil { before = await model.before(photo) }
         }
     }
 
-    private var crop: Crop { recipe.crop ?? .whole }
+    /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway.
+    private var maxHeight: Double { textSize.isAccessibilitySize ? .infinity : max(stageHeight - 460, 220) }
 
     /// The original's. Until that is here it is worked out from the developed photo.
     private var shape: Double {

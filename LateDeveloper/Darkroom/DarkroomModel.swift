@@ -25,6 +25,9 @@ final class DarkroomModel {
     private(set) var verdicts = Verdicts(photos: [])
     /// Whether the answers on screen are final. Until then a binned photo can simply be put back.
     private(set) var isFinal = false
+    /// The crops the user has undone since the suggestion was opened, by photo.
+    private(set) var undoneCrops: [String: Crop] = [:]
+    private(set) var isCropping = false
     private(set) var mayAskToNotify = false
 
     private var isAllowed: Bool
@@ -32,6 +35,7 @@ final class DarkroomModel {
     private var openID: String?
     private var hasMoreWork = false
     private let darkroom: Darkroom?
+    private let reader = PictureReader()
     private let access: () -> PHAuthorizationStatus
 
     init(darkroom: Darkroom? = .shared,
@@ -60,7 +64,8 @@ final class DarkroomModel {
     /// The app came to the front.
     func start() async {
         checkAccess()
-        mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+        // The answer can take a while, and until the work starts the screen says that there is nothing.
+        Task { mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined }
         await work()
     }
 
@@ -108,12 +113,24 @@ final class DarkroomModel {
         await refresh()
         guard let shown = suggestions.first(where: { $0.id == suggestion.id }), shown.state == .shown else { return }
         verdicts = Verdicts(photos: shown.photos.map(\.photo))
+        undoneCrops = [:]
         isFinal = false
         openID = shown.id
     }
 
     func show(_ index: Int) { verdicts.show(index) }
     func putOneBack() { verdicts.putOneBack() }
+
+    /// Undoes the crop of a photo, or puts it back.
+    func toggleCrop(of photo: SuggestedPhoto) async {
+        guard let openID, !isCropping else { return }
+        isCropping = true
+        defer { isCropping = false }
+        let crop = photo.recipe?.crop
+        guard (try? await darkroom?.crop(photo.photo, in: openID, to: crop == nil ? undoneCrops[photo.photo] : nil)) != nil else { return }
+        undoneCrops[photo.photo] = crop
+        await refresh()
+    }
 
     func judge(keep: Bool) async {
         verdicts.judge(keep: keep)
@@ -156,9 +173,15 @@ final class DarkroomModel {
     func found(_ suggestion: Suggestion) async -> Found? { await darkroom?.found(suggestion) }
     func after(_ photo: String, in suggestion: Suggestion, side: Int) async -> CGImage? {
         guard let file = await darkroom?.preview(of: photo, in: suggestion) else { return nil }
-        return await Task.detached { thumbnail(of: file, longestSide: side) }.value
+        return await reader.picture(in: file, longestSide: side)
     }
     func before(_ photo: String, side: Int = 2_048) async -> CGImage? { try? await darkroom?.before(photo, side: side) }
+}
+
+/// Reads one picture at a time. A series would otherwise have all its pictures in memory at full size at once,
+/// and the simulator's HEIC codec never finishes when it gets several.
+private actor PictureReader {
+    func picture(in file: URL, longestSide: Int) -> CGImage? { thumbnail(of: file, longestSide: longestSide) }
 }
 
 extension [Suggestion] {
