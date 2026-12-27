@@ -221,7 +221,7 @@ private fun Everyone(known: List<Known>, modifier: Modifier, onChoose: (String) 
     LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(known, key = { it.id }) { someone ->
             Row(
-                Modifier.fillMaxWidth().clip(Round).background(Color.White).border(3.dp, Ink, Round)
+                Modifier.fillMaxWidth().clip(Rounded).background(Color.White).border(3.dp, Ink, Rounded)
                     .clickable(role = Role.Button) { onChoose(someone.id) }.padding(12.dp),
                 Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
             ) {
@@ -252,7 +252,7 @@ private fun NameField(name: String, onChange: (String) -> Unit, onDone: () -> Un
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         decorationBox = { field ->
-            Box(Modifier.heightIn(min = 56.dp).background(Color.White, Round).border(3.dp, Ink, Round).padding(horizontal = 16.dp, vertical = 12.dp), Alignment.CenterStart) {
+            Box(Modifier.heightIn(min = 56.dp).background(Color.White, Rounded).border(3.dp, Ink, Rounded).padding(horizontal = 16.dp, vertical = 12.dp), Alignment.CenterStart) {
                 if (name.isEmpty()) Text(label, color = Ink.copy(alpha = 0.6f), style = body(18.sp))
                 field()
             }

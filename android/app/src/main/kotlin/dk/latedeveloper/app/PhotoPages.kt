@@ -108,7 +108,7 @@ internal val Pink = Color(0xFFFFB3CB)
 internal val Coral = Color(0xFFFF8D78)
 internal val Mint = Color(0xFF9ADBD3)
 private val SafeLight = Color(0xFFFFC2B5)
-internal val Round = RoundedCornerShape(16.dp)
+internal val Rounded = RoundedCornerShape(16.dp)
 
 @Composable
 fun PhotoPage(page: Page, actions: Actions) {
@@ -184,7 +184,7 @@ private fun WorkingPage(page: Page.Working, actions: Actions) {
             Box(Modifier.fillMaxWidth().height(5.dp).offset(y = table).background(Ink))
             Box(
                 Modifier.align(Alignment.TopCenter).offset(y = table - unit * 34).size(unit * 260, unit * 116).rotate(tilt)
-                    .background(Cream, Round).border(5.dp, Ink, Round).padding(10.dp).background(Color(0xFFD9A79B), RoundedCornerShape(8.dp)),
+                    .background(Cream, Rounded).border(5.dp, Ink, Rounded).padding(10.dp).background(Color(0xFFD9A79B), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(unit * 126, unit * 76).background(Color.White).padding(5.dp).background(Color(0xFFE9D9D0))) }
         }
@@ -336,10 +336,10 @@ private fun Step(step: Freedom, isChosen: Boolean, onChoose: () -> Unit) {
         Freedom.WILD -> R.string.far_wild to R.string.far_wild_line
     }
     val frame = if (step.isReady) {
-        Modifier.clip(Round).background(Color.White).border(3.dp, Ink, Round).selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
+        Modifier.clip(Rounded).background(Color.White).border(3.dp, Ink, Rounded).selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
     } else {
         // Filled, so the edge of the floor doesn't show through.
-        Modifier.semantics(mergeDescendants = true) {}.background(Yellow, Round).drawBehind {
+        Modifier.semantics(mergeDescendants = true) {}.background(Yellow, Rounded).drawBehind {
             val line = 3.dp.toPx()
             drawRoundRect(
                 Ink, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(16.dp.toPx() - line / 2),
@@ -438,7 +438,7 @@ internal fun Buttons(content: @Composable ColumnScope.() -> Unit) =
 
 @Composable
 internal fun Push(label: String, fill: Color, text: Color, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
-    modifier.heightIn(min = 56.dp).clip(Round).background(fill).border(3.dp, Ink, Round).clickable(role = Role.Button, onClick = onClick)
+    modifier.heightIn(min = 56.dp).clip(Rounded).background(fill).border(3.dp, Ink, Rounded).clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 8.dp),
     Alignment.Center,
 ) { Text(label, color = text, textAlign = TextAlign.Center, style = body(18.sp, FontWeight.Bold)) }
@@ -452,7 +452,7 @@ internal fun BackArrow(colour: Color, onClick: () -> Unit) {
                 moveTo(size.width * 0.85f, size.height / 2); lineTo(size.width * 0.15f, size.height / 2)
                 moveTo(size.width * 0.45f, size.height * 0.2f); lineTo(size.width * 0.15f, size.height / 2); lineTo(size.width * 0.45f, size.height * 0.8f)
             }
-            drawPath(arrow, colour, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(arrow, colour, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Rounded))
         }
     }
 }
@@ -566,7 +566,7 @@ private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, na
             moveTo(w * 0.4f, w * 0.36f); lineTo(w * 0.26f, w * 0.5f); lineTo(w * 0.4f, w * 0.64f)
             moveTo(w * 0.6f, w * 0.36f); lineTo(w * 0.74f, w * 0.5f); lineTo(w * 0.6f, w * 0.64f)
         }
-        drawPath(arrows, Ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(arrows, Ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Rounded))
     }
     if (maxWidth >= 220.dp) {
         Tag(stringResource(R.string.before), Ink, Color.White, Modifier.align(Alignment.TopStart))
