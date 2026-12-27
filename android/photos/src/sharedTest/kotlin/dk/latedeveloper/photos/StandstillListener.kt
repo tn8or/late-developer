@@ -46,6 +46,6 @@ class StandstillListener : RunListener() {
 
     private companion object {
         /** All the tests together take about two minutes. */
-        const val LIMIT = 5 * 60 * 1_000_000_000L
+        const val LIMIT = 2 * 60 * 1_000_000_000L
     }
 }

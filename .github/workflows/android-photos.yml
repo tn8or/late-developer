@@ -4,10 +4,7 @@ name: Android photos
 # from pick to saved copy and through the screens, on photos the tests draw themselves.
 on:
   push:
-    branches: [main]
-    paths: ["android/**", "shared-tests/**", ".github/workflows/android-photos.yml"]
-  pull_request:
-    paths: ["android/**", "shared-tests/**", ".github/workflows/android-photos.yml"]
+    branches: [LATE-91-repro]
 
 permissions:
   contents: read
@@ -21,12 +18,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - module: photos
-            kotlin: ":rules:test :darkroom:test"
-          - module: app
-            kotlin: ":core:test"
-    name: ${{ matrix.module }}
+        module: [app]
+        try: [1, 2]
+    name: repro ${{ matrix.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -43,10 +37,8 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - name: Test what doesn't need Android
-        run: ./gradlew ${{ matrix.kotlin }}
       - name: Check the libraries, lint and build
-        run: ./gradlew :${{ matrix.module }}:checkNothingReportsBack :${{ matrix.module }}:lintDebug :${{ matrix.module }}:assembleDebugAndroidTest
+        run: ./gradlew :${{ matrix.module }}:assembleDebugAndroidTest
       - name: Start the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -69,10 +61,13 @@ jobs:
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
       - name: Test on the emulator
         # A test that stands still is ended after five minutes. This is for when the emulator itself does.
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: |
           adb logcat -G 16M
-          ./gradlew :${{ matrix.module }}:connectedDebugAndroidTest
+          for i in $(seq 1 15); do
+            echo "ROUND $i"
+            ./gradlew -q :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dk.latedeveloper.app.ScreensTest#aPhotoSharedFromAnotherAppCanBeKept
+          done
       - name: What the test noted
         if: always()
         run: |
@@ -82,10 +77,10 @@ jobs:
           grep AndroidRuntime noted.txt | tail -80
           # Which test stood still, and where every thread was.
           grep STANDSTILL noted.txt || true
-          grep PICTURE noted.txt || true
+          adb logcat -d | grep -vE 'PICTURE|STANDSTILL' | grep -iE 'latedevel|lowmem|GC |anr|art' | tail -150
           tail -20 emulator.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: android-${{ matrix.module }}-tests
+          name: repro-${{ matrix.try }}
           path: android/${{ matrix.module }}/build/reports
