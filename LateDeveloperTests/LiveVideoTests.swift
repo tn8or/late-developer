@@ -31,7 +31,7 @@ func makeLiveVideo(identifier: String) async throws -> URL {
     CMMetadataFormatDescriptionCreateWithMetadataSpecifications(allocator: nil, metadataType: kCMMetadataFormatType_Boxed, metadataSpecifications: [[
         kCMMetadataFormatDescriptionMetadataSpecificationKey_Identifier: "mdta/com.apple.quicktime.still-image-time",
         kCMMetadataFormatDescriptionMetadataSpecificationKey_DataType: kCMMetadataBaseDataType_SInt8,
-    ]] as CFArray, formatDescriptionOut: &note)
+    ] as [CFString: Any]] as CFArray, formatDescriptionOut: &note)
     let marks = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: note)
     let marker = AVAssetWriterInputMetadataAdaptor(assetWriterInput: marks)
     for input in [video, sound, marks] { writer.add(input) }
