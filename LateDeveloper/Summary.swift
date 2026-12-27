@@ -39,7 +39,8 @@ enum CSV {
         let header = ["model", "ios", "start", "last_seen", "source", "outcome", "active_seconds", "longest_freeze_seconds",
                       "in_car", "battery_start", "battery_end", "power_start", "power_end",
                       "locked_start", "locked_end", "thermal_start", "thermal_end",
-                      "low_power_mode", "audio_start", "audio_end", "detail"]
+                      "low_power_mode", "audio_start", "audio_end",
+                      "build", "photos_looked", "photos_developed", "photo_seconds", "detail"]
         let rows = entries.sorted { $0.start < $1.start }.map { e in
             [phone.model, e.startState.system ?? "",
              dates.string(from: e.start), dates.string(from: e.lastBeat), e.source.rawValue, e.outcome.rawValue,
@@ -48,7 +49,9 @@ enum CSV {
              String(e.startState.onPower), String(e.endState.onPower),
              String(e.startState.locked), String(e.endState.locked),
              e.startState.thermal, e.endState.thermal, String(e.startState.lowPowerMode),
-             e.startState.audioOutput, e.endState.audioOutput, e.detail ?? ""]
+             e.startState.audioOutput, e.endState.audioOutput,
+             e.build ?? "", number(e.work?.looked), number(e.work?.developed), number(e.work.map { Int($0.activeSeconds) }),
+             e.detail ?? ""]
         }
         return ([header] + rows).map { $0.map(quote).joined(separator: ",") }.joined(separator: "\n") + "\n"
     }
@@ -56,6 +59,9 @@ enum CSV {
     private static func percent(_ level: Double?) -> String {
         level.map { String(Int(($0 * 100).rounded())) } ?? ""
     }
+
+    /// Empty if the run only counted time.
+    private static func number(_ value: Int?) -> String { value.map(String.init) ?? "" }
 
     private static func quote(_ field: String) -> String {
         guard field.contains(where: { ",\"\n\r".contains($0) }) else { return field }

@@ -1,7 +1,7 @@
 extension Touch {
     /// An extra for about one photo in five, or nil. Never with people in it:
     /// fisheye would bend a face, and light on the subject would light it differently from the rest.
-    public static func choose(for scene: Scene, random: inout SeededRandom) -> Touch? {
+    public static func choose(for scene: SceneFacts, random: inout SeededRandom) -> Touch? {
         if random.nextDouble() >= Proposals.touchShare { return nil }
         if !scene.faces.isEmpty || !scene.people.isEmpty { return nil }
         guard let subject = scene.subject else { return Touch(kind: .fisheye, strength: 0.3) }

@@ -12,7 +12,10 @@ port=${SMOKE_PORT:-8787}
 base="http://127.0.0.1:$port"
 log=$(mktemp); body=$(mktemp)
 
-wrangler dev --ip 127.0.0.1 --port "$port" --show-interactive-dev-session=false >"$log" 2>&1 &
+# An empty database each time, so the totals can be checked.
+state=$(mktemp -d)
+wrangler d1 migrations apply STATISTICS --local --persist-to "$state" >"$log" 2>&1 || { cat "$log"; exit 1; }
+wrangler dev --persist-to "$state" --ip 127.0.0.1 --port "$port" --show-interactive-dev-session=false >"$log" 2>&1 &
 pid=$!
 trap 'pkill -P $pid 2>/dev/null || true; kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true; echo "--- wrangler dev log"; cat "$log"' EXIT
 ready=
@@ -95,11 +98,12 @@ else
   done
 fi
 
+echo "Anonymous statistics ..."
+node scripts/statistics-test.mjs "$base" "$state"
+
 echo "www redirects to the apex, and the front page picks a language ..."
 node --input-type=module - <<'JS'
-import { readFileSync } from "node:fs";
-const source = readFileSync("worker/index.js", "utf8");
-const { default: worker } = await import("data:text/javascript," + encodeURIComponent(source));
+const { default: worker } = await import("./worker/index.js");
 const env = { ASSETS: { fetch: async () => new Response("page") } };
 const to = async (url) => (await worker.fetch(new Request(url), env)).headers.get("Location");
 const got = await to("http://www.latedeveloper.dk/privacy/?a=1");
