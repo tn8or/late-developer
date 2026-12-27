@@ -583,7 +583,7 @@ class Darkroom(
         val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, light, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
         val touch = if (others.any { it.recipe?.touch != null }) null else Touch.choose(scene, SeededRandom(known.look.toULong(16)))
-        return Recipe(balance = Balance.of(light), style = style, crop = Cropper.choose(scene), touch = touch, moment = moment?.seconds)
+        return Recipe(balance = Balance.of(light, faces.isNotEmpty()), style = style, crop = Cropper.choose(scene), touch = touch, moment = moment?.seconds)
     }
 
     /** One look for the whole series, chosen from all the photos together. */

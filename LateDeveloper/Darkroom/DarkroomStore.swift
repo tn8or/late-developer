@@ -28,8 +28,18 @@ struct DarkroomStore {
         var savedCopies: [String: [String]] = [:]
     }
 
+    /// The anonymous statistics, and what is needed to count them right. Only `statistics` is ever sent.
+    struct Tally: Codable, Equatable {
+        var statistics = Statistics()
+        /// When sending was last tried, in seconds since 1970.
+        var triedAt: Int64?
+        /// The photos in each suggestion whose crop the user has undone, until it is decided on.
+        var uncropped: [String: Set<String>] = [:]
+    }
+
     private(set) var surveyed: [String: Surveyed] = [:]
     private(set) var suggestions: [String: Suggestion] = [:]
+    private(set) var tally = Tally()
     private var notes = Notes()
     private let folder: URL
 
@@ -45,6 +55,7 @@ struct DarkroomStore {
         } else {
             try write(JSONEncoder().encode(notes), to: notesFile)
         }
+        if let data = try? Data(contentsOf: tallyFile), let stored = try? JSONDecoder().decode(Tally.self, from: data) { tally = stored }
         // One line per photo. A line cut short by a sudden stop is skipped, and the photo looked at again.
         for line in ((try? Data(contentsOf: surveyFile)) ?? Data()).split(separator: UInt8(ascii: "\n")) {
             if let photo = try? JSONDecoder().decode(Surveyed.self, from: Data(line)) { surveyed[photo.id] = photo }
@@ -95,6 +106,12 @@ struct DarkroomStore {
         try saveNotes()
     }
 
+    mutating func save(_ next: Tally) throws {
+        guard next != tally else { return }
+        try write(JSONEncoder().encode(next), to: tallyFile)
+        tally = next
+    }
+
     func isCopySaved(_ photo: String, in suggestion: String) -> Bool { notes.savedCopies[suggestion]?.contains(photo) ?? false }
 
     mutating func markCopySaved(_ photo: String, in suggestion: String) throws {
@@ -112,6 +129,7 @@ struct DarkroomStore {
 
     private var surveyFile: URL { folder.appending(path: "survey.jsonl") }
     private var notesFile: URL { folder.appending(path: "notes.json") }
+    private var tallyFile: URL { folder.appending(path: "statistics.json") }
     private func suggestionFile(_ id: String) -> URL { folder.appending(path: "suggestions/\(id).json") }
     private func saveNotes() throws { try write(JSONEncoder().encode(notes), to: notesFile) }
 

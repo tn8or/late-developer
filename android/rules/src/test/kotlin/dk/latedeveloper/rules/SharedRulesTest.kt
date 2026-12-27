@@ -131,7 +131,7 @@ class SharedRulesTest {
     }
 
     @Test fun balances() = Shared.cases("developing.json", "balance").forEach { case ->
-        val actual = Balance.of(measured(case.obj("measured")!!))
+        val actual = Balance.of(measured(case.obj("measured")!!), case.flag("faces"))
         assertSameJson(case.text("name")!!, case.obj("balance"), RecipeJson.json.encodeToJsonElement(Balance.serializer(), actual))
     }
 
@@ -179,9 +179,11 @@ class SharedRulesTest {
         Shared.cases("pictures.json", "pictures").forEach { case ->
             val name = case.text("name")!!
             val (width, height) = case.at("size")!!.numbers.map { it.toInt() }
+            val stripes = case.number("stripes")?.toInt()
             val picture = Picture(width, height, IntArray(width * height) { i ->
-                val red = (i % width) * 255 / (width - 1)
-                val green = (i / width) * 255 / (height - 1)
+                val dark = stripes != null && i % width / stripes % 2 == 1
+                val red = (i % width) * 255 / (width - 1) * (if (dark) 3 else 4) / 4
+                val green = (i / width) * 255 / (height - 1) * (if (dark) 3 else 4) / 4
                 (255 shl 24) or (red shl 16) or (green shl 8) or 128
             })
             val neutral = Style("neutral", listOf(0.0, 0.25, 0.5, 0.75, 1.0), 1.0, 0.0)
@@ -359,7 +361,7 @@ class SharedRulesTest {
         val r = case.obj("recipe")!!
         val side = Math.sqrt(r.number("area") ?: 1.0)
         val recipe = Recipe(
-            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0, r.number("haze") ?: 0.0),
+            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0, r.number("haze") ?: 0.0, clarity = r.number("clarity") ?: 0.0),
             style = StyleName.of(r.text("style") ?: "muted")!!.style,
             crop = r.number("angle")?.let { Crop(0.0, 0.0, side, side, it) },
             touch = r.text("touch")?.let { Touch(it, 0.3) }, moment = r.number("moment"),

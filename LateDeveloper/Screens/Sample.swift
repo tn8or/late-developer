@@ -42,6 +42,8 @@ private struct SampleView: View {
         Group {
             if screen == "more", let model {
                 MoreView(model: model)
+            } else if screen == "statistics", let model {
+                StatisticsView(model: model)
             } else if let model {
                 RootView(model: model)
             } else {
@@ -49,7 +51,7 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("Series") ? 5 : 1, isSlow: screen == "working", isTilted: screen == "lookCropped")
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("Series") ? 5 : 1, isSlow: screen == "working", isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0)
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
@@ -60,6 +62,7 @@ private struct SampleView: View {
             self.model = model
             if ["welcome", "refused", "working", "nothing", "found", "foundSeries"].contains(screen) { return }
 
+            if screen == "statistics" { await model.allowStatistics(true) }
             await model.start()
             guard case .found(let suggestion) = model.screen else { return }
             await model.open(suggestion)
@@ -71,7 +74,7 @@ private struct SampleView: View {
                 if screen == "doneSeries" { await model.judge(keep: false) }
                 await model.keepTheRest()
             case "binned": await model.judge(keep: false)
-            case "more":
+            case "more", "question", "statistics":
                 await model.judge(keep: false)
                 await model.close()
             default: break
@@ -80,11 +83,22 @@ private struct SampleView: View {
     }
 }
 
+extension Suggestion {
+    /// One photo that was looked at and turned down, for samples and tests.
+    static func binned(_ id: String, now: Date = .now) -> Suggestion? {
+        let now = Int64(now.timeIntervalSince1970), recipe = Recipe(balance: .none, style: StyleName.muted.style)
+        return Suggestion(id: id, kind: .single, photos: [id], now: now, device: "sample")
+            .developed(id, recipe: recipe, now: now)?.shown(now: now)?.decided(keep: [], now: now)
+    }
+}
+
 /// Evenings by a lake last July.
 private struct SampleLibrary: PhotoLibrary {
     var count: Int
     var isSlow: Bool
     var isTilted: Bool
+    /// How many the user has answered already.
+    var decided: Int
 
     /// With one suggestion made already, so that chance has no say in what is shown.
     func darkroom() async throws -> Darkroom {
@@ -96,6 +110,7 @@ private struct SampleLibrary: PhotoLibrary {
                 id: "sample", kind: ids.count == 1 ? .single : .trip, photos: ids, now: Int64(Date.now.timeIntervalSince1970), device: "sample"
             ))
         }
+        for number in 0..<decided { if let old = Suggestion.binned("old-\(number)") { try store.save(old) } }
         return try Darkroom(folder: folder, library: self, eyes: VisionEyes(), seed: 1)
     }
 
