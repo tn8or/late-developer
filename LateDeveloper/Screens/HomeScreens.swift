@@ -53,6 +53,25 @@ struct WorkingScreen: View {
     }
 }
 
+/// A photo that was shared to the app is on its way.
+struct TakingScreen: View {
+    var body: some View {
+        Stage(room: .darkroom, title: Text("In the tray."), line: Text("Yours jumped the queue.")) { Tray() } actions: {}
+    }
+}
+
+struct UnreadableScreen: View {
+    let model: DarkroomModel
+
+    var body: some View {
+        Stage(room: .hello, title: Text("He can’t make that out."), line: Text("It doesn’t open as a photo. Try another one.")) {
+            Dodge(mood: .shrug).frame(maxHeight: 320)
+        } actions: {
+            Button("Never mind") { model.dismissUnreadable() }.buttonStyle(BigButton())
+        }
+    }
+}
+
 struct NothingScreen: View {
     let model: DarkroomModel
 
