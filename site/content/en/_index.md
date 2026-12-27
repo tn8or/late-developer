@@ -14,11 +14,11 @@ door_quip = "Well. There goes that one."
 scene_alt = "Dodge, a small film canister in an apron, develops a photo under a red darkroom lamp"
 
 [compare]
-heading = "Lifted the shadows. Warmed it a touch. Stopped there."
-text = "Dodge works with light, colour and crop. Nothing is redrawn, and faces get the same light as the rest of the photo and nothing else."
-more = "Keep it, and a copy lands next to your original. Bin it, and he won’t bring it up again."
-note = "Drag the handle to compare. The photo is a drawing. He hasn’t been let near a real one yet."
-alt = "A red cabin by a lake on a summer evening"
+heading = "Straightened it up. Lifted the shadows. Stopped there."
+text = "Dodge works with light, colour and crop."
+more = "Keep it or bin it. He never touches the original."
+note = "Drag the handle to compare, on a photo from the developer’s own phone."
+alt = "An orange lop-eared rabbit lying on a wooden hutch in its run"
 before = "Before"
 after = "After"
 slider = "Compare before and after"
@@ -26,7 +26,7 @@ slider = "Compare before and after"
 [series]
 heading = "“Found that trip from last July. Five of them.”"
 text = "Some photos belong together. He gives them one look and shows them as one thing, and you keep all of it, some of it or none of it."
-alt = "A film strip with five photos from the same lake"
+alt = "A film strip with five photos from the same day in Nørre Vorupør, Denmark: a red and white beacon, the beach, a toy truck, steps in the sand and a fishing boat"
 
 [privacy]
 heading = "Your photos don’t go online. Not through us."
