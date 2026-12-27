@@ -6,6 +6,7 @@ struct LookScreen: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     @State private var position = 0.5
+    @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
 
     private var verdicts: Verdicts { model.verdicts }
@@ -25,10 +26,15 @@ struct LookScreen: View {
                     Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position)
                         .id(photo.photo)
                         .overlay(alignment: .topTrailing) {
-                            Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries)
-                                .frame(height: min(dodgeHeight, 150))
-                                .alignmentGuide(.top) { $0[.bottom] - 6 }
+                            ZStack {
+                                // With very large text the title needs the room.
+                                if !textSize.isAccessibilitySize {
+                                    Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries).frame(height: min(dodgeHeight, 150))
+                                }
+                            }
+                            .alignmentGuide(.top) { $0[.bottom] - 6 }
                         }
+                        .frame(maxWidth: .infinity)
                     Text(Caption.done(recipe, in: .current)).font(.reading)
                 }
                 .padding(.top, 24)
@@ -115,6 +121,8 @@ private struct Compare: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     @Binding var position: Double
+    @Environment(\.stageHeight) private var stageHeight
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var before: CGImage?
     @State private var after: CGImage?
 
@@ -140,6 +148,7 @@ private struct Compare: View {
             .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
         }
         .aspectRatio(shape, contentMode: .fit)
+        .frame(maxWidth: maxHeight * shape)
         .overlay(alignment: .top) {
             // One above the other on a photo too narrow for both.
             ViewThatFits(in: .horizontal) {
@@ -163,6 +172,9 @@ private struct Compare: View {
     }
 
     private var crop: Crop { recipe.crop ?? .whole }
+
+    /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway.
+    private var maxHeight: Double { textSize.isAccessibilitySize ? .infinity : max(stageHeight - 460, 220) }
 
     /// The original's. Until that is here it is worked out from the developed photo.
     private var shape: Double {

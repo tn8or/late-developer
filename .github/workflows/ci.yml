@@ -84,6 +84,8 @@ jobs:
       - name: Check that every text has Danish
         run: ci/check-danish.sh
       - name: Screenshots
+        # Pictures for people to look at, not a check. The machine sometimes stands still for minutes in the middle of them.
+        continue-on-error: true
         timeout-minutes: 20
         run: |
           xcrun simctl bootstatus "$UDID" -b
@@ -101,7 +103,9 @@ jobs:
           # The first launch after an install is slow.
           shoot log 10 -sampleLog
           for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
-            shoot "$screen" 6 -sample "$screen"
+            # Five photos take longer to develop than one.
+            case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
+            shoot "$screen" $wait -sample "$screen"
           done
           danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
           shoot log-danish 6 "${danish[@]}" -sampleLog
@@ -109,8 +113,13 @@ jobs:
             shoot "$screen-danish" 6 "${danish[@]}" -sample "$screen"
           done
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
+<<<<<<< HEAD
           for screen in welcome found look lookSeries; do shoot "$screen-large-text" 6 -sample "$screen"; done
           for screen in welcome lookSeries; do shoot "$screen-large-text-danish" 6 "${danish[@]}" -sample "$screen"; done
+=======
+          for screen in welcome found look; do shoot "$screen-large-text" 6 -sample "$screen"; done
+          shoot lookSeries-large-text 15 -sample lookSeries
+>>>>>>> origin/LATE-15-iphone-screens
           xcrun simctl ui "$UDID" content_size large
       - uses: actions/upload-artifact@v7
         with:

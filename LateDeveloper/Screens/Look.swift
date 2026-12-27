@@ -38,6 +38,11 @@ struct Room {
     var isDark: Bool { text != .ink }
 }
 
+extension EnvironmentValues {
+    /// How tall the room is on this phone, for what must fit in without scrolling.
+    @Entry var stageHeight: Double = 760
+}
+
 /// A room with a headline at the top, something to look at in the middle and buttons at the bottom.
 /// It scrolls if large text needs the space.
 struct Stage<Art: View, Actions: View>: View {
@@ -81,6 +86,7 @@ struct Stage<Art: View, Actions: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
+            .environment(\.stageHeight, space.size.height)
         }
         .foregroundStyle(room.text)
         .background(room.wall.ignoresSafeArea())
