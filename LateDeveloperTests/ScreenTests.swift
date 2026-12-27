@@ -180,6 +180,9 @@ struct BeforeAndAfterTests {
         let part = Renderer(leaning, Recipe(balance: .none, style: .none, crop: crop)).picture()
         let before = try shown(crop, part, position: 1), after = try shown(crop, part, position: 0)
         for x in [2, before.width / 2, before.width - 3] { #expect(abs(horizon(before, x) - horizon(after, x)) <= 2) }
+        let upClose = try Picture(crop.partToCompare(of: leaning.image()))
+        #expect(upClose.width == part.width && upClose.height == part.height)
+        for x in [2, part.width / 2, part.width - 3] { #expect(abs(horizon(upClose, x) - horizon(part, x)) <= 1) }
     }
 }
 
@@ -191,7 +194,7 @@ struct ZoomTests {
         #expect(Zoom.fitted(4 / 3, in: space) == CGSize(width: 400, height: 300))
         #expect(Zoom.fitted(0.25, in: space) == CGSize(width: 200, height: 800))
         #if os(macOS)
-        let photo = NSView(), view = ZoomScrollView(photo, shape: 4 / 3)
+        let view = ZoomScrollView(shape: 4 / 3), photo = view.photo
         view.frame.size = space
         view.layoutSubtreeIfNeeded()
         #expect(photo.frame.size == CGSize(width: 400, height: 300))
@@ -200,7 +203,7 @@ struct ZoomTests {
         #expect(view.contentView.bounds.size == CGSize(width: 100, height: 200))
         #expect(photo.frame.contains(view.contentView.bounds), "nothing but photo on the screen")
         #else
-        let photo = UIView(), view = ZoomScrollView(photo, shape: 4 / 3)
+        let view = ZoomScrollView(shape: 4 / 3), photo = view.photo
         view.frame.size = space
         view.layoutIfNeeded()
         #expect(photo.frame == CGRect(x: 0, y: 250, width: 400, height: 300))
