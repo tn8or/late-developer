@@ -106,10 +106,11 @@ class ScreensTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(drawn).around(compose).around(emptyBuffer)
 
     private fun waitFor(text: String, millis: Long = 60_000) = try {
-        compose.waitUntil("\"$text\"", millis) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil("\"$text\"", millis) { shows(text) }
     } catch (e: ComposeTimeoutException) {
         throw AssertionError("${e.message}. On the screen: ${compose.onAllNodes(isRoot()).printToString()}", e)
     }
+    private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
     /**
      * When the app opens, the page it had last is there for a moment before the current one. A tap in that moment is lost,
@@ -254,11 +255,14 @@ class ScreensTest {
             waitFor("One more round")
             note("round", picture())
             tap("One more round")
-            waitFor("Keep it")
-            compose.onNodeWithContentDescription("Back").performClick()
-            waitFor("One more round")
-            tap("One more round")
-            waitFor("Found nothing new")
+            // The emulator is charging, so the app may have found both by itself already.
+            compose.waitUntil("a photo, or nothing new", 60_000) { shows("Keep it") || shows("Found nothing new") }
+            if (shows("Keep it")) {
+                compose.onNodeWithContentDescription("Back").performClick()
+                waitFor("One more round")
+                tap("One more round")
+                waitFor("Found nothing new")
+            }
             note("round-nothing", picture())
             assertEquals(2, app.darkroom.room.shelf.all.value.size)
         }
