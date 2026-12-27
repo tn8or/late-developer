@@ -88,13 +88,19 @@ class ModelsTest {
         assertNull(Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(chair)).subject)
     }
 
-    @Test fun `a screen counts when it fills most of the photo and nobody is in front of it`() {
+    @Test fun `a screen counts when it fills a good part of the photo and nobody is there with it`() {
         val laptop = Thing(63, Box(0.1, 0.1, 0.8, 0.7), 0.8)
         fun person(box: Box) = Thing(Thing.PERSON, box, 0.8)
         assertTrue(Seeing.isOfScreen(listOf(laptop)))
         assertTrue(Seeing.isOfScreen(listOf(laptop, person(Box(0.3, 0.2, 0.2, 0.4)))), "someone on the screen")
         assertFalse(Seeing.isOfScreen(listOf(laptop, person(Box(0.3, 0.4, 0.4, 0.6)))), "someone in front of it")
-        assertFalse(Seeing.isOfScreen(listOf(Thing(62, Box(0.2, 0.2, 0.5, 0.6), 0.9))), "a television in a room")
+        val television = Thing(62, Box(0.3, 0.3, 0.42, 0.5), 0.9)
+        assertTrue(Seeing.isOfScreen(listOf(television)), "a fifth of the photo")
+        assertFalse(Seeing.isOfScreen(listOf(television.copy(box = Box(0.3, 0.3, 0.36, 0.5)))), "a television in a room")
+        assertFalse(Seeing.isOfScreen(listOf(television, person(Box(0.0, 0.4, 0.2, 0.6)))), "someone beside it")
+        val cat = Thing(15, Box(0.1, 0.6, 0.3, 0.3), 0.3)
+        assertFalse(Seeing.isOfScreen(listOf(television, cat)), "a cat beside it, even if it is a guess")
+        assertTrue(Seeing.isOfScreen(listOf(television, cat.copy(box = Box(0.4, 0.4, 0.2, 0.2)))), "a cat on the screen")
         assertFalse(Seeing.isOfScreen(listOf(laptop.copy(sureness = 0.3))), "a guess")
         assertFalse(Seeing.isOfScreen(listOf(Thing(60, Box(0.0, 0.0, 1.0, 1.0), 0.9))), "a table")
     }
