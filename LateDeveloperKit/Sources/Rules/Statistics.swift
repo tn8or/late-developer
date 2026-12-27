@@ -30,8 +30,8 @@ public struct Edit: Codable, Hashable, Sendable {
 extension Edit.Light {
     init(_ balance: Balance) {
         self = if balance.exposure <= -0.2 { .darker }
-        else if balance.exposure >= 0.45 || balance.shadows >= 0.2 { .much }
-        else if balance.exposure >= 0.2 || balance.shadows >= 0.1 { .some }
+        else if balance.exposure >= 0.65 || balance.shadows >= 1 { .much }
+        else if balance.exposure >= 0.3 || balance.shadows >= 0.4 { .some }
         else { .little }
     }
 }
