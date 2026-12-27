@@ -1,13 +1,13 @@
-/// The rules for finding trips and busy days that LATE-81 proposes, here only to be measured next to today's.
-/// From tools/trips in PR 66 as of 27 December 2026, with the same answers but quicker on a large library. Goes away with the measuring (LATE-84).
+/// The new rules for finding trips and busy days, as in LATE-90, here only to be measured next to today's.
+/// Without the camera models, which can't be seen without opening every photo, so any photo can lend its place to one without. Goes away with the measuring (LATE-84).
 struct ProposedFinder {
     typealias Place = (latitude: Double, longitude: Double)
 
     static let awayKilometres = 50.0
     /// A trip goes on after this long without photos, and longer if the next one is taken near the last.
-    static let gapHours: Int64 = 36
+    static let gapHours: Int64 = 24
     static let quietDays: Int64 = 3
-    static let quietKilometres = 100.0
+    static let quietKilometres = 25.0
     static let halfYear: Int64 = 182 * day
     static let eventMinMoments = 4
     static let eventTimesUsual = 3.0

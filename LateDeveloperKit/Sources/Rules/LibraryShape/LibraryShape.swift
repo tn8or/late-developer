@@ -51,15 +51,7 @@ public struct LibraryShape: Codable, Equatable, Sendable {
         let given = proposed.photos.count { withoutPlace.contains($0.id) && $0.place != nil }
         let first = photographs.first?.taken, last = photographs.last?.taken
         let years = first.flatMap { first in last.map { Double($0.seconds - first.seconds) / 86_400 / 365.25 } } ?? 0
-        // So long after the last photo that no series is held back for being new.
-        let later = Moment(seconds: (last?.seconds ?? 0) + 60 * day)
-        let today = SeriesFinder.find(photos.map { photo in
-            var free = photo
-            free.isUnavailable = false
-            free.wasInSeries = false
-            return free
-        }, now: later)
-        let todayTrips = today.filter { $0.kind == .trip }.map(\.photos)
+        let (todayTrips, todayEvents) = TodayFinder.find(photos)
 
         /// From the nearest usual place.
         func distance(_ photo: PhotoFacts) -> Double? {
@@ -105,7 +97,6 @@ public struct LibraryShape: Codable, Equatable, Sendable {
         }
         func placeless(_ photos: [PhotoFacts]) -> Double { Double(photos.count { withoutPlace.contains($0.id) }) / Double(photos.count) * 100 }
 
-        let todayEvents = today.filter { $0.kind == .event }.map(\.photos)
         let counts: [Count: [Double]] = [
             .daysByDistance: Array(daily.values),
             .busyStretches: proposed.stretches.map { Double($0.moments) / Double($0.usualMoments) }.filter { $0 >= 2 },
