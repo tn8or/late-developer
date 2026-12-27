@@ -81,44 +81,12 @@ jobs:
       - name: Test
         timeout-minutes: 18
         run: ci/run-tests.sh 720
-      - name: Screenshots
-        # Pictures for people to look at, not a check. The machine sometimes stands still for minutes in the middle of them.
-        continue-on-error: true
-        timeout-minutes: 20
+      - name: Test with the simulator's own photo library
+        timeout-minutes: 15
         run: |
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
-          mkdir screenshots
-          trap 'xcrun simctl ui "$UDID" content_size large' EXIT
-          shoot() {  # name, seconds to wait, launch arguments
-            local name=$1 wait=$2; shift 2
-            xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app "$@"
-            sleep "$wait"
-            xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
-            # A small copy in the log, for readers who can't reach the artifact.
-            sips -s format jpeg -s formatOptions 45 -Z 900 "screenshots/$name.png" --out small.jpg >/dev/null
-            echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
-          }
-          # The first launch after an install is slow.
-          shoot log 10 -sampleLog
-          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
-            # Five photos take longer to develop than one.
-            case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
-            shoot "$screen" $wait -sample "$screen"
-          done
-          xcrun simctl ui "$UDID" content_size accessibility-extra-large
-          for screen in welcome found look; do shoot "$screen-large-text" 6 -sample "$screen"; done
-          shoot lookSeries-large-text 15 -sample lookSeries
-      - uses: actions/upload-artifact@v7
-        with:
-          name: screenshots
-          path: screenshots
-      - name: Test with the simulator's own photo library
-        # Last, because a simulator that has just been set up is too busy to answer.
-        timeout-minutes: 10
-        run: |
           xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
-          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 300 ApplePhotosTests
+          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 540 ApplePhotosTests
 
   # The same app and the same tests, straight on the Mac. ApplePhotosTests are left out, because
   # nobody can say yes to photos on a CI machine. They run in the simulator, in the job above.

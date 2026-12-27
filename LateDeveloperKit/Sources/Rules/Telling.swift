@@ -66,9 +66,11 @@ public enum Caption {
         if let crop = recipe.crop {
             return crop.angle != 0 ? ("Straightened it up.", "Rettede det op.") : ("Cropped it a little.", "Beskar det lidt.")
         }
-        if recipe.balance.shadows >= 0.1 { return ("Lifted the shadows a bit.", "Løftede skyggerne lidt.") }
+        if recipe.balance.haze >= 0.05 { return ("Gave it a little more contrast.", "Gav det lidt mere kontrast.") }
+        if recipe.balance.shadows >= 0.2 { return ("Lifted the shadows a bit.", "Løftede skyggerne lidt.") }
         if recipe.balance.exposure >= 0.2 { return ("Brightened it a touch.", "Gjorde det en anelse lysere.") }
         if recipe.balance.exposure <= -0.2 { return ("Toned it down a touch.", "Gjorde det en anelse mørkere.") }
+        if recipe.style.saturation * recipe.balance.colour > 1 { return ("Brought out the colours a bit.", "Fremhævede farverne lidt.") }
         return ("Calmed the colours a bit.", "Dæmpede farverne lidt.")
     }
 
