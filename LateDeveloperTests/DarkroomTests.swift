@@ -64,6 +64,29 @@ private struct FakeEyes: PhotoEyes {
     func scene(in image: CGImage) -> SceneFacts { SceneFacts(width: Double(image.width), height: Double(image.height), horizon: horizon) }
 }
 
+/// Sees something large in a photo that leans 4 degrees clockwise. Knows from the green, which rises from top to bottom,
+/// when the photo has been turned level, and then sees `again`.
+private struct LeaningEyes: PhotoEyes {
+    var again: Box?
+
+    func glance(at image: CGImage) -> Glance { FakeEyes().glance(at: image) }
+    func scene(in image: CGImage) throws -> SceneFacts {
+        let picture = try Picture(image)
+        func green(_ share: Double) -> Int {
+            Int(picture.rgba[(picture.height / 2 * picture.width + Int(share * Double(picture.width))) * 4 + 1])
+        }
+        let rise = green(0.9) - green(0.1)
+        var scene = SceneFacts(width: Double(picture.width), height: Double(picture.height))
+        if abs(rise) < 3 {
+            scene.subject = Box(x: 0.05, y: 0.1, width: 0.9, height: 0.8)
+            scene.upright = 4
+        } else if rise > 0 {
+            scene.subject = again
+        }
+        return scene
+    }
+}
+
 private final class TestClock: Sendable {
     private let stored: Mutex<Date>
     init(_ time: Date) { stored = Mutex(time) }
@@ -113,6 +136,20 @@ struct DarkroomTests {
                 #expect(preview.width > 0)
             }
         }
+    }
+
+    @Test func looksAgainAtAPhotoThatLeansOnceItIsLevel() async throws {
+        func angle(_ eyes: LeaningEyes) async throws -> Double {
+            let photos = [LibraryPhoto(id: "one", taken: noon - 100 * 86_400)]
+            let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(photos), eyes: eyes, seed: 1, now: { noon })
+            await darkroom.work()
+            let recipe = try #require(await darkroom.suggestions.first?.photos.first?.recipe)
+            return recipe.crop?.angle ?? 0
+        }
+        #expect(try await angle(LeaningEyes(again: Box(x: 0.1, y: 0.15, width: 0.8, height: 0.7))) == -4)
+        // The box from the photo that leans is too large to be kept whole, so then the photo isn't turned.
+        #expect(try await angle(LeaningEyes(again: nil)) == 0)
+        #expect(try await angle(LeaningEyes(again: Box(x: 0.4, y: 0.4, width: 0.2, height: 0.2))) == 0, "only a part of it")
     }
 
     @Test func onAMacThereIsOneNewSuggestionADay() async throws {
