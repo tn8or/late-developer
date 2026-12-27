@@ -1,5 +1,6 @@
 import Photos
 import Rules
+import SwiftUI
 import Testing
 @testable import LateDeveloper
 
@@ -100,3 +101,45 @@ struct DarkroomModelTests {
         #expect(DarkroomModel(darkroom: nil, access: { .limited }).screen == .nothing)
     }
 }
+
+#if os(iOS)
+/// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16.
+@MainActor
+struct FittingTests {
+    @Test(arguments: [CGSize(width: 375, height: 647), CGSize(width: 375, height: 728), CGSize(width: 393, height: 759)], ["en-GB", "da"])
+    func theScreensWithDodgeFitWithoutScrolling(size: CGSize, language: String) async throws {
+        let model = DarkroomModel(darkroom: nil, access: { .notDetermined })
+        let suggestion = try #require(Suggestion.binned("a"))
+        let screens: [(String, AnyView)] = [
+            ("welcome", AnyView(WelcomeScreen(model: model))), ("refused", AnyView(RefusedScreen())),
+            ("working", AnyView(WorkingScreen(model: model))), ("nothing", AnyView(NothingScreen(model: model))),
+            ("done", AnyView(DoneScreen(suggestion: suggestion, model: model))),
+        ]
+        for (name, screen) in screens {
+            let scroll = try await shown(screen.environment(\.locale, Locale(identifier: language)), size: size)
+            #expect(scroll.contentSize.height > size.height - 1, "\(name) fills the screen")
+            #expect(scroll.contentSize.height < size.height + 1, "\(name) in \(language)")
+        }
+    }
+
+    private func shown(_ screen: some View, size: CGSize) async throws -> UIScrollView {
+        let host = UIHostingController(rootView: screen.dynamicTypeSize(.large))
+        host.safeAreaRegions = []
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.isHidden = false
+        window.rootViewController?.view.addSubview(host.view)
+        host.view.frame = CGRect(origin: .zero, size: size)
+        host.view.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        host.view.layoutIfNeeded()
+        defer { window.isHidden = true }
+        return try #require(scrollView(in: host.view))
+    }
+
+    private func scrollView(in view: UIView) -> UIScrollView? {
+        view as? UIScrollView ?? view.subviews.lazy.compactMap(scrollView).first
+    }
+}
+#endif

@@ -11,12 +11,17 @@ on:
         type: choice
         options: [en, da]
         default: en
+      device:
+        description: The iPhone. The smallest is iPhone SE (3rd generation)
+        type: choice
+        options: [the newest, iPhone SE (3rd generation), iPhone 13 mini, iPhone 16, iPhone 12 Pro Max]
+        default: the newest
 
 permissions:
   contents: read
 
 concurrency:
-  group: iphone-screenshots-${{ github.ref }}
+  group: iphone-screenshots-${{ github.ref }}-${{ inputs.language }}-${{ inputs.device }}
   cancel-in-progress: true
 
 jobs:
@@ -30,9 +35,16 @@ jobs:
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
       - name: Pick a simulator
+        env:
+          DEVICE: ${{ inputs.device }}
         run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          if [ "$DEVICE" = "the newest" ]; then
+            udid=$(xcrun simctl list devices available -j | jq -r '
+              [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          else
+            runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.identifier | contains("iOS-27"))][-1].identifier')
+            udid=$(xcrun simctl create screenshots "$DEVICE" "$runtime")
+          fi
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - name: Build for the simulator
         run: |
