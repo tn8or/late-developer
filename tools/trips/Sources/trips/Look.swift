@@ -17,6 +17,8 @@ struct Seen: Codable {
     var hasZone: Bool?
     /// Apple's description of the picture, as 32-bit numbers.
     var print: Data?
+    /// How well each face came out, from 0 to 1. Not who it is, or where.
+    var faces: [Double]?
 }
 
 struct Failure: Error, CustomStringConvertible { var description: String }
@@ -75,8 +77,20 @@ private func see(_ file: URL, number: Int, small: URL) async throws -> Seen? {
         score: result.map { Double($0.overallScore) }, look: differenceHash(of: image),
         isDocument: result?.isUtility ?? false, isScreenshot: comment == "Screenshot",
         hasZone: exif[kCGImagePropertyExifOffsetTimeOriginal] != nil,
-        print: print?.elementType == .float ? print?.data : nil
+        print: print?.elementType == .float ? print?.data : nil,
+        faces: faces(in: source)
     )
+}
+
+/// Faces in a group are small, so this looks at a larger copy. Very small ones are strangers in the background.
+private func faces(in source: CGImageSource) -> [Double]? {
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+        kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceThumbnailMaxPixelSize: 1_440,
+    ] as CFDictionary) else { return nil }
+    let request = VNDetectFaceCaptureQualityRequest()
+    guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else { return nil }
+    return (request.results ?? []).filter { $0.boundingBox.height >= 0.05 }.map { Double($0.faceCaptureQuality ?? 0) }
 }
 
 /// Only the time the photo was taken. The date of a file says when it was copied.

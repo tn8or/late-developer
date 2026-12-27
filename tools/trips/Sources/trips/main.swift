@@ -50,6 +50,7 @@ func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])]) throws {
     let seen = try JSONDecoder().decode([Seen].self, from: Data(contentsOf: work.appending(path: "seen.json")))
     let dated = withZones(seen).filter { $0.seconds != nil }
     let likeness = Likeness(seen)
+    let faces = Dictionary(uniqueKeysWithValues: seen.compactMap { photo in photo.faces.map { (String(photo.number), $0) } })
     let places = ranks(dated.map { $0.score ?? 0 })
     let photos = zip(dated, places).map { photo, rank in
         PhotoFacts(
@@ -66,7 +67,7 @@ func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])]) throws {
     // The summary may be passed on, so it says nothing about where.
     var summary = [
         "Photos: \(seen.count), with a time \(dated.count), with a place \(dated.count { $0.latitude != nil }), "
-            + "scored \(seen.count { $0.score != nil }), screenshots and documents \(seen.count { $0.isScreenshot || $0.isDocument })",
+            + "scored \(seen.count { $0.score != nil }), screenshots and documents \(seen.count { $0.isScreenshot || $0.isDocument }), with faces \(faces.values.count { !$0.isEmpty })",
         "", "Photos each month:",
     ]
     let months = Dictionary(grouping: photos) { month($0.taken) }
@@ -75,13 +76,13 @@ func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])]) throws {
         return "  \(key)  \(months[key]!.count) photos, \(usual) usual place\(usual == 1 ? "" : "s")"
     }
     summary += ["", "Today's rules find:"] + today.map { "  " + line($0, chosen: SeriesFinder.choose($0.photos)?.count ?? 0) }
-    summary += ["", "The proposed rules find:"] + proposed.map { "  " + line($0, chosen: Proposed.choose($0.photos, likeness: likeness).count) }
+    summary += ["", "The proposed rules find:"] + proposed.map { "  " + line($0, chosen: Proposed.choose($0.photos, likeness: likeness, faces: faces).count) }
 
     // Both choose from the series the proposed rules found, so only the choosing differs.
     let oldName = earlier.isEmpty ? "today" : "preferred before"
     var judged: [Judged] = [], key: [String] = []
     for series in proposed {
-        let all = Set(numbers(series.photos)), new = numbers(Proposed.choose(series.photos, likeness: likeness))
+        let all = Set(numbers(series.photos)), new = numbers(Proposed.choose(series.photos, likeness: likeness, faces: faces))
         let before = earlier.max { $0.all.intersection(all).count < $1.all.intersection(all).count }
         let old = before?.chosen ?? numbers(SeriesFinder.choose(series.photos) ?? [])
         if new.count < 3 && old.isEmpty || !earlier.isEmpty && (Set(old) == Set(new) || before!.all.isDisjoint(with: all)) { continue }

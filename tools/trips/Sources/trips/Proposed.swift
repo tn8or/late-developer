@@ -26,12 +26,16 @@ enum Proposed {
     static let aroundTimesUsual = 2.0
     static let momentSeconds: Int64 = 600
     static let bar = 0.3
-    static let sameSeries = 0.12
+    static let sameSeries = 0.08
     static let sameMoment = 0.35
     static let sameThing = 0.35
     static let sameShotSeconds: Int64 = 15
     static let aroundSeconds: Int64 = 3_600
     static let few = 3
+    static let newPart = 0.25
+    static let parts = 6.0
+    static let longPause: Int64 = 7_200
+    static let morePeople = 0.15
     static let fair = 0.2
 
     struct Place: Hashable { var latitude: Double, longitude: Double }
@@ -198,24 +202,59 @@ enum Proposed {
     // MARK: Which photos stay
 
     /// Every photo has to get over a bar, which rises with what is already chosen. So there is no fixed number.
-    static func choose(_ all: [PhotoFacts], likeness: Likeness? = nil) -> [PhotoFacts] {
+    /// `faces` holds how well each face came out, by photo.
+    static func choose(_ all: [PhotoFacts], likeness: Likeness? = nil, faces: [String: [Double]] = [:]) -> [PhotoFacts] {
         let photos = all.sorted { ($0.taken.seconds, $0.id) < ($1.taken.seconds, $1.id) }
-        var left = zip(photos, worth(photos)).map { (photo: $0, worth: $1) }
-        var chosen: [PhotoFacts] = []
-        func value(_ one: (photo: PhotoFacts, worth: Double)) -> Double {
-            let seen = chosen.map { sameness($0, one.photo, likeness) }.max() ?? 0
-            return one.worth - seen - sameSeries * log(1 + Double(chosen.count))
+        guard photos.count > 1 else { return photos.filter { $0.rank >= fair } }
+        let times = busyTime(photos)
+        let part = max(times.last! / parts, Double(momentSeconds))
+        func hasPeople(_ photo: PhotoFacts) -> Bool { faces[photo.id]?.isEmpty == false }
+        func share(_ photos: [PhotoFacts]) -> Double { Double(photos.count(where: hasPeople)) / Double(max(photos.count, 1)) }
+        let people = share(photos)
+        let worths = worth(photos)
+
+        var left = Array(photos.indices)
+        var chosen: [Int] = []
+        func value(_ index: Int) -> Double {
+            if chosen.isEmpty { return worths[index] }
+            let seen = chosen.map { sameness(photos[$0], photos[index], likeness) }.max()!
+            // The beginning, the end and every day belong to the story, so a part with nothing chosen yet gets help.
+            let far = min(chosen.map { abs(times[$0] - times[index]) }.min()! / part, 1)
+            // So do the people, as long as the choice has fewer of them than the series.
+            let missed = hasPeople(photos[index]) && share(chosen.map { photos[$0] }) < people
+            return worths[index] - seen + newPart * far + (missed ? morePeople : 0) - sameSeries * log(1 + Double(chosen.count))
         }
         while true {
-            left.removeAll { one in chosen.contains { isSameShot($0, one.photo, likeness) } }
+            left.removeAll { index in chosen.contains { isSameShot(photos[$0], photos[index], likeness) } }
             if left.isEmpty { break }
             let values = left.map(value)
             let best = values.indices.max { values[$0] < values[$1] }!
             // A small series still gets its few photos, if they are fair.
-            if values[best] < bar, chosen.count >= few || left[best].photo.rank < fair { break }
-            chosen.append(left.remove(at: best).photo)
+            if values[best] < bar, chosen.count >= few || photos[left[best]].rank < fair { break }
+            chosen.append(left.remove(at: best))
         }
-        return chosen.sorted { ($0.taken.seconds, $0.id) < ($1.taken.seconds, $1.id) }
+        return chosen.sorted().map { bestFaces(photos[$0], among: photos, faces) }
+    }
+
+    /// Seconds from the first photo, but a night or a quiet day counts as two hours only.
+    private static func busyTime(_ sorted: [PhotoFacts]) -> [Double] {
+        var times = [0.0]
+        for (a, b) in zip(sorted, sorted.dropFirst()) { times.append(times.last! + Double(min(b.taken.seconds - a.taken.seconds, longPause))) }
+        return times
+    }
+
+    /// Of the same people posed again, the one where the faces came out best.
+    private static func bestFaces(_ photo: PhotoFacts, among photos: [PhotoFacts], _ faces: [String: [Double]]) -> PhotoFacts {
+        func quality(_ photo: PhotoFacts) -> Double {
+            let all = faces[photo.id] ?? []
+            return all.isEmpty ? 0 : all.reduce(0, +) / Double(all.count)
+        }
+        guard let count = faces[photo.id]?.count, count > 0 else { return photo }
+        let again = photos.filter {
+            abs($0.taken.seconds - photo.taken.seconds) <= sameShotSeconds && faces[$0.id]?.count == count && $0.rank >= photo.rank - 0.2
+        }
+        guard let best = again.max(by: { quality($0) < quality($1) }), quality(best) > quality(photo) + 0.03 else { return photo }
+        return best
     }
 
     /// How good a photo is in the whole library, in its series and among those taken around the same time, in equal parts.
