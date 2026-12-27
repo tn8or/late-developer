@@ -60,7 +60,7 @@ private struct SampleView: View {
             guard let darkroom = try? await library.darkroom() else { return }
             let model = DarkroomModel(darkroom: darkroom, access: { access })
             self.model = model
-            if ["welcome", "refused", "working", "nothing", "found", "foundSeries"].contains(screen) { return }
+            if ["welcome", "refused", "working", "nothing", "found", "foundSeries", "foundLongSeries"].contains(screen) { return }
 
             if screen == "statistics" { await model.allowStatistics(true) }
             await model.start()

@@ -81,13 +81,17 @@ private final class TestClock: Sendable {
 
 private struct SlowEyes: PhotoEyes {
     let clock: TestClock
-    let seconds: Double
+    var seconds = 0.0
+    var closer = 0.0
 
     func glance(at image: CGImage) -> Glance {
         clock.time += seconds
         return FakeEyes().glance(at: image)
     }
-    func closerLook(at image: CGImage) -> CloserLook { FakeEyes().closerLook(at: image) }
+    func closerLook(at image: CGImage) -> CloserLook {
+        clock.time += closer
+        return FakeEyes().closerLook(at: image)
+    }
     func scene(in image: CGImage) -> SceneFacts { FakeEyes().scene(in: image) }
 }
 
@@ -186,6 +190,30 @@ struct DarkroomTests {
         await darkroom.work()
         #expect(await darkroom.progress.looked == 26)
         #expect(await darkroom.suggestions.count == 1)
+    }
+
+    @Test func onAMacASeriesIsLookedCloserAtInTurns() async throws {
+        var sawASeries = false
+        // Not every seed picks the trip first.
+        for seed in 1...8 as ClosedRange<UInt64> {
+            let clock = TestClock(noon)
+            // A minute for each photo, and there are ten in a step.
+            let eyes = SlowEyes(clock: clock, closer: 60)
+            let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: eyes, pace: .mac, seed: seed, now: { clock.time })
+            await darkroom.work()
+            guard clock.time > noon else { continue }
+            sawASeries = true
+            #expect(clock.time == noon + 10 * 60)
+            #expect(await darkroom.suggestions.isEmpty)
+            await darkroom.work()
+            #expect(clock.time == noon + 10 * 60, "too soon")
+            for turn in 1...2 {
+                clock.time = noon + Double(turn) * 3_600
+                await darkroom.work()
+            }
+            #expect(await darkroom.suggestions.map(\.kind) == [.trip])
+        }
+        #expect(sawASeries)
     }
 
     @Test func onlyWhatIsOfUseOnAnotherPhoneIsBackedUp() async throws {

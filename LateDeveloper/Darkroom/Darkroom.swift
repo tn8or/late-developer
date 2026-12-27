@@ -160,7 +160,8 @@ actor Darkroom {
             try await saveCopy(photo)
             return .saved
         }
-        if series != nil { return try await stepOfSeries() }
+        // Looking closer is looking too, so it keeps to his turns, unless somebody is waiting for it.
+        if series != nil, !round.isOver || isMyTurn() { return try await stepOfSeries() }
         if let step = try await stepOfRound() { return step }
         if let (suggestion, photo) = nextToDevelop() {
             try await develop(photo, in: suggestion)
@@ -173,7 +174,7 @@ actor Darkroom {
             guard mayLook else { return .idle }
             return .looked(try await look(at: unseen))
         }
-        if hasRoom, try await plan() { return .planned }
+        if series == nil, hasRoom, try await plan() { return .planned }
         guard mayLook else { return .idle }
         return .looked(try await look(at: unseen))
     }
