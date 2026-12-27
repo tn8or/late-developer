@@ -172,3 +172,29 @@ struct RecorderTests {
         #expect(await recorder.run(source: .processing, limit: 60) == .unplugged)
     }
 }
+
+#if os(macOS)
+@MainActor
+struct MacSchedulerTests {
+    private let log = WakeLog(folder: tempFolder())
+    private var recorder: WakeRecorder { WakeRecorder(log: log, interval: 0.05, state: { state() }) }
+
+    /// macOS throws if it is asked about a run that it didn't start, and then the run never ends.
+    @Test(.timeLimit(.minutes(1))) func aRunThatTheAppStartsKeepsWorking() async {
+        let outcome = await BackgroundScheduler().run(recorder: recorder, work: { tally in
+            await tally.start()
+            try? await Task.sleep(for: .seconds(0.5))
+            await tally.add(.developed)
+        })
+        #expect(outcome == .finished)
+        #expect(log.entries.first?.work?.developed == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aRunStopsWhenTheMacIsNeeded() async {
+        let outcome = await BackgroundScheduler().run(
+            recorder: recorder, work: { _ in try? await Task.sleep(for: .seconds(30)) }, shouldStop: { true }
+        )
+        #expect(outcome == .expired)
+    }
+}
+#endif

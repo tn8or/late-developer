@@ -32,9 +32,20 @@ To measure on two phones, install the app on both and share one file from each, 
 
 The Mac app is built from the same target as the iPhone app, so a new screen or rule is in both. You need macOS 27. In Xcode, choose *My Mac* and run it.
 
-Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power. Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
+Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power, and takes it easy: at most one new suggestion a day, never more than three waiting, and five minutes at a time with a big library (`Darkroom/Pace.swift`). Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
 
 What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Screens/Here.swift`. Code that only works on the iPhone needs `#if os(iOS)`, because CI builds and tests both.
+
+## Languages
+
+The app is in Danish when the iPhone or Mac is, or when Danish is chosen for the app in Settings. Otherwise it is in English.
+
+- Texts on the screens are in `LateDeveloper/Localizable.xcstrings`, with the English in the code as the key. CI fails if one has no Danish (`ci/check-danish.sh`).
+- The question about photos is in `InfoPlist.xcstrings`.
+- Sentences about the photos come from `Caption` in `LateDeveloperKit`, with their cases in `shared-tests/telling.json`.
+- The shared log is always in English, so logs from different phones can be compared.
+
+To see a debug build in Danish, launch it with `-AppleLanguages "(da)" -AppleLocale da_DK`.
 
 ## Send it to TestFlight
 
@@ -47,6 +58,10 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 - **Ran to our own limit** and **stopped by iOS** take turns for the background task. Compare the time until the next one to see whether stopping early gives a new run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
+
+## One more round
+
+Builds from Xcode and TestFlight have a button in the top corner that makes one new suggestion right away, also on battery and when enough is waiting. A version from the App Store doesn't show it: the app checks at launch how it was installed. It goes away when the app leaves TestFlight (LATE-72).
 
 ## Try the background task without waiting
 
@@ -93,6 +108,14 @@ Debug builds have a button in the top corner that makes one new suggestion right
 - **Checks on power without a run** counts the times the phone had power that Android didn't let the app use. The checks are only in the CSV, with the reason on Android 16 and later.
 - **Waits for: charging,** while the phone is on power, is normal at first. Below 90% Android doesn't count the phone as charging until it has seen the level rise for a while, so a short drive can end before a run starts.
 - **Ended without warning** comes with Android's own reason, if it gave one. Android keeps the job, but the next run can take a few minutes to start on a phone nobody touches.
+
+### Languages
+
+The app is in Danish when the phone, or the app under *App languages* in Android's settings, is set to Danish. Otherwise it is in English.
+
+- Texts on the screens are in `app/src/main/res/values/strings.xml` and `values-da/strings.xml`. Add every new one to both.
+- Sentences about the photos come from `Caption`, in Swift and Kotlin, with their cases in `shared-tests/telling.json`.
+- The shared log is always in English, so logs from different phones can be compared.
 
 ### Test it
 

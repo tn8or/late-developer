@@ -344,12 +344,13 @@ class SharedRulesTest {
         assertEquals(case.text("name"), case.text("at")?.let { moment(it).seconds }, time)
     }
 
+    private val languages = listOf(Language.ENGLISH to "text", Language.DANISH to "danish")
+
     @Test fun saysWhatItFound() = Shared.cases("telling.json", "found").forEach { case ->
-        val text = Caption.found(
+        for ((language, expected) in languages) assertEquals(case.text(expected)!!, Caption.found(
             Kind.of(case.text("kind")!!)!!, moment(case.text("taken")!!), moment(case.text("now")!!),
-            case.number("count")!!.toInt(), case.text("place"), case.text("person"),
-        )
-        assertEquals(case.text("text"), text)
+            case.number("count")!!.toInt(), case.text("place"), case.text("person"), language,
+        ))
     }
 
     @Test fun saysWhatItDid() = Shared.cases("telling.json", "done").forEach { case ->
@@ -361,11 +362,12 @@ class SharedRulesTest {
             crop = r.number("angle")?.let { Crop(0.0, 0.0, side, side, it) },
             touch = r.text("touch")?.let { Touch(it, 0.3) },
         )
-        assertEquals(case.text("name"), case.text("text"), Caption.done(recipe))
+        for ((language, expected) in languages) assertEquals(case.text("name"), case.text(expected)!!, Caption.done(recipe, language))
     }
 
     @Test fun saysHowManyAreReady() = Shared.read("telling.json").list("ready").forEach { pair ->
-        val (count, text) = pair as JsonArray
-        assertEquals(text.text, Caption.ready(count.number.toInt()))
+        val (count, english, danish) = pair as JsonArray
+        assertEquals(english.text, Caption.ready(count.number.toInt(), Language.ENGLISH))
+        assertEquals(danish.text, Caption.ready(count.number.toInt(), Language.DANISH))
     }
 }
