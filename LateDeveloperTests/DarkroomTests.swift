@@ -135,6 +135,8 @@ private actor FakeLibrary: PhotoLibrary {
     func set(duringLookup: @escaping @Sendable () async -> Void) { self.duringLookup = duringLookup }
     func delete(_ ids: Set<String>) { all.removeAll { ids.contains($0.id) } }
 
+    func take(_ photos: [LibraryPhoto]) { all += photos }
+
     func photos() -> [LibraryPhoto] { all }
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
         if longestSide > 512 || onlyInCloud.contains(id) { try fetch(id, mayDownload) }
@@ -355,6 +357,46 @@ struct DarkroomTests {
         #expect(await darkroom.progress.looked < 400)
         let seen = try DarkroomStore(folder: folder).surveyed
         #expect(trip.allSatisfy { seen[$0.id] != nil })
+    }
+
+    @Test func theNextFindWaitsUntilTomorrowAndNewPhotosGoFirst() async throws {
+        let clock = TestClock(noon), library = FakeLibrary(library())
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { clock.time })
+        await darkroom.work()
+        let first = try #require(await darkroom.upcoming())
+        #expect(first.isOpen)
+        try await darkroom.show(first.suggestion.id)
+        try await darkroom.decide(first.suggestion.id, keep: [])
+        await darkroom.work()
+        let next = try #require(await darkroom.upcoming())
+        #expect(!next.isOpen && next.opens > Int64(clock.time.timeIntervalSince1970))
+        #expect(next.suggestion.id != first.suggestion.id)
+
+        // Enough is waiting, but these were taken since last time.
+        await library.take((1...3).map { LibraryPhoto(id: "new-\($0)", taken: noon + Double($0) * 3_600) })
+        clock.time = noon + 86_400
+        await darkroom.work()
+        let tomorrow = try #require(await darkroom.upcoming())
+        #expect(tomorrow.isOpen)
+        #expect(tomorrow.suggestion.photos.first?.photo.contains("new-") == true)
+        #expect(await darkroom.suggestions.count { $0.photos.contains { $0.photo.contains("new-") } } == 1, "one is enough")
+    }
+
+    @Test @MainActor func theScreenSaysThatTheNextFindIsDrying() async throws {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        await model.refresh()
+        guard case .found(let first) = model.screen else { Issue.record("\(model.screen)"); return }
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+        await model.refresh()
+        #expect(model.screen == .drying)
+        // What is taken back doesn't wait.
+        await model.undo(first)
+        repeat { try await Task.sleep(for: .seconds(0.3)) } while model.isWorking
+        let back = try #require(model.suggestions.first { $0.id == first.id })
+        #expect(back.state == .waiting && model.screen == .found(back))
     }
 
     @Test func onAMacThereIsOneNewSuggestionADay() async throws {

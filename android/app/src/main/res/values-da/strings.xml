@@ -9,6 +9,8 @@
     <string name="open_log">Log</string>
     <string name="nothing_title">Ikke noget at vække dig for.</string>
     <string name="nothing_line">Han prøver igen, næste gang du lader.</string>
+    <string name="drying_title">Det næste hænger til tørre.</string>
+    <string name="drying_line">Ét om dagen. Han lader sig ikke skynde på.</string>
     <!-- Before the first time on the charger -->
     <string name="not_started_title">Han er ikke gået i gang endnu.</string>
     <string name="not_started_line">Sæt laderen til, så kigger han dine billeder igennem.</string>

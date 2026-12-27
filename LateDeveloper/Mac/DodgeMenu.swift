@@ -19,6 +19,7 @@ struct DodgeMenu: View {
         case .welcome, .refused: "He hasn’t seen your photos yet"
         case .found, .look, .done, .unreadable: "There’s something to look at"
         case .working, .taking: "In the darkroom"
+        case .drying: "The next one is hanging up to dry"
         case .question: "He has a question for you"
         case .nothing: BackgroundScheduler.shared.isRunning ? "In the darkroom" : "Nothing worth waking you for"
         }

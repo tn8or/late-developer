@@ -45,35 +45,44 @@ struct TellingPlanTests {
 
     @Test func tellsOnceADay() {
         var plan = TellingPlan()
-        #expect(plan.update(now: at(10), hasSomethingReady: true) == .tell(at: at(10).seconds + 2))
-        #expect(plan.update(now: at(10), hasSomethingReady: true) == .keep)   // on its way
-        #expect(plan.update(now: at(12), hasSomethingReady: true) == .tell(at: at(8, day: 1).seconds))
-        #expect(plan.update(now: at(13), hasSomethingReady: true) == .keep)
+        #expect(plan.update(now: at(10), next: "a") == .tell(at: at(10).seconds + 2))
+        #expect(plan.update(now: at(10), next: "a") == .keep)   // on its way
+        #expect(plan.update(now: at(12), next: "a") == .tell(at: at(8, day: 1).seconds))
+        #expect(plan.update(now: at(13), next: "a") == .keep)
     }
 
     @Test func mentionsTheSameOneOnlyOnce() {
         var plan = TellingPlan()
-        let first = at(1).seconds, second = at(1, day: 3).seconds
-        #expect(plan.update(now: at(1), hasSomethingReady: true, newest: first) == .tell(at: at(8).seconds))
-        #expect(plan.update(now: at(7), hasSomethingReady: true, newest: first) == .keep)
-        #expect(plan.update(now: at(9), hasSomethingReady: true, newest: first) == .keep)
-        #expect(plan.update(now: at(12, day: 2), hasSomethingReady: true, newest: first) == .keep)
+        #expect(plan.update(now: at(1), next: "first", onlyOnce: true) == .tell(at: at(8).seconds))
+        #expect(plan.update(now: at(7), next: "first", onlyOnce: true) == .keep)
+        #expect(plan.update(now: at(9), next: "first", onlyOnce: true) == .keep)
+        #expect(plan.update(now: at(12, day: 2), next: "first", onlyOnce: true) == .keep)
         #expect(plan.planned == nil)
-        #expect(plan.update(now: at(2, day: 3), hasSomethingReady: true, newest: second) == .tell(at: at(8, day: 3).seconds))
+        #expect(plan.update(now: at(2, day: 3), next: "second", onlyOnce: true) == .tell(at: at(8, day: 3).seconds))
+    }
+
+    @Test func waitsUntilTheFindMayBeShown() {
+        var plan = TellingPlan()
+        #expect(plan.update(now: at(10), next: "a", opens: at(0, day: 1).seconds) == .tell(at: at(8, day: 1).seconds))
+        // The user looked at one after midnight, so the next has to wait for another day.
+        #expect(plan.update(now: at(1, day: 1), next: "b", opens: at(0, day: 2).seconds) == .tell(at: at(8, day: 2).seconds))
+        // Something newer goes first, at the same time.
+        #expect(plan.update(now: at(2, day: 1), next: "new", opens: at(0, day: 2).seconds) == .tell(at: at(8, day: 2).seconds))
+        #expect(plan.update(now: at(3, day: 1), next: "new", opens: at(0, day: 2).seconds) == .keep)
     }
 
     @Test func waitsForTheMorning() {
         var plan = TellingPlan()
-        #expect(plan.update(now: at(23), hasSomethingReady: true) == .tell(at: at(8, day: 1).seconds))
+        #expect(plan.update(now: at(23), next: "a") == .tell(at: at(8, day: 1).seconds))
     }
 
     @Test func aPlanIsDroppedWhenThereIsNothingLeftToShow() {
         var plan = TellingPlan()
-        #expect(plan.update(now: at(23), hasSomethingReady: true) != .keep)
-        #expect(plan.update(now: at(23), hasSomethingReady: false) == .cancel)
-        #expect(plan.update(now: at(23), hasSomethingReady: false) == .keep)
+        #expect(plan.update(now: at(23), next: "a") != .keep)
+        #expect(plan.update(now: at(23), next: nil) == .cancel)
+        #expect(plan.update(now: at(23), next: nil) == .keep)
         // It never went out, so it doesn't count.
-        #expect(plan.update(now: at(9, day: 1), hasSomethingReady: true) == .tell(at: at(9, day: 1).seconds + 2))
+        #expect(plan.update(now: at(9, day: 1), next: "a") == .tell(at: at(9, day: 1).seconds + 2))
     }
 }
 

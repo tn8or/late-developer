@@ -84,6 +84,19 @@ struct NothingScreen: View {
     }
 }
 
+/// The next find is ready, but he only brings out one a day.
+struct DryingScreen: View {
+    let model: DarkroomModel
+
+    var body: some View {
+        Stage(room: .quiet, title: Text("The next one is hanging up to dry."), line: Text("One a day. He won’t be rushed.")) {
+            Dodge(mood: .asleep).frame(maxHeight: 360)
+        } actions: {
+            if model.mayAskToNotify { TellMeButton(model: model) }
+        }
+    }
+}
+
 private struct TellMeButton: View {
     let model: DarkroomModel
 

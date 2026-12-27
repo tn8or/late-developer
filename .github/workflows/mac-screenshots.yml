@@ -46,7 +46,7 @@ jobs:
             echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
           }
           shoot log 8 -sampleLog
-          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more howFar question statistics; do
+          for screen in welcome refused working nothing drying found look kept binned foundSeries lookSeries doneSeries more howFar question statistics; do
             case $screen in *Series) wait=16;; *) wait=6;; esac
             shoot "$screen" $wait -sample "$screen"
           done
@@ -58,7 +58,7 @@ jobs:
           # Mac takes a later value for a file to open, and shows no window.
           danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
           shoot log-danish 8 "${danish[@]}" -sampleLog
-          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more howFar question statistics; do
+          for screen in welcome refused working nothing drying found look kept binned foundSeries lookSeries doneSeries more howFar question statistics; do
             case $screen in *Series) wait=16;; *) wait=6;; esac
             shoot "$screen-danish" $wait "${danish[@]}" -sample "$screen" -smallest
           done

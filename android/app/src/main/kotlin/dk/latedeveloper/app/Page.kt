@@ -13,6 +13,8 @@ sealed interface Page {
     data class Working(val inBin: Int = 0) : Page
     /** [hasStarted] when at least one photo in the library has been looked at. */
     data class Nothing(val inBin: Int = 0, val hasStarted: Boolean = true) : Page
+    /** The next find is ready, but has to wait for its time. */
+    data class Drying(val inBin: Int = 0) : Page
     data class Ready(val words: Words, val pictures: List<ImageBitmap>, val inBin: Int = 0) : Page
     data class Look(
         val review: Review,

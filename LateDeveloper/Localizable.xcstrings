@@ -784,6 +784,16 @@
         }
       }
     },
+    "One a day. He won’t be rushed." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ét om dagen. Han lader sig ikke skynde på."
+          }
+        }
+      }
+    },
     "One photo" : {
       "localizations" : {
         "da" : {
@@ -1030,6 +1040,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Loggen kunne ikke gemmes: %@"
+          }
+        }
+      }
+    },
+    "The next one is hanging up to dry" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det næste hænger til tørre"
+          }
+        }
+      }
+    },
+    "The next one is hanging up to dry." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det næste hænger til tørre."
           }
         }
       }

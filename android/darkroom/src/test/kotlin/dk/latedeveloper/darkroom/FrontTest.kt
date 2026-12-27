@@ -19,13 +19,14 @@ class FrontTest {
     private fun ready(id: String, created: Long, kind: Kind = Kind.SINGLE, photos: List<String> = listOf(id)) =
         photos.fold(Suggestion.new(id, kind, photos, created, "phone")) { s, photo -> s.developed(photo, recipe, created)!! }
 
-    @Test fun `what was opened and not decided on comes first, then the oldest that is ready`() {
+    @Test fun `what was opened and not decided on comes first, then the next find when its time has come`() {
         val undeveloped = Suggestion.new("new", Kind.SINGLE, listOf("x"), 1, "phone")
         val old = ready("old", 10)
         val young = ready("young", 20)
-        assertEquals("old", Front.next(listOf(undeveloped, young, old), 100)?.id)
-        assertEquals("young", Front.next(listOf(undeveloped, young.shown(50)!!, old), 100)?.id)
-        assertNull(Front.next(listOf(undeveloped), 100))
+        assertEquals("old", Front.next(listOf(undeveloped, young, old), Moment(100)) { null }?.id)
+        assertEquals("young", Front.next(listOf(undeveloped, young.shown(50)!!, old), Moment(100)) { null }?.id)
+        assertNull(Front.next(listOf(young.shown(50)!!.decided(emptySet(), 60)!!, old), Moment(100)) { null })
+        assertNull(Front.next(listOf(undeveloped), Moment(100)) { null })
     }
 
     @Test fun `the words for one photo and for a series`() {

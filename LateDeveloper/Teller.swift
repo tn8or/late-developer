@@ -11,21 +11,32 @@ struct TellingPlan: Codable, Equatable {
 
     private(set) var lastTold: Int64?
     private(set) var planned: Int64?
+    /// The suggestions that the last and the planned one are about.
+    private(set) var toldAbout: String?
+    private(set) var plannedAbout: String?
 
-    /// With `newest`, when the newest was found, the same suggestion is only mentioned once. Without it there may be a reminder every day.
-    mutating func update(now: Moment, hasSomethingReady: Bool, newest: Int64? = nil) -> Change {
+    /// `next` is the find to tell about, and `opens` is when it may be shown.
+    /// With `onlyOnce` the same one is never mentioned again. Without it there may be a reminder every day.
+    mutating func update(now: Moment, next: String?, opens: Int64 = .min, onlyOnce: Bool = false) -> Change {
         if let time = planned, time <= now.seconds {
             lastTold = time
+            toldAbout = plannedAbout
             planned = nil
         }
-        let hasSomethingReady = hasSomethingReady && (newest ?? .max) > (lastTold ?? .min)
-        // It is on its way already, and moving it could put it off for ever.
-        if planned != nil, hasSomethingReady { return .keep }
-        guard let time = Notifier.time(now: now, lastNotified: lastTold, hasSomethingReady: hasSomethingReady) else {
+        let next = onlyOnce && next == toldAbout ? nil : next
+        // It is on its way already, and moving it could put it off for ever. Only what it says may change.
+        if let time = planned, let next, time >= opens {
+            if next == plannedAbout { return .keep }
+            plannedAbout = next
+            return .tell(at: time)
+        }
+        let earliest = Moment(seconds: max(now.seconds, opens), offset: now.offset)
+        guard let time = Notifier.time(now: earliest, lastNotified: lastTold, hasSomethingReady: next != nil) else {
             defer { planned = nil }
             return planned == nil ? .keep : .cancel
         }
         planned = max(time, now.seconds + 2)
+        plannedAbout = next
         return .tell(at: planned!)
     }
 }
@@ -53,15 +64,15 @@ final class Teller {
         isBusy = true
         defer { isBusy = false }
 
-        let next = await darkroom.suggestions.filter { $0.kind != .asked }.unseen(at: .now)   // whoever shared a photo knows about it
+        let next = await darkroom.upcoming(asked: false)   // whoever shared a photo knows about it
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
 
         var plan = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(TellingPlan.self, from: $0) } ?? TellingPlan()
         let now = Int64(Date.now.timeIntervalSince1970)
         let change = plan.update(
-            now: Moment(seconds: now, offset: TimeZone.current.secondsFromGMT()), hasSomethingReady: next != nil,
-            newest: Pace.here == .mac ? next?.createdAt : nil
+            now: Moment(seconds: now, offset: TimeZone.current.secondsFromGMT()), next: next?.suggestion.id,
+            opens: next?.opens ?? .min, onlyOnce: Pace.here == .mac
         )
         UserDefaults.standard.set(try? JSONEncoder().encode(plan), forKey: Self.key)
         switch change {
@@ -69,7 +80,7 @@ final class Teller {
         case .cancel: center.removePendingNotificationRequests(withIdentifiers: [Self.id])
         case .tell(let time):
             guard let next else { return }
-            let content = await content(for: next, in: darkroom)
+            let content = await content(for: next.suggestion, in: darkroom)
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, Double(time - now)), repeats: false)
             try? await center.add(UNNotificationRequest(identifier: Self.id, content: content, trigger: trigger))
         }

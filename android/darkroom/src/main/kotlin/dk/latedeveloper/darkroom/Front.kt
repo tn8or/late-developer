@@ -1,6 +1,7 @@
 package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Caption
+import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.State
@@ -10,10 +11,10 @@ data class Words(val title: String, val line: String)
 
 /** What the user meets first. */
 object Front {
-    /** The one to show: opened and not decided on, or else the one that has been ready the longest. */
-    fun next(all: List<Suggestion>, now: Long): Suggestion? =
+    /** The one to show: opened and not decided on, or else the next find, if its time has come. */
+    fun next(all: List<Suggestion>, now: Moment, taken: (Suggestion) -> Long?): Suggestion? =
         all.filter { it.state == State.SHOWN }.minByOrNull { it.shownAt ?: 0 }
-            ?: all.filter { it.isReady(now) }.minByOrNull { it.createdAt }
+            ?: DarkroomTime.next(all, now, taken)?.takeIf { it.opens <= now.seconds }?.suggestion
 
     fun words(item: Suggestion, taken: Moment, now: Moment, language: Language): Words {
         val developed = item.photos.filter { it.recipe != null }

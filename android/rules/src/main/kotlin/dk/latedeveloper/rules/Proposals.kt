@@ -38,6 +38,8 @@ object Proposals {
     const val UPRIGHT_MIN = 1.5
     const val UPRIGHT_MAX = 10.0
     const val MAX_WAITING = 14
+    /** At least this long from one find to the next, also when a new day begins. */
+    const val DARKROOM_HOURS = 8
     const val EXPIRE_DAYS = 30
     const val UNDO_DAYS = 30
     const val RETURN_DAYS = 365
@@ -58,7 +60,7 @@ object Proposals {
         "cropMinArea" to CROP_MIN_AREA, "cropMinAreaLost" to CROP_MIN_AREA_LOST, "cropMinGain" to CROP_MIN_GAIN,
         "straightenMin" to STRAIGHTEN_MIN, "straightenMax" to STRAIGHTEN_MAX,
         "uprightMin" to UPRIGHT_MIN, "uprightMax" to UPRIGHT_MAX, "maxWaiting" to MAX_WAITING,
-        "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,
+        "darkroomHours" to DARKROOM_HOURS, "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,
         "quietFromHour" to QUIET_FROM_HOUR, "quietToHour" to QUIET_TO_HOUR,
         "statisticsAskAfter" to STATISTICS_ASK_AFTER, "statisticsDays" to STATISTICS_DAYS,
     ).mapValues { it.value.toDouble() }

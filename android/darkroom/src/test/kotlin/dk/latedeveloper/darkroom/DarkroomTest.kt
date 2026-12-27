@@ -306,15 +306,41 @@ class DarkroomTest {
         assertNull(room.tell(Language.ENGLISH))
         now += DAY
         assertNull(room.tell(Language.ENGLISH), "nobody has looked yet")
-        val opened = Front.next(room.shelf.all.value, now)!!
+        val opened = room.next()!!
         room.show(opened.id)
         room.decide(opened.id, emptySet())
+        assertNull(room.tell(Language.ENGLISH), "the next one is still drying")
+        assertTrue(room.isDrying)
+        assertNull(room.next())
+        now += DAY
         assertNotNull(room.tell(Language.ENGLISH))
         now += DAY + 11 * 3_600
-        val next = Front.next(room.shelf.all.value, now)!!
+        val next = room.next()!!
         room.show(next.id)
         room.decide(next.id, emptySet())
         assertNull(room.tell(Language.ENGLISH), "it is eleven at night")
+    }
+
+    @Test fun `a photo taken since last time goes first, also when enough is waiting`() = runBlocking {
+        scattered(60)
+        val room = darkroom().apply { run() }
+        assertEquals(14, buffer().size)
+        val first = room.next()!!
+        room.show(first.id)
+        room.decide(first.id, emptySet())
+        room.run()
+        assertEquals(14, room.shelf.all.value.count { it.state == State.WAITING })
+
+        for (i in 1L..3) library.add(200 + i, now + i * 3_600, shade = 40)
+        now += DAY
+        room.run()
+        assertEquals(15, room.shelf.all.value.count { it.state == State.WAITING }, "one of the new ones is enough")
+        fun id() = runBlocking { room.original(room.next()!!.photos.single().photo) }!!.mediaId
+        assertTrue(id() in 201..203)
+        room.next()!!.let { room.show(it.id); room.decide(it.id, emptySet()) }
+        room.run()
+        now += DAY
+        assertTrue(id() < 200, "nothing new since then, so back to the older ones")
     }
 
     @Test fun `the crop can be undone and put back`() = runBlocking {

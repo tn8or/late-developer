@@ -24,11 +24,22 @@ public struct Plan: Equatable, Sendable {
 }
 
 public enum Picker {
-    /// Nil if nothing is left.
-    public static func next(_ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom) -> Plan? {
+    /// Nil if nothing is left. `since` is from `DarkroomTime.newSince`: a photo taken after it comes first.
+    public static func next(_ photos: [PhotoFacts], now: Moment, since: Int64? = nil, taste: Taste, random: inout SeededRandom) -> Plan? {
+        if let since, let new = new(photos, since: since, now: now) { return Plan(kind: .single, photos: [new.photo]) }
         if random.nextDouble() < seriesShare(taste), let plan = series(photos, now: now, random: &random) { return plan }
         return single(photos, now: now, taste: taste, random: &random).map { Plan(kind: .single, photos: [$0.photo]) }
     }
+
+    /// The best photo taken since then, or nil if there is none worth showing.
+    public static func new(_ photos: [PhotoFacts], since: Int64, now: Moment) -> Pick? {
+        photos.filter {
+            $0.isPhotograph && !$0.isUnavailable && $0.isSeen && $0.rank >= fair && $0.taken.seconds > since && $0.taken.seconds <= now.seconds
+        }
+        .min(by: PhotoFacts.byRank).map { Pick(photo: $0.id, reason: .best) }
+    }
+
+    private static let fair = 0.3
 
     /// One of the three best series. A trip counts for a little more than the rest.
     private static func series(_ photos: [PhotoFacts], now: Moment, random: inout SeededRandom) -> Plan? {
@@ -52,7 +63,7 @@ public enum Picker {
     public static func single(_ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom) -> Pick? {
         let candidates = photos.filter { $0.isPhotograph && !$0.isUnavailable && $0.isSeen }.sorted(by: PhotoFacts.byRank)
         if candidates.isEmpty { return nil }
-        let fair = candidates.filter { $0.rank >= 0.3 }
+        let fair = candidates.filter { $0.rank >= Self.fair }
 
         let shares = Reason.allCases.map { taste.share("reason.\($0.rawValue)", base: $0.share) }
         var left = random.nextDouble() * shares.reduce(0, +)

@@ -97,6 +97,43 @@ class SharedRulesTest {
         expected.forEach { (key, weight) -> assertEquals(key, weight, learned.weights[key]!!, 1e-9) }
     }
 
+    @Test fun startsFromTheNewPhotos() = Shared.cases("picking.json", "new").forEach { case ->
+        val library = photos(case.list("photos"))
+        val now = moment(case.text("now")!!)
+        val since = moment(case.text("since")!!).seconds
+        assertEquals(case.text("name"), case.text("pick"), Picker.new(library, since, now)?.photo)
+        val plan = Picker.next(library, now, Taste(), SeededRandom(1uL), since)
+        case.text("pick")?.let { assertEquals(listOf(it), plan?.photos) }
+    }
+
+    // darkroom-time.json
+
+    @Test fun givesEachFindItsTime() = Shared.cases("darkroom-time.json", "next").forEach { case ->
+        val (finds, taken) = finds(case)
+        val next = DarkroomTime.next(finds, moment(case.text("now")!!)) { taken[it.id] }
+        assertEquals(case.text("name"), case.text("next"), next?.suggestion?.id)
+        assertEquals(case.text("name"), case.text("opens")?.let { moment(it).seconds }, next?.opens)
+    }
+
+    @Test fun knowsWhichPhotosAreNew() = Shared.cases("darkroom-time.json", "newSince").forEach { case ->
+        val (finds, taken) = finds(case)
+        assertEquals(case.text("name"), case.text("since")?.let { moment(it).seconds }, DarkroomTime.newSince(finds) { taken[it.id] })
+    }
+
+    private fun finds(case: JsonObject): Pair<List<Suggestion>, Map<String, Long>> {
+        val items = case.list("finds").map { it as JsonObject }
+        val finds = items.map { item ->
+            val id = item.text("id")!!
+            val made = moment(item.text("made")!!).seconds
+            val find = Suggestion.new(id, item.text("kind")?.let { Kind.of(it) } ?: Kind.SINGLE, listOf(id), made, "phone")
+            if (item.text("state") == "undeveloped") return@map find
+            val ready = find.developed(id, Recipe(balance = Balance.none, style = StyleName.MUTED.style), made)!!
+            val shown = item.text("shown")?.let { ready.shown(moment(it).seconds)!! } ?: ready
+            if (item.text("state") == "rejected") shown.decided(emptySet(), shown.shownAt!!)!! else shown
+        }
+        return finds to items.associate { it.text("id")!! to moment(it.text("taken")!!).seconds }
+    }
+
     // series.json
 
     @Test fun findsSeries() = Shared.cases("series.json", "find").forEach { case ->

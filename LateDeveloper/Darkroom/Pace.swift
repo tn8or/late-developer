@@ -1,8 +1,8 @@
 import Foundation
 import Rules
 
-/// How eager Dodge is. The shared rules are made for phones, which never know when they get time again,
-/// so they keep a stock. A Mac on power always has time, and without a brake there would be something new at every unlock.
+/// How eager Dodge is to work ahead. When a find is shown is the same everywhere, see `DarkroomTime`.
+/// The shared rules are made for phones, which never know when they get time again, so they keep a stock. A Mac on power always has time, and without a brake there would be something new at every unlock.
 struct Pace: Equatable, Sendable {
     /// New suggestions in one day, however many are answered.
     var newPerDay = Int.max

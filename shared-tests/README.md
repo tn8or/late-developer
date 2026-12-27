@@ -9,6 +9,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `shaken.json` | How likely it is that a picture is shaken. The pictures are grey squares, smeared the way a moving camera does |
 | `sharper.json` | When a frame from a photo's own video is used instead of the photo |
 | `picking.json` | Which single photo is picked, and why |
+| `darkroom-time.json` | How long there is between two finds, which one comes next, and which photos count as new |
 | `series.json` | Finding trips, events and earlier years, and choosing the photos worth keeping |
 | `freedom.json` | How far the app may go with a photo, which steps are ready, what a stored choice means, and when a photo comes back after a change |
 | `developing.json` | Measuring, style, balance, and the colours that come out |

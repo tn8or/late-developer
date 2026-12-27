@@ -74,7 +74,10 @@ actor Darkroom {
     private var isSending = false
     /// When he last began to look through the library.
     private var turnBegan: Date?
-    private var photos: [LibraryPhoto] = []
+    private var photos: [LibraryPhoto] = [] {
+        didSet { taken = Dictionary(photos.map { ($0.id, $0.taken) }) { first, _ in first } }
+    }
+    private var taken: [String: Date] = [:]
     /// Local ids for the stable ones in the suggestions.
     private var localIDs: [String: String] = [:]
     /// Photos that failed in this round. The next round tries again.
@@ -88,6 +91,8 @@ actor Darkroom {
     /// The rest of a trip or an event, to look at before anything else. Nil when it has to be found out again.
     private var lookFirst: Set<String>?
     private var series: SeriesInProgress?
+    /// False once this round has found nothing worth showing among the photos taken since last time.
+    private var mayHaveNew = true
 
     init(
         folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes, pace: Pace = .phone,
@@ -111,6 +116,33 @@ actor Darkroom {
 
     /// Newest first.
     var suggestions: [Suggestion] { store.suggestions.values.sorted { ($0.createdAt, $0.id) > ($1.createdAt, $1.id) } }
+
+    /// The find to bring out next.
+    struct Upcoming: Equatable, Sendable {
+        var suggestion: Suggestion
+        /// Seconds since 1970.
+        var opens: Int64
+        /// Whether its time has come.
+        var isOpen: Bool
+    }
+
+    /// Nil if nothing is ready. Without `asked` it leaves out what the user asked for.
+    func upcoming(asked: Bool = true) async -> Upcoming? {
+        let waiting = store.suggestions.values.filter { $0.state == .waiting }
+        if waiting.isEmpty { return nil }
+        if photos.isEmpty { photos = await library.photos() }
+        for suggestion in waiting { if let first = suggestion.photos.first { _ = await localID(first.photo) } }
+        let all = store.suggestions.values.filter { asked || $0.kind != .asked }
+        let time = moment(now())
+        return DarkroomTime.next(all, now: time, taken: whenTaken).map {
+            Upcoming(suggestion: $0.suggestion, opens: $0.opens, isOpen: $0.opens <= time.seconds)
+        }
+    }
+
+    /// Nil if the photo isn't found in the library.
+    private func whenTaken(_ suggestion: Suggestion) -> Int64? {
+        suggestion.photos.first.flatMap { localIDs[$0.photo] }.flatMap { taken[$0] }.map { Int64($0.timeIntervalSince1970) }
+    }
 
     func preview(of photo: String, in suggestion: Suggestion) -> URL { store.preview(photo, in: suggestion.id) }
 
@@ -161,6 +193,7 @@ actor Darkroom {
         inCloud = []
         notFetched = []
         lookFirst = nil
+        mayHaveNew = true
         photos = await library.photos()
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
         let found = await library.ids(forStable: Array(stable))
@@ -194,6 +227,8 @@ actor Darkroom {
             try await develop(photo, in: suggestion, mayDownload: mayDownload())
             return .developed
         }
+        // Also when enough is waiting, because the new ones go first. Those only in iCloud aren't waited for.
+        if series == nil, try await planNew(unseen.filter { !inCloud.contains($0.id) && !notFetched.contains($0.id) }) { return .planned }
         let next = await next()
         let ready = store.suggestions.values.count { $0.isReady(now: seconds) }
         let mayLook = !next.photos.isEmpty && isMyTurn()
@@ -307,11 +342,15 @@ actor Darkroom {
         }
     }
 
-    /// A few photos to look at. First from all over the library, so that ranks mean something, and then a whole trip at a time.
+    /// A few photos to look at. First from all over the library, so that ranks mean something, then those taken since last time, and then a whole trip at a time.
     /// Only what a trip or an event needs may be fetched.
     private func next() async -> (photos: [LibraryPhoto], mayFetch: Bool) {
         let unseen = self.unseen.filter { !notFetched.contains($0.id) }
         let here = unseen.filter { !inCloud.contains($0.id) }
+        if store.surveyed.count >= Self.looksBeforePlanning, let since = newSince {
+            let new = here.filter { isNew($0, since) }
+            if !new.isEmpty { return (Array(new.prefix(Self.glancesPerStep)), false) }
+        }
         if !unseen.isEmpty, here.isEmpty || store.surveyed.count >= Self.looksBeforePlanning {
             let mayFetch = await mayDownload()
             let within = mayFetch ? unseen : here
@@ -353,6 +392,22 @@ actor Darkroom {
         }
     }
 
+    private var newSince: Int64? { DarkroomTime.newSince(Array(store.suggestions.values), taken: whenTaken) }
+
+    private func isNew(_ photo: LibraryPhoto, _ since: Int64) -> Bool { Int64(photo.taken.timeIntervalSince1970) > since }
+
+    /// Suggests the best photo taken since last time, once they have all been looked at.
+    private func planNew(_ unseen: [LibraryPhoto]) async throws -> Bool {
+        guard mayHaveNew, unseen.isEmpty || store.surveyed.count >= Self.looksBeforePlanning,
+              let since = newSince, !unseen.contains(where: { isNew($0, since) }) else { return false }
+        guard let pick = Picker.new(facts(), since: since, now: moment(now())) else {
+            mayHaveNew = false
+            return false
+        }
+        try await suggest(.single, [pick.photo])
+        return true
+    }
+
     private func plan() async throws -> Bool {
         var facts = facts()
         if !inCloud.isEmpty {
@@ -360,7 +415,7 @@ actor Darkroom {
             let together = SeriesFinder.together(facts)
             facts.removeAll { !$0.isSeen && inCloud.contains($0.id) && !together.contains($0.id) }
         }
-        guard let plan = Picker.next(facts, now: moment(now()), taste: store.taste, random: &random) else { return false }
+        guard let plan = Picker.next(facts, now: moment(now()), since: newSince, taste: store.taste, random: &random) else { return false }
         if plan.kind.isSeries {
             series = SeriesInProgress(plan, in: facts, known: store.alikeLimit)
         } else {
