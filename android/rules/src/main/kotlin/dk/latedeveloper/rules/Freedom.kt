@@ -13,7 +13,7 @@ enum class Freedom(val key: String) {
     WILD("wild");
 
     /** Whether the apps can do it yet. A step that isn't ready can be shown, but not chosen. */
-    val isReady: Boolean get() = this == CLASSIC
+    val isReady: Boolean get() = this != WILD
 
     /** Whether a shaken photo may give way to a frame from its own video. See [Sharper]. */
     val mayRepair: Boolean get() = this != CLASSIC

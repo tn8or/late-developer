@@ -44,7 +44,7 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
     /** Reads everything that was ever looked at, so never ask for it on the main thread. */
     val darkroom by lazy { PhoneDarkroom(this) }
     /** Not loaded until something needs it. */
-    val photos: Deferred<PhotoModel> = scope.async(Dispatchers.IO, CoroutineStart.LAZY) { PhotoModel(darkroom, scope, isWorking, access, language) }
+    val photos: Deferred<PhotoModel> = scope.async(Dispatchers.IO, CoroutineStart.LAZY) { PhotoModel(darkroom, scope, isWorking, access, language, ::wakeDarkroom) }
     private val moreToDo = Channel<Unit>(Channel.CONFLATED)
 
     /** Whether the app is on screen. A run that you watch says nothing about the background. */

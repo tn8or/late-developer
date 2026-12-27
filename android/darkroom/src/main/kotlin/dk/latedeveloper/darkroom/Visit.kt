@@ -31,6 +31,8 @@ sealed interface Place {
     data object Question : Place
     /** Where the statistics are turned on and off. */
     data object Statistics : Place
+    /** Where the user chooses how far the app may go with a photo. */
+    data object HowFar : Place
 }
 
 /** What each tap does, one at a time. [check] can be called from anywhere. */
@@ -67,6 +69,7 @@ class Visit(private val room: Darkroom) {
     fun openLog() { now.value = Place.Log }
     fun openLicences() { now.value = Place.Licences }
     fun openStatistics() { now.value = Place.Statistics }
+    fun openHowFar() { now.value = Place.HowFar }
 
     /** Whether the app may send anonymous statistics. Can be changed at any time. */
     fun allowStatistics(yes: Boolean) {
@@ -77,7 +80,7 @@ class Visit(private val room: Darkroom) {
     /** To the front, or to the log from the pages that are opened there. False if already at the front, so the phone's own back leaves the app. */
     suspend fun back(): Boolean {
         if (now.value == Place.Front) return false
-        if (now.value == Place.Licences || now.value == Place.Statistics) { openLog(); return true }
+        if (now.value == Place.Licences || now.value == Place.Statistics || now.value == Place.HowFar) { openLog(); return true }
         // Closing the question is a no.
         if (now.value == Place.Question) { allowStatistics(false); return true }
         moveOn()

@@ -9,7 +9,7 @@ public enum Freedom: String, CaseIterable, Sendable {
     case wild
 
     /// Whether the apps can do it yet. A step that isn't ready can be shown, but not chosen.
-    public var isReady: Bool { self == .classic }
+    public var isReady: Bool { self != .wild }
 
     /// Whether a shaken photo may give way to a frame from its own video. See `Sharper`.
     public var mayRepair: Bool { self != .classic }

@@ -571,6 +571,32 @@ struct DarkroomTests {
         #expect(await darkroom.suggestions.count == 2)
     }
 
+    @MainActor @Test func aChoiceIsRememberedAndBringsAPhotoBack() async throws {
+        let suite = "test-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+        let library = FakeLibrary([live], picture: blocks(smear: 24), video: [(1, blocks(smear: 24)), (1.25, blocks(smear: 1))])
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon },
+            freedom: { UserDefaults(suiteName: suite).map { .chosen(in: $0) } ?? .classic }
+        )
+        let model = DarkroomModel(darkroom: darkroom, defaults: defaults, access: { .authorized })
+        #expect(model.freedom == .classic)
+        await darkroom.work()
+        let first = try #require(await darkroom.suggestions.first)
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+
+        model.choose(.wild)
+        #expect(model.freedom == .classic, "it isn't ready")
+        model.choose(.steady)
+        #expect(DarkroomModel(darkroom: nil, defaults: defaults).freedom == .steady)
+        for _ in 0..<200 where !model.suggestions.contains(where: { $0.freedom == "steady" && $0.photos.first?.recipe != nil }) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(model.suggestions.first { $0.id != first.id }?.photos.first?.recipe?.moment == 1.25)
+    }
+
     @Test func theBackgroundIsBlurredByTheDepthOfTheMoment() async throws {
         let shaken = blocks(smear: 24)
         var untidy = blocks(smear: 1)
