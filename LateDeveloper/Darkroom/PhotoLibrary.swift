@@ -24,8 +24,8 @@ protocol PhotoLibrary: Sendable {
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage
     /// The file at full size.
     func original(of id: String, mayDownload: Bool) async throws -> Data
-    /// Adds a new photo with the date and place of the original.
-    func save(_ copy: Data, nextTo id: String) async throws
+    /// Adds a new photo with all that the user and the camera have noted about the original.
+    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) async throws
     /// Adds a new photo that has no original in the library. Works without access to the user's photos.
     func add(_ copy: Data, taken: Date) async throws
     /// Identities that hold across the user's devices. A photo without one is left out.

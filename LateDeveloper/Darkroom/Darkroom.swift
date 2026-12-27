@@ -442,9 +442,10 @@ actor Darkroom {
         if !store.isCopySaved(photo.photo, in: suggestion.id) {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
-                let original = try await library.original(of: id, mayDownload: mayDownload())
+                let mayDownload = await mayDownload()
+                let original = try await library.original(of: id, mayDownload: mayDownload)
                 let copy = try Renderer(Picture(file: original), recipe).picture().file(detailsFrom: original, quality: 0.9)
-                try await library.save(copy, nextTo: id)
+                try await library.save(copy, nextTo: id, mayDownload: mayDownload)
             } catch {
                 failed.insert(photo.photo)   // stays kept, and is tried again next time
                 return
