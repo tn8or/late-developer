@@ -29,8 +29,8 @@ data class Edit(
         companion object {
             fun of(balance: Balance): Light = when {
                 balance.exposure <= -0.2 -> DARKER
-                balance.exposure >= 0.45 || balance.shadows >= 0.2 -> MUCH
-                balance.exposure >= 0.2 || balance.shadows >= 0.1 -> SOME
+                balance.exposure >= 0.65 || balance.shadows >= 1.0 -> MUCH
+                balance.exposure >= 0.3 || balance.shadows >= 0.4 -> SOME
                 else -> LITTLE
             }
         }

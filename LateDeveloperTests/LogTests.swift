@@ -114,6 +114,37 @@ struct RecorderTests {
         #expect(log.entries.first?.outcome == .finished)
     }
 
+    @Test func photoWorkIsKeptApartFromCountingTime() async throws {
+        let log = WakeLog(folder: tempFolder())
+        let recorder = WakeRecorder(log: log, interval: 0.05, state: { state() })
+        let outcome = await recorder.run(source: .processing, limit: 60, work: { tally in
+            await tally.start()
+            await tally.add(.looked(10))
+            await tally.add(.developed)
+        })
+        let entry = try #require(log.entries.first)
+        let work = try #require(entry.work)
+        #expect(work.looked == 10)
+        #expect(work.developed == 1)
+        #expect(outcome == .finished, "it stops when the photos are done")
+        let line = try #require(CSV.export([entry], from: Phone(model: "iPhone13,2")).split(separator: "\n").last)
+        #expect(line.hasSuffix(",10,1,\(Int(work.activeSeconds)),"))
+
+        await recorder.run(source: .processing, limit: 0.1)
+        #expect(log.entries.first?.work == nil)
+        #expect(CSV.export([try #require(log.entries.first)], from: Phone(model: "iPhone13,2")).hasSuffix(",,,,\n"))
+    }
+
+    @Test func entriesFromBeforePhotoWorkCanStillBeRead() throws {
+        var entry = WakeEntry(source: .processing, start: start, state: state())
+        entry.work = PhotoWork(looked: 3)
+        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(entry)) as? [String: Any])
+        #expect(old.removeValue(forKey: "work") != nil)
+        old.removeValue(forKey: "build")
+        let read = try JSONDecoder().decode(WakeEntry.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(read.work == nil && read.build == nil && read.id == entry.id)
+    }
+
     @Test func cancellingIsLoggedAsStoppedByIOS() async {
         let log = WakeLog(folder: tempFolder())
         let recorder = WakeRecorder(log: log, interval: 0.05, state: { state() })

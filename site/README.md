@@ -9,6 +9,7 @@ The website and the privacy policy. Hugo, served by a Cloudflare Worker with sta
 | Title and text in search results | `page_title` and `description` in the same files |
 | Pictures for shared links, and icons | `scripts/images.mjs` draws them. Run it again if the headline or the icon changes |
 | Headers, Markdown on request, redirects | `worker/index.js` |
+| The apps' anonymous statistics | `worker/statistics.js`, and the tables in `migrations/` |
 
 See it locally with `hugo server`. To run it through the Worker, build with `hugo --minify` and run `scripts/smoke-test.sh production`.
 
@@ -18,6 +19,22 @@ See it locally with `hugo server`. To run it through the Worker, build with `hug
 - **Nothing from others on the site.** No cookies, statistics, visitor logs or outside fonts and scripts. The Worker's security policy blocks them, and the smoke test checks for them. That includes Cloudflare Web Analytics, which the other sites use.
 - **The front page picks a language.** A browser that prefers Danish to English is sent from `/` to `/da/`. Other pages never do that, and a link on the site always opens the language it points to. The Worker does it without cookies, so keep it that way.
 - Dodge and the cabin photo are drawings from the UI sketches (LATE-2). The fonts are under the SIL Open Font License, see `static/fonts`.
+
+## Anonymous statistics
+People who say yes in the app send a small report about once a week to `POST /statistics`. What it holds is pinned down in `shared-tests/statistics.json`, which the apps check too, and the Worker refuses anything else. A new field needs a new policy first.
+
+Reports are added to weekly totals and not stored one by one. No IP address is stored, and Workers Logs stay off. The totals are in the D1 databases `latedeveloper-statistics` and `latedeveloper-statistics-staging`, created by `scripts/setup-statistics.sh` with the EU as jurisdiction, which can't be changed later. On Cloudflare's free plan there is room for 100,000 written rows a day, one for each line in a report and one for the report itself. Beyond that the apps get an error and try again another day. Changes to the tables go in `migrations/` and are applied by hand before the deploy, because the deploy token can't touch databases:
+
+```
+wrangler d1 migrations apply STATISTICS --remote
+wrangler d1 migrations apply STATISTICS --remote --env staging
+```
+
+What people keep and bin in each style:
+
+```
+wrangler d1 execute STATISTICS --remote --command "SELECT style, sum(count) AS photos, round(100.0 * sum(count * kept) / sum(count)) AS kept_percent FROM edits GROUP BY style"
+```
 
 ## Deploy
 `.github/workflows/site.yml` builds and tests every PR that touches the site. A merge to `main` deploys the Workers `latedeveloper` and `latedeveloper-staging`. A manual run on another branch deploys it to staging.

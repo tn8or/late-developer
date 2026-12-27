@@ -1,0 +1,30 @@
+import CoreGraphics
+import Foundation
+
+struct LibraryPhoto: Equatable, Sendable {
+    /// Only valid on this device.
+    var id: String
+    var taken: Date
+    var latitude: Double?
+    var longitude: Double?
+    var isScreenshot = false
+}
+
+enum PhotoLibraryError: Error {
+    case missing, unreadable, notSaved
+}
+
+/// The user's photos. Reads originals and adds copies, and can't change or delete anything.
+protocol PhotoLibrary: Sendable {
+    /// Every photo except the app's own copies.
+    func photos() async -> [LibraryPhoto]
+    /// Upright, and about as large as asked for.
+    func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage
+    /// The file at full size, fetched from iCloud if need be.
+    func original(of id: String) async throws -> Data
+    /// Adds a new photo with the date and place of the original.
+    func save(_ copy: Data, nextTo id: String) async throws
+    /// Identities that hold across the user's devices. A photo without one is left out.
+    func stableIDs(for ids: [String]) async -> [String: String]
+    func ids(forStable stableIDs: [String]) async -> [String: String]
+}
