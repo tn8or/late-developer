@@ -56,10 +56,11 @@ data class Zoom(val scale: Float = 1f, val offset: Offset = Offset.Zero) {
         val new = (scale * by).coerceIn(1f, MOST)
         val centre = around - Offset(screen.width / 2, screen.height / 2)
         val moved = centre - (centre - offset) * (new / scale) + pan
-        val spareX = ((photo.width * new - screen.width) / 2).coerceAtLeast(0f)
-        val spareY = ((photo.height * new - screen.height) / 2).coerceAtLeast(0f)
-        return Zoom(new, Offset(moved.x.coerceIn(-spareX, spareX), moved.y.coerceIn(-spareY, spareY)))
+        return Zoom(new, Offset(within(moved.x, photo.width * new - screen.width), within(moved.y, photo.height * new - screen.height)))
     }
+
+    /** Not further than to the edge of what is [outside] the screen. In the middle if nothing is. */
+    private fun within(moved: Float, outside: Float) = if (outside <= 0f) 0f else moved.coerceIn(-outside / 2, outside / 2)
 
     companion object {
         const val MOST = 6f
