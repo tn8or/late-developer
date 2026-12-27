@@ -51,7 +51,7 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("Series") ? 5 : 1, isSlow: screen == "working", isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0)
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : 1, isSlow: screen == "working", isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0)
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
@@ -67,7 +67,7 @@ private struct SampleView: View {
             guard case .found(let suggestion) = model.screen else { return }
             await model.open(suggestion)
             switch screen {
-            case "lookSeries":
+            case "lookSeries", "lookLongSeries":
                 await model.judge(keep: true)
                 await model.judge(keep: false)
             case "kept", "doneSeries":

@@ -34,8 +34,13 @@ private actor FakeLibrary: PhotoLibrary {
     var all: [LibraryPhoto]
     var unreadable: Set<String> = []
     var saved: [(copy: Data, id: String)] = []
+    /// Photos that show the same as another one. All the others are then different.
+    let twins: [String: String]?
 
-    init(_ all: [LibraryPhoto]) { self.all = all }
+    init(_ all: [LibraryPhoto], twins: [String: String]? = nil) {
+        self.all = all
+        self.twins = twins
+    }
 
     func set(unreadable: Set<String>) { self.unreadable = unreadable }
     func delete(_ ids: Set<String>) { all.removeAll { ids.contains($0.id) } }
@@ -43,6 +48,7 @@ private actor FakeLibrary: PhotoLibrary {
     func photos() -> [LibraryPhoto] { all }
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
+        if let twins { return try testPicture(width: 400 + Int(fingerprint(twins[id] ?? id) % 1_000)).image() }
         return try testPicture(seed: Int(fingerprint(id) % 50)).image()
     }
     func original(of id: String) throws -> Data {
@@ -60,6 +66,7 @@ private actor FakeLibrary: PhotoLibrary {
 private struct FakeEyes: PhotoEyes {
     var horizon: Double?
     func glance(at image: CGImage) -> Glance { Glance(score: 0.5, isDocument: false) }
+    func closerLook(at image: CGImage) -> CloserLook { CloserLook(description: [Float(image.width)]) }
     func scene(in image: CGImage) -> SceneFacts { SceneFacts(width: Double(image.width), height: Double(image.height), horizon: horizon) }
 }
 
@@ -80,6 +87,7 @@ private struct SlowEyes: PhotoEyes {
         clock.time += seconds
         return FakeEyes().glance(at: image)
     }
+    func closerLook(at image: CGImage) -> CloserLook { FakeEyes().closerLook(at: image) }
     func scene(in image: CGImage) -> SceneFacts { FakeEyes().scene(in: image) }
 }
 
@@ -112,6 +120,35 @@ struct DarkroomTests {
                 #expect(preview.width > 0)
             }
         }
+    }
+
+    @Test func theSameThingIsOnlyInASeriesOnce() async throws {
+        // Sixteen hours apart, so only the pictures tell.
+        for twins in [[:], ["trip-3": "trip-1"]] {
+            let library = FakeLibrary(library(), twins: twins)
+            let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+            await darkroom.work()
+            let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+            #expect(trip.photos.count == 6 - twins.count)
+            #expect(trip.photos.contains { $0.photo == "cloud:trip-1" } != trip.photos.contains { $0.photo == "cloud:trip-3" } || twins.isEmpty)
+        }
+    }
+
+    @Test func halfATripWaitsForTheRest() async throws {
+        // Enough to begin planning before everything has been seen.
+        let days = (0..<400).map { LibraryPhoto(id: "day-\($0)", taken: noon - Double(700 - $0) * 86_400, latitude: 55.68, longitude: 12.57) }
+        let trip = (0..<40).map { LibraryPhoto(id: "trip-\($0)", taken: noon - 100 * 86_400 + Double($0) * 7_200, latitude: 57.72, longitude: 10.58) }
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(days + trip), eyes: FakeEyes(), seed: 1, now: { noon })
+        // Stops when he has a few ready and looks on.
+        let work = Task {
+            await darkroom.work { step in
+                if case .looked = step, await darkroom.progress.looked > 300 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        await work.value
+        #expect(await darkroom.progress.looked < 440)
+        #expect(await darkroom.suggestions.count == 3)
+        #expect(await !darkroom.suggestions.contains { $0.kind == .trip })
     }
 
     @Test func onAMacThereIsOneNewSuggestionADay() async throws {

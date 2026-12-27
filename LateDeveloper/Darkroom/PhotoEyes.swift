@@ -11,9 +11,19 @@ struct Glance: Equatable, Sendable {
     var isDocument: Bool
 }
 
+/// What it takes to choose between the photos of a series. Only kept while choosing.
+struct CloserLook: Equatable, Sendable {
+    /// Apple's description of the picture. Alike pictures have nearly the same numbers.
+    var description: [Float]?
+    /// How well each face came out, from 0 to 1. Not whose it is.
+    var faces: [Double] = []
+}
+
 protocol PhotoEyes: Sendable {
     /// A quick look, once for every photo in the library.
     func glance(at image: CGImage) async -> Glance
+    /// For the photos in a series that has been found.
+    func closerLook(at image: CGImage) async -> CloserLook
     /// A closer look at a photo that is about to be developed. Where the faces are is used there and then, and never stored.
     func scene(in image: CGImage) async throws -> SceneFacts
 }
@@ -24,6 +34,16 @@ struct VisionEyes: PhotoEyes {
             return Glance(score: nil, isDocument: false)
         }
         return Glance(score: Double(result.overallScore), isDocument: result.isUtility)
+    }
+
+    func closerLook(at image: CGImage) async -> CloserLook {
+        let print: FeaturePrintObservation? = try? await GenerateImageFeaturePrintRequest().runnable.perform(on: image)
+        let faces: [FaceObservation]? = try? await DetectFaceCaptureQualityRequest().runnable.perform(on: image)
+        return CloserLook(
+            description: print.flatMap { $0.elementType == .float ? $0.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) } : nil },
+            // Very small ones are strangers in the background.
+            faces: (faces ?? []).filter { $0.boundingBox.height >= 0.05 }.map { Double($0.captureQuality?.score ?? 0) }
+        )
     }
 
     /// Fails if faces or people can't be looked for, because the rules must know about them.
