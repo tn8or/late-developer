@@ -20,7 +20,10 @@ class FaceLookTest {
         val turned = UprightFace.wanted.map { Spot(-2 * it.y + 500, 2 * it.x + 30) }
         val place = Placement.between(UprightFace.wanted, turned)
         assertEquals(2.0, place.scale, 1e-9)
-        UprightFace.wanted.zip(turned).forEach { (from, to) -> near(to, place.of(from)) }
+        UprightFace.wanted.zip(turned).forEach { (from, to) ->
+            near(to, place.of(from))
+            near(from, place.reversed().of(to))
+        }
     }
 
     @Test fun `a face that is already right stays as it is`() {

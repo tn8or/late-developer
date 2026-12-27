@@ -50,7 +50,8 @@ object UprightFace {
     internal val wanted = listOf(Spot(38.2946, 51.6963), Spot(73.5318, 51.5014), Spot(56.0252, 71.7366), Spot(41.5493, 92.3655), Spot(70.7299, 92.2041))
 
     fun of(picture: Picture, landmarks: List<Spot>): Picture {
-        val place = Placement.between(wanted, landmarks)
+        // Fitted from the photo to the wanted places and then turned around, as SFace was trained.
+        val place = Placement.between(landmarks, wanted).reversed()
         return Picture(SIZE, SIZE, IntArray(SIZE * SIZE) { i ->
             val spot = place.of(Spot((i % SIZE).toDouble(), (i / SIZE).toDouble()))
             picture.between(spot.x, spot.y)
@@ -83,6 +84,11 @@ object UprightFace {
 /** Turns, scales and moves, but never stretches or mirrors. */
 internal class Placement private constructor(private val a: Double, private val b: Double, private val x: Double, private val y: Double) {
     fun of(spot: Spot) = Spot(a * spot.x - b * spot.y + x, b * spot.x + a * spot.y + y)
+
+    fun reversed(): Placement {
+        val size = a * a + b * b
+        return Placement(a / size, -b / size, -(a * x + b * y) / size, (b * x - a * y) / size)
+    }
 
     val scale: Double get() = sqrt(a * a + b * b)
 
