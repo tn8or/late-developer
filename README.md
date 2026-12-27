@@ -41,6 +41,17 @@ Dodge sits in the menu bar and carries on when the window is closed. He looks in
 
 What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Screens/Here.swift`. Code that only works on the iPhone needs `#if os(iOS)`, because CI builds and tests both.
 
+## Languages
+
+The app is in Danish when the iPhone or Mac is, or when Danish is chosen for the app in Settings. Otherwise it is in English.
+
+- Texts on the screens are in `LateDeveloper/Localizable.xcstrings`, with the English in the code as the key. CI fails if one has no Danish (`ci/check-danish.sh`).
+- The question about photos is in `InfoPlist.xcstrings`, and what you can say to Siri in `AppShortcuts.xcstrings`.
+- Sentences about the photos come from `Caption` in `LateDeveloperKit`, with their cases in `shared-tests/telling.json`.
+- The shared log is always in English, so logs from different phones can be compared.
+
+To see a debug build in Danish, launch it with `-AppleLanguages "(da)" -AppleLocale da_DK`.
+
 ## Send it to TestFlight
 
 Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md). Once the app is installed from TestFlight, set up the automations from steps 3 and 4 above.
