@@ -199,6 +199,23 @@ class ModelsTest {
         assertTrue(turned.subject!!.area < 0.8 * leaningScene.subject!!.area, "the box is closer than in the photo that leans")
     }
 
+    @Test fun `the level photo is looked at with grey all around, where the model's boxes hold still`() {
+        val seen = mutableListOf<Picture>()
+        Seeing.turned(leaning, leaningScene) { seen += it; colours(it) }
+        val first = seen.first()
+        assertEquals(leaning.width * 13 / 10, first.width)
+        assertEquals(0xFF727272.toInt(), first.argb.first())
+        assertEquals(0xFF727272.toInt(), first.argb.last())
+    }
+
+    @Test fun `each animal in a level flock is kept, and not only the box around them all`() {
+        val flock = listOf(Box(0.2, 0.3, 0.3, 0.4), Box(0.6, 0.3, 0.2, 0.4)).map { Thing(18, it, 0.9) }
+        val turned = Seeing.turned(leaning, leaningScene) { if (it.width > leaning.width) flock else emptyList() }!!
+        assertEquals(2, turned.things.size)
+        assertEquals(turned.subject!!.x, turned.things.minOf { it.x }, 1e-9)
+        assertEquals(turned.subject!!.right, turned.things.maxOf { it.right }, 1e-9)
+    }
+
     @Test fun `a photo is only looked at again when it is to be turned, and has an animal and no people`() {
         fun neverLook(picture: Picture): List<Thing> = error("looked at a picture ${picture.width} wide")
         assertNull(Seeing.turned(leaning, leaningScene.copy(upright = null), ::neverLook))
