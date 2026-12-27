@@ -59,6 +59,7 @@ public enum Caption {
         if let touch = recipe.touch {
             switch touch.kind {
             case .fisheye: return ("Gave it a slight bulge.", "Gav det en lille bule.")
+            case .bokeh: return ("Softened the background.", "Gjorde baggrunden blød.")
             case .light: return ("Put a little light on the subject.", "Satte lidt lys på motivet.")
             }
         }
@@ -71,6 +72,7 @@ public enum Caption {
         if recipe.balance.exposure >= 0.2 { return ("Brightened it a touch.", "Gjorde det en anelse lysere.") }
         if recipe.balance.exposure <= -0.2 { return ("Toned it down a touch.", "Gjorde det en anelse mørkere.") }
         if recipe.style.saturation * recipe.balance.colour > 1 { return ("Brought out the colours a bit.", "Fremhævede farverne lidt.") }
+        if recipe.balance.clarity >= 0.4 { return ("Gave it a little more contrast.", "Gav det lidt mere kontrast.") }
         return ("Calmed the colours a bit.", "Dæmpede farverne lidt.")
     }
 
