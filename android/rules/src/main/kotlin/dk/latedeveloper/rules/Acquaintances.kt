@@ -139,7 +139,7 @@ data class Acquaintances(
         return who(sightings.firstOrNull { it.id == sighting } ?: return null)
     }
 
-    private fun who(sighting: Sighting): Someone? {
+    fun who(sighting: Sighting): Someone? {
         if (sighting.kind == Sighting.Kind.ANIMAL) return told[sighting.id]?.let { id -> known.firstOrNull { it.id == id } }
         val group = sighting.group ?: return null
         return known.firstOrNull { group in it.groups && it.id !in wrong[sighting.id].orEmpty() }

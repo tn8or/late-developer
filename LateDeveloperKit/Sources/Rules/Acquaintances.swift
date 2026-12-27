@@ -155,7 +155,7 @@ public struct Acquaintances: Codable, Equatable, Sendable {
         sightings.first { $0.id == sighting }.flatMap(who)
     }
 
-    private func who(_ sighting: Sighting) -> Someone? {
+    public func who(_ sighting: Sighting) -> Someone? {
         if sighting.kind == .animal { return told[sighting.id].flatMap { id in known.first { $0.id == id } } }
         guard let group = sighting.group else { return nil }
         return known.first { $0.groups.contains(group) && !(wrong[sighting.id]?.contains($0.id) ?? false) }
