@@ -23,8 +23,11 @@
   ],
   "done": [
     {"name": "a sharper moment first", "recipe": {"moment": 1.2, "touch": "fisheye"}, "text": "Found a sharper moment, with fewer pixels.", "danish": "Fandt et skarpere øjeblik med færre pixels."},
-    {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Gave it a slight bulge.", "danish": "Gav det en lille bule."},
+    {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Straightened it up. Gave it a slight bulge.", "danish": "Rettede det op. Gav det en lille bule."},
     {"name": "blurred background", "recipe": {"touch": "bokeh"}, "text": "Softened the background.", "danish": "Gjorde baggrunden blød."},
+    {"name": "blurred background and level", "recipe": {"touch": "bokeh", "angle": -7, "area": 0.7}, "text": "Straightened it up. Softened the background.", "danish": "Rettede det op. Gjorde baggrunden blød."},
+    {"name": "mono and level", "recipe": {"style": "mono", "angle": 3, "area": 0.8}, "text": "Straightened it up. Took the colour out.", "danish": "Rettede det op. Tog farven ud."},
+    {"name": "blurred background and cropped", "recipe": {"touch": "bokeh", "angle": 0, "area": 0.7}, "text": "Softened the background.", "danish": "Gjorde baggrunden blød."},
     {"name": "light", "recipe": {"touch": "light"}, "text": "Put a little light on the subject.", "danish": "Satte lidt lys på motivet."},
     {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out.", "danish": "Tog farven ud."},
     {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Straightened it up.", "danish": "Rettede det op."},

@@ -46,14 +46,14 @@ public enum Caption {
         }
     }
 
-    /// The one thing that changed the photo most.
+    /// The one thing that changed the photo most. If it was straightened, that is always said too.
     public static func done(_ recipe: Recipe, in language: Language = .english) -> String {
-        let words = change(recipe)
-        return switch language {
-        case .english: words.english
-        case .danish: words.danish
-        }
+        var changes = [change(recipe)]
+        if let crop = recipe.crop, crop.angle != 0, changes[0] != straightened { changes.insert(straightened, at: 0) }
+        return changes.map { language == .danish ? $0.danish : $0.english }.joined(separator: " ")
     }
+
+    private static let straightened = (english: "Straightened it up.", danish: "Rettede det op.")
 
     private static func change(_ recipe: Recipe) -> (english: String, danish: String) {
         if recipe.moment != nil { return ("Found a sharper moment, with fewer pixels.", "Fandt et skarpere øjeblik med færre pixels.") }
@@ -66,7 +66,7 @@ public enum Caption {
         }
         if recipe.style.saturation == 0 { return ("Took the colour out.", "Tog farven ud.") }
         if let crop = recipe.crop {
-            return crop.angle != 0 ? ("Straightened it up.", "Rettede det op.") : ("Cropped it a little.", "Beskar det lidt.")
+            return crop.angle != 0 ? straightened : ("Cropped it a little.", "Beskar det lidt.")
         }
         if recipe.balance.haze >= 0.05 { return ("Gave it a little more contrast.", "Gav det lidt mere kontrast.") }
         if recipe.balance.shadows >= 0.2 { return ("Lifted the shadows a bit.", "Løftede skyggerne lidt.") }

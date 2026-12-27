@@ -144,8 +144,7 @@ struct LookScreen: View {
     }
 }
 
-/// The original on the left of the handle and the developed photo on the right, lying where it was cut from.
-/// What was cropped away is dark on the right.
+/// The original on the left of the handle and the developed photo on the right.
 private struct Compare: View {
     let photo: String
     let recipe: Recipe
@@ -164,18 +163,8 @@ private struct Compare: View {
             let size = space.size
             ZStack(alignment: .topLeading) {
                 Color.ink
-                if let after {
-                    Image(decorative: after, scale: 1).resizable()
-                        .frame(width: size.width * crop.width, height: size.height * crop.height)
-                        .position(x: size.width * (crop.x + crop.width / 2), y: size.height * (crop.y + crop.height / 2))
-                        .frame(width: size.width, height: size.height)
-                        .rotationEffect(.degrees(-crop.angle))
-                }
-                if let before {
-                    Image(decorative: before, scale: 1).resizable()
-                        .mask(alignment: .leading) { Rectangle().frame(width: size.width * position) }
-                    handle.position(x: size.width * position, y: size.height / 2)
-                }
+                BeforeAndAfter(before: before, after: after, crop: crop, position: position)
+                if before != nil { handle.position(x: size.width * position, y: size.height / 2) }
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
@@ -215,11 +204,10 @@ private struct Compare: View {
         #endif
     }
 
-    /// The original's. Until that is here it is worked out from the developed photo.
+    /// The developed photo's, which a crop leaves as it was.
     private var shape: Double {
-        if let before { return Double(before.width) / Double(before.height) }
-        guard let after else { return 4 / 3 }
-        return Double(after.width) / crop.width / (Double(after.height) / crop.height)
+        guard let picture = after ?? before else { return 4 / 3 }
+        return Double(picture.width) / Double(picture.height)
     }
 
     private var handle: some View {
@@ -240,5 +228,34 @@ private struct Compare: View {
     private func tag(_ name: LocalizedStringResource, fill: Color, text: Color) -> some View {
         Text(name).font(.tag).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4)
             .background(fill, in: .rect(cornerRadius: 8)).foregroundStyle(text)
+    }
+}
+
+/// The developed photo fills the frame, just as it is saved. The original covers it from the left as far as `position`:
+/// the same part of it, or all of it if the photo was turned, so it can be seen how it leaned.
+struct BeforeAndAfter: View {
+    let before: CGImage?
+    let after: CGImage?
+    let crop: Crop
+    let position: Double
+
+    var body: some View {
+        GeometryReader { space in
+            let size = space.size, part = crop.angle == 0 ? crop : .whole
+            let whole = CGSize(width: size.width / part.width, height: size.height / part.height)
+            ZStack(alignment: .topLeading) {
+                if let after { filling(size, with: after) }
+                if let before {
+                    filling(whole, with: before)
+                        .offset(x: -part.x * whole.width, y: -part.y * whole.height)
+                        .frame(width: size.width, height: size.height, alignment: .topLeading)
+                        .mask(alignment: .leading) { Rectangle().frame(width: size.width * position) }
+                }
+            }
+        }
+    }
+
+    private func filling(_ size: CGSize, with image: CGImage) -> some View {
+        Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
     }
 }
