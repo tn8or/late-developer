@@ -117,6 +117,7 @@ jobs:
           plutil -extract CFBundleIconName raw "$app/Info.plist"
           plutil -extract LSApplicationCategoryType raw "$app/Info.plist"
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$app/Info.plist")" = false
+          test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$app/Info.plist")" = true
           test -f "$app/Resources/BagelFatOne-Regular.ttf"
       - name: Build the tests
         run: |
