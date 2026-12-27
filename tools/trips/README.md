@@ -1,0 +1,20 @@
+# A trial of trips and events
+
+Compares the rules the app has now with the ones proposed in LATE-81, on a folder of photos. Not part of any app.
+
+```
+swift run -c release trips look <folder with photos> <work folder>
+swift run -c release trips choose <work folder>
+open <work folder>/index.html
+```
+
+The first command needs a Mac with macOS 27. It only reads the photos. Run the second one again after changing a number in `Proposed.swift`; it doesn't look at the photos again.
+
+| In the work folder | |
+| --- | --- |
+| `index.html` | Two choices for each series, side by side, without saying which rules made which. Loads nothing from the network |
+| `key.txt` | Which is which. Not to be shown to the one who judges |
+| `summary.txt` | Counts and months, no places |
+| `seen.json`, `small/` | Times, places, scores and small copies. Private, like the photos |
+
+Keep the work folder outside the repo, and never commit anything from it.
