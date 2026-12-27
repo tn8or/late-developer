@@ -37,7 +37,7 @@ fun main() {
     }
 }
 
-/** What the Android app does with a photo on its own: the same models, rules and dice as in Darkroom.kt. */
+/** What the Android app does with a photo on its own: the same models and rules as in Darkroom.kt, except that depth is not measured. */
 private fun recipe(photo: Picture): Recipe {
     val seen = photo.resized(SEE_AT * photo.width / maxOf(photo.width, photo.height), SEE_AT * photo.height / maxOf(photo.width, photo.height))
     val faces = Letterbox.fit(seen, YuNet.SIZE, padding = 0).let { box ->
@@ -49,7 +49,9 @@ private fun recipe(photo: Picture): Recipe {
     val light = measured(photo)
     return Recipe(
         balance = Balance.of(light, faces.isNotEmpty()), style = StyleName.choose(listOf(light), faces.isNotEmpty(), Taste()).style,
-        crop = Cropper.choose(scene, Seeing.turned(seen, scene, ::things)), touch = Touch.choose(scene, SeededRandom(Look.of(photo))),
+        crop = Cropper.choose(scene, Seeing.turned(seen, scene, ::things)),
+        // Without the model that measures depth no photo gets an extra, see README.md.
+        touch = Touch.choose(scene, seen, depth = null),
     )
 }
 

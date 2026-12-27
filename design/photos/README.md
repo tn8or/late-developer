@@ -30,7 +30,7 @@ This only compiles together with the straightening from LATE-43 (PR 33). The bef
 
 This writes `site/static/img/photos/`. Then draw the pictures for shared links again, see `site/scripts/images.mjs`.
 
-**Before and after.** `rabbit.jpg` was crooked from the start and is used as it is. It is the Android app's own code all the way: it finds the lean, looks for people and things with its models, and chooses light, style, crop and touch as for any photo. Nothing is given by hand. Keep it that way: if a rule changes, run this again and check that the heading on the front page still says what was done.
+**Before and after.** `rabbit.jpg` was crooked from the start and is used as it is. It is the Android app's own code all the way: it finds the lean, looks for people and things with its models, and chooses light, style and crop as for any photo. Nothing is given by hand. One thing is missing: it does not measure depth, so it never gives a blurred background or a bulge, which the app might. Keep it that way: if a rule changes, run this again and check that the heading on the front page still says what was done.
 
 **The trip.** The light and the shared style come from the app's rules. The models are not asked.
 
