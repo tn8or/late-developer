@@ -75,6 +75,7 @@ val fetchModels = tasks.register<FetchFiles>("fetchModels") {
     files.put("models/yunet.tflite", "$from/YuNet-Face-LiteRT/resolve/5f16f9a5d1dcbe483a441887c5df2a52d2ef41c3/yunet_fp16.tflite ced5f52bef6e76ad4a66d1055b2b404336ceafbae8eeac8fed6aa9c7b2e4d776")
     files.put("models/yolox.tflite", "$from/yolox-nano-litert/resolve/09eb8bb1879324b9d436979147662c35670efc88/yolox_nano.tflite 3a621c40141760da2435891093616e4d8cfa8748000c72ced4e536d694f970e4")
     files.put("models/nima.tflite", "$from/NIMA-LiteRT/resolve/15308061b353e9ef1de4c9d33b8f0fab0a7e350e/nima_aesthetic_fp16.tflite a5051a0fcced735682735e3e0fd58ee54c83ed664282a003f52235b3dbcb9320")
+    files.put("models/depth.tflite", "$from/depth-anything-v2-small/resolve/3bcf9458f0491af76e60346ab3cd2d2cd4bbc566/tflite/depth_anything_v2_small_wi8_afp32.tflite f74509422e4a9270a354b249a9193abdd4903354be63701262238a7f4b869611")
 }
 
 // A portrait from NASA, in the public domain, to see that the models find a person. Only in the test.

@@ -5,6 +5,7 @@ import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
@@ -70,6 +71,8 @@ interface Eyes {
     fun score(picture: Picture): Double
     fun faces(picture: Picture): List<Box>
     fun things(picture: Picture): List<Thing>
+    /** Null if it can't be told. */
+    fun depth(picture: Picture): Depth?
 }
 
 interface Previews {
@@ -79,9 +82,9 @@ interface Previews {
 }
 
 interface Album {
-    /** Makes the full version from the original. Saving the same [name] twice gives one copy. */
+    /** Makes the full version from the original. Saving the same [name] twice gives one copy. A blurred background needs [depth]. */
     @Throws(IOException::class)
-    suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String)
+    suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String, depth: Depth?)
 }
 
 /** A suggestion, and the photo in it that the user asked for. */
@@ -229,7 +232,7 @@ class Darkroom(
         val original = original(key) ?: return
         val crop = if (on) recipe(shown, key, original)?.crop else null
         val new = old.copy(crop = crop)
-        previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new).picture())
+        previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new, depth(new, original)).picture())
         shelf.change(id) { it.cropped(key, crop, now) }
     }
 
@@ -260,7 +263,9 @@ class Darkroom(
                     recipe(suggestion, photo.photo, original) ?: recipe
                 }
                 try {
-                    album.save(original, current, copyName(suggestion.id, photo.photo))
+                    val depth = depth(current, original)
+                    if (depth == null && current.touch?.kind == Touch.BOKEH) throw IOException("The copy would not look like the preview")
+                    album.save(original, current, copyName(suggestion.id, photo.photo), depth)
                 } catch (_: IOException) {
                     done = false
                 }
@@ -429,7 +434,7 @@ class Darkroom(
             return false
         }
         // The preview first: a recipe in the buffer always has one.
-        previews.save(key, Renderer(picture, recipe).picture())
+        previews.save(key, Renderer(picture, recipe, depth(recipe, original)).picture())
         currentCoroutineContext().ensureActive()
         return shelf.change(suggestion.id) { it.developed(key, recipe, now) } != null
     }
@@ -443,9 +448,16 @@ class Darkroom(
         val others = suggestion.photos.filter { it.photo != key }
         val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, known, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
-        val touch = if (others.any { it.recipe?.touch != null }) null else Touch.choose(scene, picture, depth = null)
-        return Recipe(balance = Balance.of(known.light, faces.isNotEmpty()), style = style, crop = Cropper.choose(scene), touch = touch)
+        // One extra in a series is plenty.
+        val touch = if (scene.subject == null || others.any { it.recipe?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
+        // A bend is made to fit the whole photo.
+        val crop = if (touch?.kind == Touch.FISHEYE) null else Cropper.choose(scene)
+        return Recipe(balance = Balance.of(known.light, faces.isNotEmpty()), style = style, crop = crop, touch = touch)
     }
+
+    /** Looked at the same way as when the recipe was made. Null if the recipe doesn't need it. */
+    private suspend fun depth(recipe: Recipe, original: LibraryPhoto): Depth? =
+        if (recipe.touch?.kind == Touch.BOKEH) library.picture(original, SEE_AT)?.let(eyes::depth) else null
 
     /** One look for the whole series, chosen from all the photos together. */
     private suspend fun style(others: List<LookedAt>, photo: LookedAt, hasFaces: Boolean) = StyleName.choose(

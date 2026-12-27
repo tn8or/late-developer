@@ -2,11 +2,13 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.RecipeJson
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Touch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -79,6 +81,32 @@ class DarkroomTest {
         assertTrue(trip.photos.size in 3..7)
         assertEquals(1, trip.photos.map { it.recipe!!.style.name }.distinct().size)
         assertTrue(trip.photos.count { it.recipe!!.touch != null } <= 1)
+    }
+
+    /** A cat in the middle, with a garden far behind it. */
+    private fun cat() {
+        eyes.things = listOf(Thing(15, Box(0.3, 0.35, 0.4, 0.5), 0.9))
+        eyes.depth = Depth(80, 60, FloatArray(80 * 60) { i -> if (i % 80 in 24..55 && i / 80 in 21..50) 1f else i / 80 * 0.4f / 60 })
+        val untidy = drawn(120, 90) { x, y -> grey(if ((x / 3 + y / 3) % 2 == 0) 90 else 150) }
+        library.entries[1] = FakeLibrary.Entry(LibraryPhoto(1, 1, 1, NOW, false), Sighting(NOW - 400 * DAY, 0, "Pixel", null, null, untidy))
+    }
+
+    @Test fun `a blurred background is in the saved copy too`() = runBlocking {
+        cat()
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().single().id)!!
+        assertEquals(Touch.BOKEH, item.photos.single().recipe!!.touch?.kind)
+        room.decide(item.id, setOf(item.photos.single().photo))
+        eyes.depth.let { depth -> eyes.depth = null; room.saveKept(); assertEquals(0, album.saved.size, "not without the blur"); eyes.depth = depth }
+        room.saveKept()
+        assertEquals(listOf(eyes.depth), album.depths)
+    }
+
+    @Test fun `without depth a photo is developed without an extra`() = runBlocking {
+        cat()
+        eyes.depth = null
+        darkroom().run()
+        assertNull(buffer().single().photos.single().recipe!!.touch)
     }
 
     @Test fun `keeping saves a copy once and clears the preview`() = runBlocking {

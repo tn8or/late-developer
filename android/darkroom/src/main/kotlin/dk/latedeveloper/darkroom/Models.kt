@@ -1,6 +1,7 @@
 package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Scene
 import kotlin.math.exp
@@ -129,6 +130,26 @@ object Nima {
     fun score(marks: FloatArray): Double = marks.withIndex().sumOf { (i, share) -> (i + 1.0) * share }
 }
 
+/** Depth Anything answers with how near each place is. The photo is stretched to its size. */
+object DepthAnything {
+    const val WIDTH = 686
+    const val HEIGHT = 518
+    private val mean = floatArrayOf(0.485f, 0.456f, 0.406f)
+    private val spread = floatArrayOf(0.229f, 0.224f, 0.225f)
+
+    /** All of the red, then the green and the blue. */
+    fun question(picture: Picture): FloatArray {
+        val small = picture.resized(WIDTH, HEIGHT).argb
+        val out = FloatArray(small.size * 3)
+        for (channel in 0..2) for (i in small.indices) {
+            out[channel * small.size + i] = ((small[i] shr (16 - 8 * channel) and 255) / 255f - mean[channel]) / spread[channel]
+        }
+        return out
+    }
+
+    fun depth(answer: FloatArray): Depth? = Depth.of(WIDTH, HEIGHT, answer)
+}
+
 /** The surest of each bunch of boxes that cover the same thing. */
 private fun withoutOverlaps(found: List<Thing>): List<Thing> {
     val kept = mutableListOf<Thing>()
@@ -146,12 +167,17 @@ object Seeing {
     /** Animals and what people travel in. The rest of the COCO list is mostly furniture and lunch. */
     private val subjects = (1..8).toSet() + (14..23)
     private const val SMALLEST_SUBJECT = 0.01
+    /** How many metres long the big ones are, from bicycle to boat, and from horse to giraffe. Not bears: most of those are pets. */
+    private val metres = mapOf(
+        Thing.PERSON to 1.7, 1 to 1.7, 2 to 4.5, 3 to 2.1, 4 to 30.0, 5 to 10.0, 6 to 20.0, 7 to 7.0, 8 to 5.0,
+        17 to 2.4, 18 to 1.3, 19 to 2.4, 20 to 5.0, 22 to 2.4, 23 to 4.0,
+    )
 
     fun scene(picture: Picture, faces: List<Box>, things: List<Thing>): Scene {
         val people = things.filter { it.kind == Thing.PERSON }.map { it.box }
-        val subject = if (people.isNotEmpty() || faces.isNotEmpty()) around(people + faces)
-        else things.filter { it.kind in subjects && it.box.area >= SMALLEST_SUBJECT }.maxByOrNull { it.box.area }?.box
-        return Scene(picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject, people, faces)
+        val subject = if (people.isNotEmpty() || faces.isNotEmpty()) Thing(Thing.PERSON, around(people + faces), sureness = 1.0)
+        else things.filter { it.kind in subjects && it.box.area >= SMALLEST_SUBJECT }.maxByOrNull { it.box.area }
+        return Scene(picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject?.box, people, faces, metres[subject?.kind])
     }
 
     private fun around(boxes: List<Box>): Box {
