@@ -53,7 +53,8 @@ struct VisionEyes: PhotoEyes {
     func scene(in image: CGImage) async throws -> SceneFacts {
         // The newest way of finding faces and people runs on the Neural Engine only.
         let faceFinder = hasNeuralEngine ? DetectFaceRectanglesRequest() : DetectFaceRectanglesRequest(.revision3)
-        let faces = try await faceFinder.runnable.perform(on: image).map { Self.box($0.boundingBox) }
+        let seen = try await faceFinder.runnable.perform(on: image)
+        let faces = seen.map { Self.box($0.boundingBox) }
         var people = try await Self.people(in: image)
         var animals = (try? await Self.animals(in: image)) ?? []
         // Then closer at each corner, for those in the background who are too small to be seen at first.
@@ -87,7 +88,9 @@ struct VisionEyes: PhotoEyes {
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright) },
             subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter + slivers,
-            metres: await Self.metres(of: found.subject, people: people, others: animals + (foreground.map(Self.boxes) ?? []), in: image)
+            metres: await Self.metres(of: found.subject, people: people, others: animals + (foreground.map(Self.boxes) ?? []), in: image),
+            // Vision counts a head's lean the other way round than a horizon's.
+            heads: seen.map { -$0.roll.converted(to: .degrees).value }
         )
     }
 

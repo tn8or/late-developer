@@ -8,6 +8,7 @@ import kotlin.math.tan
 /**
  * Finds a horizon: a straight line across the whole photo with a calm, brighter sky above it.
  * Strict on purpose. A slope or a table that is "levelled" looks worse than a sea that isn't.
+ * That is also why `Scene.heads` isn't needed here: a table or a painting is never taken for a horizon.
  */
 object Horizon {
     private const val WIDTH = 240

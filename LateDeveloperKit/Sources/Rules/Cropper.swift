@@ -68,10 +68,13 @@ public struct SceneFacts: Equatable, Sendable {
     public var clutter: [Box]
     /// About how long the subject is in real life, if it is something big.
     public var metres: Double?
+    /// Degrees each head leans clockwise. Only needed with a horizon that may be something else, such as the edge of a table.
+    public var heads: [Double]
 
     public init(
         width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = [],
-        upright: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil
+        upright: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil,
+        heads: [Double] = []
     ) {
         self.width = width
         self.height = height
@@ -83,6 +86,7 @@ public struct SceneFacts: Equatable, Sendable {
         self.things = things
         self.clutter = clutter
         self.metres = metres
+        self.heads = heads
     }
 }
 
@@ -107,8 +111,17 @@ public enum Cropper {
             guard let horizon else { return hundredths(upright) }
             // When the two disagree, one of them is a slope or a leaning wall.
             if abs(horizon - upright) > Proposals.uprightMin { return 0 }
+        } else if let horizon, let heads = middle(scene.heads), abs(heads) <= abs(heads - horizon) {
+            // People who sit up straight would end up crooked. It is something behind them that leans, or runs away from the camera.
+            return 0
         }
         return horizon.map { abs($0) >= Proposals.straightenMin ? hundredths($0) : 0 } ?? 0
+    }
+
+    /// The one in the middle, or halfway between the two there.
+    private static func middle(_ values: [Double]) -> Double? {
+        let sorted = values.sorted()
+        return sorted.isEmpty ? nil : (sorted[(sorted.count - 1) / 2] + sorted[sorted.count / 2]) / 2
     }
 
     /// Nil leaves the photo as it is. The shape is always kept. `turned` is the subject and the things as they were found
