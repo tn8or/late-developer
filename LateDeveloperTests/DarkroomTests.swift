@@ -440,6 +440,39 @@ struct DarkroomTests {
         }
     }
 
+    @Test func onAMacANewPhotoGoesFirstTheNextDay() async throws {
+        let clock = TestClock(noon), library = FakeLibrary(library())
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), pace: .mac, seed: 1, now: { clock.time })
+        func work(day: Double) async -> Int {
+            clock.time = noon + day * 86_400
+            await darkroom.work()
+            return await darkroom.suggestions.count { $0.state == .waiting }
+        }
+        func answerNext() async throws -> Suggestion {
+            let next = try #require(await darkroom.upcoming())
+            #expect(next.isOpen)
+            try await darkroom.show(next.suggestion.id)
+            try await darkroom.decide(next.suggestion.id, keep: [])
+            return next.suggestion
+        }
+        #expect(await work(day: 0) == 1)
+        _ = try await answerNext()
+        await library.take([LibraryPhoto(id: "new-1", taken: noon + 3_600)])
+        #expect(await work(day: 0.2) == 0, "one a day, also when there is a new photo")
+        #expect(await work(day: 1) == 1)
+        #expect(await work(day: 2) == 2)
+        #expect(await work(day: 3) == 3)
+        #expect(await work(day: 4) == 3)
+        #expect(try await answerNext().photos.map(\.photo) == ["cloud:new-1"])
+
+        // Three are waiting already, and one more is enough.
+        #expect(await work(day: 5) == 3)
+        await library.take([LibraryPhoto(id: "new-2", taken: noon + 5.5 * 86_400)])
+        #expect(await work(day: 6) == 4)
+        #expect(await work(day: 7) == 4)
+        #expect(try await answerNext().photos.map(\.photo) == ["cloud:new-2"])
+    }
+
     @Test func onAMacTheLibraryIsLookedThroughInTurns() async throws {
         let clock = TestClock(noon)
         // Looking at each photo takes a quarter of a minute.
