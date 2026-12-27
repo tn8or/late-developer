@@ -142,6 +142,10 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
         return isOver && isClearlyDifferent && freedom.rawValue != self.freedom ?? Freedom.classic.rawValue
     }
 
+    /// Whether a trip or an event may have the photo too. Otherwise a trip would lose the best photo of each day that was shown on its own.
+    /// Not if it was turned down, or is still waiting for an answer.
+    public var mayJoinSeries: Bool { !kind.isSeries && (state == .kept || state == .saved || state == .expired) }
+
     /// What the user asked for takes no room from what the app finds.
     public static func hasRoom(in suggestions: [Suggestion]) -> Bool {
         suggestions.count { $0.state == .waiting && $0.kind != .asked } < Proposals.maxWaiting

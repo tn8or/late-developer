@@ -27,7 +27,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 
 - Times are ISO 8601 with an offset. The offset decides the local day.
 - `"repeat": {"count": 5, "every": 3600}` makes five photos an hour apart, named `id-1` to `id-5`.
-- `"flags"` may be `screenshot`, `document`, `unavailable`, `inSeries` and `unseen`.
+- `"flags"` may be `screenshot`, `document`, `unavailable`, `shownAlone` (with `unavailable`), `inSeries` and `unseen`.
 - `"description"` stands for what a platform says about a picture, and `"limit"` for how far apart two different ones are. Without a `limit` the platform has none.
 - Boxes are `[x, y, width, height]`, from 0 to 1 with the origin at the top left.
 - Colours may differ by 1 of 255 (2 in `pictures.json`), other numbers by 0.0001.

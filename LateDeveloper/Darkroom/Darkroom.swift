@@ -343,7 +343,7 @@ actor Darkroom {
             store.surveyed[photo.id].map { (id: photo.id, score: (freedom.mayRepair && photo.hasVideo ? $0.sharper?.score : nil) ?? $0.score ?? 0) }
         }
         let places = Dictionary(uniqueKeysWithValues: zip(seen.map(\.id), ranks(seen.map(\.score))))
-        var used: Set<String> = [], usedInSeries: Set<String> = []
+        var used: Set<String> = [], usedInSeries: Set<String> = [], notForSeries: Set<String> = []
         for suggestion in store.suggestions.values {
             let ids = suggestion.photos.compactMap { localIDs[$0.photo] }
             // Only photos with a sharper moment look different on another step.
@@ -351,13 +351,15 @@ actor Darkroom {
             if suggestion.maySuggestAgain(now: seconds, at: freedom, isClearlyDifferent: isDifferent) { continue }
             used.formUnion(ids)
             if suggestion.kind.isSeries { usedInSeries.formUnion(ids) }
+            if !suggestion.mayJoinSeries { notForSeries.formUnion(ids) }
         }
         return known.map { photo in
             let look = store.surveyed[photo.id]
             return PhotoFacts(
                 id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
                 rank: places[photo.id] ?? 0, look: look?.look, isScreenshot: photo.isScreenshot, isDocument: look?.isDocument ?? false,
-                isUnavailable: used.contains(photo.id), wasInSeries: usedInSeries.contains(photo.id), isSeen: look != nil
+                isUnavailable: used.contains(photo.id), wasInSeries: usedInSeries.contains(photo.id),
+                mayJoinSeries: used.contains(photo.id) && !notForSeries.contains(photo.id), isSeen: look != nil
             )
         }
     }
@@ -439,6 +441,13 @@ actor Darkroom {
             let moment = sharper(id)?.seconds
             let image = try await self.picture(of: id, moment: moment, mayDownload: mayDownload)
             let picture = try Picture(image), measured = picture.measured
+            if let earlier = keptBefore(photo, in: suggestion) {
+                let preview = try Renderer(picture, earlier, depth: try await self.depth(in: image, for: earlier)).picture().file(quality: 0.85)
+                guard let developed = store.suggestions[suggestion.id]?.developed(photo, recipe: earlier, at: freedom, now: seconds) else { return }
+                try store.writePreview(preview, of: photo, in: suggestion.id)
+                try store.save(developed)
+                return
+            }
             let scene = try await eyes.scene(in: image)
 
             var recipe = Recipe(
@@ -448,7 +457,7 @@ actor Darkroom {
             )
             // Only one photo in a series may get a touch.
             var depth: Depth?
-            if scene.subject != nil, suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
+            if scene.subject != nil, suggestion.photos.allSatisfy({ ($0.recipe ?? keptBefore($0.photo, in: suggestion))?.touch == nil }) {
                 depth = await eyes.depth(in: image)
                 recipe.touch = Touch.choose(for: scene, picture: picture, depth: depth)
                 if recipe.touch?.kind == .fisheye { recipe.crop = nil }   // the bend is made to fit the whole photo
@@ -462,6 +471,23 @@ actor Darkroom {
             failed.insert(photo)
         } catch let error where !(error is CocoaError) {
             failed.insert(photo)   // Vision could not look at it
+        }
+    }
+
+    /// The recipe of a photo that was kept on its own before it came along in a series. It looks the same there, so it isn't saved twice.
+    private func keptBefore(_ photo: String, in series: Suggestion) -> Recipe? {
+        guard series.kind.isSeries else { return nil }
+        return store.suggestions.values.first { other in
+            !other.kind.isSeries && (other.state == .kept || other.state == .saved)
+                && other.freedom ?? Freedom.classic.rawValue == freedom.rawValue && other.photos.contains { $0.photo == photo && $0.kept == true }
+        }?.photos.first { $0.photo == photo }?.recipe
+    }
+
+    /// Whether the very same copy is in the library already, from when the photo was shown on its own.
+    private func hasSameCopy(_ photo: SuggestedPhoto, in suggestion: Suggestion) -> Bool {
+        suggestion.kind.isSeries && store.suggestions.values.contains { other in
+            !other.kind.isSeries && other.photos.contains { $0.photo == photo.photo && $0.kept == true && $0.recipe == photo.recipe }
+                && (other.state == .saved || store.isCopySaved(photo.photo, in: other.id))
         }
     }
 
@@ -489,7 +515,9 @@ actor Darkroom {
 
     /// A series is given its style once, from all its photos.
     private func style(for photo: String, measured: Measured, hasFaces: Bool, in suggestion: Suggestion, mayDownload: Bool) async throws -> Style {
-        if let chosen = suggestion.photos.lazy.compactMap(\.recipe).first { return chosen.style }
+        // One that was kept before has its own.
+        let chosen = suggestion.photos.first { $0.recipe != nil && keptBefore($0.photo, in: suggestion) == nil }
+        if let style = chosen?.recipe?.style { return style }
         var all = [measured]
         for other in suggestion.photos where other.photo != photo {
             guard let id = localIDs[other.photo],
@@ -643,7 +671,9 @@ actor Darkroom {
 
     private func saveCopy(_ next: (suggestion: Suggestion, photo: SuggestedPhoto)) async throws {
         let (suggestion, photo) = next
-        if !store.isCopySaved(photo.photo, in: suggestion.id) {
+        if hasSameCopy(photo, in: suggestion) {
+            if !store.isCopySaved(photo.photo, in: suggestion.id) { try store.markCopySaved(photo.photo, in: suggestion.id) }
+        } else if !store.isCopySaved(photo.photo, in: suggestion.id) {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 let isFree = await mayDownload()

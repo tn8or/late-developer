@@ -60,6 +60,36 @@
       "series": []
     },
     {
+      "name": "a photo shown on its own is still part of the trip, but not one that was turned down",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "shown", "at": "2026-07-10T10:00:00+02:00", "place": [57.72, 10.58], "flags": ["shownAlone", "unavailable"]},
+        {"id": "turned-down", "at": "2026-07-10T11:00:00+02:00", "place": [57.72, 10.58], "flags": ["unavailable"]},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 3, "every": 28800}}
+      ],
+      "series": [{"kind": "trip", "photos": ["shown", "skagen-1", "skagen-2", "skagen-3"]}]
+    },
+    {
+      "name": "photos shown on their own don't make a trip by themselves",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-06-01T12:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 20, "every": 86400}},
+        {"id": "shown", "at": "2026-07-10T10:00:00+02:00", "place": [57.72, 10.58], "flags": ["shownAlone", "unavailable"], "repeat": {"count": 4, "every": 1200}},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 2, "every": 28800}}
+      ],
+      "series": []
+    },
+    {
+      "name": "this week in an earlier year leaves out what was shown on its own",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "shown", "at": "2024-12-23T12:00:00+01:00", "flags": ["shownAlone", "unavailable"]},
+        {"id": "xmas", "at": "2024-12-24T12:00:00+01:00", "repeat": {"count": 3, "every": 86400}}
+      ],
+      "series": [{"kind": "earlierYear", "photos": ["xmas-1", "xmas-2", "xmas-3"]}]
+    },
+    {
       "name": "months abroad are a new home, not a trip",
       "now": "2026-12-26T12:00:00+01:00",
       "photos": [

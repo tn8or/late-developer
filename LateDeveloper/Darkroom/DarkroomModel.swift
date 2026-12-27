@@ -44,6 +44,9 @@ final class DarkroomModel {
     private var wasAsked: Bool
     private var openID: String?
     private var upcoming: Darkroom.Upcoming?
+    /// The find on the first screen. It stays for the whole visit, also if one with newer photos gets ready.
+    private var frontID: String?
+    private var isVisiting = false
     /// Taken back from the bin or made by one more round, so it doesn't have to wait for its time.
     private var wantedID: String?
     private var isTaking = false
@@ -74,12 +77,21 @@ final class DarkroomModel {
         if let wanted = suggestions.first(where: { $0.id == wantedID }), wanted.isReady(now: Int64(Date.now.timeIntervalSince1970)) {
             return .found(wanted)
         }
-        if let upcoming, upcoming.isOpen { return .found(upcoming.suggestion) }
-        // One that was seen but not answered waits until there is nothing new.
-        if let seen = suggestions.first(where: { $0.state == .shown }) { return .found(seen) }
+        if let find = front ?? next { return .found(find) }
         if round?.isOver == false { return .working }
         if upcoming != nil { return .drying }
         return isWorking ? .working : .nothing
+    }
+
+    /// Nil once it is answered or gone.
+    private var front: Suggestion? {
+        suggestions.first { $0.id == frontID && ($0.state == .shown || $0.isReady(now: Int64(Date.now.timeIntervalSince1970))) }
+    }
+
+    private var next: Suggestion? {
+        if let upcoming, upcoming.isOpen { return upcoming.suggestion }
+        // One that was seen but not answered waits until there is nothing new.
+        return suggestions.first { $0.state == .shown }
     }
 
     /// Turned down lately enough to take back, newest first.
@@ -92,11 +104,19 @@ final class DarkroomModel {
 
     /// The app came to the front.
     func start() async {
+        if !isVisiting { frontID = nil }
+        isVisiting = true
         checkAccess()
         Task { await darkroom?.sendStatistics() }
         // The answer can take a while, and until the work starts the screen says that there is nothing.
         Task { mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined }
         await work()
+    }
+
+    /// The user is done with the app for now. The next visit may begin with another find.
+    func leave() async {
+        isVisiting = false
+        await settle()
     }
 
     func ask() async {
@@ -140,6 +160,7 @@ final class DarkroomModel {
         // Together, so the screen never shows one that was just answered.
         self.suggestions = suggestions
         self.upcoming = upcoming.flatMap { next in suggestions.contains(next.suggestion) ? next : nil }
+        if front == nil { frontID = next?.id }
     }
 
     // MARK: A photo that was shared to the app

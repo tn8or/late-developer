@@ -59,6 +59,7 @@ fun photos(items: List<JsonElement>): List<PhotoFacts> = items.flatMap { element
             isDocument = "document" in flags,
             isUnavailable = "unavailable" in flags,
             wasInSeries = "inSeries" in flags,
+            mayJoinSeries = "shownAlone" in flags,
             isSeen = "unseen" !in flags,
         )
     }
