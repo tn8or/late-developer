@@ -17,7 +17,7 @@ public struct Taste: Equatable, Sendable {
     }
 
     /// What a decision says something about. If the user did the picking, that is only the style.
-    public static func keys(_ kind: Kind, style: String?, reason: String?) -> [String] {
+    public static func keys(_ kind: Suggestion.Kind, style: String?, reason: String?) -> [String] {
         let style = style.map { ["style.\($0)"] } ?? []
         if kind == .asked { return style }
         return [kind.isSeries ? "kind.series" : "kind.single"] + style + (reason.map { ["reason.\($0)"] } ?? [])

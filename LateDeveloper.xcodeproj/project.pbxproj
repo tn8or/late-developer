@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		1D0000000000000000000052 /* Rules in Frameworks */ = {isa = PBXBuildFile; productRef = 1D0000000000000000000051 /* Rules */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		1D0000000000000000000010 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -40,6 +44,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1D0000000000000000000052 /* Rules in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -91,6 +96,9 @@
 				1D0000000000000000000014 /* LateDeveloper */,
 			);
 			name = LateDeveloper;
+			packageProductDependencies = (
+				1D0000000000000000000051 /* Rules */,
+			);
 			productName = LateDeveloper;
 			productReference = 1D0000000000000000000011 /* LateDeveloper.app */;
 			productType = "com.apple.product-type.application";
@@ -140,6 +148,9 @@
 			);
 			mainGroup = 1D0000000000000000000016;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				1D0000000000000000000050 /* XCLocalSwiftPackageReference "LateDeveloperKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1D0000000000000000000017 /* Products */;
 			projectDirPath = "";
@@ -323,6 +334,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		1D0000000000000000000050 /* XCLocalSwiftPackageReference "LateDeveloperKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LateDeveloperKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1D0000000000000000000051 /* Rules */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Rules;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 1D0000000000000000000001 /* Project object */;
 }

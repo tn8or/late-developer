@@ -52,7 +52,7 @@ public struct Box: Equatable, Sendable {
 }
 
 /// What each platform found in a photo.
-public struct Scene: Equatable, Sendable {
+public struct SceneFacts: Equatable, Sendable {
     public var width: Double
     public var height: Double
     /// Degrees the horizon leans clockwise, if there is one.
@@ -94,7 +94,7 @@ public enum Cropper {
     private static let places = 16
 
     /// Degrees the photo leans clockwise and should be turned back, or 0.
-    public static func lean(_ scene: Scene) -> Double {
+    public static func lean(_ scene: SceneFacts) -> Double {
         let horizon = scene.horizon.flatMap { abs($0) <= Proposals.straightenMax ? $0 : nil }
         guard let upright = scene.upright else {
             return horizon.map { abs($0) >= Proposals.straightenMin ? hundredths($0) : 0 } ?? 0
@@ -106,14 +106,14 @@ public enum Cropper {
 
     /// Nil leaves the photo as it is. The shape is always kept. `turned` is the subject and the things as they were found
     /// in the photo once it was turned level, which gives closer boxes than turning the ones from before.
-    public static func choose(_ scene: Scene, turned: Scene? = nil) -> Crop? {
+    public static func choose(_ scene: SceneFacts, turned: SceneFacts? = nil) -> Crop? {
         let lean = lean(scene)
         if lean != 0, let level = best(scene, angle: -lean, found: turned) { return level }
         // Levelling that would cost too much, or cut someone, is dropped, and a plain crop tried.
         return best(scene, angle: 0, found: nil)
     }
 
-    private static func best(_ scene: Scene, angle: Double, found: Scene?) -> Crop? {
+    private static func best(_ scene: SceneFacts, angle: Double, found: SceneFacts?) -> Crop? {
         let geometry = Geometry(
             width: scene.width, height: scene.height, crop: Crop(x: 0, y: 0, width: 1, height: 1, angle: angle), touch: nil
         )
@@ -186,7 +186,7 @@ public enum Cropper {
     private static func isWholeFrame(_ frame: Box) -> Bool { frame.width >= 1 - 1e-9 }
 
     /// How large a frame of the same shape fits inside the photo once it is turned.
-    private static func largestScale(_ scene: Scene, angle: Double) -> Double {
+    private static func largestScale(_ scene: SceneFacts, angle: Double) -> Double {
         let a = abs(angle) * .pi / 180
         return 1 / (cos(a) + max(scene.width / scene.height, scene.height / scene.width) * sin(a))
     }

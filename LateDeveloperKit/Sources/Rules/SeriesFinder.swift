@@ -1,6 +1,6 @@
 /// Photos that belong together, in the order they were taken.
 public struct FoundSeries: Equatable, Sendable {
-    public var kind: Kind
+    public var kind: Suggestion.Kind
     public var photos: [PhotoFacts]
 }
 
@@ -48,7 +48,7 @@ public enum SeriesFinder {
     }
 
     /// A group is offered once. What the user left out then isn't offered as a new series.
-    private static func offer(_ kind: Kind, _ group: [PhotoFacts]) -> FoundSeries? {
+    private static func offer(_ kind: Suggestion.Kind, _ group: [PhotoFacts]) -> FoundSeries? {
         if group.contains(where: \.wasInSeries) { return nil }
         let free = group.filter { !$0.isUnavailable }
         return free.count >= Proposals.seriesMin ? FoundSeries(kind: kind, photos: free) : nil

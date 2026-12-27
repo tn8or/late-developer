@@ -125,9 +125,9 @@ func measured(_ json: JSON) throws -> Measured {
 
 func taste(_ json: JSON) -> Taste { Taste(weights: json.object.compactMapValues(\.number)) }
 
-func scene(_ json: JSON) -> Scene {
+func scene(_ json: JSON) -> SceneFacts {
     let size = json["size"].isNull ? [4000, 3000] : json["size"].numbers
-    return Scene(
+    return SceneFacts(
         width: size[0], height: size[1], horizon: json["horizon"].number, subject: json["subject"].box,
         people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box),
         upright: json["upright"].number, things: json["things"].array.compactMap(\.box)

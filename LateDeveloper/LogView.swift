@@ -8,6 +8,7 @@ struct LogView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { NavigationLink("Photos") { DarkroomView() } }
                 warnings
                 summary
                 setup
@@ -112,6 +113,7 @@ private struct WakeRow: View {
             state.batteryLevel.map { "\(Int(($0 * 100).rounded()))%" },
             state.onPower ? "on power" : "on battery",
             entry.endState.thermal == "nominal" ? nil : "heat: \(entry.endState.thermal)",
+            entry.work.map { "looked at \($0.looked), developed \($0.developed)" },
             entry.longestFreeze > 0 ? "frozen up to \(entry.longestFreeze.short)" : nil,
         ].compactMap { $0 }
     }
@@ -141,7 +143,7 @@ private extension WakeOutcome {
     var label: String? {
         switch self {
         case .running: "running now"
-        case .finished: "ran to our own limit"
+        case .finished: "finished"
         case .unplugged: "stopped when unplugged"
         case .expired: "stopped by iOS"
         case .killed: "ended without warning"
