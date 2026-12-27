@@ -2,12 +2,14 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.RecipeJson
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Touch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -63,6 +65,48 @@ class DarkroomTest {
         assertEquals(setOf(1L, 2L, 3L), buffer().map { darkroom().original(it.photos.single().photo)!!.mediaId }.toSet())
     }
 
+    @Test fun `of two photos of the same thing the sharp one is suggested`() = runBlocking {
+        fun picture(steps: Int, shade: Int) = drawn(512, 384) { x, y ->
+            grey((0 until steps).sumOf { ((x + 2 * it) / 12 * 31 + (y + it) / 12 * 17) * 2654435 ushr 8 and 127 } / steps + shade)
+        }
+        // Without a look at how shaken they are, the brighter ones would win.
+        for (i in 0L until 30) {
+            library.add(1 + i, NOW - (100 + i * 9) * DAY)
+            library.entries[1 + i]!!.sighting = Sighting(NOW - (100 + i * 9) * DAY, 0, "Pixel", null, null, picture(if (i < 15) 16 else 1, if (i < 15) 90 else 20))
+        }
+        darkroom().run()
+        val suggested = buffer().map { darkroom().original(it.photos.single().photo)!!.mediaId }
+        assertEquals(14, suggested.size)
+        assertTrue(suggested.all { it > 15 }, "$suggested")
+    }
+
+    @Test fun `a photo looked at before shaken photos were told apart is looked at again, and its suggestion stays`() = runBlocking {
+        scattered(5)
+        darkroom().run()
+        val before = buffer()
+        val looked = File(folder, "looked.jsonl")
+        looked.writeText(looked.readText().replace(Regex(""","shaken":[^,}]+"""), ""))
+        darkroom().run()
+        assertEquals(10, library.looks)
+        assertEquals(before, buffer())
+    }
+
+    @Test fun `a photo that can't be read the second time keeps what is known, and is tried again`() = runBlocking {
+        scattered(1)
+        darkroom().run()
+        val looked = File(folder, "looked.jsonl")
+        looked.writeText(looked.readText().replace(Regex(""","shaken":[^,}]+"""), ""))
+        val entry = library.entries.getValue(1)
+        val sighting = entry.sighting
+        entry.sighting = null
+        darkroom().run()
+        assertTrue(LookBook(looked).all.single().let { !it.isBroken && it.shaken == null })
+        entry.sighting = sighting
+        darkroom().run()
+        assertNotNull(LookBook(looked).all.single().shaken)
+        assertEquals(3, library.looks)
+    }
+
     @Test fun `without access to photos nothing is thrown away`() = runBlocking {
         scattered(5)
         darkroom().run()
@@ -80,6 +124,32 @@ class DarkroomTest {
         assertTrue(trip.photos.size in 3..7)
         assertEquals(1, trip.photos.map { it.recipe!!.style.name }.distinct().size)
         assertTrue(trip.photos.count { it.recipe!!.touch != null } <= 1)
+    }
+
+    /** A cat in the middle, with a garden far behind it. */
+    private fun cat() {
+        eyes.things = listOf(Thing(15, Box(0.3, 0.35, 0.4, 0.5), 0.9))
+        eyes.depth = Depth(80, 60, FloatArray(80 * 60) { i -> if (i % 80 in 24..55 && i / 80 in 21..50) 1f else i / 80 * 0.4f / 60 })
+        val untidy = drawn(120, 90) { x, y -> grey(if ((x / 3 + y / 3) % 2 == 0) 90 else 150) }
+        library.entries[1] = FakeLibrary.Entry(LibraryPhoto(1, 1, 1, NOW, false), Sighting(NOW - 400 * DAY, 0, "Pixel", null, null, untidy))
+    }
+
+    @Test fun `a blurred background is in the saved copy too`() = runBlocking {
+        cat()
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().single().id)!!
+        assertEquals(Touch.BOKEH, item.photos.single().recipe!!.touch?.kind)
+        room.decide(item.id, setOf(item.photos.single().photo))
+        eyes.depth.let { depth -> eyes.depth = null; room.saveKept(); assertEquals(0, album.saved.size, "not without the blur"); eyes.depth = depth }
+        room.saveKept()
+        assertEquals(listOf(eyes.depth), album.depths)
+    }
+
+    @Test fun `without depth a photo is developed without an extra`() = runBlocking {
+        cat()
+        eyes.depth = null
+        darkroom().run()
+        assertNull(buffer().single().photos.single().recipe!!.touch)
     }
 
     @Test fun `keeping saves a copy once and clears the preview`() = runBlocking {
