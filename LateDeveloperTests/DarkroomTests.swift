@@ -111,7 +111,7 @@ private actor FakeLibrary: PhotoLibrary {
     func frames(of id: String, longestSide: Int, mayDownload: Bool) throws -> [VideoFrame] {
         try fetch(id, mayDownload)
         // Taken a second and a half into the video.
-        try video.map { VideoFrame(seconds: $0.seconds, fromPhoto: $0.seconds - 1.5, image: try $0.picture.image()) }
+        return try video.map { VideoFrame(seconds: $0.seconds, fromPhoto: $0.seconds - 1.5, image: try $0.picture.image()) }
     }
     func frame(of id: String, at seconds: Double, mayDownload: Bool) throws -> CGImage {
         try fetch(id, mayDownload)
