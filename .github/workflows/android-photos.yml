@@ -1,21 +1,88 @@
 name: Android photos
+
+# The photo part of the Android app: the plain Kotlin tests, and then on an emulator the whole way
+# from pick to saved copy and through the screens, on photos the tests draw themselves.
 on:
   push:
     branches: [LATE-91-repro]
+
 permissions:
   contents: read
+
+concurrency:
+  group: android-photos-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  source:
+  photos:
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [app]
+        try: [1, 2, 3, 4]
+    name: repro ${{ matrix.try }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 45
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+    defaults:
+      run:
+        working-directory: android
     steps:
-      - name: Print the test library's own code
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Check the libraries, lint and build
+        run: ./gradlew :${{ matrix.module }}:assembleDebugAndroidTest
+      - name: Start the emulator
         run: |
-          base=https://dl.google.com/dl/android/maven2/androidx/compose
-          v=$(curl -sS $base/compose-bom/2026.12.00/compose-bom-2026.12.00.pom | grep -A1 '<artifactId>ui-test-android<' | grep -oP '(?<=<version>)[^<]+')
-          echo "ui-test $v"
-          curl -sSO $base/ui/ui-test-android/$v/ui-test-android-$v-sources.jar
-          mkdir s && cd s && unzip -q ../ui-test-android-$v-sources.jar
-          f=$(find . -name 'ComposeUiTest.android.kt'); wc -l $f
-          sed -n 480,1130p $f
-          echo "== LINK"; cat $(find . -name 'EspressoLink.android.kt') | sed -n 40,200p
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # avdmanager and the emulator look in different places unless told.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          # A download of this size sometimes arrives broken.
+          for try in 1 2 3; do
+            if yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null; then break; fi
+            [ $try -lt 3 ]
+          done
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Test on the emulator
+        # A test that stands still is ended after five minutes. This is for when the emulator itself does.
+        timeout-minutes: 30
+        run: |
+          adb logcat -G 16M
+          for i in $(seq 1 20); do
+            echo "ROUND $i"
+            adb logcat -c
+            ./gradlew -q :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dk.latedeveloper.app.ScreensTest#aPhotoSharedFromAnotherAppCanBeKept,dk.latedeveloper.app.ScreensTest#theWholeWayInDanish
+          done
+      - name: What the test noted
+        if: always()
+        run: |
+          adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:I > noted.txt
+          # Without the test tools' own steps, so the message itself is in view. A crash is shown whole.
+          grep -vE 'PICTURE|STANDSTILL' noted.txt | grep TestRunner | grep -vE '\sat (android|androidx|java|kotlin|kotlinx|org\.junit)\.' | tail -80
+          grep AndroidRuntime noted.txt | tail -80
+          # Which test stood still, and where every thread was.
+          grep STANDSTILL noted.txt || true
+          PID=$(grep STANDSTILL noted.txt | head -1 | awk '{print $3}')
+          adb logcat -d | grep -vE 'PICTURE|STANDSTILL' | grep -E "^[^ ]+ [^ ]+ +$PID |ActivityTaskManager|WindowManager|Choreographer|latedeveloper" | grep -v PackageRemoved | tail -700
+          tail -20 emulator.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: repro-${{ matrix.try }}
+          path: android/${{ matrix.module }}/build/reports
