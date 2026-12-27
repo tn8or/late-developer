@@ -5,26 +5,24 @@ package dk.latedeveloper.rules
  * The keys are stored and shared with iPhone and Mac.
  */
 enum class Freedom(val key: String) {
-    /** Light, colour, crop and touches, all worked out from the photo itself. */
-    NATURAL("natural"),
-    /** May also repair the photo, such as a shaken one, even if a model has to fill in detail. */
+    /** Classic developing: light, colour, crop and touches, all worked out from the photo itself. */
+    CLASSIC("classic"),
+    /** Hold the camera still: may also repair the photo, such as a shaken one, even if a model has to fill in detail. */
     STEADY("steady"),
-    /** Free generative editing. Nothing is built. */
+    /** AI balalaika: free generative editing. Nothing is built. */
     WILD("wild");
 
     /** Whether the apps can do it yet. A step that isn't ready can be shown, but not chosen. */
-    val isReady: Boolean get() = this == NATURAL
+    val isReady: Boolean get() = this == CLASSIC
 
-    val mayRepair: Boolean get() = this != NATURAL
-
-    /** Faces get the light and colour of the rest of the photo and nothing else. A repair has to leave them as they are. */
-    val mayRepairFaces: Boolean get() = false
+    /** Faces too. Without this, a face gets the light and colour of the rest of the photo and nothing else. */
+    val mayRepair: Boolean get() = this != CLASSIC
 
     companion object {
         /** A choice is only worth showing when there is more than one thing to choose. */
         val isChoice: Boolean get() = entries.count { it.isReady } > 1
 
-        /** What a [stored] choice means in this version. Anything unknown or not ready is natural, never something bolder. */
-        fun chosen(stored: String?): Freedom = entries.firstOrNull { it.key == stored && it.isReady } ?: NATURAL
+        /** What a [stored] choice means in this version. Anything unknown or not ready is classic, never something bolder. */
+        fun chosen(stored: String?): Freedom = entries.firstOrNull { it.key == stored && it.isReady } ?: CLASSIC
     }
 }

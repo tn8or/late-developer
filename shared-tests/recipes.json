@@ -19,6 +19,10 @@
     {
       "id": "e5", "version": 1, "kind": "asked", "state": "waiting", "createdAt": 1798290000, "changedAt": 1798290000, "device": "phone-1",
       "photos": [{"photo": "p1"}]
+    },
+    {
+      "id": "f6", "version": 1, "kind": "single", "state": "rejected", "createdAt": 1798290000, "shownAt": 1798293600, "decidedAt": 1798300000, "changedAt": 1798300000, "device": "phone-1", "freedom": "steady",
+      "photos": [{"photo": "p1", "kept": false}]
     }
   ],
   "newerField": {"id": "c3", "version": 1, "kind": "single", "state": "waiting", "createdAt": 1, "changedAt": 1, "device": "d", "photos": [], "mood": "unknown to this version"},
