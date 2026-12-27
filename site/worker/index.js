@@ -1,6 +1,8 @@
 // Serves the Hugo build (./public) as Workers static assets. wrangler.jsonc
 // sets run_worker_first, so every request passes through here. Same recipe as
 // the other tn8or sites: www to the apex, Markdown on request, and headers.
+// It also receives the apps' anonymous statistics, see statistics.js.
+import { receiveStatistics } from "./statistics.js";
 
 // A client that asks for text/markdown (and doesn't rule it out with q=0)
 // gets the page's index.md instead of index.html.
@@ -30,6 +32,8 @@ export default {
       url.protocol = "https:";
       return Response.redirect(url.toString(), 301);
     }
+
+    if (url.pathname === "/statistics") return withHeaders(await receiveStatistics(request, env), url);
 
     if (url.pathname === "/" && arrivesPreferringDanish(request.headers)) {
       const headers = { Location: `/da/${url.search}`, "Cache-Control": "private, no-store" };

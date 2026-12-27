@@ -33,6 +33,14 @@ The automations in steps 3 and 4 are optional. Without them you measure only wha
 
 To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. Two phones of the same model look alike, so rename the files yourself. In iOS 27, automations sync between phones on the same Apple Account but can arrive switched off, so check them in Shortcuts on both.
 
+## Put it on your Mac
+
+The Mac app is built from the same target as the iPhone app, so a new screen or rule is in both. You need macOS 27. In Xcode, choose *My Mac* and run it.
+
+Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power. Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
+
+What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Screens/Here.swift`. Code that only works on the iPhone needs `#if os(iOS)`, because CI builds and tests both.
+
 ## Send it to TestFlight
 
 Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md). Once the app is installed from TestFlight, set up the automations from steps 3 and 4 above.
@@ -65,6 +73,8 @@ The Android app in `android/` asks the same question as the iPhone app, and one 
 Once a minute during a run, unless the app is on screen, it draws a 12-megapixel picture on the graphics chip and checks the result. The app has no internet permission.
 
 While it runs, the app also works in the darkroom, and that is what you see when you open it. The log is under *Log*. How many photos a run looked at and developed is in the CSV.
+
+You can also share a photo to Late Developer from any app, and it is developed at once, on battery too. If the app recognises it, it works from the original in your library. If not, it keeps a private copy until you have saved it, or can no longer change your mind.
 
 ### Put it on your phone
 

@@ -1,6 +1,6 @@
 import CoreLocation
 import Photos
-import UIKit
+import SwiftUI
 
 struct ApplePhotos: PhotoLibrary {
     static let albumName = "Late Developer"
@@ -30,6 +30,16 @@ struct ApplePhotos: PhotoLibrary {
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = mayDownload
         let size = CGSize(width: longestSide, height: longestSide)
+        #if os(macOS)
+        // Comes upright already.
+        let image: CGImage? = await withCheckedContinuation { continuation in
+            PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { image, _ in
+                continuation.resume(returning: image?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            }
+        }
+        guard let image else { throw PhotoLibraryError.unreadable }
+        return image
+        #else
         let image: UIImage? = await withCheckedContinuation { continuation in
             PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { image, _ in
                 continuation.resume(returning: image)
@@ -42,6 +52,7 @@ struct ApplePhotos: PhotoLibrary {
         let upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }
         guard let result = upright.cgImage else { throw PhotoLibraryError.unreadable }
         return result
+        #endif
     }
 
     func original(of id: String) async throws -> Data {

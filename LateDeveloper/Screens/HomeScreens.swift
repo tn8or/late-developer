@@ -9,7 +9,7 @@ struct WelcomeScreen: View {
               line: "This is Dodge. He looks for photos you’d forgotten about and develops a copy.") {
             Dodge(mood: .idle).frame(maxHeight: 320)
         } actions: {
-            Text("It all happens on this phone. Your originals stay as they are.").font(.small)
+            Text(Here.itAllHappens).font(.small)
             Button("Let him look") { Task { await model.ask() } }.buttonStyle(BigButton())
         }
     }
@@ -19,11 +19,11 @@ struct RefusedScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Stage(room: .hello, title: "He can’t see your photos.", line: "Let him in from Settings, under Photos.") {
+        Stage(room: .hello, title: "He can’t see your photos.", line: Here.letHimIn) {
             Dodge(mood: .shrug).frame(maxHeight: 320)
         } actions: {
             Button("Open Settings") {
-                if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+                if let settings = Here.settings { openURL(settings) }
             }
             .buttonStyle(BigButton())
         }
@@ -38,7 +38,7 @@ struct WorkingScreen: View {
             Tray()
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
-            Text("You can leave him to it. He carries on when the phone charges.")
+            Text(Here.leaveHimToIt)
                 .font(.small)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -76,7 +76,7 @@ struct NothingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .quiet, title: "Nothing worth waking you for.", line: "He’ll have another go next time you charge.") {
+        Stage(room: .quiet, title: "Nothing worth waking you for.", line: Here.anotherGo) {
             Dodge(mood: .asleep).frame(maxHeight: 360)
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }

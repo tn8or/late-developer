@@ -4,6 +4,7 @@ import android.Manifest.permission.ACCESS_MEDIA_LOCATION
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -20,7 +21,10 @@ import dk.latedeveloper.darkroom.LibraryPhoto
 import dk.latedeveloper.darkroom.Sighting
 import dk.latedeveloper.rules.Picture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -30,13 +34,58 @@ import java.time.format.DateTimeParseException
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** The photos taken with the phone, or moved to it from another camera: what is in DCIM. Chat pictures and downloads are left alone. */
+/**
+ * The photos taken with the phone, or moved to it from another camera: what is in DCIM. Chat pictures and downloads are left alone,
+ * unless one is shared to the app. Then the app keeps a private copy, out of any backup, with a number below zero.
+ */
 class PhoneLibrary(private val context: Context) : Library {
     private val resolver = context.contentResolver
+    private val handedFolder = File(context.noBackupFilesDir, "handed")
+    private val handing = Mutex()
+
+    /** Makes the private copy of what another app shared, one at a time. Null if it can't be fetched. */
+    suspend fun hand(uri: Uri): LibraryPhoto? = handing.withLock { withContext(Dispatchers.IO) { copy(uri) } }
+
+    private fun copy(uri: Uri): LibraryPhoto? {
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
+        handedFolder.mkdirs()
+        val next = File(handedFolder, "next")
+        return try {
+            (resolver.openInputStream(uri) ?: return null).use { from -> next.outputStream().use { from.copyTo(it) } }
+            // The number is the time it came in.
+            val number = generateSequence(System.currentTimeMillis()) { it + 1 }.first { !handedFile(-it).exists() }
+            if (next.renameTo(handedFile(-number))) handedPhoto(-number) else null
+        } catch (_: IOException) {
+            null
+        } catch (_: RuntimeException) {
+            // The other app decides what goes wrong here.
+            null
+        } finally {
+            next.delete()
+        }
+    }
+
+    override suspend fun handed(): List<LibraryPhoto> = withContext(Dispatchers.IO) {
+        handedFolder.list().orEmpty().mapNotNull { it.toLongOrNull() }.mapNotNull { handedPhoto(-it) }
+    }
+
+    override suspend fun letGo(mediaId: Long) {
+        if (mediaId < 0) withContext(Dispatchers.IO) { handedFile(mediaId).delete() }
+    }
+
+    private fun handedFile(mediaId: Long) = File(handedFolder, "${-mediaId}")
+
+    private fun handedPhoto(mediaId: Long): LibraryPhoto? = handedFile(mediaId).takeIf { it.exists() }?.let {
+        LibraryPhoto(mediaId, modified = it.lastModified() / 1000, size = it.length(), addedAt = -mediaId / 1000, isScreenshot = false)
+    }
 
     override suspend fun photos(): List<LibraryPhoto>? = if (hasAccess(context)) query(null) else null
 
-    override suspend fun photo(mediaId: Long): LibraryPhoto? = if (hasAccess(context)) query(mediaId).firstOrNull() else null
+    override suspend fun photo(mediaId: Long): LibraryPhoto? = when {
+        mediaId < 0 -> withContext(Dispatchers.IO) { handedPhoto(mediaId) }
+        hasAccess(context) -> query(mediaId).firstOrNull()
+        else -> null
+    }
 
     private suspend fun query(mediaId: Long?): List<LibraryPhoto> = withContext(Dispatchers.IO) {
         val found = mutableListOf<LibraryPhoto>()
@@ -78,7 +127,8 @@ class PhoneLibrary(private val context: Context) : Library {
     /** Turned the right way up and in ordinary colours. [scale] is never used to enlarge. */
     private fun open(mediaId: Long, scale: (width: Int, height: Int) -> Double): Picture? {
         val bitmap = try {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri(mediaId))) { decoder, info, _ ->
+            val source = if (mediaId < 0) ImageDecoder.createSource(handedFile(mediaId)) else ImageDecoder.createSource(resolver, uri(mediaId))
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
                 val share = scale(info.size.width, info.size.height)
@@ -95,9 +145,11 @@ class PhoneLibrary(private val context: Context) : Library {
 
     /** Null if the file has nothing to say, or can't be opened. */
     internal fun exif(mediaId: Long): ExifInterface? = try {
-        val uri = uri(mediaId)
-        val whole = if (context.checkSelfPermission(ACCESS_MEDIA_LOCATION) == PERMISSION_GRANTED) MediaStore.setRequireOriginal(uri) else uri
-        resolver.openInputStream(whole)?.use(::ExifInterface)
+        if (mediaId < 0) ExifInterface(handedFile(mediaId)) else {
+            val uri = uri(mediaId)
+            val whole = if (context.checkSelfPermission(ACCESS_MEDIA_LOCATION) == PERMISSION_GRANTED) MediaStore.setRequireOriginal(uri) else uri
+            resolver.openInputStream(whole)?.use(::ExifInterface)
+        }
     } catch (_: IOException) {
         null
     } catch (_: SecurityException) {

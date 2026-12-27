@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 
 @main
@@ -25,3 +26,4 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 }
+#endif

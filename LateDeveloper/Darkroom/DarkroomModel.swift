@@ -18,6 +18,9 @@ final class DarkroomModel {
         case working, nothing
     }
 
+    /// The one behind the app's window.
+    static let shared = DarkroomModel()
+
     private(set) var progress = Darkroom.Progress()
     private(set) var suggestions: [Suggestion] = []
     private(set) var isWorking = false
@@ -101,7 +104,8 @@ final class DarkroomModel {
         isWorking = false   // with nothing to wait for since the last check, so no work is missed
     }
 
-    private func refresh() async {
+    /// Someone else may have worked in the darkroom.
+    func refresh() async {
         guard let darkroom else { return }
         progress = await darkroom.progress
         suggestions = await darkroom.suggestions
@@ -132,8 +136,10 @@ final class DarkroomModel {
         let isOutside = file.startAccessingSecurityScopedResource()
         defer { if isOutside { file.stopAccessingSecurityScopedResource() } }
         let data = try Data(contentsOf: file)
+        #if !os(macOS)   // on a Mac this is the user's own file
         let inbox = URL.documentsDirectory.appending(path: "Inbox").resolvingSymlinksInPath().path
         if file.resolvingSymlinksInPath().path.hasPrefix(inbox + "/") { try? FileManager.default.removeItem(at: file) }
+        #endif
         return data
     }
 

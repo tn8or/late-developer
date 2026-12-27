@@ -25,6 +25,9 @@ public enum Proposals {
     public static let returnDays = 365
     public static let quietFromHour = 22
     public static let quietToHour = 8
+    /// Decisions before the app asks about anonymous statistics.
+    public static let statisticsAskAfter = 10
+    public static let statisticsDays = 7
 
     static let all: [String: Double] = [
         "seriesMin": Double(seriesMin), "seriesMax": Double(seriesMax), "seriesGoodEnough": seriesGoodEnough,
@@ -35,5 +38,6 @@ public enum Proposals {
         "straightenMin": straightenMin, "straightenMax": straightenMax, "maxWaiting": Double(maxWaiting),
         "expireDays": Double(expireDays), "undoDays": Double(undoDays), "returnDays": Double(returnDays),
         "quietFromHour": Double(quietFromHour), "quietToHour": Double(quietToHour),
+        "statisticsAskAfter": Double(statisticsAskAfter), "statisticsDays": Double(statisticsDays),
     ]
 }
