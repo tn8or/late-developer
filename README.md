@@ -66,6 +66,8 @@ Once a minute during a run, unless the app is on screen, it draws a 12-megapixel
 
 While it runs, the app also works in the darkroom, and that is what you see when you open it. The log is under *Log*. How many photos a run looked at and developed is in the CSV.
 
+You can also share a photo to Late Developer from any app, and it is developed at once, on battery too. If the app recognises it, it works from the original in your library. If not, it keeps a private copy until you have saved it, or can no longer change your mind.
+
 ### Put it on your phone
 
 You need Android 12 or later.

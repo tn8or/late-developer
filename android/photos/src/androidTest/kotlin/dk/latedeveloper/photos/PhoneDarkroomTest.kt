@@ -14,6 +14,9 @@ import dk.latedeveloper.rules.Balance
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.StyleName
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -23,6 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import java.io.File
 import java.security.MessageDigest
 import kotlin.system.measureTimeMillis
 
@@ -87,6 +91,17 @@ class PhoneDarkroomTest {
         assertNull(darkroom.library.photo(broken)?.let { darkroom.library.picture(it, 400) })
         darkroom.room.run()
         assertEquals(1, darkroom.room.shelf.all.value.size)
+    }
+
+    @Test fun photosSharedAtTheSameTimeAreNotMixedUp() = runBlocking {
+        val library = PhoneLibrary(context)
+        val uris = (1..6).map { PhoneLibrary.uri(drawn.shoot("late-developer-test-shared-$it", landscape(it), "2025:0$it:12 18:30:00")) }
+        val handed = uris.map { async(Dispatchers.Default) { library.hand(it)!! } }.awaitAll()
+        for ((uri, photo) in uris.zip(handed)) {
+            val shared = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+            assertTrue("$uri", shared.contentEquals(File(context.noBackupFilesDir, "handed/${-photo.mediaId}").readBytes()))
+        }
+        assertEquals(6, library.handed().size)
     }
 
     @Test fun aLargePhotoKeepsItsSize() = runBlocking {
