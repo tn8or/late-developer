@@ -15,8 +15,10 @@ struct RootView: View {
             case .found(let suggestion): FoundScreen(suggestion: suggestion, model: model).id(suggestion.id)
             case .look(let suggestion): LookScreen(suggestion: suggestion, model: model)
             case .done(let suggestion): DoneScreen(suggestion: suggestion, model: model)
+            case .question: QuestionScreen(model: model)
             }
         }
+        .overlay(alignment: .topLeading) { OneMoreRoundButton(model: model) }
         .overlay(alignment: .topTrailing) {
             if hasMore {
                 CornerButton(title: "More", symbol: "ellipsis") { showsMore = true }
@@ -35,7 +37,7 @@ struct RootView: View {
 
     private var hasMore: Bool {
         switch model.screen {
-        case .look, .done: false
+        case .look, .done, .question: false
         default: true
         }
     }

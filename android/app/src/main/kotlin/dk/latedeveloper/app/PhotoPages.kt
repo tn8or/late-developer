@@ -88,6 +88,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dk.latedeveloper.rules.Caption
 
 private val Loud = FontFamily(Font(R.font.bagel_fat_one))
 private val Plain = FontFamily(Font(R.font.figtree_medium, FontWeight.Medium), Font(R.font.figtree_bold, FontWeight.Bold))
@@ -103,22 +104,22 @@ fun PhotoPage(page: Page, actions: Actions) {
     when (page) {
         is Page.Access -> AccessPage(page, actions)
         is Page.Working -> WorkingPage(page, actions)
-        is Page.Nothing -> Scene(Mint, Color(0xFF6FC4BA), "Nothing worth waking you for.", "He’ll have another go next time you charge.", Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) }) {}
+        is Page.Nothing -> Scene(Mint, Color(0xFF6FC4BA), stringResource(R.string.nothing_title), stringResource(R.string.nothing_line), Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) }) {}
         is Page.Ready -> ReadyPage(page, actions)
         is Page.Look -> LookPage(page, actions)
         is Page.Done -> DonePage(page, actions)
         is Page.Saving ->
-            if (page.failed) Scene(Pink, Color(0xFFFF8FB2), "Not saved yet.", "He’ll try again next time you charge.", Mood.SHRUG) { Primary("Back to the darkroom", onClick = actions::moveOn) }
-            else Scene(Pink, Color(0xFFFF8FB2), "Making the print.", "Full size. Won’t be long.", Mood.IDLE) { Note("You can leave. He’ll finish it.", Ink) }
-        Page.Kept -> Scene(Pink, Color(0xFFFF8FB2), "Saved.", "This is him being thrilled.", Mood.PLEASED) { Primary("Back to the darkroom", onClick = actions::moveOn) }
-        is Page.Binned -> Scene(Coral, Color(0xFFFF6F58), "Fair enough.", "Binned. You’ve 30 days to change your mind.", Mood.SHRUG) {
-            Secondary("Put it back") { actions.putBack(page.id) }
-            Primary("Back to the darkroom", onClick = actions::moveOn)
+            if (page.failed) Scene(Pink, Color(0xFFFF8FB2), stringResource(R.string.not_saved_title), stringResource(R.string.not_saved_line), Mood.SHRUG) { Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn) }
+            else Scene(Pink, Color(0xFFFF8FB2), stringResource(R.string.saving_title), stringResource(R.string.saving_line), Mood.IDLE) { Note(stringResource(R.string.saving_note), Ink) }
+        Page.Kept -> Scene(Pink, Color(0xFFFF8FB2), stringResource(R.string.saved_title), stringResource(R.string.thrilled), Mood.PLEASED) { Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn) }
+        is Page.Binned -> Scene(Coral, Color(0xFFFF6F58), stringResource(R.string.binned_title), stringResource(R.string.binned_line), Mood.SHRUG) {
+            Secondary(stringResource(R.string.put_back)) { actions.putBack(page.id) }
+            Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn)
         }
-        Page.Fetching -> Scene(Yellow, Color(0xFFF5A81C), "Digging it out.", "He knew you’d be back.", Mood.WORKING) {}
-        Page.Developing -> Scene(Yellow, Color(0xFFF5A81C), "In the tray.", "Yours jumped the queue.", Mood.WORKING) {}
-        Page.Unreadable -> Scene(Coral, Color(0xFFFF6F58), "He can’t make that out.", "It doesn’t open as a photo. Try another one.", Mood.SHRUG) {
-            Primary("Back to the darkroom", onClick = actions::moveOn)
+        Page.Fetching -> Scene(Yellow, Color(0xFFF5A81C), stringResource(R.string.fetching_title), stringResource(R.string.fetching_line), Mood.WORKING) {}
+        Page.Developing -> Scene(Yellow, Color(0xFFF5A81C), stringResource(R.string.developing_title), stringResource(R.string.developing_line), Mood.WORKING) {}
+        Page.Unreadable -> Scene(Coral, Color(0xFFFF6F58), stringResource(R.string.unreadable_title), stringResource(R.string.unreadable_line), Mood.SHRUG) {
+            Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn)
         }
         is Page.Bin -> BinPage(page, actions)
         Page.Question -> QuestionPage(actions)
@@ -130,10 +131,10 @@ fun PhotoPage(page: Page, actions: Actions) {
 
 @Composable
 private fun AccessPage(page: Page.Access, actions: Actions) = Scene(
-    Yellow, Color(0xFFF5A81C), "He needs to see your photos.",
-    "To find the ones you forgot. They stay on this phone, and your originals stay as they were.",
+    Yellow, Color(0xFFF5A81C), stringResource(R.string.access_title),
+    stringResource(R.string.access_line),
     Mood.IDLE, corner = { Corner(0, Ink, actions) },
-) { Primary(if (page.wasRefused) "Open settings" else "Let him in", text = Yellow, onClick = actions::askForAccess) }
+) { Primary(if (page.wasRefused) stringResource(R.string.access_settings) else stringResource(R.string.access_allow), text = Yellow, onClick = actions::askForAccess) }
 
 @Composable
 private fun WorkingPage(page: Page.Working, actions: Actions) {
@@ -172,10 +173,10 @@ private fun WorkingPage(page: Page.Working, actions: Actions) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Corner(page.inBin, SafeLight, actions)
             Box(Modifier.onGloballyPositioned { textEnds = it.positionInRoot().y + it.size.height }) {
-                Heading("Don’t open the door.", "One photo in the tray. Ready when it’s ready.", SafeLight)
+                Heading(stringResource(R.string.working_title), stringResource(R.string.working_line), SafeLight)
             }
             Spacer(Modifier.weight(1f))
-            Note("Only works while you’re charging.", SafeLight)
+            Note(stringResource(R.string.working_note), SafeLight)
             Spacer(Modifier.height(28.dp))
         }
     }
@@ -195,11 +196,13 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
             Print(picture, shape, Modifier.padding(start = 28.dp, top = 14.dp).width(width).rotate(-3f))
             Dodge(Mood.READY, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).width(minOf(178.dp, maxHeight * 0.36f)))
         } else {
-            Film(page.pictures, minOf(108.dp, maxHeight * 0.3f), Modifier.padding(top = 8.dp))
-            Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f)), look = -4f, film = false)
+            val frames = frameHeight(page.pictures.map { it.width.toFloat() / it.height }, maxWidth - FilmEdge * 2, maxHeight * 0.5f - FilmHoles)
+            Film(page.pictures, frames, Modifier.padding(top = 8.dp))
+            // He is a quarter taller than he is wide, and stands clear of the film.
+            Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f, (maxHeight - frames - FilmHoles - 16.dp) * 0.8f)), look = -4f, film = false)
         }
     }
-    Buttons { Primary("Have a look", text = Yellow, onClick = actions::look) }
+    Buttons { Primary(stringResource(R.string.look), text = Yellow, onClick = actions::look) }
 }
 
 @Composable
@@ -210,7 +213,7 @@ private fun LookPage(page: Page.Look, actions: Actions) = Box(Modifier.fillMaxSi
             Column(Modifier.weight(1f)) {
                 BackArrow(Color.White, actions::back)
                 Title(
-                    if (page.isSeries) "${page.review.photos.indexOf(page.review.current) + 1} of ${page.review.photos.size}" else "Before and after",
+                    if (page.isSeries) stringResource(R.string.one_of, page.review.photos.indexOf(page.review.current) + 1, page.review.photos.size) else stringResource(R.string.before_and_after),
                     Color.White, 34.sp, Modifier.padding(start = 24.dp, bottom = 16.dp),
                 )
             }
@@ -228,15 +231,15 @@ private fun LookPage(page: Page.Look, actions: Actions) = Box(Modifier.fillMaxSi
         Text(page.line, Modifier.padding(horizontal = 24.dp, vertical = 14.dp), Color.White, style = body(18.sp))
         if (page.isSeries) Strip(page, actions)
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), Arrangement.spacedBy(12.dp)) {
-            Push("Bin it", Color.White, Ink, Modifier.weight(1f), actions::bin)
-            Push("Keep it", Yellow, Ink, Modifier.weight(1f), actions::keep)
+            Push(stringResource(R.string.bin_it), Color.White, Ink, Modifier.weight(1f), actions::bin)
+            Push(stringResource(R.string.keep_it), Yellow, Ink, Modifier.weight(1f), actions::keep)
         }
         if (page.isSeries) {
             Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = actions::keepRest), Alignment.Center) {
-                Text(if (page.review.verdicts.isEmpty()) "Keep all ${count(page.review.photos.size)}" else "Keep the rest", color = Color.White, style = body(17.sp, FontWeight.Bold))
+                Text(if (page.review.verdicts.isEmpty()) stringResource(R.string.keep_all, inWords(page.review.photos.size)) else stringResource(R.string.keep_rest), color = Color.White, style = body(17.sp, FontWeight.Bold))
             }
         } else {
-            Note("Your original stays as it was.", Color.White)
+            Note(stringResource(R.string.original_stays), Color.White)
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -247,21 +250,21 @@ private fun DonePage(page: Page.Done, actions: Actions) {
     val kept = page.review.kept.size
     val binned = page.review.binned.size
     val (title, line) = when {
-        binned == 0 -> "Keeping all ${count(kept)}." to "This is him being thrilled."
-        kept == 0 -> "Fair enough." to "All ${count(binned)} binned. You’ve 30 days to change your mind."
-        else -> "Keeping ${count(kept)}. Binning ${count(binned)}." to "Speak now if you’ve changed your mind."
+        binned == 0 -> stringResource(R.string.done_kept_all, inWords(kept)) to stringResource(R.string.thrilled)
+        kept == 0 -> stringResource(R.string.binned_title) to stringResource(R.string.done_binned_all, inWords(binned))
+        else -> stringResource(R.string.done_some, inWords(kept), inWords(binned)) to stringResource(R.string.done_some_line)
     }
     val colours = if (kept > 0) Pink to Color(0xFFFF8FB2) else Coral to Color(0xFFFF6F58)
     Scene(colours.first, colours.second, title, line, if (kept > 0) Mood.PLEASED else Mood.SHRUG) {
-        if (binned > 0) Secondary("Put one back", actions::putOneBack)
-        Primary("Back to the darkroom", onClick = actions::moveOn)
+        if (binned > 0) Secondary(stringResource(R.string.put_one_back), actions::putOneBack)
+        Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn)
     }
 }
 
 @Composable
 private fun BinPage(page: Page.Bin, actions: Actions) = Column(Modifier.fillMaxSize().background(Coral).safeDrawingPadding()) {
     BackArrow(Ink, actions::back)
-    Heading("The bin.", "Emptied after 30 days.", Ink)
+    Heading(stringResource(R.string.bin_title), stringResource(R.string.bin_line), Ink)
     LazyColumn(Modifier.weight(1f).padding(top = 20.dp)) {
         items(page.items, key = { it.id }) { item ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -270,10 +273,10 @@ private fun BinPage(page: Page.Bin, actions: Actions) = Column(Modifier.fillMaxS
                 }
                 if (LocalDensity.current.fontScale > 1.15f) Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                     Text(item.words, color = Ink, style = body(16.sp))
-                    Push("Put it back", Color.White, Ink) { actions.putBack(item.id) }
+                    Push(stringResource(R.string.put_back), Color.White, Ink) { actions.putBack(item.id) }
                 } else {
                     Text(item.words, Modifier.weight(1f), Ink, style = body(16.sp))
-                    Push("Put it back", Color.White, Ink) { actions.putBack(item.id) }
+                    Push(stringResource(R.string.put_back), Color.White, Ink) { actions.putBack(item.id) }
                 }
             }
         }
@@ -303,18 +306,28 @@ private fun Scene(
     ground: Color, floor: Color, title: String, line: String, mood: Mood,
     corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
     buttons: @Composable ColumnScope.() -> Unit,
-) = Ground(ground, floor, corner) {
-    Heading(title, line, Ink)
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), Alignment.BottomCenter) {
-        Dodge(mood, Modifier.width(minOf(290.dp, maxHeight * 0.8f, maxWidth * 0.8f)))
+) {
+    var feet by remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
+    Ground(ground, floor, corner, feet) {
+        Heading(title, line, Ink)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).onGloballyPositioned { feet = it.positionInRoot().y + it.size.height }, Alignment.BottomCenter) {
+            Dodge(mood, Modifier.width(minOf(290.dp, maxHeight * 0.8f, maxWidth * 0.8f)))
+        }
+        Buttons(buttons)
     }
-    Buttons(buttons)
 }
 
+/** The floor goes a little further up than the [feet], in pixels from the top, when the buttons below them take a lot of room. */
 @Composable
-private fun Ground(ground: Color, floor: Color, corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) }, content: @Composable ColumnScope.() -> Unit) =
+private fun Ground(
+    ground: Color, floor: Color, corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
+    feet: Float = Float.POSITIVE_INFINITY, content: @Composable ColumnScope.() -> Unit,
+) =
     Box(Modifier.fillMaxSize().background(ground)) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.27f).align(Alignment.BottomCenter).background(floor))
+        Canvas(Modifier.fillMaxSize()) {
+            val top = minOf(size.height * 0.73f, feet - 28.dp.toPx())
+            drawRect(floor, Offset(0f, top), Size(size.width, size.height - top))
+        }
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             corner()
             content()
@@ -324,8 +337,8 @@ private fun Ground(ground: Color, floor: Color, corner: @Composable () -> Unit =
 /** The quiet way to the log and the bin. */
 @Composable
 private fun Corner(inBin: Int, colour: Color, actions: Actions) = Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp), Arrangement.End) {
-    if (inBin > 0) Quiet("Bin", colour, actions::openBin)
-    Quiet("Log", colour, actions::openLog)
+    if (inBin > 0) Quiet(stringResource(R.string.open_bin), colour, actions::openBin)
+    Quiet(stringResource(R.string.open_log), colour, actions::openLog)
 }
 
 @Composable
@@ -368,15 +381,16 @@ private fun Push(label: String, fill: Color, text: Color, modifier: Modifier = M
 ) { Text(label, color = text, textAlign = TextAlign.Center, style = body(18.sp, FontWeight.Bold)) }
 
 @Composable
-private fun BackArrow(colour: Color, onClick: () -> Unit) = Box(
-    Modifier.padding(start = 12.dp).size(48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "Back" }, Alignment.Center,
-) {
-    Canvas(Modifier.size(26.dp)) {
-        val arrow = Path().apply {
-            moveTo(size.width * 0.85f, size.height / 2); lineTo(size.width * 0.15f, size.height / 2)
-            moveTo(size.width * 0.45f, size.height * 0.2f); lineTo(size.width * 0.15f, size.height / 2); lineTo(size.width * 0.45f, size.height * 0.8f)
+private fun BackArrow(colour: Color, onClick: () -> Unit) {
+    val name = stringResource(R.string.back)
+    Box(Modifier.padding(start = 12.dp).size(48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = name }, Alignment.Center) {
+        Canvas(Modifier.size(26.dp)) {
+            val arrow = Path().apply {
+                moveTo(size.width * 0.85f, size.height / 2); lineTo(size.width * 0.15f, size.height / 2)
+                moveTo(size.width * 0.45f, size.height * 0.2f); lineTo(size.width * 0.15f, size.height / 2); lineTo(size.width * 0.45f, size.height * 0.8f)
+            }
+            drawPath(arrow, colour, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
         }
-        drawPath(arrow, colour, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 
@@ -385,18 +399,30 @@ private fun BackArrow(colour: Color, onClick: () -> Unit) = Box(
 private fun Print(picture: ImageBitmap, shape: Float, modifier: Modifier) = BoxWithConstraints(modifier) {
     val fromEdge = minOf(32.dp, maxWidth * 0.15f)
     Box(Modifier.background(Color.White).border(4.dp, Ink).padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 34.dp)) {
-        Image(picture, "The developed photo", Modifier.fillMaxWidth().aspectRatio(shape), contentScale = ContentScale.Crop)
+        Image(picture, stringResource(R.string.developed_photo), Modifier.fillMaxWidth().aspectRatio(shape), contentScale = ContentScale.Crop)
     }
     for (side in listOf(Alignment.TopStart, Alignment.TopEnd)) {
         Box(Modifier.align(side).padding(horizontal = fromEdge).offset(y = (-14).dp).size(14.dp, 34.dp).background(Orange, RoundedCornerShape(4.dp)).border(3.dp, Ink, RoundedCornerShape(4.dp)))
     }
 }
 
-/** Photos on a strip of film that runs off both edges. */
+private val FilmEdge = 8.dp
+private val FilmGap = 7.dp
+/** The film above and below the photos, with the holes. */
+private val FilmHoles = 44.dp
+
+/**
+ * Frames side by side, all the same height, each as wide as its photo needs. So nobody loses their head.
+ * As high as is [offered], but at most 100, and low enough for all the photos to fit in the [width]. [shapes] are width divided by height.
+ */
+internal fun frameHeight(shapes: List<Float>, width: Dp, offered: Dp): Dp =
+    minOf((width - FilmGap * (shapes.size - 1)).coerceAtLeast(0.dp) / shapes.sum().coerceAtLeast(0.1f), offered.coerceIn(40.dp, 100.dp))
+
+/** Whole photos on a strip of film that runs off both edges. */
 @Composable
-private fun Film(pictures: List<ImageBitmap>, height: Dp, modifier: Modifier = Modifier) = FilmBase(height, modifier) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.spacedBy(7.dp)) {
-        for (picture in pictures) Image(picture, null, Modifier.weight(1f).height(height * 0.6f).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+private fun Film(pictures: List<ImageBitmap>, frames: Dp, modifier: Modifier = Modifier) = FilmBase(frames + FilmHoles, modifier) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = FilmEdge), Arrangement.spacedBy(FilmGap, Alignment.CenterHorizontally)) {
+        for (picture in pictures) Image(picture, null, Modifier.size(frames * (picture.width.toFloat() / picture.height), frames).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.FillBounds)
     }
 }
 
@@ -420,11 +446,11 @@ private fun Strip(page: Page.Look, actions: Actions) = FilmBase(104.dp, Modifier
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(7.dp)) {
         page.review.photos.forEachIndexed { i, photo ->
             val verdict = page.review.verdicts[photo]
-            val said = when (verdict) { true -> ", kept"; false -> ", binned"; null -> "" }
+            val said = stringResource(when (verdict) { true -> R.string.photo_kept; false -> R.string.photo_binned; null -> R.string.photo_number }, i + 1)
             Box(
                 Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(6.dp)).background(Ink)
                     .then(if (photo == page.review.current) Modifier.border(4.dp, Yellow, RoundedCornerShape(6.dp)) else Modifier)
-                    .clickable(role = Role.Button) { actions.pick(photo) }.semantics { contentDescription = "Photo ${i + 1}$said" },
+                    .clickable(role = Role.Button) { actions.pick(photo) }.semantics { contentDescription = said },
             ) {
                 page.strip[photo]?.let { Image(it, null, Modifier.fillMaxSize().padding(4.dp).alpha(if (verdict == false) 0.35f else 1f), contentScale = ContentScale.Crop) }
                 if (verdict != null) Mark(verdict, Modifier.align(Alignment.BottomEnd).padding(3.dp))
@@ -445,12 +471,12 @@ private fun Mark(kept: Boolean, modifier: Modifier) = Canvas(modifier.size(22.dp
 
 /** Before on the left of the handle, after on the right. */
 @Composable
-private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, onMove: (Float) -> Unit) = BoxWithConstraints(
+private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, name: String = stringResource(R.string.compare), onMove: (Float) -> Unit) = BoxWithConstraints(
     Modifier.fillMaxSize()
         .pointerInput(Unit) { detectTapGestures { onMove((it.x / size.width).coerceIn(0f, 1f)) } }
         .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume(); onMove((change.position.x / size.width).coerceIn(0f, 1f)) } }
         .semantics {
-            contentDescription = "Compare before and after"
+            contentDescription = name
             progressBarRangeInfo = ProgressBarRangeInfo(position, 0f..1f)
             setProgress { onMove(it.coerceIn(0f, 1f)); true }
         },
@@ -467,8 +493,8 @@ private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, on
         drawPath(arrows, Ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
     }
     if (maxWidth >= 220.dp) {
-        Tag("Before", Ink, Color.White, Modifier.align(Alignment.TopStart))
-        Tag("After", Color.White, Ink, Modifier.align(Alignment.TopEnd))
+        Tag(stringResource(R.string.before), Ink, Color.White, Modifier.align(Alignment.TopStart))
+        Tag(stringResource(R.string.after), Color.White, Ink, Modifier.align(Alignment.TopEnd))
     }
 }
 
@@ -499,7 +525,9 @@ private fun CropMap(crop: Cropped, modifier: Modifier, onToggle: () -> Unit) = C
             }
         } }
     }
-    Text(if (crop.crop != null) "Undo crop" else "Crop again", color = Ink, style = body(13.sp, FontWeight.Bold))
+    Text(if (crop.crop != null) stringResource(R.string.undo_crop) else stringResource(R.string.crop_again), color = Ink, style = body(13.sp, FontWeight.Bold))
 }
 
-private fun count(n: Int) = listOf("none", "one", "two", "three", "four", "five", "six", "seven").getOrElse(n) { "$n" }
+/** For the middle of a sentence. */
+@Composable
+private fun inWords(n: Int) = Caption.number(n, languageOf(stringResource(R.string.language))).lowercase()
