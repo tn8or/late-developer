@@ -91,7 +91,7 @@ struct DarkroomTests {
         await darkroom.work()
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isExcludedFromBackupKey])
         let backedUp = try files.filter { try $0.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup != true }
-        #expect(Set(files.map(\.lastPathComponent)) == ["notes.json", "previews", "suggestions", "survey.jsonl"])
+        #expect(Set(files.map(\.lastPathComponent)) == ["notes.json", "previews", "shared", "suggestions", "survey.jsonl"])
         #expect(Set(backedUp.map(\.lastPathComponent)) == ["notes.json", "suggestions"])
     }
 
