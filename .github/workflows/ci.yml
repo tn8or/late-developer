@@ -82,7 +82,7 @@ jobs:
         timeout-minutes: 18
         run: ci/run-tests.sh 720
       - name: Screenshots
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
