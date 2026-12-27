@@ -1246,7 +1246,8 @@ struct LooseCopiesTests {
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
 struct ApplePhotosTests {
     @Test func readsAPhotoAndSavesACopyNextToIt() async throws {
-        let taken = Date(timeIntervalSince1970: 1_700_000_000)
+        // Its own second each time, so that a photo from an earlier run in the same library isn't taken for this one.
+        let taken = Date(timeIntervalSince1970: Double(Int.random(in: 1_500_000_000..<1_700_000_000)))
         let file = try testPicture(width: 1_600, height: 1_200).file(quality: 0.9)
         nonisolated(unsafe) var created: String?
         try await PHPhotoLibrary.shared().performChanges {
@@ -1274,16 +1275,17 @@ struct ApplePhotosTests {
         let stable = try #require(await library.stableIDs(for: [id])[id])
         #expect(await library.ids(forStable: [stable])[stable] == id)
 
-        let before = await library.photos().count
         let developed = try testPicture(width: 1_200, height: 900, seed: 30).file(quality: 0.9)
         try await library.save(developed, nextTo: id, recipe: Recipe(balance: .none, style: .none), mayDownload: true)
-        #expect(await library.photos().count == before, "the app's own copies are left out")
         let copies = PHAsset.fetchAssets(with: .image, options: nil)
         let sameDate = copies.objects(at: IndexSet(integersIn: 0..<copies.count)).filter { $0.creationDate == taken }
         #expect(sameDate.count == 2)
         #expect(sameDate.allSatisfy { $0.location != nil })
 
         let copy = try #require(sameDate.first { $0.localIdentifier != id })
+        // Not by counting: a new simulator adds Apple's own photos while the test runs.
+        let seen = Set(await library.photos().map(\.id))
+        #expect(seen.contains(id) && !seen.contains(copy.localIdentifier), "the app's own copies are left out")
         #expect(copy.isFavorite && copy.rating == .four)
         #expect(copy.extendedMetadata.caption == "The lighthouse")
         #expect(copy.extendedMetadata.keywords == ["Skagen"])
