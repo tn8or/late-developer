@@ -13,13 +13,13 @@ struct Found: Equatable, Sendable {
     var title: String
     var line: String
 
-    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?, in language: Language = .current) {
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?, turn: Int = 0, in language: Language = .current) {
         // The line for a photo the user picked says nothing about when it was taken.
         let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, in: language) }
         let isDanish = language == .danish
         if !kind.isSeries {
             title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
-            line = recipe.map { Caption.done($0, in: language) } ?? ""
+            line = recipe.map { Caption.done($0, turn: turn, in: language) } ?? ""
         } else {
             title = text.flatMap { $0.range(of: ". ", options: .backwards).map { end in text![..<end.lowerBound] + "." } }.map(String.init)
                 ?? (isDanish ? "Fandt nogle, der hører sammen." : "Found a few that belong together.")
@@ -124,7 +124,8 @@ actor Darkroom {
         if let first = suggestion.photos.first, let id = await localID(first.photo) { taken = photos.first { $0.id == id }?.taken }
         return Found(
             kind: suggestion.kind, taken: taken.map(moment), now: moment(now()),
-            count: developed.isEmpty ? suggestion.photos.count : developed.count, recipe: developed.first?.recipe
+            count: developed.isEmpty ? suggestion.photos.count : developed.count, recipe: developed.first?.recipe,
+            turn: developed.first.map { Caption.turn(of: $0.photo, in: suggestion, among: Array(store.suggestions.values)) } ?? 0
         )
     }
 

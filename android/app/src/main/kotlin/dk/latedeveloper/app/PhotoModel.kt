@@ -106,7 +106,7 @@ class PhotoModel(
         val recipe = item.photos.find { it.photo == key }?.recipe ?: return
         val isSeries = item.kind.isSeries
         val look = Page.Look(
-            place.review, isSeries, Caption.done(recipe, language), before = null, after = null,
+            place.review, isSeries, Caption.done(recipe, language, Caption.turn(key, item, room.shelf.all.value)), before = null, after = null,
             strip = if (!isSeries) emptyMap() else item.photos.mapNotNull { photo ->
                 photo.recipe?.let { developed(photo.photo, it, STRIP_AT) }?.let { photo.photo to it }
             }.toMap(),

@@ -47,34 +47,41 @@ public enum Caption {
     }
 
     /// The one thing that changed the photo most.
-    public static func done(_ recipe: Recipe, in language: Language = .english) -> String {
-        let words = change(recipe)
-        return switch language {
-        case .english: words.english
-        case .danish: words.danish
-        }
+    /// Each change can be said in several ways, and the next `turn` gives another one. See `turn(of:in:among:)`.
+    public static func done(_ recipe: Recipe, turn: Int = 0, in language: Language = .english) -> String {
+        let change = change(recipe)
+        let wordings = language == .danish ? change.danish : change.english
+        return wordings[turn % wordings.count]
     }
 
-    private static func change(_ recipe: Recipe) -> (english: String, danish: String) {
-        if recipe.moment != nil { return ("Found a sharper moment, with fewer pixels.", "Fandt et skarpere øjeblik med færre pixels.") }
+    /// How many photos were shown before this one, so two in a row never get the same line, and a photo keeps its line.
+    public static func turn(of photo: String, in suggestion: Suggestion, among all: [Suggestion]) -> Int {
+        let earlier = all.filter { other in
+            guard other.id != suggestion.id, let shownAt = other.shownAt else { return false }
+            return suggestion.shownAt.map { (shownAt, other.id) < ($0, suggestion.id) } ?? true
+        }
+        let index = suggestion.photos.filter { $0.recipe != nil }.firstIndex { $0.photo == photo } ?? 0
+        return earlier.reduce(index) { $0 + $1.photos.count }
+    }
+
+    private static func change(_ recipe: Recipe) -> Change {
+        if recipe.moment != nil { return .moment }
         if let touch = recipe.touch {
             switch touch.kind {
-            case .fisheye: return ("Gave it a slight bulge.", "Gav det en lille bule.")
-            case .bokeh: return ("Softened the background.", "Gjorde baggrunden blød.")
-            case .light: return ("Put a little light on the subject.", "Satte lidt lys på motivet.")
+            case .fisheye: return .bulge
+            case .bokeh: return .softBackground
+            case .light: return .light
             }
         }
-        if recipe.style.saturation == 0 { return ("Took the colour out.", "Tog farven ud.") }
-        if let crop = recipe.crop {
-            return crop.angle != 0 ? ("Straightened it up.", "Rettede det op.") : ("Cropped it a little.", "Beskar det lidt.")
-        }
-        if recipe.balance.haze >= 0.05 { return ("Gave it a little more contrast.", "Gav det lidt mere kontrast.") }
-        if recipe.balance.shadows >= 0.2 { return ("Lifted the shadows a bit.", "Løftede skyggerne lidt.") }
-        if recipe.balance.exposure >= 0.2 { return ("Brightened it a touch.", "Gjorde det en anelse lysere.") }
-        if recipe.balance.exposure <= -0.2 { return ("Toned it down a touch.", "Gjorde det en anelse mørkere.") }
-        if recipe.style.saturation * recipe.balance.colour > 1 { return ("Brought out the colours a bit.", "Fremhævede farverne lidt.") }
-        if recipe.balance.clarity >= 0.4 { return ("Gave it a little more contrast.", "Gav det lidt mere kontrast.") }
-        return ("Calmed the colours a bit.", "Dæmpede farverne lidt.")
+        if recipe.style.saturation == 0 { return .noColour }
+        if let crop = recipe.crop { return crop.angle != 0 ? .straightened : .cropped }
+        if recipe.balance.haze >= 0.05 { return .contrast }
+        if recipe.balance.shadows >= 0.2 { return .shadows }
+        if recipe.balance.exposure >= 0.2 { return .brighter }
+        if recipe.balance.exposure <= -0.2 { return .darker }
+        if recipe.style.saturation * recipe.balance.colour > 1 { return .moreColour }
+        if recipe.balance.clarity >= 0.4 { return .contrast }
+        return .lessColour
     }
 
     public static func ready(_ count: Int, in language: Language = .english) -> String {
@@ -114,4 +121,183 @@ public enum Caption {
         "januar", "februar", "marts", "april", "maj", "juni",
         "juli", "august", "september", "oktober", "november", "december",
     ]
+}
+
+/// What was done to a photo, and the ways to say it. Every one of them has to be true each time.
+private struct Change {
+    var english: [String]
+    var danish: [String]
+
+    static let moment = Change(
+        english: [
+            "Found a sharper moment, with fewer pixels.",
+            "Swapped in a sharper moment, with fewer pixels.",
+            "Took a sharper moment from the video. It has fewer pixels.",
+        ],
+        danish: [
+            "Fandt et skarpere øjeblik med færre pixels.",
+            "Byttede til et skarpere øjeblik med færre pixels.",
+            "Tog et skarpere øjeblik fra videoen. Det har færre pixels.",
+        ]
+    )
+    static let bulge = Change(
+        english: [
+            "Gave it a slight bulge.",
+            "Let the middle bulge a little.",
+            "Gave it a hint of fisheye.",
+        ],
+        danish: [
+            "Gav det en lille bule.",
+            "Lod midten bule lidt ud.",
+            "Gav det en snert af fiskeøje.",
+        ]
+    )
+    static let light = Change(
+        english: [
+            "Put a little light on the subject.",
+            "Gave the subject a bit more light.",
+            "Brightened the subject a touch.",
+        ],
+        danish: [
+            "Satte lidt lys på motivet.",
+            "Gav motivet lidt mere lys.",
+            "Lysnede motivet en smule.",
+        ]
+    )
+    static let softBackground = Change(
+        english: [
+            "Softened the background.",
+            "Blurred the background.",
+            "Let the background step back a little.",
+        ],
+        danish: [
+            "Gjorde baggrunden blød.",
+            "Slørede baggrunden.",
+            "Lod baggrunden træde lidt tilbage.",
+        ]
+    )
+    static let noColour = Change(
+        english: [
+            "Took the colour out.",
+            "Made it black and white.",
+            "Left the colours out.",
+        ],
+        danish: [
+            "Tog farven ud.",
+            "Gjorde det sort-hvidt.",
+            "Sprang farverne over.",
+        ]
+    )
+    static let straightened = Change(
+        english: [
+            "Straightened it up.",
+            "Got it standing straight.",
+            "Got it level.",
+            "Turned it into place.",
+        ],
+        danish: [
+            "Rettede det op.",
+            "Fik det til at stå lige.",
+            "Fik det i vater.",
+            "Drejede det på plads.",
+        ]
+    )
+    static let cropped = Change(
+        english: [
+            "Cropped it a little.",
+            "Took a little off the edges.",
+            "Trimmed it a bit.",
+            "Tightened the frame a little.",
+        ],
+        danish: [
+            "Beskar det lidt.",
+            "Skar lidt af kanten.",
+            "Klippede lidt af det.",
+            "Strammede udsnittet lidt.",
+        ]
+    )
+    static let contrast = Change(
+        english: [
+            "Gave it a little more contrast.",
+            "Turned the contrast up a touch.",
+            "Raised the contrast slightly.",
+            "Moved light and dark a little further apart.",
+        ],
+        danish: [
+            "Gav det lidt mere kontrast.",
+            "Skruede lidt op for kontrasten.",
+            "Satte kontrasten en anelse op.",
+            "Trak lyst og mørkt lidt fra hinanden.",
+        ]
+    )
+    static let shadows = Change(
+        english: [
+            "Lifted the shadows a bit.",
+            "Let a little light into the shadows.",
+            "Brightened the shadows a touch.",
+            "Gave the shadows a bit more light.",
+            "Opened up the shadows slightly.",
+        ],
+        danish: [
+            "Løftede skyggerne lidt.",
+            "Lukkede lidt lys ind i skyggerne.",
+            "Lysnede skyggerne en smule.",
+            "Gav skyggerne lidt mere lys.",
+            "Hentede lidt frem af skyggerne.",
+        ]
+    )
+    static let brighter = Change(
+        english: [
+            "Brightened it a touch.",
+            "Turned the light up a little.",
+            "Gave it a bit more light.",
+            "Made it slightly lighter.",
+        ],
+        danish: [
+            "Gjorde det en anelse lysere.",
+            "Skruede lidt op for lyset.",
+            "Gav det lidt mere lys.",
+            "Lysnede det en smule.",
+        ]
+    )
+    static let darker = Change(
+        english: [
+            "Toned it down a touch.",
+            "Turned the light down a little.",
+            "Made it slightly darker.",
+        ],
+        danish: [
+            "Gjorde det en anelse mørkere.",
+            "Skruede lidt ned for lyset.",
+            "Dæmpede lyset en smule.",
+        ]
+    )
+    static let moreColour = Change(
+        english: [
+            "Brought out the colours a bit.",
+            "Turned the colours up a little.",
+            "Gave the colours a bit more life.",
+            "Gave the colours a small push.",
+        ],
+        danish: [
+            "Fremhævede farverne lidt.",
+            "Skruede lidt op for farverne.",
+            "Gav farverne lidt mere liv.",
+            "Gav farverne et lille skub.",
+        ]
+    )
+    static let lessColour = Change(
+        english: [
+            "Calmed the colours a bit.",
+            "Turned the colours down a little.",
+            "Made the colours slightly quieter.",
+            "Took the colours down a notch.",
+        ],
+        danish: [
+            "Dæmpede farverne lidt.",
+            "Skruede lidt ned for farverne.",
+            "Gjorde farverne lidt roligere.",
+            "Tonede farverne lidt ned.",
+        ]
+    )
 }
