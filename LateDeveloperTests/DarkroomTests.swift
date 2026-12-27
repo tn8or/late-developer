@@ -1023,8 +1023,19 @@ struct VisionTests {
     }
 }
 
+struct LooseCopiesTests {
+    @Test func areRememberedAfterARestart() {
+        let key = UUID().uuidString
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        #expect(LooseCopies(key: key).ids.isEmpty)
+        LooseCopies(key: key).ids.insert("a")
+        LooseCopies(key: key).ids.insert("b")
+        #expect(LooseCopies(key: key).ids == ["a", "b"])
+    }
+}
+
 /// Against the simulator's own library, where CI has said yes to photos.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
 struct ApplePhotosTests {
     @Test func readsAPhotoAndSavesACopyNextToIt() async throws {
         let taken = Date(timeIntervalSince1970: 1_700_000_000)
@@ -1079,5 +1090,23 @@ struct ApplePhotosTests {
         let untouched = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try await PHAssetResourceManager.default().writeData(for: inside, toFile: untouched, options: nil)
         #expect(try Data(contentsOf: untouched) == file, "the original is inside, byte for byte")
+    }
+
+    @Test func aCopySavedBeforeTheAppCouldSeeTheLibraryIsItsOwn() async throws {
+        let file = try testPicture(seed: 7).file(quality: 0.9)
+        nonisolated(unsafe) var created: String?
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, data: file, options: nil)
+            created = request.placeholderForCreatedAsset?.localIdentifier
+        }
+        let id = try #require(created)
+        let library = ApplePhotos(looseCopies: LooseCopies(key: UUID().uuidString))
+        #expect(await library.photos().contains { $0.id == id })
+
+        library.looseCopies.ids = [id]
+        #expect(await !library.photos().contains { $0.id == id })
+        #expect(library.looseCopies.ids.isEmpty, "it is in the album now")
+        #expect(await !library.photos().contains { $0.id == id })
     }
 }

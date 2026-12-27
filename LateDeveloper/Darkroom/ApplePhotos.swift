@@ -1,8 +1,19 @@
 import Photos
 import SwiftUI
 
+/// The copies that were saved while the app couldn't see the library, and so couldn't put them in its album.
+struct LooseCopies {
+    var key = "copiesOutsideTheAlbum"
+
+    var ids: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: key) ?? []) }
+        nonmutating set { UserDefaults.standard.set(newValue.sorted(), forKey: key) }
+    }
+}
+
 struct ApplePhotos: PhotoLibrary {
     static let albumName = "Late Developer"
+    var looseCopies = LooseCopies()
 
     var isAllowed: Bool { Self.isAllowed }
     static var isAllowed: Bool {
@@ -11,7 +22,9 @@ struct ApplePhotos: PhotoLibrary {
 
     func photos() async -> [LibraryPhoto] {
         guard isAllowed else { return [] }   // asking for them would ask the user
-        let ownCopies = Set(Self.album().map { Self.list(PHAsset.fetchAssets(in: $0, options: nil)).map(\.localIdentifier) } ?? [])
+        await collectLooseCopies()
+        let inAlbum = Self.album().map { Self.list(PHAsset.fetchAssets(in: $0, options: nil)).map(\.localIdentifier) } ?? []
+        let ownCopies = looseCopies.ids.union(inAlbum)
         return Self.list(PHAsset.fetchAssets(with: .image, options: nil)).compactMap { asset in
             guard let taken = asset.creationDate, !ownCopies.contains(asset.localIdentifier) else { return nil }
             return LibraryPhoto(
@@ -75,20 +88,35 @@ struct ApplePhotos: PhotoLibrary {
 
     func add(_ copy: Data, taken: Date) async throws {
         if !isAllowed, await PHPhotoLibrary.requestAuthorization(for: .addOnly) != .authorized { throw PhotoLibraryError.notSaved }
-        let isAllowed = isAllowed
+        let isAllowed = isAllowed, looseCopies = looseCopies
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             request.addResource(with: .photo, data: copy, options: nil)
             request.creationDate = taken   // Photos reads the place from the file
-            if isAllowed, let placeholder = request.placeholderForCreatedAsset { Self.addToOwnAlbum(placeholder) }
+            guard let placeholder = request.placeholderForCreatedAsset else { return }
+            if isAllowed { Self.addToOwnAlbum(placeholder) } else { looseCopies.ids.insert(placeholder.localIdentifier) }
         }
     }
 
+    /// Puts them in the album, now that the app can see them.
+    private func collectLooseCopies() async {
+        let ids = looseCopies.ids
+        guard !ids.isEmpty else { return }
+        let found = Self.list(PHAsset.fetchAssets(withLocalIdentifiers: Array(ids), options: nil))
+        if !found.isEmpty {
+            do { try await PHPhotoLibrary.shared().performChanges { Self.addToOwnAlbum(found) } } catch { return }
+        }
+        // If the user has only chosen some photos, the others may still be there.
+        let seesAll = PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
+        looseCopies.ids = seesAll ? [] : ids.subtracting(found.map(\.localIdentifier))
+    }
+
     /// Only inside a change to the library.
-    static func addToOwnAlbum(_ photo: PHObjectPlaceholder) {
+    static func addToOwnAlbum(_ photo: PHObject) { addToOwnAlbum([photo]) }
+    private static func addToOwnAlbum(_ photos: [PHObject]) {
         let album = album().flatMap { PHAssetCollectionChangeRequest(for: $0) }
             ?? PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: albumName)
-        album.addAssets([photo] as NSArray)
+        album.addAssets(photos as NSArray)
     }
 
     func stableIDs(for ids: [String]) async -> [String: String] {
