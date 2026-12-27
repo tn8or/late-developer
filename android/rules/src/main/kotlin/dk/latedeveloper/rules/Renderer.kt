@@ -15,6 +15,8 @@ class Renderer(private val original: Picture, recipe: Recipe) {
     private val geometry = Geometry(original.width.toDouble(), original.height.toDouble(), recipe.crop, recipe.touch)
     private val developer = Developer(recipe.balance, recipe.style)
     private val table = ColourTable(developer)
+    private val clarity = recipe.balance.clarity
+    private val surroundings = if (clarity > 0) Surroundings(original) else null
 
     fun picture() = Picture(width, height, rows(0, height))
 
@@ -38,9 +40,19 @@ class Renderer(private val original: Picture, recipe: Recipe) {
             val b = original.argb[top * fullWidth + right]
             val c = original.argb[bottom * fullWidth + left]
             val d = original.argb[bottom * fullWidth + right]
-            val red = mix(a shr 16 and 255, b shr 16 and 255, c shr 16 and 255, d shr 16 and 255, x - left, y - top)
-            val green = mix(a shr 8 and 255, b shr 8 and 255, c shr 8 and 255, d shr 8 and 255, x - left, y - top)
-            val blue = mix(a and 255, b and 255, c and 255, d and 255, x - left, y - top)
+            var red = mix(a shr 16 and 255, b shr 16 and 255, c shr 16 and 255, d shr 16 and 255, x - left, y - top)
+            var green = mix(a shr 8 and 255, b shr 8 and 255, c shr 8 and 255, d shr 8 and 255, x - left, y - top)
+            var blue = mix(a and 255, b and 255, c and 255, d and 255, x - left, y - top)
+
+            if (surroundings != null) {
+                val light = brightness(red, green, blue)
+                val clearer = light + clarity * (light - surroundings.at(source, light))
+                // The same for all three, and never past the top of any, so the colour stays the same.
+                val scale = if (light < 1) 1.0 else (clearer / light).coerceIn(0.0, 255 / maxOf(red, green, blue))
+                red *= scale
+                green *= scale
+                blue *= scale
+            }
 
             val stops = geometry.extraStops(source)
             out[(row - first) * width + column] = if (stops > 0) {

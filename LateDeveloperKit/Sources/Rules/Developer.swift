@@ -18,7 +18,7 @@ private func brightened(_ light: Double, _ gain: Double) -> Double {
 extension Balance {
     /// As much as the photo needs, and only part of the way: a good photo is left almost alone,
     /// a dark evening should still be an evening, and a white beach stays white.
-    public init(for m: Measured) {
+    public init(for m: Measured, hasFaces: Bool) {
         // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
         let flat = min(max((0.85 - (m.p95 - m.p5)) / 0.5, 0), 1)
         let haze = min(max(0.6 * flat * (m.p5 - 0.15), 0), 0.08)
@@ -40,6 +40,9 @@ extension Balance {
         shadows = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), 1.5).toFourDecimals
         self.haze = haze.toFourDecimals
         colour = (1 + 0.35 * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
+
+        // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
+        clarity = hasFaces ? 0 : ((0.55 + 0.15 * flat) * (1 - 0.35 * min(max(stops, 0), 1))).toFourDecimals
 
         // A cast is removed only in part, and strong colours are taken to be meant.
         func gain(_ channel: Double) -> Double {
