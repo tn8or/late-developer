@@ -1,0 +1,43 @@
+name: Try LATE-108
+on:
+  push:
+    branches: [LATE-108-try]
+permissions:
+  contents: read
+concurrency:
+  group: try-108
+  cancel-in-progress: true
+jobs:
+  boot:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        quiet: [true, false]
+        try: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/select-xcode
+      - name: Pick
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - name: Build the tests
+        run: |
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build -quiet
+      - name: Test
+        timeout-minutes: 12
+        env:
+          QUIET: ${{ matrix.quiet }}
+        run: |
+          if [ $QUIET = true ]; then
+            ( while sleep 2; do pkill -STOP -f 'simruntime/.*/(chronod|liveactivitiesd|siriactionsd|Siri AI)$'; pkill -9 -f 'simruntime/.*Extension\.appex/|simruntime/.*Widget.*\.appex/'; done ) >/dev/null 2>&1 &
+          fi
+          ( while sleep 30; do echo "-- $(uptime | sed 's/.*averages*: //') processes $(ps -A | wc -l) $(sysctl -n vm.swapusage) free $(memory_pressure -Q 2>/dev/null | tail -1)"; done ) &
+          ci/run-tests.sh 480; r=$?
+          uptime; ps -Ao time,comm | sed 's/ \/.*\// /' | sort -rn | awk 'NR<20'
+          exit $r
