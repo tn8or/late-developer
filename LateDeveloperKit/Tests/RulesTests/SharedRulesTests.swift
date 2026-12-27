@@ -149,7 +149,7 @@ struct SharedRulesTests {
 
     @Test func balances() throws {
         for item in try Shared.cases("developing.json", "balance") {
-            let balance = Balance(for: try measured(item["measured"]))
+            let balance = Balance(for: try measured(item["measured"]), hasFaces: item["faces"].flag)
             #expect(try item["balance"].isSame(as: JSON(encoding: balance)), "\(item["name"]) \(balance)")
         }
     }
@@ -184,10 +184,7 @@ struct SharedRulesTests {
     @Test func drawsTheSamePicture() throws {
         for item in try Shared.cases("pictures.json", "pictures") {
             let width = Int(item["size"].numbers[0]), height = Int(item["size"].numbers[1])
-            var pixels: [UInt8] = []
-            for y in 0..<height {
-                for x in 0..<width { pixels += [UInt8(x * 255 / (width - 1)), UInt8(y * 255 / (height - 1)), 128, 255] }
-            }
+            let stripes = item["stripes"].number.map { Int($0) }
             let neutral = Style(name: "neutral", curve: [0, 0.25, 0.5, 0.75, 1], saturation: 1, warmth: 0)
             let recipe = Recipe(
                 balance: item["balance"].isNull ? .none : try item["balance"].decoded(Balance.self),
@@ -195,7 +192,7 @@ struct SharedRulesTests {
                 crop: item["crop"].isNull ? nil : try item["crop"].decoded(Crop.self),
                 touch: item["touch"].isNull ? nil : try item["touch"].decoded(Touch.self)
             )
-            let renderer = Renderer(Picture(width: width, height: height, rgba: pixels), recipe)
+            let renderer = Renderer(picture(width: width, height: height, stripes: stripes), recipe, depth: depth(item))
             let result = renderer.picture()
             #expect(renderer.rows(0..<10) + renderer.rows(10..<renderer.height) == result.rgba, "\(item["name"]) in strips")
             #expect([result.width, result.height].map(Double.init) == item["out"].numbers, "\(item["name"])")
@@ -232,7 +229,7 @@ struct SharedRulesTests {
 
     @Test func crops() throws {
         for item in try Shared.cases("cropping.json", "crop") {
-            let crop = Cropper.choose(scene(item))
+            let crop = Cropper.choose(scene(item), turned: item["turned"].isNull ? nil : scene(item["turned"]))
             #expect(try item["crop"].isSame(as: crop.map { try JSON(encoding: $0) } ?? .null), "\(item["name"]) \(String(describing: crop))")
             if item["area"].isNull { continue }
             let found = try #require(crop, "\(item["name"])")
@@ -241,17 +238,6 @@ struct SharedRulesTests {
             #expect(abs(found.width - found.height) < 1e-3, "\(item["name"]) keeps its shape")
             for box in item["contains"].array.compactMap(\.box) { #expect(frame.contains(box), "\(item["name"]) \(found)") }
             for box in item["excludes"].array.compactMap(\.box) { #expect(!frame.overlaps(box), "\(item["name"]) \(found)") }
-        }
-    }
-
-    @Test func addsATouchNowAndThen() throws {
-        for item in try Shared.cases("cropping.json", "touch") {
-            let touches = (1...2000).compactMap { seed in
-                var random = SeededRandom(seed: UInt64(seed))
-                return Touch.choose(for: scene(item), random: &random)
-            }
-            #expect(touches.allSatisfy { $0.kind.rawValue == item["kind"].text }, "\(item["name"])")
-            #expect(abs(Double(touches.count) / 2000 - item["share"].number!) < 0.03, "\(item["name"])")
         }
     }
 
@@ -279,6 +265,31 @@ struct SharedRulesTests {
             }
         }
     }
+
+    // level.json
+
+    @Test func findsHowMuchAPhotoLeans() throws {
+        for item in try Shared.cases("level.json", "level") {
+            let lean = Level.of(drawing(item))
+            if let expected = item["lean"].number {
+                #expect(abs(expected - (lean ?? 99)) < 0.01, "\(item["name"]) \(String(describing: lean))")
+            } else {
+                #expect(lean == nil, "\(item["name"])")
+            }
+        }
+    }
+
+    // touches.json
+
+    @Test func givesATouchOnlyWhereItSuits() throws {
+        for item in try Shared.cases("touches.json", "choose") {
+            let picture = picture(width: 160, height: 120, stripes: item["stripes"].number.map { Int($0) })
+            let touch = Touch.choose(for: scene(item), picture: picture, depth: depth(item))
+            #expect(try item["touch"].isSame(as: touch.map { try JSON(encoding: $0) } ?? .null), "\(item["name"]) \(String(describing: touch))")
+        }
+    }
+
+    @Test func aFlatAnswerIsNoDepth() { #expect(Depth(width: 2, height: 1, answer: [0, 0]) == nil) }
 
     // recipes.json
 
@@ -394,7 +405,7 @@ struct SharedRulesTests {
             let r = item["recipe"]
             let side = (r["area"].number ?? 1).squareRoot()
             let recipe = Recipe(
-                balance: Balance(exposure: r["exposure"].number ?? 0, shadows: r["shadows"].number ?? 0, red: 1, green: 1, blue: 1, haze: r["haze"].number ?? 0),
+                balance: Balance(exposure: r["exposure"].number ?? 0, shadows: r["shadows"].number ?? 0, red: 1, green: 1, blue: 1, haze: r["haze"].number ?? 0, clarity: r["clarity"].number ?? 0),
                 style: try #require(StyleName(rawValue: r["style"].text ?? "muted")).style,
                 crop: r["angle"].number.map { Crop(x: 0, y: 0, width: side, height: side, angle: $0) },
                 touch: r["touch"].text.flatMap(Touch.Kind.init).map { Touch(kind: $0, strength: 0.3) }

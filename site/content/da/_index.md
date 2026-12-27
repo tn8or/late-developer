@@ -14,11 +14,11 @@ door_quip = "Nå. Der røg det billede."
 scene_alt = "Dodge, en lille filmrulle i forklæde, fremkalder et billede under en rød mørkekammerlampe"
 
 [compare]
-heading = "Løftede skyggerne. Lidt mere varme. Lige tilpas."
-text = "Dodge arbejder med lys, farve og beskæring. Intet bliver tegnet om, og ansigter får samme lys som resten af billedet og ikke andet."
-more = "Gem det, og der ligger en kopi ved siden af originalen. Kassér det, og han nævner det ikke igen."
-note = "Træk i håndtaget for at sammenligne. Billedet er en tegning. Han har ikke fået lov at røre et rigtigt endnu."
-alt = "En rød hytte ved en sø en sommeraften"
+heading = "Rettede det op. Løftede skyggerne. Lige tilpas."
+text = "Dodge arbejder med lys, farve og beskæring."
+more = "Gem det, eller kassér det. Originalen rører han ikke."
+note = "Træk i håndtaget for at sammenligne på et foto fra udviklerens egen telefon."
+alt = "En orange kanin med hængeører ligger på et træhus i sin løbegård"
 before = "Før"
 after = "Efter"
 slider = "Sammenlign før og efter"
@@ -26,15 +26,16 @@ slider = "Sammenlign før og efter"
 [series]
 heading = "”Fandt den der tur fra sidste juli. Fem billeder.”"
 text = "Nogle billeder hører sammen. Han giver dem samme udtryk og viser dem samlet, og du gemmer dem alle, nogle af dem eller ingen."
-alt = "En filmstrimmel med fem billeder fra den samme sø"
+alt = "En filmstrimmel med fem billeder fra samme dag i Nørre Vorupør: et rødt og hvidt fyr, stranden, en legetøjslastbil, en trappe i sandet og en fiskerbåd"
 
 [privacy]
 heading = "Dine billeder kommer ikke på nettet. Ikke via os."
-text = "Alt bliver fremkaldt på din egen telefon. Vi har ingen server, så vi har ikke noget sted at gøre af dine billeder, selv hvis vi ville have dem."
+text = "Alt bliver fremkaldt på din egen telefon. Vi har ikke noget sted at gøre af dine billeder, selv hvis vi ville have dem."
 link = "Læs privatlivspolitikken"
 points = [
   "Originalen bliver aldrig ændret.",
   "Ingen konto, ingen reklamer og ingen sporing.",
+  "Du kan hjælpe Dodge med anonym statistik om hans rettelser. Den er slået fra, til du siger ja.",
   "Senere kan han lære, hvem der er hvem, og dine enheder kan dele det, du har valgt. Begge dele er slået fra, til du selv slår dem til, og ansigter forlader aldrig telefonen.",
 ]
 +++

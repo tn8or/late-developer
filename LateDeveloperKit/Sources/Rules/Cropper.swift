@@ -30,6 +30,16 @@ public struct Box: Equatable, Sendable {
     var bottom: Double { y + height }
     var area: Double { width * height }
 
+    /// Larger by `share` of itself on every side, or smaller.
+    func grown(_ share: Double) -> Box {
+        Box(x: x - share * width, y: y - share * height, width: width * (1 + 2 * share), height: height * (1 + 2 * share))
+    }
+
+    func within(_ other: Box) -> Box {
+        let left = max(x, other.x), top = max(y, other.y)
+        return Box(x: left, y: top, width: min(right, other.right) - left, height: min(bottom, other.bottom) - top)
+    }
+
     func contains(_ other: Box) -> Bool {
         other.x >= x - Self.slack && other.y >= y - Self.slack
             && other.right <= right + Self.slack && other.bottom <= bottom + Self.slack
@@ -50,55 +60,97 @@ public struct SceneFacts: Equatable, Sendable {
     public var subject: Box?
     public var people: [Box]
     public var faces: [Box]
+    /// Degrees the photo leans clockwise by its posts and walls, if that can be told. See `Level`.
+    public var upright: Double?
+    /// Animals and the like besides the subject. Never cut, but may be left out. With people around, also those in the subject.
+    public var things: [Box]
+    /// Whatever else stands out. A photo may cut it to be turned level, but not just to come closer.
+    public var clutter: [Box]
+    /// About how long the subject is in real life, if it is something big.
+    public var metres: Double?
 
-    public init(width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = []) {
+    public init(
+        width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = [],
+        upright: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil
+    ) {
         self.width = width
         self.height = height
         self.horizon = horizon
         self.subject = subject
         self.people = people
         self.faces = faces
+        self.upright = upright
+        self.things = things
+        self.clutter = clutter
+        self.metres = metres
     }
 }
 
 public enum Cropper {
+    private static let whole = Box(x: 0, y: 0, width: 1, height: 1)
     private static let edge = 0.005
+    /// Of the box, on each side.
+    private static let rough = 0.06
+    private static let air = 0.08
+    /// Of the frame, when the subject takes up as much as it needs.
+    private static let filled = 0.35
+    /// Degrees.
+    private static let clearly = 5.0
     private static let sizes = 12
     private static let places = 16
 
-    /// Nil leaves the photo as it is. The shape is always kept.
-    public static func choose(_ scene: SceneFacts) -> Crop? {
-        let horizon = scene.horizon ?? 0
-        if (Proposals.straightenMin...Proposals.straightenMax).contains(abs(horizon)) {
-            let lean = (horizon * 100 + 0.5).rounded(.down) / 100
-            if let level = best(scene, angle: -lean) { return level }
+    /// Degrees the photo leans clockwise and should be turned back, or 0.
+    public static func lean(_ scene: SceneFacts) -> Double {
+        let horizon = scene.horizon.flatMap { abs($0) <= Proposals.straightenMax ? $0 : nil }
+        if let upright = scene.upright {
+            guard (Proposals.uprightMin...Proposals.uprightMax).contains(abs(upright)) else { return 0 }
+            guard let horizon else { return hundredths(upright) }
+            // When the two disagree, one of them is a slope or a leaning wall.
+            if abs(horizon - upright) > Proposals.uprightMin { return 0 }
         }
-        // Levelling that would cost too much, or cut someone, is dropped, and a plain crop tried.
-        return best(scene, angle: 0)
+        return horizon.map { abs($0) >= Proposals.straightenMin ? hundredths($0) : 0 } ?? 0
     }
 
-    private static func best(_ scene: SceneFacts, angle: Double) -> Crop? {
+    /// Nil leaves the photo as it is. The shape is always kept. `turned` is the subject and the things as they were found
+    /// in the photo once it was turned level, which gives closer boxes than turning the ones from before.
+    public static func choose(_ scene: SceneFacts, turned: SceneFacts? = nil) -> Crop? {
+        let lean = lean(scene)
+        if lean != 0, let level = best(scene, angle: -lean, found: turned) { return level }
+        // Levelling that would cost too much, or cut someone, is dropped, and a plain crop tried.
+        return best(scene, angle: 0, found: nil)
+    }
+
+    private static func best(_ scene: SceneFacts, angle: Double, found: SceneFacts?) -> Crop? {
         let geometry = Geometry(
             width: scene.width, height: scene.height, crop: Crop(x: 0, y: 0, width: 1, height: 1, angle: angle), touch: nil
         )
         // Someone already cut by the edge may be left out, but not cut further.
         func isWhole(_ box: Box) -> Bool { box.x > edge && box.y > edge && box.right < 1 - edge && box.bottom < 1 - edge }
-        let everyone = scene.people + scene.faces
-        let subject = scene.subject.map(geometry.turned)
-        let keep = everyone.filter(isWhole).map(geometry.turned) + [subject].compactMap { $0 }
+        let bodies = scene.faces.filter { face in !scene.people.contains { $0.overlaps(face) } }.map(body)
+        let everyone = scene.people + scene.faces + bodies
+        let subject = found.map(\.subject) ?? scene.subject.map(geometry.turned)
+        let isLevel = angle == 0
+        // A box around a box that is turned is larger than what's in it.
+        let things = isLevel ? scene.things + scene.clutter
+            : (found?.things ?? scene.things.map(geometry.turned)).map { $0.grown(-rough) }
+        // Some air around everyone, unless that is how the photo was taken.
+        // With people around, one box around them all is too large once it is turned, so each of them is kept instead.
+        let group = isLevel || everyone.isEmpty ? [subject].compactMap { $0 } : []
+        let keep = (everyone.filter(isWhole).map(geometry.turned) + group)
+            .map { isLevel ? $0.grown(air).within(whole) : $0 }
         let cut = everyone.filter { !isWhole($0) }.map(geometry.turned)
         let strangers = cut.filter { subject?.overlaps($0) != true }
 
-        func allowed(_ frame: Box) -> Bool {
-            if angle != 0, !geometry.isInsidePhoto(frame) { return false }
-            return isWholeFrame(frame)
-                || keep.allSatisfy(frame.contains) && cut.allSatisfy { frame.contains($0) || !frame.overlaps($0) }
+        func allowed(_ frame: Box, _ keep: [Box]) -> Bool {
+            if isWholeFrame(frame) { return true }
+            if !isLevel, !geometry.isInsidePhoto(frame) { return false }
+            return keep.allSatisfy(frame.contains) && (cut + things).allSatisfy { frame.contains($0) || !frame.overlaps($0) }
         }
 
         func score(_ frame: Box) -> Double {
             var score = -0.25 * (1 - frame.area)
             if let subject {
-                score += 0.8 * min(subject.area / frame.area, 0.12) / 0.12
+                score += 0.5 * log(min(subject.area / frame.area, filled) / filled)
                 score += 0.3 * placement(of: subject, in: frame)
             }
             if !strangers.isEmpty { score += 0.3 * Double(strangers.count { !frame.overlaps($0) }) / Double(strangers.count) }
@@ -106,10 +158,14 @@ public enum Cropper {
         }
 
         let largest = largestScale(scene, angle: angle)
-        let smallest = Proposals.cropMinArea.squareRoot() + 0.0005
-        if largest < smallest { return nil }
+        if largest < Proposals.cropMinArea.squareRoot() + 0.0005 { return nil }
+        // A subject that gets lost is worth a closer crop.
+        let least = subject.map { min(max(0.15 + $0.area * 15, Proposals.cropMinAreaLost), Proposals.cropMinArea) } ?? Proposals.cropMinArea
+        let smallest = least.squareRoot() + 0.0005
         let start = Box(x: (1 - largest) / 2, y: (1 - largest) / 2, width: largest, height: largest)
-        if !allowed(start) { return nil }
+        // The box around an animal is only roughly right, and that shouldn't stop a photo that clearly leans from being levelled.
+        let core = everyone.isEmpty && abs(angle) >= clearly ? subject?.grown(-rough) : nil
+        if !allowed(start, core.map { [$0] } ?? keep) { return nil }
 
         var chosen = start
         var chosenScore = score(start) + Proposals.cropMinGain
@@ -121,7 +177,7 @@ public enum Cropper {
                         x: (1 - scale) * Double(column) / Double(places), y: (1 - scale) * Double(row) / Double(places),
                         width: scale, height: scale
                     )
-                    if !allowed(frame) { continue }
+                    if !allowed(frame, keep) { continue }
                     let score = score(frame)
                     if score > chosenScore + 1e-9 {
                         chosen = frame
@@ -136,6 +192,13 @@ public enum Cropper {
             width: chosen.width.toFourDecimals, height: chosen.height.toFourDecimals, angle: angle
         )
     }
+
+    /// About where the rest of someone is when only the face was found.
+    private static func body(_ face: Box) -> Box {
+        Box(x: face.x - face.width, y: face.y - face.height / 2, width: 3 * face.width, height: 8 * face.height).within(whole)
+    }
+
+    private static func hundredths(_ value: Double) -> Double { (value * 100 + 0.5).rounded(.down) / 100 }
 
     private static func isWholeFrame(_ frame: Box) -> Bool { frame.width >= 1 - 1e-9 }
 

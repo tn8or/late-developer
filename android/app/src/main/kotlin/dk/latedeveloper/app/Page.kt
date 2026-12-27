@@ -16,7 +16,7 @@ sealed interface Page {
         val review: Review,
         val isSeries: Boolean,
         val line: String,
-        /** The same part of the photo, before and after. Null while they are fetched. */
+        /** The same part of the photo before and after, or all of it before if it was turned. Null while they are fetched. */
         val before: ImageBitmap?,
         val after: ImageBitmap?,
         val crop: Cropped? = null,

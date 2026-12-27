@@ -10,11 +10,15 @@
     {"exposure": -0.2, "shadows": 1.2, "light": "darker"}
   ],
   "colour": [
-    {"red": 1, "blue": 1, "colour": "little"},
-    {"red": 0.981, "blue": 1.019, "colour": "little"},
-    {"red": 1.03, "blue": 1, "colour": "some"},
-    {"red": 1, "blue": 0.97, "colour": "some"},
-    {"red": 0.92, "blue": 1.03, "colour": "much"}
+    {"red": 1, "blue": 1, "broughtOut": 1, "colour": "little"},
+    {"red": 0.981, "blue": 1.019, "broughtOut": 1, "colour": "little"},
+    {"red": 1.03, "blue": 1, "broughtOut": 1, "colour": "some"},
+    {"red": 1, "blue": 0.97, "broughtOut": 1, "colour": "some"},
+    {"red": 0.92, "blue": 1.03, "broughtOut": 1, "colour": "much"},
+    {"red": 1, "blue": 1, "broughtOut": 1.07, "colour": "little"},
+    {"red": 1, "blue": 1, "broughtOut": 1.08, "colour": "some"},
+    {"red": 1, "blue": 1, "broughtOut": 1.2, "colour": "much"},
+    {"red": 0.92, "blue": 1, "broughtOut": 1.1, "colour": "much"}
   ],
   "crop": [
     {"size": null, "undone": false, "crop": "none"},
@@ -74,7 +78,10 @@
       "version": 1,
       "platform": "android",
       "app": "0.1",
-      "edits": [{"style": "muted", "light": "little", "colour": "little", "crop": "little", "series": false, "kept": true, "count": 12}]
+      "edits": [
+        {"style": "muted", "light": "little", "colour": "little", "crop": "little", "series": false, "kept": true, "count": 12},
+        {"style": "vivid", "light": "some", "colour": "some", "crop": "none", "series": false, "kept": true, "count": 2}
+      ]
     }
   ]
 }

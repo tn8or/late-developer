@@ -2,7 +2,7 @@
 
 *Your photos, developed while you were busy.*
 
-Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No redrawn faces. No cloud. Your originals stay exactly as they were.
+Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No photos in the cloud. Your originals stay exactly as they were.
 
 ## Where it is now
 
@@ -12,10 +12,10 @@ It asks for time in two ways and records each one:
 
 | Source | How it starts | Stops after |
 | --- | --- | --- |
-| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | Every other run after 4 minutes. The rest go on until iOS stops them, about 5 minutes |
+| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | The photos are done, or iOS stops it after about 5 minutes |
 | Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
 
-Every ten seconds it notes that it is still running, along with battery, power, lock state, heat and audio output. Nothing leaves the phone unless you share the log yourself.
+Every ten seconds it notes that it is still running, along with battery, power, lock state, heat and audio output. The log stays on the phone unless you share it yourself.
 
 ## Put it on your phone
 
@@ -36,6 +36,10 @@ Dodge sits in the menu bar and carries on when the window is closed. He looks in
 
 What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Screens/Here.swift`. Code that only works on the iPhone needs `#if os(iOS)`, because CI builds and tests both.
 
+## Anonymous statistics
+
+After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does.
+
 ## Languages
 
 The app is in Danish when the iPhone or Mac is, or when Danish is chosen for the app in Settings. Otherwise it is in English.
@@ -55,7 +59,7 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 
 - **Days with 10+ minutes** is the number that matters. Most days means that the idea holds.
 - **On CarPlay** only covers CarPlay. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
-- **Ran to our own limit** and **stopped by iOS** take turns for the background task. Compare the time until the next one to see whether stopping early gives a new run sooner.
+- **Background task:** expect about 5 minutes every half hour on power. Stopping earlier does not bring the next run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
 

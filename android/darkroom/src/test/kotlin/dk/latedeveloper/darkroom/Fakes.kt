@@ -1,6 +1,7 @@
 package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Recipe
 import java.io.IOException
@@ -48,18 +49,24 @@ internal class FakeLibrary : Library {
 }
 
 internal class FakeEyes : Eyes {
+    /** Each belongs to a person of the same size. */
     var faces = emptyList<Box>()
+    var things = emptyList<Thing>()
+    var depth: Depth? = null
     override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
     override fun faces(picture: Picture) = faces
-    override fun things(picture: Picture) = emptyList<Thing>()
+    override fun things(picture: Picture) = things + faces.map { Thing(Thing.PERSON, it, 0.9) }
+    override fun depth(picture: Picture) = depth
 }
 
 internal class FakeAlbum : Album {
     val saved = mutableListOf<Pair<Long, String>>()
+    val depths = mutableListOf<Depth?>()
     var works = true
-    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String) {
+    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String, depth: Depth?) {
         if (!works) throw IOException("no room")
         saved += photo.mediaId to name
+        depths += depth
     }
 }
 

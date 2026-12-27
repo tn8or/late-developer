@@ -1,12 +1,42 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "%@. %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. %2$@."
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld af %2$lld"
+          }
+        }
+      }
+    },
+    "%lld photos" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld billeder"
+          }
+        }
+      }
+    },
+    "1 photo" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 billede"
           }
         }
       }
@@ -107,6 +137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kassér det"
+          }
+        }
+      }
+    },
+    "Binned" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasseret"
           }
         }
       }
@@ -231,12 +271,32 @@
         }
       }
     },
+    "He can’t make that out." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kan han ikke tyde."
+          }
+        }
+      }
+    },
     "He can’t see your photos." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Han kan ikke se dine billeder."
+          }
+        }
+      }
+    },
+    "He has a question for you" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han har et spørgsmål til dig"
           }
         }
       }
@@ -257,6 +317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Han kigger forbi cirka hver halve time, når din Mac er på strøm."
+          }
+        }
+      }
+    },
+    "Help Dodge get better?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vil du hjælpe Dodge med at blive bedre?"
           }
         }
       }
@@ -321,6 +391,16 @@
         }
       }
     },
+    "In the tray." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I bakken."
+          }
+        }
+      }
+    },
     "It all happens on this Mac. Your originals stay as they are." : {
       "localizations" : {
         "da" : {
@@ -337,6 +417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det hele sker på telefonen. Originalerne bliver, som de er."
+          }
+        }
+      }
+    },
+    "It doesn’t open as a photo. Try another one." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kan ikke åbnes som et billede. Prøv et andet."
           }
         }
       }
@@ -367,6 +457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gem resten"
+          }
+        }
+      }
+    },
+    "Kept" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemt"
           }
         }
       }
@@ -484,12 +584,52 @@
         }
       }
     },
+    "Never mind" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem det"
+          }
+        }
+      }
+    },
+    "Never photos, places, dates, names or anything that can be traced to you. You can turn it off again, but we can’t find and delete what has been sent." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aldrig billeder, steder, datoer, navne eller andet, der kan spores til dig. Du kan slå det fra igen, men vi kan ikke finde og slette det, der er sendt."
+          }
+        }
+      }
+    },
     "No background request is waiting." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der venter ingen kørsel i baggrunden."
+          }
+        }
+      }
+    },
+    "No thanks" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nej tak"
+          }
+        }
+      }
+    },
+    "Nothing is waiting to be sent." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der er ikke noget, der venter på at blive sendt."
           }
         }
       }
@@ -544,6 +684,36 @@
         }
       }
     },
+    "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is a Mac." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En gang om ugen kan appen sende os tal om hans rettelser: stilen, hvor meget han ændrede lys, farver og beskæring, om det var et enkelt billede eller en serie, og om du gemte det, kasserede det eller fortrød beskæringen. Plus appens version, og at det er en Mac."
+          }
+        }
+      }
+    },
+    "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is an iPhone." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En gang om ugen kan appen sende os tal om hans rettelser: stilen, hvor meget han ændrede lys, farver og beskæring, om det var et enkelt billede eller en serie, og om du gemte det, kasserede det eller fortrød beskæringen. Plus appens version, og at det er en iPhone."
+          }
+        }
+      }
+    },
+    "One photo" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et enkelt billede"
+          }
+        }
+      }
+    },
     "Open Late Developer" : {
       "localizations" : {
         "da" : {
@@ -584,6 +754,16 @@
         }
       }
     },
+    "Part of a series" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del af en serie"
+          }
+        }
+      }
+    },
     "Photo %lld" : {
       "localizations" : {
         "da" : {
@@ -610,6 +790,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Billede %lld, gemt"
+          }
+        }
+      }
+    },
+    "Privacy policy" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privatlivspolitik"
           }
         }
       }
@@ -684,12 +874,52 @@
         }
       }
     },
+    "Send anonymous statistics" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send anonym statistik"
+          }
+        }
+      }
+    },
+    "Sent along with it: %@, version %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bliver sendt med: %1$@, version %2$@."
+          }
+        }
+      }
+    },
     "So far" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indtil nu"
+          }
+        }
+      }
+    },
+    "Statistics" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistik"
+          }
+        }
+      }
+    },
+    "Style: %@. Light: %@. Colours: %@. Crop: %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stil: %1$@. Lys: %2$@. Farver: %3$@. Beskæring: %4$@."
           }
         }
       }
@@ -794,6 +1024,16 @@
         }
       }
     },
+    "Waiting to be sent" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venter på at blive sendt"
+          }
+        }
+      }
+    },
     "When he got to work" : {
       "localizations" : {
         "da" : {
@@ -810,6 +1050,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det tager ikke lang tid. Du kan godt gå, han gør den færdig."
+          }
+        }
+      }
+    },
+    "Yes, send them" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, send dem"
           }
         }
       }
@@ -850,6 +1100,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dine billeder, fremkaldt mens du lavede noget andet."
+          }
+        }
+      }
+    },
+    "Yours jumped the queue." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit kom foran i køen."
+          }
+        }
+      }
+    },
+    "black and white" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sort-hvid"
+          }
+        }
+      }
+    },
+    "cool" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kølig"
+          }
+        }
+      }
+    },
+    "darker" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mørkere"
           }
         }
       }
@@ -924,12 +1214,32 @@
         }
       }
     },
+    "https://latedeveloper.dk/privacy/" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://latedeveloper.dk/da/privatliv/"
+          }
+        }
+      }
+    },
     "iOS refused the request for background time: %@" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "iOS sagde nej til at give tid i baggrunden: %@"
+          }
+        }
+      }
+    },
+    "little change" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ændret lidt"
           }
         }
       }
@@ -954,12 +1264,42 @@
         }
       }
     },
+    "much change" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ændret meget"
+          }
+        }
+      }
+    },
+    "muted" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dæmpet"
+          }
+        }
+      }
+    },
     "never started" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "kom aldrig i gang"
+          }
+        }
+      }
+    },
+    "none" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ingen"
           }
         }
       }
@@ -994,6 +1334,16 @@
         }
       }
     },
+    "some change" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ændret noget"
+          }
+        }
+      }
+    },
     "stopped by the system" : {
       "localizations" : {
         "da" : {
@@ -1014,12 +1364,42 @@
         }
       }
     },
+    "undone" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fortrudt"
+          }
+        }
+      }
+    },
     "unlocked" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "låst op"
+          }
+        }
+      }
+    },
+    "vivid" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "levende"
+          }
+        }
+      }
+    },
+    "warm" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "varm"
           }
         }
       }

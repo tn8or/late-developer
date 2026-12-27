@@ -75,8 +75,10 @@ final class WorkTally {
 @Sendable func workInDarkroom(_ tally: WorkTally) async {
     guard ApplePhotos.isAllowed, let darkroom = Darkroom.shared else { return }
     await tally.start()
+    async let sending: Void = darkroom.sendStatistics()
     await darkroom.work { step in
         await tally.add(step)
         if step == .developed || step == .idle { await Teller.shared.tell(from: darkroom) }
     }
+    await sending
 }

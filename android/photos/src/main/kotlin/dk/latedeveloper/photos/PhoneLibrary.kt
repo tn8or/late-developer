@@ -20,6 +20,7 @@ import dk.latedeveloper.darkroom.Library
 import dk.latedeveloper.darkroom.LibraryPhoto
 import dk.latedeveloper.darkroom.Sighting
 import dk.latedeveloper.rules.Picture
+import dk.latedeveloper.rules.Shaken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -160,7 +161,7 @@ class PhoneLibrary(private val context: Context) : Library {
 
     companion object {
         internal val COLLECTION: Uri = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        private const val LOOK_AT = 256
+        private const val LOOK_AT = Shaken.READ_AT
 
         fun uri(mediaId: Long): Uri = ContentUris.withAppendedId(COLLECTION, mediaId)
 

@@ -17,8 +17,9 @@ struct DodgeMenu: View {
     private var status: LocalizedStringResource {
         switch model.screen {
         case .welcome, .refused: "He hasn’t seen your photos yet"
-        case .found, .look, .done: "There’s something to look at"
-        case .working: "In the darkroom"
+        case .found, .look, .done, .unreadable: "There’s something to look at"
+        case .working, .taking: "In the darkroom"
+        case .question: "He has a question for you"
         case .nothing: BackgroundScheduler.shared.isRunning ? "In the darkroom" : "Nothing worth waking you for"
         }
     }
