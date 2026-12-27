@@ -59,10 +59,11 @@ private func library() -> [LibraryPhoto] {
     return home + trip
 }
 
+/// At a higher priority than in the app, because the simulator's own processes would leave it no time on a CI machine.
 @Suite(.timeLimit(.minutes(3)))
 struct DarkroomTests {
     @Test func fillsTheBufferAndStops() async throws {
-        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, qos: .userInitiated, now: { noon })
         await darkroom.work()
         let suggestions = await darkroom.suggestions
         #expect(suggestions.count == Proposals.maxWaiting)
@@ -83,19 +84,19 @@ struct DarkroomTests {
 
     @Test func carriesOnFromTheFilesAfterAStop() async throws {
         let folder = tempFolder(), library = FakeLibrary(library())
-        let first = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        let first = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, qos: .userInitiated, now: { noon })
         let work = Task { await first.work { step in if step == .developed { withUnsafeCurrentTask { $0?.cancel() } } } }
         await work.value
         #expect(await first.suggestions.count == 1)
 
-        let second = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 2, now: { noon })
+        let second = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 2, qos: .userInitiated, now: { noon })
         #expect(await second.suggestions == first.suggestions)
         await second.work()
         #expect(await second.suggestions.count == Proposals.maxWaiting)
     }
 
     @Test func aLongRunTakesOverFromAShortOne() async throws {
-        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, qos: .userInitiated, now: { noon })
         let short = Task { await darkroom.work { _ in withUnsafeCurrentTask { $0?.cancel() } } }
         let long = Task { await darkroom.work() }
         await short.value
@@ -105,7 +106,7 @@ struct DarkroomTests {
 
     @Test func savesACopyOfWhatIsKeptAndLearns() async throws {
         let library = FakeLibrary(library())
-        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, qos: .userInitiated, now: { noon })
         await darkroom.work()
         let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
         let keep = Set(trip.photos.prefix(2).map(\.photo))
@@ -124,7 +125,7 @@ struct DarkroomTests {
 
     @Test func aCopyThatFailsIsTriedAgain() async throws {
         let library = FakeLibrary(library())
-        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, qos: .userInitiated, now: { noon })
         await darkroom.work()
         let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
         await library.set(unreadable: [String(trip.photos[0].photo.dropFirst(6))])
@@ -142,7 +143,7 @@ struct DarkroomTests {
 
     @Test func aDeletedPhotoIsNoLongerSuggested() async throws {
         let library = FakeLibrary(library())
-        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, qos: .userInitiated, now: { noon })
         await darkroom.work()
         let single = try #require(await darkroom.suggestions.first { $0.kind == .single })
         await library.delete([String(single.photos[0].photo.dropFirst(6))])

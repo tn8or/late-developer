@@ -124,7 +124,6 @@ jobs:
     timeout-minutes: 30
     env:
       DESTINATION: platform=macOS,arch=arm64
-      TEST_ACTION: test-without-building
     steps:
       - uses: actions/checkout@v7
         with:
@@ -151,7 +150,10 @@ jobs:
           codesign -d --entitlements - build/Build/Products/Debug/LateDeveloper.app
       - name: Test
         timeout-minutes: 12
-        run: ci/run-tests.sh 600
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "$DESTINATION" -derivedDataPath build 2>&1 | grep -E "Test run|✔|✘|↳|error:|\*\* TEST"
       - name: Screenshots
         if: success() || failure()
         timeout-minutes: 8
@@ -163,7 +165,7 @@ jobs:
             open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args "$@"
             sleep "$wait"
             screencapture -x "screenshots/$name.png" || true
-            grep -E "^(Closed|Reopened|Vision)" app.log || true
+            grep -E "^(Closed|Reopened)" app.log || true
             pkill -x LateDeveloper || echo "$name: the app was gone"
             sleep 1
             # A small copy in the log, for readers who can't reach the artifact.
