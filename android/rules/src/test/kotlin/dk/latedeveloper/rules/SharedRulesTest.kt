@@ -178,19 +178,13 @@ class SharedRulesTest {
             val name = case.text("name")!!
             val (width, height) = case.at("size")!!.numbers.map { it.toInt() }
             val stripes = case.number("stripes")?.toInt()
-            val picture = Picture(width, height, IntArray(width * height) { i ->
-                val dark = stripes != null && i % width / stripes % 2 == 1
-                val red = (i % width) * 255 / (width - 1) * (if (dark) 3 else 4) / 4
-                val green = (i / width) * 255 / (height - 1) * (if (dark) 3 else 4) / 4
-                (255 shl 24) or (red shl 16) or (green shl 8) or 128
-            })
             val neutral = Style("neutral", listOf(0.0, 0.25, 0.5, 0.75, 1.0), 1.0, 0.0)
-            val renderer = Renderer(picture, Recipe(
+            val renderer = Renderer(picture(width, height, stripes), Recipe(
                 balance = case.obj("balance")?.let { RecipeJson.json.decodeFromJsonElement(Balance.serializer(), it) } ?: Balance.none,
                 style = StyleName.of(case.text("style")!!)?.style ?: neutral,
                 crop = case.obj("crop")?.let { RecipeJson.json.decodeFromJsonElement(Crop.serializer(), it) },
                 touch = case.obj("touch")?.let { RecipeJson.json.decodeFromJsonElement(Touch.serializer(), it) },
-            ))
+            ), depth(case))
             val result = renderer.picture()
             assertArrayEquals("$name in strips", result.argb, renderer.rows(0, 10) + renderer.rows(10, renderer.height))
             assertEquals(name, case.at("out")!!.numbers.map { it.toInt() }, listOf(result.width, result.height))
@@ -228,7 +222,7 @@ class SharedRulesTest {
 
     @Test fun crops() = Shared.cases("cropping.json", "crop").forEach { case ->
         val name = case.text("name")!!
-        val crop = Cropper.choose(scene(case))
+        val crop = Cropper.choose(scene(case), case.obj("turned")?.let(::scene))
         val area = case.at("area")?.numbers
         assertSameJson(name, case.obj("crop"), crop?.let { RecipeJson.json.encodeToJsonElement(Crop.serializer(), it) })
         if (area == null) return@forEach
@@ -238,12 +232,6 @@ class SharedRulesTest {
         assertEquals("$name keeps its shape", crop.width, crop.height, 1e-3)
         case.list("contains").forEach { assertTrue("$name: $crop", frame.contains(it.box)) }
         case.list("excludes").forEach { assertFalse("$name: $crop", frame.overlaps(it.box)) }
-    }
-
-    @Test fun addsATouchNowAndThen() = Shared.cases("cropping.json", "touch").forEach { case ->
-        val touches = (1..2000).mapNotNull { Touch.choose(scene(case), SeededRandom(it.toULong())) }
-        assertTrue(case.text("name"), touches.all { it.kind == case.text("kind") })
-        assertEquals(case.text("name"), case.number("share")!!, touches.size / 2000.0, 0.03)
     }
 
     @Test fun knowsWhereEachPointComesFrom() = Shared.cases("cropping.json", "source").forEach { case ->
@@ -268,6 +256,28 @@ class SharedRulesTest {
             assertEquals("$point", stops.number, geometry.extraStops(Point(point.numbers[0], point.numbers[1])), 1e-4)
         }
     }
+
+    // level.json
+
+    @Test fun findsHowMuchAPhotoLeans() = Shared.cases("level.json", "level").forEach { case ->
+        val lean = Level.of(drawing(case))
+        val expected = case.number("lean")
+        if (expected == null) assertNull("${case.text("name")}: $lean", lean)
+        else assertEquals(case.text("name"), expected, lean ?: 99.0, 0.01)
+    }
+
+    // touches.json
+
+    @Test fun givesATouchOnlyWhereItSuits() {
+        val wrong = Shared.cases("touches.json", "choose").mapNotNull { case ->
+            val touch = Touch.choose(scene(case), picture(160, 120, case.number("stripes")?.toInt()), depth(case))
+            val actual = touch?.let { RecipeJson.json.encodeToJsonElement(Touch.serializer(), it) }
+            runCatching { assertSameJson(case.text("name")!!, case.obj("touch"), actual) }.exceptionOrNull()?.let { "${it.message}: $actual" }
+        }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    @Test fun aFlatAnswerIsNoDepth() = assertNull(Depth.of(2, 1, floatArrayOf(0f, 0f)))
 
     // recipes.json
 
