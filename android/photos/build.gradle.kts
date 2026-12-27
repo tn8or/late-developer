@@ -1,3 +1,4 @@
+import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
 
@@ -59,13 +60,28 @@ abstract class FetchFiles : DefaultTask() {
             val (address, expected) = source.split(" ")
             val file = folder.file(name).get().asFile
             if (file.exists() && sha256(file.readBytes()) == expected) continue
-            val bytes = URI(address).toURL().openStream().use { it.readBytes() }
+            val bytes = download(address)
             val actual = sha256(bytes)
             if (actual != expected) throw GradleException("$name is not the file we chose. Expected $expected, got $actual")
             file.parentFile.mkdirs()
             file.writeBytes(bytes)
         }
     }
+
+    /** The servers are busy now and then, and that shouldn't fail the whole build. */
+    private fun download(address: String): ByteArray {
+        for (wait in listOf(5L, 20L, 60L)) {
+            try {
+                return read(address)
+            } catch (e: IOException) {
+                logger.warn("$e. Trying again in $wait seconds.")
+                Thread.sleep(wait * 1000)
+            }
+        }
+        return read(address)
+    }
+
+    private fun read(address: String) = URI(address).toURL().openStream().use { it.readBytes() }
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 }
