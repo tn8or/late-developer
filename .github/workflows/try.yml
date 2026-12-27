@@ -1,0 +1,51 @@
+name: Try LATE-108
+on:
+  push:
+    branches: [LATE-108-try]
+permissions:
+  contents: read
+concurrency:
+  group: try-108
+  cancel-in-progress: true
+jobs:
+  boot:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [se-1, se-2, pro, stop]
+    env:
+      HOW: ${{ matrix.how }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/select-xcode
+      - name: Pick
+        run: |
+          xcrun simctl list runtimes available -j | jq -r '.runtimes[] | select(.identifier | contains("iOS-27")) | "\(.identifier): \([.supportedDeviceTypes[]?.name | select(startswith("iPhone"))] | join(", "))"'
+          case $HOW in
+            se-*) for rt in $(xcrun simctl list runtimes available -j | jq -r '.runtimes[] | select(.identifier | contains("iOS-27")) | .identifier'); do
+                    udid=$(xcrun simctl create tests "iPhone SE (3rd generation)" "$rt") && break; done ;;
+            *) udid=$(xcrun simctl list devices available -j | jq -r '
+                 [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid') ;;
+          esac
+          echo "UDID=$udid" >> "$GITHUB_ENV"; xcrun simctl list devices | grep "$udid"
+      - name: Build the tests
+        run: |
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build -quiet
+      - name: Test
+        timeout-minutes: 16
+        run: |
+          ( while sleep 30; do echo "-- $(uptime | sed 's/.*averages*: //') processes $(ps -A | wc -l) in simulator $(ps -Ao comm | grep -c simruntime)"; done ) &
+          if [ $HOW = stop ]; then
+            ( until pgrep -x LateDeveloper >/dev/null; do sleep 2; done
+              echo "== stopping the rest"
+              while sleep 3; do
+                ps -Ao pid,comm | grep simruntime | grep -E "Widget|PlugIns/|\.appex|chronod|iri|corespotlight|mobileassetd|softwareupdate|dasd|suggestd|photoanalysis|knowledge|biome|intelligence|proactive|news|weather|stock|assistant|cloudd|calendar|contacts|healthd|homed" | awk '{print $1}' | xargs kill -STOP 2>/dev/null
+              done ) &
+          fi
+          ci/run-tests.sh 720; r=$?
+          ps -Ao time,comm | sed 's/ \/.*\// /' | sort -rn | awk 'NR<25'
+          exit $r
