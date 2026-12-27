@@ -18,7 +18,7 @@ const INK = "#23121B";
 // In the order they stand in the store. The ground is never the colour of the screen on it.
 const SCREENS = {
   "01-found": { en: "Found while you were busy", da: "Fundet, mens du lavede noget andet", ground: "#FF8D78" },
-  "02-before-and-after": { en: "A gentle polish.<br>Nothing redrawn.", da: "Nænsomt fremkaldt.<br>Intet er tegnet om.", ground: "#FFC629" },
+  "02-before-and-after": { en: "A gentle polish.<br>See the difference.", da: "Nænsomt fremkaldt.<br>Se forskellen.", ground: "#FFC629" },
   "03-trip": { en: "Trips you’d forgotten about", da: "Ture, du havde glemt", ground: "#9ADBD3" },
   "04-one-by-one": { en: "Keep it or bin it.<br>You decide.", da: "Gem eller kassér.<br>Du bestemmer.", ground: "#FFB3CB" },
   "05-working": { en: "All on your phone, while it charges", da: "Alt på telefonen,<br>mens den lader", ground: "#FFF6EA" },
