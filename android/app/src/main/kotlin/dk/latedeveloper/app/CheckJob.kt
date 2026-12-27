@@ -20,7 +20,7 @@ class CheckJob : JobService() {
         val app = application as LateDeveloperApp
         app.log.save(WakeEntry(
             id = UUID.randomUUID().toString(), source = WakeSource.CHECK, start = System.currentTimeMillis(),
-            outcome = WakeOutcome.MARKER, detail = Jobs.waitingFor(this)?.let { "next run waits for: $it" },
+            outcome = WakeOutcome.MARKER, detail = Jobs.waitingFor(inEnglish())?.let { "next run waits for: $it" },
             startState = app.phone.current()))
         // Photos are often ready in the night. This is what tells of them in the morning.
         scope.launch {
