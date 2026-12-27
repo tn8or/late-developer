@@ -328,6 +328,14 @@ class ScreensTest {
         }
     }
 
+    @Test fun everyFrameOnTheFilmHasRoomForItsWholePhoto() {
+        assertEquals("two fit at full height", 100f, frameHeight(listOf(0.75f, 1.33f), 360.dp, 200.dp).value, 0.01f)
+        assertEquals("never higher than there is room for", 60f, frameHeight(listOf(0.75f), 360.dp, 60.dp).value, 0.01f)
+        val shapes = listOf(1.33f, 0.75f, 1.33f, 1.78f, 0.56f)
+        val height = frameHeight(shapes, 304.dp, 100.dp)
+        assertEquals("a long row fills the width", 304f, height.value * shapes.sum() + 4 * 7, 0.01f)
+    }
+
     @Test fun everyPageFits() = everyPageFits("en", mapOf())
 
     @Test fun everyPageFitsInDanish() = everyPageFits("da", mapOf(
