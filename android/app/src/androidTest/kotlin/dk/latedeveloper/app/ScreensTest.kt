@@ -31,6 +31,8 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -434,7 +436,12 @@ class ScreensTest {
                 note(listOfNotNull(name, "small".takeIf { small }, language.takeIf { it != "en" }).joinToString("-"), picture())
                 if (page == Page.Kept) compose.onNodeWithText(if (language == "da") "Gemt." else "Saved.").assertIsDisplayed()
                 if (page !is Page.Bin) {
-                    val buttons = compose.onAllNodes(hasClickAction())
+                    // A long strip runs off the edge, but the photo being looked at has to be in view.
+                    val buttons = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasScrollToIndexAction()).not())
+                    if (page is Page.Look && page.review.photos.size > 7) {
+                        val at = page.review.photos.indexOf(page.review.current) + 1
+                        compose.onNodeWithContentDescription("${if (language == "da") "Billede" else "Photo"} $at").assertIsDisplayed()
+                    }
                     for (i in buttons.fetchSemanticsNodes().indices) buttons[i].assertIsDisplayed()
                 }
             }
