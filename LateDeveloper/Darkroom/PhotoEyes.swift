@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreML
+import CoreVideo
 import Foundation
 import Rules
 import Vision
@@ -38,42 +39,75 @@ struct VisionEyes: PhotoEyes {
         // A horizon or a subject is nice to have.
         let horizon: HorizonObservation? = try? await DetectHorizonRequest().runnable.perform(on: image)
         let salient: SaliencyImageObservation? = try? await GenerateObjectnessBasedSaliencyImageRequest().runnable.perform(on: image)
-        // Only finds cats and dogs.
-        let animals = (try? await RecognizeAnimalsRequest().runnable.perform(on: image)) ?? []
+        // Only finds cats and dogs. What stands in the foreground can be anything, with its tail, its flag and its hat.
+        let animals: [RecognizedObjectObservation]? = try? await RecognizeAnimalsRequest().runnable.perform(on: image)
+        let foreground: InstanceMaskObservation? = try? await GenerateForegroundInstanceMaskRequest().runnable.perform(on: image)
         let found = Self.subject(
-            animals: animals.map { Self.box($0.boundingBox) },
+            standing: (animals ?? []).map { Self.box($0.boundingBox) } + (foreground.map(Self.boxes) ?? []),
             salient: (salient?.salientObjects ?? []).sorted { $0.confidence > $1.confidence }.map { Self.box($0.boundingBox) }
         )
 
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.map { Self.lean($0) },
-            subject: found.subject, people: people, faces: faces, things: found.things
+            subject: found.subject, people: people, faces: faces, things: found.things, clutter: found.clutter
         )
     }
 
-    /// All the animals if there are any, and otherwise what stands out the most, which comes first in `salient`.
-    /// The rest are things that must not be cut through.
-    static func subject(animals: [Box], salient: [Box]) -> (subject: Box?, things: [Box]) {
+    /// Everything that stands in the foreground if there is anything, and otherwise what is most salient, which comes first.
+    /// The rest is clutter. If the foreground nearly fills the photo there is no subject to come closer to, only things not to cut.
+    static func subject(standing: [Box], salient: [Box]) -> (subject: Box?, things: [Box], clutter: [Box]) {
         // What nearly fills the photo is the photo itself.
         func isPart(_ box: Box) -> Bool { box.width * box.height < 0.7 }
-        // Something else that reaches the edge is mostly background, such as a wall or the sea.
-        func isWhole(_ box: Box) -> Bool {
-            box.x > 0.005 && box.y > 0.005 && box.x + box.width < 0.995 && box.y + box.height < 0.995
-        }
-        let others = salient.filter { isPart($0) && isWhole($0) }
-        guard let first = animals.first else {
+        let others = salient.filter(isPart)
+        guard let first = standing.first else {
             let subject = salient.first.flatMap { isPart($0) ? $0 : nil }
-            return (subject, others.filter { $0 != subject })
+            return (subject, [], others.filter { $0 != subject })
         }
-        let all = animals.dropFirst().reduce(first) { one, other in
+        let all = standing.dropFirst().reduce(first) { one, other in
             let x = min(one.x, other.x), y = min(one.y, other.y)
             return Box(
                 x: x, y: y, width: max(one.x + one.width, other.x + other.width) - x,
                 height: max(one.y + one.height, other.y + other.height) - y
             )
         }
-        return isPart(all) ? (all, others) : (nil, animals + others)
+        return isPart(all) ? (all, [], others) : (nil, standing, others)
+    }
+
+    /// The box around each thing in the foreground.
+    private static func boxes(_ foreground: InstanceMaskObservation) -> [Box] {
+        foreground.allInstances.compactMap { instance in
+            (try? foreground.generateMask(for: IndexSet(integer: instance))).flatMap { box(around: $0) }
+        }
+    }
+
+    /// The box around what is lit in a mask, which has its origin at the top left.
+    static func box(around mask: CVPixelBuffer) -> Box? {
+        let format = CVPixelBufferGetPixelFormatType(mask)
+        guard format == kCVPixelFormatType_OneComponent32Float || format == kCVPixelFormatType_OneComponent8,
+              CVPixelBufferLockBaseAddress(mask, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(mask, .readOnly) }
+        guard let start = CVPixelBufferGetBaseAddress(mask) else { return nil }
+        let width = CVPixelBufferGetWidth(mask), height = CVPixelBufferGetHeight(mask)
+        var left = width, right = -1, top = height, bottom = -1
+        for y in 0..<height {
+            let row = start + y * CVPixelBufferGetBytesPerRow(mask)
+            for x in 0..<width {
+                let isLit = format == kCVPixelFormatType_OneComponent8
+                    ? row.load(fromByteOffset: x, as: UInt8.self) > 0 : row.load(fromByteOffset: x * 4, as: Float.self) > 0.5
+                if isLit {
+                    left = min(left, x)
+                    right = max(right, x)
+                    top = min(top, y)
+                    bottom = max(bottom, y)
+                }
+            }
+        }
+        if right < 0 { return nil }
+        return Box(
+            x: Double(left) / Double(width), y: Double(top) / Double(height),
+            width: Double(right + 1 - left) / Double(width), height: Double(bottom + 1 - top) / Double(height)
+        )
     }
 
     /// Degrees clockwise, which is also how Vision counts here, although its boxes have their origin at the bottom left.

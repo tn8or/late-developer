@@ -48,8 +48,10 @@ data class Scene(
     val faces: List<Box> = emptyList(),
     /** Degrees the photo leans clockwise by its posts and walls, if that can be told. See [Level]. */
     val upright: Double? = null,
-    /** Animals and the like besides the subject. */
+    /** Animals and the like besides the subject. Never cut, but may be left out. */
     val things: List<Box> = emptyList(),
+    /** Whatever else stands out. A photo may cut it to be turned level, but not just to come closer. */
+    val clutter: List<Box> = emptyList(),
 )
 
 object Cropper {
@@ -82,18 +84,19 @@ object Cropper {
         // Someone already cut by the edge may be left out, but not cut further.
         val (whole, cut) = everyone.partition { it.x > EDGE && it.y > EDGE && it.right < 1 - EDGE && it.bottom < 1 - EDGE }
         val subject = if (found != null) found.subject else scene.subject?.let { geometry.turned(it) }
-        val things = if (found != null) found.things else scene.things.map { geometry.turned(it) }
-        val keep = whole.map { geometry.turned(it) } + listOfNotNull(subject)
+        val level = angle == 0.0
+        // A box around a box that is turned is larger than what's in it.
+        val things = if (level) scene.things + scene.clutter
+        else (found?.things ?: scene.things.map { geometry.turned(it) }).map { it.grown(-ROUGH) }
+        // Some air around everyone, unless that is how the photo was taken.
+        val keep = (whole.map { geometry.turned(it) } + listOfNotNull(subject)).map { if (level) it.grown(AIR).within(WHOLE) else it }
         val strangers = cut.map { geometry.turned(it) }.filter { box -> subject?.overlaps(box) != true }
         val cutSubjects = cut.map { geometry.turned(it) }.filter { it !in strangers }
-        // Some air around the subject, unless that is how the photo was taken.
-        val air = if (angle == 0.0) subject?.grown(AIR)?.within(WHOLE) else null
 
         fun allowed(frame: Box, keep: List<Box>): Boolean =
-            isWholeFrame(frame) || keep.all { frame.contains(it) } && (air == null || frame.contains(air)) &&
-                (strangers + cutSubjects).all { frame.contains(it) || !frame.overlaps(it) } &&
-                things.all { frame.contains(it.grown(-ROUGH)) || !frame.overlaps(it.grown(-ROUGH)) } &&
-                (angle == 0.0 || geometry.isInsidePhoto(frame))
+            isWholeFrame(frame) || keep.all { frame.contains(it) } &&
+                (strangers + cutSubjects + things).all { frame.contains(it) || !frame.overlaps(it) } &&
+                (level || geometry.isInsidePhoto(frame))
 
         fun score(frame: Box): Double {
             var score = -0.25 * (1 - frame.area)

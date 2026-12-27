@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreLocation
+import CoreVideo
 import Foundation
 import ImageIO
 import Photos
@@ -211,19 +212,41 @@ struct PictureTests {
 
 @Suite(.timeLimit(.minutes(3)))
 struct VisionTests {
-    @Test func aDogComesBeforeTheCarBehindIt() {
-        let car = Box(x: 0.1, y: 0.1, width: 0.6, height: 0.4), wall = Box(x: 0, y: 0, width: 0.3, height: 1)
+    @Test func whatStandsInFrontIsTheSubject() {
+        let car = Box(x: 0.1, y: 0.1, width: 0.6, height: 0.4), wall = Box(x: 0, y: 0, width: 0.9, height: 0.9)
         let dog = Box(x: 0.6, y: 0.6, width: 0.1, height: 0.2), other = Box(x: 0.8, y: 0.5, width: 0.1, height: 0.2)
-        let alone = VisionEyes.subject(animals: [], salient: [car, dog, wall])
-        #expect(alone.subject == car)
-        #expect(alone.things == [dog])
-        let found = VisionEyes.subject(animals: [dog, other], salient: [car, wall])
-        #expect(found.subject.map { abs($0.x - 0.6) + abs($0.y - 0.5) + abs($0.width - 0.3) + abs($0.height - 0.3) < 1e-9 } == true)
-        #expect(found.things == [car])
-        let large = Box(x: 0, y: 0, width: 0.9, height: 0.9)
-        let close = VisionEyes.subject(animals: [large], salient: [large])
+        let salient = VisionEyes.subject(standing: [], salient: [car, dog, wall])
+        #expect(salient.subject == car)
+        #expect(salient.clutter == [dog])
+        let both = VisionEyes.subject(standing: [dog, other], salient: [car, wall])
+        #expect(both.subject.map { abs($0.x - 0.6) + abs($0.y - 0.5) + abs($0.width - 0.3) + abs($0.height - 0.3) < 1e-9 } == true)
+        #expect(both.clutter == [car])
+        let close = VisionEyes.subject(standing: [wall], salient: [wall])
         #expect(close.subject == nil)
-        #expect(close.things == [large])
+        #expect(close.things == [wall])
+        #expect(close.clutter.isEmpty)
+    }
+
+    @Test func aMaskHasABoxAroundWhatIsLit() throws {
+        for format in [kCVPixelFormatType_OneComponent8, kCVPixelFormatType_OneComponent32Float] {
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 50, 20, format, nil, &made)
+            let mask = try #require(made)
+            CVPixelBufferLockBaseAddress(mask, [])
+            let start = try #require(CVPixelBufferGetBaseAddress(mask)), rowBytes = CVPixelBufferGetBytesPerRow(mask)
+            for y in 0..<20 {
+                for x in 0..<50 {
+                    let isLit = (10..<30).contains(x) && (5..<10).contains(y)
+                    if format == kCVPixelFormatType_OneComponent8 {
+                        start.storeBytes(of: isLit ? 1 : 0, toByteOffset: y * rowBytes + x, as: UInt8.self)
+                    } else {
+                        start.storeBytes(of: isLit ? 1 : 0, toByteOffset: y * rowBytes + x * 4, as: Float.self)
+                    }
+                }
+            }
+            CVPixelBufferUnlockBaseAddress(mask, [])
+            #expect(VisionEyes.box(around: mask) == Box(x: 0.2, y: 0.25, width: 0.4, height: 0.25))
+        }
     }
 
     /// Light sky over a dark sea that leans clockwise by 4 degrees.

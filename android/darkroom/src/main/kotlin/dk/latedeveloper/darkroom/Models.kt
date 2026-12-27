@@ -17,7 +17,7 @@ import kotlin.math.sqrt
 
 /** Something a model found, with its place from 0 to 1 of the photo. [kind] is a number in the COCO list. */
 data class Thing(val kind: Int, val box: Box, val sureness: Double) {
-    /** The others are only good for knowing where not to cut: a statue or a mascot is a little like a person. */
+    /** The others only tell where not to cut: a statue or a mascot is a little like something the model knows. */
     val isSure: Boolean get() = sureness >= 0.4
 
     companion object {
@@ -109,7 +109,7 @@ object Yolox {
     const val SIZE = 416
     const val PADDING = 114
     private const val VALUES = 85
-    private const val SURE_ENOUGH = 0.15
+    private const val SURE_ENOUGH = 0.1
     val outputSize = listOf(8, 16, 32).sumOf { (SIZE / it) * (SIZE / it) } * VALUES
 
     fun things(output: FloatArray, photo: Letterbox): List<Thing> {
@@ -156,7 +156,7 @@ object Seeing {
     /** Animals and what people travel in. The rest of the COCO list is mostly furniture and lunch. */
     private val animals = (14..23).toSet()
     private val subjects = (1..8).toSet() + animals
-    /** What must never be cut through, even when it's only barely there. 77 is a teddy bear. */
+    /** What must never be cut, even when it's only barely there. 77 is a teddy bear. */
     private val figures = animals + Thing.PERSON + 77
     /** Worth looking for when they are small: planes, boats and animals, but not every parked car. */
     private val rare = setOf(4, 8) + animals
@@ -204,13 +204,13 @@ object Seeing {
         val subject = if (group.isEmpty()) null else around(group.map { it.box } + if (near) faces else emptyList())
         return Scene(
             picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject, people, faces,
-            upright = Level.of(picture), things = besides(group, things),
+            upright = Level.of(picture), things = besides(group, things), clutter = (things - group.toSet()).map { it.box },
         )
     }
 
-    /** What is not to be cut through, besides the subject. */
+    /** The figures, and the vehicles that are clearly seen, besides the subject. */
     private fun besides(group: List<Thing>, things: List<Thing>): List<Box> =
-        (things - group.toSet()).filter { if (it.isSure) it.kind in subjects || it.kind in figures else it.kind in figures }.map { it.box }
+        (things - group.toSet()).filter { it.kind in figures || it.isSure && it.kind in subjects }.map { it.box }
 
     /** The subject and the things in a photo that leans, once it is turned level. Null if the subject isn't found again. */
     fun turned(picture: Picture, scene: Scene, look: (Picture) -> List<Thing>): Scene? {

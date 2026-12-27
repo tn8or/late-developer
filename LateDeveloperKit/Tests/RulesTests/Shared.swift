@@ -130,7 +130,8 @@ func scene(_ json: JSON) -> SceneFacts {
     return SceneFacts(
         width: size[0], height: size[1], horizon: json["horizon"].number, subject: json["subject"].box,
         people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box),
-        upright: json["upright"].number, things: json["things"].array.compactMap(\.box)
+        upright: json["upright"].number, things: json["things"].array.compactMap(\.box),
+        clutter: json["clutter"].array.compactMap(\.box)
     )
 }
 

@@ -58,7 +58,7 @@ class ModelsTest {
         }
         put(52 * 52 + 5 * 26 + 6, 6, 5, 16, 100f, 90f, 40f, 120f, kind = 0, sure = 0.9f)
         put(52 * 52 + 26 * 26 + 6 * 13 + 9, 9, 6, 32, 300f, 200f, 90f, 60f, kind = 16, sure = 0.7f)
-        put(3, 3, 0, 8, 30f, 5f, 10f, 10f, kind = 16, sure = 0.1f)
+        put(3, 3, 0, 8, 30f, 5f, 10f, 10f, kind = 16, sure = 0.05f)
         val things = Yolox.things(out, Letterbox.fit(drawn(416, 312) { _, _ -> 0 }, 416, 114))
         assertEquals(listOf(Thing.PERSON, 16), things.map { it.kind })
         assertBox(Box(80 / 416.0, 30 / 312.0, 40 / 416.0, 120 / 312.0), things[0].box)
@@ -130,13 +130,14 @@ class ModelsTest {
         assertEquals(listOf(car.box), scene.things)
     }
 
-    @Test fun `what is only a little like a person is not cut through, but it isn't a person`() {
+    @Test fun `what is only a little like a person is never cut, but it isn't a person`() {
         val statue = Thing(Thing.PERSON, Box(0.7, 0.1, 0.2, 0.8), 0.2)
         val chair = Thing(56, Box(0.1, 0.1, 0.2, 0.2), 0.9)
         val scene = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(dog, statue, chair))
         assertEquals(emptyList(), scene.people)
         assertBox(dog.box, scene.subject!!)
         assertEquals(listOf(statue.box), scene.things)
+        assertEquals(listOf(statue.box, chair.box), scene.clutter)
     }
 
     // A tall red dog and a small blue car, as they are in the photo once it is level. The photo leans 9 degrees clockwise.

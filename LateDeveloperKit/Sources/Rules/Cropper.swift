@@ -62,12 +62,14 @@ public struct SceneFacts: Equatable, Sendable {
     public var faces: [Box]
     /// Degrees the photo leans clockwise by its posts and walls, if that can be told. See `Level`.
     public var upright: Double?
-    /// Animals and the like besides the subject.
+    /// Animals and the like besides the subject. Never cut, but may be left out.
     public var things: [Box]
+    /// Whatever else stands out. A photo may cut it to be turned level, but not just to come closer.
+    public var clutter: [Box]
 
     public init(
         width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = [],
-        upright: Double? = nil, things: [Box] = []
+        upright: Double? = nil, things: [Box] = [], clutter: [Box] = []
     ) {
         self.width = width
         self.height = height
@@ -77,6 +79,7 @@ public struct SceneFacts: Equatable, Sendable {
         self.faces = faces
         self.upright = upright
         self.things = things
+        self.clutter = clutter
     }
 }
 
@@ -122,17 +125,19 @@ public enum Cropper {
         func isWhole(_ box: Box) -> Bool { box.x > edge && box.y > edge && box.right < 1 - edge && box.bottom < 1 - edge }
         let everyone = scene.people + scene.faces
         let subject = found.map(\.subject) ?? scene.subject.map(geometry.turned)
-        let things = (found?.things ?? scene.things.map(geometry.turned)).map { $0.grown(-rough) }
-        let keep = everyone.filter(isWhole).map(geometry.turned) + [subject].compactMap { $0 }
+        let isLevel = angle == 0
+        // A box around a box that is turned is larger than what's in it.
+        let things = isLevel ? scene.things + scene.clutter
+            : (found?.things ?? scene.things.map(geometry.turned)).map { $0.grown(-rough) }
+        // Some air around everyone, unless that is how the photo was taken.
+        let keep = (everyone.filter(isWhole).map(geometry.turned) + [subject].compactMap { $0 })
+            .map { isLevel ? $0.grown(air).within(whole) : $0 }
         let cut = everyone.filter { !isWhole($0) }.map(geometry.turned)
         let strangers = cut.filter { subject?.overlaps($0) != true }
-        // Some air around the subject, unless that is how the photo was taken.
-        let roomy = angle == 0 ? subject?.grown(air).within(whole) : nil
 
         func allowed(_ frame: Box, _ keep: [Box]) -> Bool {
             if isWholeFrame(frame) { return true }
-            if angle != 0, !geometry.isInsidePhoto(frame) { return false }
-            if let roomy, !frame.contains(roomy) { return false }
+            if !isLevel, !geometry.isInsidePhoto(frame) { return false }
             return keep.allSatisfy(frame.contains) && (cut + things).allSatisfy { frame.contains($0) || !frame.overlaps($0) }
         }
 
