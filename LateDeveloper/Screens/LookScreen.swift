@@ -150,7 +150,7 @@ private struct Compare: View {
             .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
         }
         .aspectRatio(shape, contentMode: .fit)
-        .frame(maxWidth: maxHeight * shape)
+        .frame(maxWidth: maxWidth)
         .overlay(alignment: .top) {
             // One above the other on a photo too narrow for both.
             ViewThatFits(in: .horizontal) {
@@ -174,8 +174,15 @@ private struct Compare: View {
         }
     }
 
-    /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway.
-    private var maxHeight: Double { textSize.isAccessibilitySize ? .infinity : max(stageHeight - 460, 220) }
+    /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway,
+    /// and on a Mac the photo already gets no more than the height that is left.
+    private var maxWidth: CGFloat? {
+        #if os(macOS)
+        return nil
+        #else
+        return textSize.isAccessibilitySize ? nil : CGFloat(max(stageHeight - 460, 220) * shape)
+        #endif
+    }
 
     /// The original's. Until that is here it is worked out from the developed photo.
     private var shape: Double {
