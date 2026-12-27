@@ -1,4 +1,3 @@
-import AppIntents
 import SwiftUI
 
 struct LogView: View {
@@ -11,9 +10,6 @@ struct LogView: View {
             List {
                 warnings
                 summary
-                #if os(iOS)
-                setup
-                #endif
                 runs
             }
             .navigationTitle("Late Developer")
@@ -60,7 +56,7 @@ struct LogView: View {
             #if os(iOS)
             LabeledContent("On CarPlay", value: summary.secondsInCar.short)
             LabeledContent("Everywhere else", value: summary.secondsElsewhere.short)
-            ForEach([WakeSource.processing, .shortcut, .refresh], id: \.self) { source in
+            ForEach([WakeSource.processing, .refresh], id: \.self) { source in
                 LabeledContent("Via \(source.label.lowercased())",
                                value: (summary.secondsBySource[source] ?? 0).short)
             }
@@ -80,27 +76,18 @@ struct LogView: View {
         }
     }
 
-    #if os(iOS)
-    private var setup: some View {
-        Section {
-            DisclosureGroup("Set up the charger automations") {
-                Text("1. In Shortcuts, open Automation and add Charger.")
-                Text("2. Choose Is Connected and Run Immediately, then pick Charger Connected from Late Developer.")
-                Text("3. Do the same for Is Disconnected with Charger Disconnected.")
-                ShortcutsLink()
-            }
-        } footer: {
-            Text("Don't swipe the app away in the app switcher. iOS stops waking it if you do.")
-        }
-    }
-    #endif
-
     private var runs: some View {
-        Section("Log") {
+        Section {
             if log.entries.isEmpty {
                 Text("Nothing yet. Leave it on power and go and do something else.").foregroundStyle(.secondary)
             }
             ForEach(log.entries) { WakeRow(entry: $0) }
+        } header: {
+            Text("Log")
+        } footer: {
+            #if os(iOS)
+            Text("Don't swipe the app away in the app switcher. iOS stops waking it if you do.")
+            #endif
         }
     }
 }

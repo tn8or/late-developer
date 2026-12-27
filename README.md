@@ -8,12 +8,11 @@ Late Developer will go through your library while your phone is charging, pick a
 
 This first version touches no photos. It is a log that answers one question: how much time does iOS give the app while the phone charges, at a desk or in the car?
 
-It asks for time in three ways and records each one:
+It asks for time in two ways and records each one:
 
 | Source | How it starts | Stops after |
 | --- | --- | --- |
 | Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | Every other run after 4 minutes. The rest go on until iOS stops them, about 5 minutes |
-| Charger automation | An automation in Shortcuts (`LongRunningIntent`) | 30 minutes |
 | Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
 
 Every ten seconds it notes that it is still running, along with battery, power, lock state, heat and audio output. Nothing leaves the phone unless you share the log yourself.
@@ -24,14 +23,10 @@ You need Xcode 27 and an iPhone with iOS 27.
 
 1. Open `LateDeveloper.xcodeproj`. Under *Signing & Capabilities*, choose your team.
 2. Run it on your iPhone, then press Stop in Xcode and open the app from the Home Screen. A run under the debugger does not behave like a normal one.
-3. In Shortcuts, add an automation for *Charger → Is Connected*, set it to *Run Immediately*, and choose *Charger Connected* from Late Developer.
-4. Add another for *Is Disconnected* with *Charger Disconnected*.
-5. Use the phone as usual for a week. Don't swipe the app away in the app switcher, because iOS then stops waking it.
-6. Share the log as CSV with the button in the top corner.
+3. Use the phone as usual for a week. Don't swipe the app away in the app switcher, because iOS then stops waking it.
+4. Share the log as CSV with the button in the top corner.
 
-The automations in steps 3 and 4 are optional. Without them you measure only what iOS gives the app by itself, and the log can't show that the phone was charging while iOS left the app alone.
-
-To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. Two phones of the same model look alike, so rename the files yourself. In iOS 27, automations sync between phones on the same Apple Account but can arrive switched off, so check them in Shortcuts on both.
+To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. Two phones of the same model look alike, so rename the files yourself.
 
 ## Put it on your Mac
 
@@ -43,7 +38,7 @@ What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Scree
 
 ## Send it to TestFlight
 
-Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md). Once the app is installed from TestFlight, set up the automations from steps 3 and 4 above.
+Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md).
 
 ## Reading the log
 
