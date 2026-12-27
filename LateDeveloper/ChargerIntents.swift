@@ -1,3 +1,4 @@
+#if os(iOS)
 import AppIntents
 
 /// Run by a "Charger is connected" automation. LongRunningIntent lifts the usual 30-second limit,
@@ -51,3 +52,4 @@ struct LateDeveloperShortcuts: AppShortcutsProvider {
                     shortTitle: "Charger Disconnected", systemImageName: "bolt.slash")
     }
 }
+#endif
