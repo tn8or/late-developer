@@ -31,6 +31,7 @@
     {"name": "brighter", "recipe": {"exposure": 0.3}, "text": "Brightened it a touch."},
     {"name": "darker", "recipe": {"exposure": -0.3}, "text": "Toned it down a touch."},
     {"name": "hardly anything", "recipe": {"exposure": 0.05}, "text": "Calmed the colours a bit."},
+    {"name": "clarity", "recipe": {"exposure": 0.05, "clarity": 0.8}, "text": "Gave it a little more contrast."},
     {"name": "more colour", "recipe": {"style": "vivid", "exposure": 0.05}, "text": "Brought out the colours a bit."}
   ],
   "ready": [[1, "One photo ready."], [2, "Two photos ready."], [12, "Twelve photos ready."], [13, "13 photos ready."]]

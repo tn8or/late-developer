@@ -45,6 +45,7 @@ object Caption {
             recipe.balance.exposure >= 0.2 -> "Brightened it a touch."
             recipe.balance.exposure <= -0.2 -> "Toned it down a touch."
             recipe.style.saturation * recipe.balance.colour > 1 -> "Brought out the colours a bit."
+            recipe.balance.clarity >= 0.4 -> "Gave it a little more contrast."
             else -> "Calmed the colours a bit."
         }
     }
