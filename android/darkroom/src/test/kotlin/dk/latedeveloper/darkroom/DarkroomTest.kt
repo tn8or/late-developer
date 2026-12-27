@@ -89,6 +89,22 @@ class DarkroomTest {
         assertEquals(before, buffer())
     }
 
+    @Test fun `a photo that can't be read the second time keeps what is known, and is tried again`() = runBlocking {
+        scattered(1)
+        darkroom().run()
+        val looked = File(folder, "looked.jsonl")
+        looked.writeText(looked.readText().replace(Regex(""","shaken":[^,}]+"""), ""))
+        val entry = library.entries.getValue(1)
+        val sighting = entry.sighting
+        entry.sighting = null
+        darkroom().run()
+        assertTrue(LookBook(looked).all.single().let { !it.isBroken && it.shaken == null })
+        entry.sighting = sighting
+        darkroom().run()
+        assertNotNull(LookBook(looked).all.single().shaken)
+        assertEquals(3, library.looks)
+    }
+
     @Test fun `without access to photos nothing is thrown away`() = runBlocking {
         scattered(5)
         darkroom().run()
