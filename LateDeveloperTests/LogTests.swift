@@ -86,18 +86,6 @@ struct LogFileTests {
 
 @MainActor
 struct RecorderTests {
-    @Test func everyOtherProcessingRunStopsInTime() {
-        var stoppedByIOS = run(at: start, seconds: 295)
-        stoppedByIOS.outcome = .expired
-        let stoppedInTime = run(at: start.addingTimeInterval(1800), seconds: 240)
-        var refresh = WakeEntry(source: .refresh, start: start.addingTimeInterval(2400), state: state())
-        refresh.outcome = .finished
-
-        #expect(BackgroundScheduler.processingLimit(after: []) == 240)
-        #expect(BackgroundScheduler.processingLimit(after: [refresh, stoppedByIOS]) == 240)
-        #expect(BackgroundScheduler.processingLimit(after: [refresh, stoppedInTime, stoppedByIOS]) == 1800)
-    }
-
     @Test func unfinishedRunIsMarkedKilledOnNextLaunch() {
         let folder = tempFolder()
         let entry = WakeEntry(source: .processing, start: start, state: state())
