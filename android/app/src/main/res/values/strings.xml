@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every text in the app but its captions, which come from Caption in :rules. The same names are in values-da. -->
+<resources>
+    <!-- The language of these texts, for the sentences the app puts together itself. "en" or "da" -->
+    <string name="language">en</string>
+
+    <!-- The front page -->
+    <string name="open_bin">Bin</string>
+    <string name="open_log">Log</string>
+    <string name="nothing_title">Nothing worth waking you for.</string>
+    <string name="nothing_line">He’ll have another go next time you charge.</string>
+    <string name="access_title">He needs to see your photos.</string>
+    <string name="access_line">To find the ones you forgot. They stay on this phone, and your originals stay as they were.</string>
+    <string name="access_allow">Let him in</string>
+    <string name="access_settings">Open settings</string>
+    <string name="working_title">Don’t open the door.</string>
+    <string name="working_line">One photo in the tray. Ready when it’s ready.</string>
+    <string name="working_note">Only works while you’re charging.</string>
+    <string name="look">Have a look</string>
+    <string name="not_now">Not now</string>
+    <string name="notification_channel">Ready photos</string>
+
+    <!-- Looking at a photo -->
+    <string name="before_and_after">Before and after</string>
+    <string name="before">Before</string>
+    <string name="after">After</string>
+    <string name="one_of">%1$d of %2$d</string>
+    <string name="bin_it">Bin it</string>
+    <string name="keep_it">Keep it</string>
+    <string name="keep_all">Keep all %1$s</string>
+    <string name="keep_rest">Keep the rest</string>
+    <string name="original_stays">Your original stays as it was.</string>
+    <string name="undo_crop">Undo crop</string>
+    <string name="crop_again">Crop again</string>
+
+    <!-- After a decision -->
+    <string name="saving_title">Making the print.</string>
+    <string name="saving_line">Full size. Won’t be long.</string>
+    <string name="saving_note">You can leave. He’ll finish it.</string>
+    <string name="not_saved_title">Not saved yet.</string>
+    <string name="not_saved_line">He’ll try again next time you charge.</string>
+    <string name="saved_title">Saved.</string>
+    <string name="thrilled">This is him being thrilled.</string>
+    <string name="binned_title">Fair enough.</string>
+    <string name="binned_line">Binned. You’ve 30 days to change your mind.</string>
+    <string name="back_to_darkroom">Back to the darkroom</string>
+    <string name="put_back">Put it back</string>
+    <string name="put_one_back">Put one back</string>
+    <string name="done_kept_all">Keeping all %1$s.</string>
+    <string name="done_binned_all">All %1$s binned. You’ve 30 days to change your mind.</string>
+    <string name="done_some">Keeping %1$s. Binning %2$s.</string>
+    <string name="done_some_line">Speak now if you’ve changed your mind.</string>
+    <string name="fetching_title">Digging it out.</string>
+    <string name="fetching_line">He knew you’d be back.</string>
+    <string name="bin_title">The bin.</string>
+    <string name="bin_line">Emptied after 30 days.</string>
+
+    <!-- A photo that was shared to the app -->
+    <string name="developing_title">In the tray.</string>
+    <string name="developing_line">Yours jumped the queue.</string>
+    <string name="unreadable_title">He can’t make that out.</string>
+    <string name="unreadable_line">It doesn’t open as a photo. Try another one.</string>
+
+    <!-- Only for screen readers -->
+    <string name="back">Back</string>
+    <string name="photo_number">Photo %1$d</string>
+    <string name="photo_kept">Photo %1$d, kept</string>
+    <string name="photo_binned">Photo %1$d, binned</string>
+    <string name="compare">Compare before and after</string>
+    <string name="developed_photo">The developed photo</string>
+    <string name="dodge">Dodge, a small film canister in an apron</string>
+
+    <!-- The licences -->
+    <string name="licences">Licences</string>
+    <string name="licences_intro">Late Developer is built with the work of others. This is what they made, and the terms they share it on.</string>
+    <string name="licence_hide">Hide %1$s</string>
+
+    <!-- The log -->
+    <string name="share_log">Share log</string>
+    <string name="log_empty">Nothing yet. Plug in and go and do something else.</string>
+    <string name="log_not_saved">The log could not be saved: %1$s</string>
+    <string name="problem_restricted">Background use is restricted for this app, so Android will not wake it. Allow it under Battery in the app’s settings.</string>
+    <string name="problem_battery_saver">Battery saver is on, which holds back background work.</string>
+    <string name="so_far">So far</string>
+    <string name="good_days">Days with 10+ minutes</string>
+    <string name="longest_run">Longest run</string>
+    <string name="in_car">On Android Auto</string>
+    <string name="elsewhere">Everywhere else</string>
+    <string name="checks_without_run">Checks on power without a run</string>
+    <string name="graphics">Graphics chip off screen</string>
+    <string name="graphics_not_tried">not tried</string>
+    <string name="graphics_worked">worked %1$d of %2$d</string>
+    <string name="next_run">Next run: %1$s</string>
+    <string name="graphics_error">Graphics chip: %1$s</string>
+    <string name="graphics_share">graphics chip %1$d/%2$d</string>
+    <string name="locked">locked</string>
+    <string name="unlocked">unlocked</string>
+    <string name="on_power">on power</string>
+    <string name="on_battery">on battery</string>
+    <string name="heat">heat: %1$s</string>
+    <string name="heat_light">light</string>
+    <string name="heat_moderate">moderate</string>
+    <string name="heat_severe">severe</string>
+    <string name="heat_critical">critical</string>
+    <string name="heat_emergency">emergency</string>
+    <string name="heat_shutdown">shutdown</string>
+    <string name="frozen">frozen up to %1$s</string>
+    <string name="run_running">running now</string>
+    <string name="run_finished">ran to our own limit</string>
+    <string name="run_unplugged">stopped when unplugged</string>
+    <string name="run_expired">stopped by Android</string>
+    <string name="run_killed">ended without warning</string>
+    <string name="hours">%1$d h %2$d min</string>
+    <string name="minutes">%1$d min %2$d s</string>
+    <string name="seconds">%1$d s</string>
+
+    <!-- What the next run is waiting for -->
+    <string name="waits_running">running now</string>
+    <string name="waits_charging">charging</string>
+    <string name="waits_pause">a minute’s pause</string>
+    <string name="waits_standby">the app being used more</string>
+    <string name="waits_restriction">background use being allowed</string>
+    <string name="waits_device">the phone, such as heat or battery saver</string>
+    <string name="waits_better">a better moment</string>
+    <string name="waits_quota">a new quota</string>
+    <string name="waits_user">you, after a forced stop</string>
+    <string name="waits_turn">its turn</string>
+    <string name="waits_other">reason %1$d</string>
+</resources>
