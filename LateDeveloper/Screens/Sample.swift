@@ -1,0 +1,152 @@
+import Photos
+import Rules
+import SwiftUI
+
+extension RootView {
+    /// False in tests and with made-up photos, where the user's own should be left alone.
+    static var isRealThing: Bool {
+        #if DEBUG
+        let info = ProcessInfo.processInfo
+        return info.environment["XCTestConfigurationFilePath"] == nil && !info.arguments.contains { $0.hasPrefix("-sample") }
+        #else
+        return true
+        #endif
+    }
+
+    /// The real thing, or one screen with made-up photos when a debug build is launched with -sample and its name.
+    @ViewBuilder static var forDisplay: some View {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            Color.clear   // the tests do their own work
+        } else if arguments.contains("-sampleLog") {
+            LogView(log: .forDisplay, scheduler: .shared)
+        } else if let index = arguments.firstIndex(of: "-sample"), index + 1 < arguments.count {
+            SampleView(screen: arguments[index + 1])
+        } else {
+            RootView(model: .shared)
+        }
+        #else
+        RootView(model: .shared)
+        #endif
+    }
+}
+
+#if DEBUG
+/// Goes to one screen the way a user would, with the real darkroom and drawn photos.
+private struct SampleView: View {
+    let screen: String
+    @State private var model: DarkroomModel?
+
+    var body: some View {
+        Group {
+            if screen == "more", let model {
+                MoreView(model: model)
+            } else if let model {
+                RootView(model: model)
+            } else {
+                Color.clear   // an empty group never starts its task
+            }
+        }
+        .task {
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("Series") ? 5 : 1, isSlow: screen == "working")
+            let access: PHAuthorizationStatus = switch screen {
+            case "welcome": .notDetermined
+            case "refused": .denied
+            default: .authorized
+            }
+            guard let darkroom = try? await library.darkroom() else { return }
+            let model = DarkroomModel(darkroom: darkroom, access: { access })
+            self.model = model
+            if ["welcome", "refused", "working", "nothing", "found", "foundSeries"].contains(screen) { return }
+
+            await model.start()
+            guard case .found(let suggestion) = model.screen else { return }
+            await model.open(suggestion)
+            switch screen {
+            case "lookSeries":
+                await model.judge(keep: true)
+                await model.judge(keep: false)
+            case "kept", "doneSeries":
+                if screen == "doneSeries" { await model.judge(keep: false) }
+                await model.keepTheRest()
+            case "binned": await model.judge(keep: false)
+            case "more":
+                await model.judge(keep: false)
+                await model.close()
+            default: break
+            }
+        }
+    }
+}
+
+/// Evenings by a lake last July.
+private struct SampleLibrary: PhotoLibrary {
+    var count: Int
+    var isSlow: Bool
+
+    /// With one suggestion made already, so that chance has no say in what is shown.
+    func darkroom() async throws -> Darkroom {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        var store = try DarkroomStore(folder: folder)
+        let ids = photos().map(\.id)
+        if !ids.isEmpty, !isSlow {
+            try store.save(Suggestion(
+                id: "sample", kind: ids.count == 1 ? .single : .trip, photos: ids, now: Int64(Date.now.timeIntervalSince1970), device: "sample"
+            ))
+        }
+        return try Darkroom(folder: folder, library: self, eyes: VisionEyes(), seed: 1)
+    }
+
+    func photos() -> [LibraryPhoto] {
+        let july = Calendar.current.date(byAdding: .month, value: -5, to: .now) ?? .now
+        return (0..<(isSlow ? 2_418 : count)).map { LibraryPhoto(id: "\($0)", taken: july + Double($0) * 7_200) }
+    }
+
+    func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage {
+        if isSlow { try await Task.sleep(for: .seconds(1)) }
+        return try draw(Int(id) ?? 0, width: 1_200)
+    }
+
+    func original(of id: String) throws -> Data { try Picture(draw(Int(id) ?? 0, width: 1_200)).file(quality: 0.9) }
+    func save(_ copy: Data, nextTo id: String) {}
+    func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
+    func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
+
+    /// A cabin by a lake, a little dark and flat. The number moves the cabin and the sun, and turns every third photo upright.
+    private func draw(_ number: Int, width: Int) throws -> CGImage {
+        let isUpright = number % 3 == 2
+        let w = isUpright ? width * 3 / 4 : width, h = isUpright ? width : width * 3 / 4
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { throw PhotoLibraryError.unreadable }
+        // Units of a hundredth of the photo, from the top left.
+        context.translateBy(x: 0, y: CGFloat(h))
+        context.scaleBy(x: CGFloat(w) / 100, y: -CGFloat(h) / 100)
+        func fill(_ red: Double, _ green: Double, _ blue: Double, _ points: [(Double, Double)]) {
+            context.setFillColor(red: red, green: green, blue: blue, alpha: 1)
+            context.addLines(between: points.map { CGPoint(x: $0.0, y: $0.1) })
+            context.fillPath()
+        }
+        for band in 0..<50 {
+            let t = Double(band) / 50, y = Double(band)
+            fill(0.30 + 0.32 * t, 0.42 + 0.08 * t, 0.55 - 0.15 * t, [(0, y), (100, y), (100, y + 1.1), (0, y + 1.1)])
+            fill(0.50 - 0.32 * t, 0.42 - 0.08 * t, 0.36 + 0.04 * t, [(0, y + 50), (100, y + 50), (100, y + 51.1), (0, y + 51.1)])
+        }
+        let sun = 15.0 + Double(number * 17 % 40), x = 78.0 - Double(number * 23 % 50)
+        context.setFillColor(red: 0.85, green: 0.78, blue: 0.6, alpha: 1)
+        context.fillEllipse(in: CGRect(x: sun, y: 24, width: 11, height: 11 * Double(w) / Double(h)))
+        fill(0.32, 0.42, 0.44, [(0, 44), (20, 34), (38, 42), (60, 32), (80, 40), (100, 35), (100, 51), (0, 51)])
+        fill(0.20, 0.34, 0.26, [(0, 50), (30, 45), (60, 48), (100, 44), (100, 53), (0, 53)])
+        fill(0.24, 0.38, 0.22, [(x - 26, 64), (x, 56), (x + 40, 56), (x + 40, 70), (x - 10, 70)])
+        fill(0.13, 0.24, 0.18, [(x + 14, 24), (x + 24, 60), (x + 4, 60)])
+        fill(0.55, 0.20, 0.16, [(x - 14, 48), (x + 6, 48), (x + 6, 62), (x - 14, 62)])
+        fill(0.17, 0.13, 0.15, [(x - 17, 49), (x - 4, 38), (x + 9, 49)])
+        fill(0.75, 0.68, 0.45, [(x - 11, 51), (x - 6, 51), (x - 6, 56), (x - 11, 56)])
+        fill(0.48, 0.36, 0.24, [(38, 100), (50, 66), (55, 66), (62, 100)])
+        guard let image = context.makeImage() else { throw PhotoLibraryError.unreadable }
+        return image
+    }
+}
+#endif

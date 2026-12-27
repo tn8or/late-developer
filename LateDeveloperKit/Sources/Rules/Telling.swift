@@ -17,7 +17,7 @@ public enum Language: Sendable { case english, danish }
 public enum Caption {
     /// `person` only when the user has named them. A missing fact is left out.
     public static func found(
-        _ kind: Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, person: String? = nil, in language: Language = .english
+        _ kind: Suggestion.Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, person: String? = nil, in language: Language = .english
     ) -> String {
         let time = time(taken, now: now, in: language)
         let year = taken.date.year

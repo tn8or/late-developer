@@ -1,0 +1,178 @@
+import Observation
+import Photos
+import Rules
+import UserNotifications
+
+/// What the screens show of the darkroom, and which screen it is.
+@MainActor @Observable
+final class DarkroomModel {
+    enum Screen: Equatable {
+        case welcome
+        /// The user said no to photos, which only Settings can change.
+        case refused
+        case found(Suggestion)
+        case look(Suggestion)
+        case done(Suggestion)
+        case working, nothing
+    }
+
+    /// The one behind the app's window.
+    static let shared = DarkroomModel()
+
+    private(set) var progress = Darkroom.Progress()
+    private(set) var suggestions: [Suggestion] = []
+    private(set) var isWorking = false
+    private(set) var verdicts = Verdicts(photos: [])
+    /// Whether the answers on screen are final. Until then a binned photo can simply be put back.
+    private(set) var isFinal = false
+    private(set) var mayAskToNotify = false
+
+    private var isAllowed: Bool
+    private var wasAsked: Bool
+    private var openID: String?
+    private var hasMoreWork = false
+    private let darkroom: Darkroom?
+    private let reader = PictureReader()
+    private let access: () -> PHAuthorizationStatus
+
+    init(darkroom: Darkroom? = .shared,
+         access: @escaping () -> PHAuthorizationStatus = { PHPhotoLibrary.authorizationStatus(for: .readWrite) }) {
+        self.darkroom = darkroom
+        self.access = access
+        isAllowed = [.authorized, .limited].contains(access())
+        wasAsked = access() != .notDetermined
+    }
+
+    var screen: Screen {
+        guard isAllowed else { return wasAsked ? .refused : .welcome }
+        if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
+        if let next = suggestions.next(at: .now) { return .found(next) }
+        return isWorking ? .working : .nothing
+    }
+
+    /// Turned down lately enough to take back, newest first.
+    var binned: [Suggestion] {
+        let now = Int64(Date.now.timeIntervalSince1970)
+        return suggestions.filter { $0.undone(now: now) != nil }.sorted { ($0.decidedAt ?? 0) > ($1.decidedAt ?? 0) }
+    }
+
+    // MARK: Work
+
+    /// The app came to the front.
+    func start() async {
+        checkAccess()
+        // The answer can take a while, and until the work starts the screen says that there is nothing.
+        Task { mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined }
+        await work()
+    }
+
+    func ask() async {
+        _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        checkAccess()
+        await work()
+    }
+
+    func askToNotify() async {
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        mayAskToNotify = false
+    }
+
+    private func checkAccess() {
+        isAllowed = [.authorized, .limited].contains(access())
+        wasAsked = access() != .notDetermined
+    }
+
+    private func work() async {
+        guard isAllowed, let darkroom else { return }
+        hasMoreWork = true
+        if isWorking { return }   // the round that is going on sees that there is more
+        isWorking = true
+        while hasMoreWork {
+            hasMoreWork = false
+            await refresh()
+            await darkroom.work { _ in await self.refresh() }
+            await refresh()
+        }
+        isWorking = false   // with nothing to wait for since the last check, so no work is missed
+    }
+
+    /// Someone else may have worked in the darkroom.
+    func refresh() async {
+        guard let darkroom else { return }
+        progress = await darkroom.progress
+        suggestions = await darkroom.suggestions
+    }
+
+    // MARK: The user's answers
+
+    func open(_ suggestion: Suggestion) async {
+        try? await darkroom?.show(suggestion.id)
+        await refresh()
+        guard let shown = suggestions.first(where: { $0.id == suggestion.id }), shown.state == .shown else { return }
+        verdicts = Verdicts(photos: shown.photos.map(\.photo))
+        isFinal = false
+        openID = shown.id
+    }
+
+    func show(_ index: Int) { verdicts.show(index) }
+    func putOneBack() { verdicts.putOneBack() }
+
+    func judge(keep: Bool) async {
+        verdicts.judge(keep: keep)
+        await saveIfAllKept()
+    }
+
+    func keepTheRest() async {
+        verdicts.keepTheRest()
+        await saveIfAllKept()
+    }
+
+    /// Nothing to regret, so the copies can be made right away.
+    private func saveIfAllKept() async {
+        if verdicts.isDone, verdicts.binned == 0 { await settle() }
+    }
+
+    /// Makes the answers final. Without an answer for every photo it does nothing.
+    func settle() async {
+        guard let openID, verdicts.isDone, !isFinal else { return }
+        isFinal = true
+        try? await darkroom?.decide(openID, keep: verdicts.keep)
+        await refresh()
+        Task { await work() }
+    }
+
+    /// Back to the first screen. Answers that aren't complete are forgotten.
+    func close() async {
+        await settle()
+        openID = nil
+    }
+
+    func undo(_ suggestion: Suggestion) async {
+        try? await darkroom?.undo(suggestion.id)
+        await refresh()
+        Task { await work() }
+    }
+
+    // MARK: Pictures and words
+
+    func found(_ suggestion: Suggestion) async -> Found? { await darkroom?.found(suggestion) }
+    func after(_ photo: String, in suggestion: Suggestion, side: Int) async -> CGImage? {
+        guard let file = await darkroom?.preview(of: photo, in: suggestion) else { return nil }
+        return await reader.picture(in: file, longestSide: side)
+    }
+    func before(_ photo: String, side: Int = 2_048) async -> CGImage? { try? await darkroom?.before(photo, side: side) }
+}
+
+/// Reads one picture at a time. A series would otherwise have all its pictures in memory at full size at once,
+/// and the simulator's HEIC codec never finishes when it gets several.
+private actor PictureReader {
+    func picture(in file: URL, longestSide: Int) -> CGImage? { thumbnail(of: file, longestSide: longestSide) }
+}
+
+extension [Suggestion] {
+    /// The newest that is ready and hasn't been seen.
+    func unseen(at date: Date) -> Suggestion? { first { $0.isReady(now: Int64(date.timeIntervalSince1970)) } }
+
+    /// The one to show next. One that was seen but not answered waits until there is nothing new.
+    func next(at date: Date) -> Suggestion? { unseen(at: date) ?? first { $0.state == .shown } }
+}

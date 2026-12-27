@@ -17,7 +17,7 @@ public struct Pick: Equatable, Sendable {
 
 /// What to develop next: one photo, or a series in the order it was taken.
 public struct Plan: Equatable, Sendable {
-    public var kind: Kind
+    public var kind: Suggestion.Kind
     public var photos: [String]
 }
 
