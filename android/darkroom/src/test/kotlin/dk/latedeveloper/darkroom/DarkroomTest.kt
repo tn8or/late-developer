@@ -77,7 +77,7 @@ class DarkroomTest {
         for (i in 0L until 12) library.add(100 + i, NOW - 60 * DAY + i * 7_200, place = 38.72 to -9.14, shade = 60)
         darkroom().run()
         val trip = buffer().single { it.kind == Kind.TRIP }
-        assertTrue(trip.photos.size in 3..7)
+        assertTrue(trip.photos.size >= 3)
         assertEquals(1, trip.photos.map { it.recipe!!.style.name }.distinct().size)
         assertTrue(trip.photos.count { it.recipe!!.touch != null } <= 1)
     }

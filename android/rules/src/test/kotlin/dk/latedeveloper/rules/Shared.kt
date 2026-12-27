@@ -49,12 +49,22 @@ fun photos(items: List<JsonElement>): List<PhotoFacts> = items.flatMap { element
             longitude = place?.get(1),
             rank = item.number("rank") ?: 0.5,
             look = item.text("look")?.toULong(16),
+            camera = item.text("camera"),
+            faces = item.at("faces")?.numbers.orEmpty(),
             isScreenshot = "screenshot" in flags,
             isDocument = "document" in flags,
             isUnavailable = "unavailable" in flags,
             wasInSeries = "inSeries" in flags,
+            isSeen = "unseen" !in flags,
         )
     }
+}
+
+/** Null if the case has no `limit`. */
+fun likeness(case: JsonObject): Likeness? {
+    val limit = case.number("limit") ?: return null
+    val described = case.list("photos").map { it as JsonObject }
+    return Likeness(described.associate { it.text("id")!! to it.at("description")!!.numbers.map { n -> n.toFloat() }.toFloatArray() }, limit)
 }
 
 fun measured(o: JsonObject) = Measured(

@@ -3,16 +3,22 @@ package dk.latedeveloper.rules
 /** The starting values from the design. shared-tests/proposals.json must say the same. */
 object Proposals {
     const val SERIES_MIN = 3
-    const val SERIES_MAX = 7
-    const val SERIES_GOOD_ENOUGH = 0.4
+    /** What a photo must be worth to join a series, and how good it must be if the series has fewer than [SERIES_MIN]. */
+    const val SERIES_BAR = 0.3
+    const val SERIES_FAIR = 0.2
     const val SERIES_WAIT_DAYS = 7
     const val AWAY_KILOMETRES = 50.0
-    const val TRIP_GAP_HOURS = 36
-    const val TRIP_MAX_DAYS = 30
+    /** A trip goes on after this long without photos, and longer if the next one is taken near the last. */
+    const val TRIP_GAP_HOURS = 24
+    const val TRIP_QUIET_DAYS = 3
+    const val TRIP_QUIET_KILOMETRES = 25.0
     const val EVENT_GAP_HOURS = 3
-    const val EVENT_MAX_HOURS = 24
     const val EVENT_KILOMETRES = 5.0
     const val EVENT_MIN_PHOTOS = 8
+    /** Photos within this long count as one moment, and an event has many more of them than usual. */
+    const val MOMENT_MINUTES = 10
+    const val EVENT_MIN_MOMENTS = 4
+    const val EVENT_TIMES_USUAL = 3.0
     /** A trip or an event is left alone this long after it ends. */
     const val REST_DAYS = 7
     const val TOUCH_SHARE = 0.2
@@ -32,10 +38,11 @@ object Proposals {
     const val STATISTICS_DAYS = 7
 
     val all: Map<String, Double> = mapOf(
-        "seriesMin" to SERIES_MIN, "seriesMax" to SERIES_MAX, "seriesGoodEnough" to SERIES_GOOD_ENOUGH,
+        "seriesMin" to SERIES_MIN, "seriesBar" to SERIES_BAR, "seriesFair" to SERIES_FAIR,
         "seriesWaitDays" to SERIES_WAIT_DAYS, "awayKilometres" to AWAY_KILOMETRES, "tripGapHours" to TRIP_GAP_HOURS,
-        "tripMaxDays" to TRIP_MAX_DAYS, "eventGapHours" to EVENT_GAP_HOURS, "eventMaxHours" to EVENT_MAX_HOURS,
-        "eventKilometres" to EVENT_KILOMETRES, "eventMinPhotos" to EVENT_MIN_PHOTOS, "restDays" to REST_DAYS,
+        "tripQuietDays" to TRIP_QUIET_DAYS, "tripQuietKilometres" to TRIP_QUIET_KILOMETRES, "eventGapHours" to EVENT_GAP_HOURS,
+        "eventKilometres" to EVENT_KILOMETRES, "eventMinPhotos" to EVENT_MIN_PHOTOS, "momentMinutes" to MOMENT_MINUTES,
+        "eventMinMoments" to EVENT_MIN_MOMENTS, "eventTimesUsual" to EVENT_TIMES_USUAL, "restDays" to REST_DAYS,
         "touchShare" to TOUCH_SHARE, "cropMinArea" to CROP_MIN_AREA, "cropMinGain" to CROP_MIN_GAIN,
         "straightenMin" to STRAIGHTEN_MIN, "straightenMax" to STRAIGHTEN_MAX, "maxWaiting" to MAX_WAITING,
         "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,

@@ -22,16 +22,18 @@ public struct Plan: Equatable, Sendable {
 }
 
 public enum Picker {
-    /// Nil if nothing is left.
-    public static func next(_ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom) -> Plan? {
-        if random.nextDouble() < seriesShare(taste), let plan = series(photos, now: now, random: &random) { return plan }
+    /// Nil if nothing is left. `likeness` is asked once for each series, so the platform only has to fetch what it needs.
+    public static func next(
+        _ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom, likeness: ([PhotoFacts]) -> Likeness? = { _ in nil }
+    ) -> Plan? {
+        if random.nextDouble() < seriesShare(taste), let plan = series(photos, now: now, random: &random, likeness) { return plan }
         return single(photos, now: now, taste: taste, random: &random).map { Plan(kind: .single, photos: [$0.photo]) }
     }
 
     /// One of the three best series. A trip counts for a little more than the rest.
-    private static func series(_ photos: [PhotoFacts], now: Moment, random: inout SeededRandom) -> Plan? {
+    private static func series(_ photos: [PhotoFacts], now: Moment, random: inout SeededRandom, _ likeness: ([PhotoFacts]) -> Likeness?) -> Plan? {
         let choices = SeriesFinder.find(photos, now: now).compactMap { found in
-            SeriesFinder.choose(found.photos).map { chosen in
+            SeriesFinder.choose(found.photos, likeness: likeness(found.photos)).map { chosen in
                 let rank = chosen.map(\.rank).reduce(0, +) / Double(chosen.count) + (found.kind == .trip ? 0.2 : 0)
                 return (rank: rank, plan: Plan(kind: found.kind, photos: chosen.map(\.id)))
             }
@@ -48,7 +50,7 @@ public enum Picker {
 
     /// Picks one photo, or nil if nothing is left.
     public static func single(_ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom) -> Pick? {
-        let candidates = photos.filter { $0.isPhotograph && !$0.isUnavailable }.sorted(by: PhotoFacts.byRank)
+        let candidates = photos.filter { $0.isPhotograph && !$0.isUnavailable && $0.isSeen }.sorted(by: PhotoFacts.byRank)
         if candidates.isEmpty { return nil }
         let fair = candidates.filter { $0.rank >= 0.3 }
 

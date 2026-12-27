@@ -17,13 +17,20 @@ data class PhotoFacts(
     val rank: Double = 0.5,
     /** A 64-bit difference hash of a tiny grey copy. Alike photos have nearly the same bits. */
     val look: ULong? = null,
+    /** The model that took it, if it is known. */
+    val camera: String? = null,
+    /** How well each face came out, from 0 to 1. Never whose face it is. */
+    val faces: List<Double> = emptyList(),
     val isScreenshot: Boolean = false,
     val isDocument: Boolean = false,
     /** In the buffer, or decided on already. */
     val isUnavailable: Boolean = false,
     val wasInSeries: Boolean = false,
+    /** False until it has been looked at. Then only its time and place count. */
+    val isSeen: Boolean = true,
 ) {
     val isPhotograph: Boolean get() = !isScreenshot && !isDocument
+    val hasFaces: Boolean get() = faces.isNotEmpty()
     val hasPlace: Boolean get() = latitude != null && longitude != null
 
     fun isNearDuplicate(other: PhotoFacts): Boolean {

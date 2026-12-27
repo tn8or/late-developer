@@ -7,7 +7,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `proposals.json` | Every number the design marks as a proposal. Change one here, then in `Proposals.swift` and `Proposals.kt` |
 | `basics.json` | The random generator, calendar days, ranks and near-duplicates |
 | `picking.json` | Which single photo is picked, and why |
-| `series.json` | Finding trips, events and earlier years, and choosing 3 to 7 photos |
+| `series.json` | Finding trips, events and earlier years, and choosing the photos worth keeping |
 | `developing.json` | Measuring, style, balance, and the colours that come out |
 | `cropping.json` | Straightening, cropping, extra touches, and where each point in the result comes from |
 | `pictures.json` | Whole pictures, from recipe to result |
@@ -20,6 +20,8 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 
 - Times are ISO 8601 with an offset. The offset decides the local day.
 - `"repeat": {"count": 5, "every": 3600}` makes five photos an hour apart, named `id-1` to `id-5`.
+- `"flags"` may be `screenshot`, `document`, `unavailable`, `inSeries` and `unseen`.
+- `"description"` stands for what a platform says about a picture, and `"limit"` for how far apart two different ones are. Without a `limit` the platform has none.
 - Boxes are `[x, y, width, height]`, from 0 to 1 with the origin at the top left.
 - Colours may differ by 1 of 255 (2 in `pictures.json`), other numbers by 0.0001.
 - Write what you expect by hand where you can. Colours marked `"from": "kotlin"` came from the Kotlin side, and Swift has to agree with them. To refill them: `SHARED_TESTS_WRITE=1 gradle -p android/rules test`.

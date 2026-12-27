@@ -14,16 +14,16 @@ data class Pick(val photo: String, val reason: Reason)
 data class Plan(val kind: Kind, val photos: List<String>)
 
 object Picker {
-    /** Null if nothing is left. */
-    fun next(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom): Plan? {
-        if (random.nextDouble() < seriesShare(taste)) series(photos, now, random)?.let { return it }
+    /** Null if nothing is left. [likeness] is asked once for each series, so the platform only has to fetch what it needs. */
+    fun next(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom, likeness: (List<PhotoFacts>) -> Likeness? = { null }): Plan? {
+        if (random.nextDouble() < seriesShare(taste)) series(photos, now, random, likeness)?.let { return it }
         return single(photos, now, taste, random)?.let { Plan(Kind.SINGLE, listOf(it.photo)) }
     }
 
     /** One of the three best series. A trip counts for a little more than the rest. */
-    private fun series(photos: List<PhotoFacts>, now: Moment, random: SeededRandom): Plan? {
+    private fun series(photos: List<PhotoFacts>, now: Moment, random: SeededRandom, likeness: (List<PhotoFacts>) -> Likeness?): Plan? {
         val best = SeriesFinder.find(photos, now)
-            .mapNotNull { found -> SeriesFinder.choose(found.photos)?.let { found.kind to it } }
+            .mapNotNull { found -> SeriesFinder.choose(found.photos, likeness(found.photos))?.let { found.kind to it } }
             .sortedByDescending { (kind, chosen) -> chosen.sumOf { it.rank } / chosen.size + if (kind == Kind.TRIP) 0.2 else 0.0 }
             .take(3)
         if (best.isEmpty()) return null
@@ -39,7 +39,7 @@ object Picker {
 
     /** Picks one photo, or null if nothing is left. */
     fun single(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom): Pick? {
-        val candidates = photos.filter { it.isPhotograph && !it.isUnavailable }.sortedWith(compareByDescending<PhotoFacts> { it.rank }.then(byTime))
+        val candidates = photos.filter { it.isPhotograph && !it.isUnavailable && it.isSeen }.sortedWith(compareByDescending<PhotoFacts> { it.rank }.then(byTime))
         if (candidates.isEmpty()) return null
         val fair = candidates.filter { it.rank >= 0.3 }
 
