@@ -4,6 +4,8 @@ import SwiftUI
 import Testing
 @testable import LateDeveloper
 
+private typealias Picture = Rules.Picture   // the Mac has an old type of the same name
+
 struct VerdictsTests {
     @Test func goesRoundToTheOnesWithoutAnAnswer() {
         var verdicts = Verdicts(photos: ["a", "b", "c"])
