@@ -25,11 +25,46 @@ private func isLeftOutOfBackup(_ file: URL) throws -> Bool {
 
 /// Red rises from left to right and green from top to bottom, shifted by `seed`.
 private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> Picture {
-    var pixels: [UInt8] = []
-    for y in 0..<height {
-        for x in 0..<width { pixels += [UInt8(x * 200 / width + seed % 50), UInt8(y * 200 / height), UInt8(100 + seed % 50), 255] }
+    let blue = UInt8(100 + seed % 50)
+    return TestPictures.shared.picture("\(width) x \(height), \(blue)", width, height) { x, y in
+        (UInt8(x * 200 / width + seed % 50), UInt8(y * 200 / height), blue)
     }
-    return Picture(width: width, height: height, rgba: pixels)
+}
+
+/// Each picture is drawn once, and pixel by pixel in place. The tests ask for the same few thousands of times,
+/// and without this, drawing them took most of the time on a machine that builds for debugging.
+private final class TestPictures: Sendable {
+    static let shared = TestPictures()
+    private let drawn = Mutex<[String: Picture]>([:])
+    private let files = Mutex<[String: Data]>([:])
+
+    func picture(_ name: String, _ width: Int, _ height: Int, _ colour: (Int, Int) -> (UInt8, UInt8, UInt8)) -> Picture {
+        if let known = drawn.withLock({ $0[name] }) { return known }
+        let pixels = [UInt8](unsafeUninitializedCapacity: width * height * 4) { buffer, count in
+            var i = 0, y = 0
+            while y < height {
+                var x = 0
+                while x < width {
+                    (buffer[i], buffer[i + 1], buffer[i + 2]) = colour(x, y)
+                    buffer[i + 3] = 255
+                    i += 4
+                    x += 1
+                }
+                y += 1
+            }
+            count = i
+        }
+        let picture = Picture(width: width, height: height, rgba: pixels)
+        drawn.withLock { $0[name] = picture }
+        return picture
+    }
+
+    func file(_ name: String, of picture: Picture) throws -> Data {
+        if let known = files.withLock({ $0[name] }) { return known }
+        let file = try picture.file(quality: 0.9)
+        files.withLock { $0[name] = file }
+        return file
+    }
 }
 
 /// Overlapping blocks with clear edges. `smear` is how many pixels the camera moved sideways.
@@ -55,10 +90,10 @@ private func blocks(smear: Int, width: Int = 512, height: Int = 384) -> Picture 
 
 /// Small squares, light and dark in turn.
 private func untidyPicture() -> Picture {
-    Picture(width: 400, height: 300, rgba: (0..<400 * 300).flatMap { i -> [UInt8] in
-        let grey: UInt8 = (i % 400 / 4 + i / 400 / 4) % 2 == 0 ? 80 : 160
-        return [grey, grey, grey, 255]
-    })
+    TestPictures.shared.picture("untidy", 400, 300) { x, y in
+        let grey: UInt8 = (x / 4 + y / 4) % 2 == 0 ? 80 : 160
+        return (grey, grey, grey)
+    }
 }
 
 private actor FakeLibrary: PhotoLibrary {
@@ -113,7 +148,7 @@ private actor FakeLibrary: PhotoLibrary {
     func original(of id: String, mayDownload: Bool) throws -> Data {
         try fetch(id, mayDownload)
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
-        return try (isUntidy ? untidyPicture() : testPicture(width: 800, height: 600)).file(quality: 0.9)
+        return try TestPictures.shared.file(isUntidy ? "untidy" : "original", of: isUntidy ? untidyPicture() : testPicture(width: 800, height: 600))
     }
     func frames(of id: String, longestSide: Int, mayDownload: Bool) throws -> [VideoFrame] {
         try fetch(id, mayDownload)
