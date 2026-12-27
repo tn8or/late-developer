@@ -1,5 +1,6 @@
 package dk.latedeveloper.photos
 
+import android.os.Looper
 import android.util.Log
 import org.junit.runner.Description
 import org.junit.runner.Result
@@ -40,6 +41,8 @@ class StandstillListener : RunListener() {
             Log.e(TAG, "STANDSTILL ${thread.name} (${thread.state})")
             steps.take(60).forEach { Log.e(TAG, "STANDSTILL     at $it") }
         }
+        // The main thread can look idle while something holds its messages back.
+        Looper.getMainLooper().dump({ Log.e(TAG, "STANDSTILL $it") }, "main ")
         // The log is written by another process, which gets a moment to take it in.
         Thread.sleep(2_000)
     }
