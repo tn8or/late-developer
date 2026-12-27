@@ -54,8 +54,6 @@ data class Scene(
     val clutter: List<Box> = emptyList(),
     /** About how long the subject is in real life, if it is something big. */
     val metres: Double? = null,
-    /** Degrees each head leans clockwise. Only needed with a horizon that may be something else, such as the edge of a table. */
-    val heads: List<Double> = emptyList(),
 )
 
 object Cropper {
@@ -68,16 +66,9 @@ object Cropper {
             if (horizon == null) return hundredths(upright)
             // When the two disagree, one of them is a slope or a leaning wall.
             if (abs(horizon - upright) > Proposals.UPRIGHT_MIN) return 0.0
-        } else if (horizon != null && scene.heads.isNotEmpty()) {
-            // People who sit up straight would end up crooked. It is something behind them that leans, or runs away from the camera.
-            val heads = middle(scene.heads)
-            if (abs(heads) <= abs(heads - horizon)) return 0.0
         }
         return if (horizon != null && abs(horizon) >= Proposals.STRAIGHTEN_MIN) hundredths(horizon) else 0.0
     }
-
-    /** The one in the middle, or halfway between the two there. */
-    private fun middle(values: List<Double>): Double = values.sorted().let { (it[(it.size - 1) / 2] + it[it.size / 2]) / 2 }
 
     /**
      * Null leaves the photo as it is. The shape is always kept. [turned] is the subject and the things as they were found

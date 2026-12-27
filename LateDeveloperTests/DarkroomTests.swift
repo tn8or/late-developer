@@ -1211,9 +1211,14 @@ struct VisionTests {
     }
 
     @Test func aSteepHorizonNeedsPostsThatLeanToo() {
-        #expect(VisionEyes.trusted(horizon: -4.9, upright: nil) == -4.9)
-        #expect(VisionEyes.trusted(horizon: 6.6, upright: nil) == nil)
-        #expect(VisionEyes.trusted(horizon: 6.6, upright: 6) == 6.6)
+        #expect(VisionEyes.trusted(horizon: -4.9, upright: nil, hasFaces: false) == -4.9)
+        #expect(VisionEyes.trusted(horizon: 6.6, upright: nil, hasFaces: false) == nil)
+        #expect(VisionEyes.trusted(horizon: 6.6, upright: 6, hasFaces: false) == 6.6)
+    }
+
+    @Test func aHorizonAloneDoesNotTurnPeople() {
+        #expect(VisionEyes.trusted(horizon: 4, upright: nil, hasFaces: true) == nil)
+        #expect(VisionEyes.trusted(horizon: 4, upright: 4, hasFaces: true) == 4)
     }
 
     /// Light and dark posts with soft edges that lean clockwise by 6 degrees.

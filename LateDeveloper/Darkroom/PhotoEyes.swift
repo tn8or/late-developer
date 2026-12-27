@@ -53,8 +53,7 @@ struct VisionEyes: PhotoEyes {
     func scene(in image: CGImage) async throws -> SceneFacts {
         // The newest way of finding faces and people runs on the Neural Engine only.
         let faceFinder = hasNeuralEngine ? DetectFaceRectanglesRequest() : DetectFaceRectanglesRequest(.revision3)
-        let seen = try await faceFinder.runnable.perform(on: image)
-        let faces = seen.map { Self.box($0.boundingBox) }
+        let faces = try await faceFinder.runnable.perform(on: image).map { Self.box($0.boundingBox) }
         var people = try await Self.people(in: image)
         var animals = (try? await Self.animals(in: image)) ?? []
         // Then closer at each corner, for those in the background who are too small to be seen at first.
@@ -86,11 +85,9 @@ struct VisionEyes: PhotoEyes {
         let upright = (try? Picture(image)).flatMap(Level.of)
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
-            horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright) },
+            horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright, hasFaces: !faces.isEmpty) },
             subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter + slivers,
-            metres: await Self.metres(of: found.subject, people: people, others: animals + (foreground.map(Self.boxes) ?? []), in: image),
-            // Vision counts a head's lean the other way round than a horizon's.
-            heads: seen.map { -$0.roll.converted(to: .degrees).value }
+            metres: await Self.metres(of: found.subject, people: people, others: animals + (foreground.map(Self.boxes) ?? []), in: image)
         )
     }
 
@@ -203,8 +200,10 @@ struct VisionEyes: PhotoEyes {
 
     /// Vision sees a horizon in a bed or a drawing too, and is just as sure of it. The ones that leaned more than 5 degrees
     /// were wrong in every photo we tried, so those need posts or walls to back them up. `Cropper` checks that they agree.
-    static func trusted(horizon: Double, upright: Double?) -> Double? {
-        abs(horizon) <= 5 || upright != nil ? horizon : nil
+    /// With faces it always needs them. It may just be a table or a painting that runs away from the camera, and people who
+    /// sit up straight would end up crooked. Their heads can't settle it, because people tilt them about as much.
+    static func trusted(horizon: Double, upright: Double?, hasFaces: Bool) -> Double? {
+        upright != nil || (!hasFaces && abs(horizon) <= 5) ? horizon : nil
     }
 
     func depth(in image: CGImage) async -> Depth? { seenDepth(in: image) }
