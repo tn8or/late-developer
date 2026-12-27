@@ -607,7 +607,8 @@ struct DarkroomTests {
     @Test func aPhotoKeptDuringATripIsInItsSeriesTooAndIsNotSavedTwice() async throws {
         let library = FakeLibrary(library()), folder = tempFolder()
         // The user kept one of the trip's photos when it was shown on its own.
-        let store = try DarkroomStore(folder: folder), time = Int64(noon.timeIntervalSince1970) - 90 * 86_400, photo = "cloud:trip-2"
+        var store = try DarkroomStore(folder: folder)
+        let time = Int64(noon.timeIntervalSince1970) - 90 * 86_400, photo = "cloud:trip-2"
         let recipe = Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 0.9, height: 0.9, angle: 0))
         let alone = try #require(
             Suggestion(id: "alone", kind: .single, photos: [photo], now: time, device: store.device)
