@@ -223,6 +223,11 @@ final class DarkroomModel {
         Task { await work() }
     }
 
+    // MARK: Measuring the library, only in test builds (LATE-84)
+
+    /// Empty without access to the photos.
+    func libraryFacts() async -> [PhotoFacts] { isAllowed ? await darkroom?.libraryFacts() ?? [] : [] }
+
     // MARK: One more round, only in test builds (LATE-72)
 
     /// The one that was asked for, and then how it ended.

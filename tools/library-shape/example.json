@@ -1,0 +1,211 @@
+{
+  "app" : "0.1",
+  "counts" : {
+    "busyStretches" : [
+      {
+        "count" : "6-10",
+        "step" : "5+"
+      }
+    ],
+    "daysByDistance" : [
+      {
+        "count" : "301-1000",
+        "step" : "0-25"
+      },
+      {
+        "count" : "11-20",
+        "step" : "100-300"
+      },
+      {
+        "count" : "21-50",
+        "step" : "300+"
+      }
+    ],
+    "proposedEventDays" : [
+      {
+        "count" : "6-10",
+        "step" : "1"
+      }
+    ],
+    "proposedEventMoments" : [
+      {
+        "count" : "6-10",
+        "step" : "8-15"
+      }
+    ],
+    "proposedEventPhotos" : [
+      {
+        "count" : "6-10",
+        "step" : "8-20"
+      }
+    ],
+    "proposedTripDays" : [
+      {
+        "count" : "11-20",
+        "step" : "1"
+      },
+      {
+        "count" : "3-5",
+        "step" : "4-7"
+      }
+    ],
+    "proposedTripDistance" : [
+      {
+        "count" : "11-20",
+        "step" : "100-300"
+      },
+      {
+        "count" : "3-5",
+        "step" : "300+"
+      }
+    ],
+    "proposedTripGap" : [
+      {
+        "count" : "11-20",
+        "step" : "0-12"
+      },
+      {
+        "count" : "3-5",
+        "step" : "12-36"
+      }
+    ],
+    "proposedTripMoments" : [
+      {
+        "count" : "11-20",
+        "step" : "4-7"
+      },
+      {
+        "count" : "3-5",
+        "step" : "61+"
+      }
+    ],
+    "proposedTripPhotos" : [
+      {
+        "count" : "11-20",
+        "step" : "3-7"
+      },
+      {
+        "count" : "3-5",
+        "step" : "51-150"
+      }
+    ],
+    "proposedTripWithoutPlace" : [
+      {
+        "count" : "11-20",
+        "step" : "0-5"
+      },
+      {
+        "count" : "3-5",
+        "step" : "5-20"
+      }
+    ],
+    "todayEventMoments" : [
+      {
+        "count" : "11-20",
+        "step" : "8-15"
+      }
+    ],
+    "todayEventPhotos" : [
+      {
+        "count" : "11-20",
+        "step" : "8-20"
+      }
+    ],
+    "todayTripDays" : [
+      {
+        "count" : "11-20",
+        "step" : "1"
+      },
+      {
+        "count" : "1",
+        "step" : "2-3"
+      },
+      {
+        "count" : "3-5",
+        "step" : "4-7"
+      }
+    ],
+    "todayTripDistance" : [
+      {
+        "count" : "11-20",
+        "step" : "100-300"
+      },
+      {
+        "count" : "6-10",
+        "step" : "300+"
+      }
+    ],
+    "todayTripGap" : [
+      {
+        "count" : "11-20",
+        "step" : "0-12"
+      },
+      {
+        "count" : "3-5",
+        "step" : "12-36"
+      }
+    ],
+    "todayTripMoments" : [
+      {
+        "count" : "11-20",
+        "step" : "4-7"
+      },
+      {
+        "count" : "1",
+        "step" : "8-15"
+      },
+      {
+        "count" : "1",
+        "step" : "16-30"
+      },
+      {
+        "count" : "2",
+        "step" : "31-60"
+      },
+      {
+        "count" : "2",
+        "step" : "61+"
+      }
+    ],
+    "todayTripPhotos" : [
+      {
+        "count" : "11-20",
+        "step" : "3-7"
+      },
+      {
+        "count" : "1",
+        "step" : "8-20"
+      },
+      {
+        "count" : "2",
+        "step" : "21-50"
+      },
+      {
+        "count" : "3-5",
+        "step" : "51-150"
+      }
+    ],
+    "todayTripWithoutPlace" : [
+      {
+        "count" : "11-20",
+        "step" : "0-5"
+      }
+    ]
+  },
+  "facts" : {
+    "lookedAt" : "0-5",
+    "moved" : "no",
+    "nearDoubles" : "none",
+    "photos" : "1001-3000",
+    "placeFromNeighbour" : "80-100",
+    "proposedTripsAYear" : "3-7",
+    "seconds" : "0-1",
+    "todayTripsAYear" : "3-7",
+    "usualMoments" : "1",
+    "usualPlaces" : "1",
+    "withoutPlace" : "0-5",
+    "years" : "3-6"
+  },
+  "platform" : "iphone",
+  "version" : 1
+}

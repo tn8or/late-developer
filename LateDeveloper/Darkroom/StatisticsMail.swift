@@ -17,7 +17,7 @@ struct StatisticsMail: Sendable {
     var configuration: @Sendable () -> URLSessionConfiguration = { .ephemeral }
 
     /// Whether it was received.
-    func send(_ report: Report) async -> Bool {
+    func send(_ report: some Encodable) async -> Bool {
         guard let body = try? JSONEncoder().encode(report) else { return false }
         let settings = configuration()
         settings.httpCookieStorage = nil
