@@ -27,6 +27,7 @@ The app keeps this in its own storage on your device:
 - a short note on each photo it has looked at: how good it seems, whether it is a receipt or the like, and a number used to spot photos that look alike
 - the recipe for each suggestion, which is the values for light, colour and crop
 - a small preview, until you decide or the suggestion expires
+- a copy of a photo you share to the app from somewhere else, until your copy is saved or the suggestion expires. If you bin it, 30 days, so you can put it back
 - what you kept and what you binned, so the same photo isn’t suggested again
 - what it has learned about your taste from those choices
 
@@ -34,7 +35,7 @@ When you keep a photo, a copy is saved in your photo library with the original�
 
 If a photo is only in iCloud, your phone fetches it from Apple when it’s needed. That is between your phone and Apple.
 
-Recipes and choices may be part of your phone’s own backup, if you have one. Previews and the notes on each photo are left out.
+Recipes and choices may be part of your phone’s own backup, if you have one. Previews, shared photos and the notes on each photo are left out.
 
 ## Notifications
 

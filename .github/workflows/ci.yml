@@ -72,6 +72,8 @@ jobs:
           plist=build/Build/Products/Release-iphoneos/LateDeveloper.app/Info.plist
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist"
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" = false
+          # Needed next to CFBundleDocumentTypes. Only for the iPhone, because macOS doesn't take it.
+          test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$plist")" = false
           test -f "$(dirname "$plist")/PrivacyInfo.xcprivacy"
       - name: Pick a simulator
         run: |
@@ -112,6 +114,7 @@ jobs:
           plutil -extract CFBundleIconName raw "$app/Info.plist"
           plutil -extract LSApplicationCategoryType raw "$app/Info.plist"
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$app/Info.plist")" = false
+          test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$app/Info.plist")" = true
           test -f "$app/Resources/BagelFatOne-Regular.ttf"
           test -f "$app/Resources/PrivacyInfo.xcprivacy"
       - name: Build the tests

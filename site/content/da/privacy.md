@@ -27,6 +27,7 @@ Appen har det her liggende i sit eget lager på din enhed:
 - et kort notat om hvert billede, den har kigget på: hvor godt det ser ud til at være, om det er en kvittering eller lignende, og et tal, der bruges til at finde billeder, som ligner hinanden
 - opskriften på hvert forslag, altså værdierne for lys, farve og beskæring
 - et lille eksempelbillede, indtil du vælger, eller forslaget udløber
+- en kopi af et billede, du deler til appen et andet sted fra, indtil din kopi er gemt, eller forslaget udløber. Kasserer du det, 30 dage, så du kan fortryde
 - hvad du har gemt og kasseret, så det samme billede ikke bliver foreslået igen
 - hvad den har lært om din smag ud fra de valg
 
@@ -34,7 +35,7 @@ Når du gemmer et billede, lægges en kopi i dit fotobibliotek med originalens d
 
 Ligger et billede kun i iCloud, henter din telefon det hos Apple, når det skal bruges. Det foregår mellem din telefon og Apple.
 
-Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder og notater om de enkelte billeder er ikke med.
+Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder, delte billeder og notater om de enkelte billeder er ikke med.
 
 ## Notifikationer
 
