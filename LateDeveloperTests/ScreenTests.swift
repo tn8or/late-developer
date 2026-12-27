@@ -48,6 +48,17 @@ struct TellingPlanTests {
         #expect(plan.update(now: at(13), hasSomethingReady: true) == .keep)
     }
 
+    @Test func mentionsTheSameOneOnlyOnce() {
+        var plan = TellingPlan()
+        let first = at(1).seconds, second = at(1, day: 3).seconds
+        #expect(plan.update(now: at(1), hasSomethingReady: true, newest: first) == .tell(at: at(8).seconds))
+        #expect(plan.update(now: at(7), hasSomethingReady: true, newest: first) == .keep)
+        #expect(plan.update(now: at(9), hasSomethingReady: true, newest: first) == .keep)
+        #expect(plan.update(now: at(12, day: 2), hasSomethingReady: true, newest: first) == .keep)
+        #expect(plan.planned == nil)
+        #expect(plan.update(now: at(2, day: 3), hasSomethingReady: true, newest: second) == .tell(at: at(8, day: 3).seconds))
+    }
+
     @Test func waitsForTheMorning() {
         var plan = TellingPlan()
         #expect(plan.update(now: at(23), hasSomethingReady: true) == .tell(at: at(8, day: 1).seconds))
