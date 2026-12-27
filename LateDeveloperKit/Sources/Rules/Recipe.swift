@@ -57,7 +57,7 @@ public struct Style: Codable, Equatable, Sendable {
     /// Above 0 is warmer, below is cooler.
     public var warmth: Double
 
-    /// Leaves the photo as it is.
+    /// Leaves the photo as it is, for drawing only a crop or a bend. Never stored in a recipe.
     public static let none = Style(name: "", curve: [0, 0.25, 0.5, 0.75, 1], saturation: 1, warmth: 0)
 }
 
