@@ -8,12 +8,11 @@ Late Developer will go through your library while your phone is charging, pick a
 
 This first version touches no photos. It is a log that answers one question: how much time does iOS give the app while the phone charges, at a desk or in the car?
 
-It asks for time in three ways and records each one:
+It asks for time in two ways and records each one:
 
 | Source | How it starts | Stops after |
 | --- | --- | --- |
 | Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | The photos are done, or iOS stops it after about 5 minutes |
-| Charger automation | An automation in Shortcuts (`LongRunningIntent`) | 30 minutes |
 | Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
 
 Every ten seconds it notes that it is still running, along with battery, power, lock state, heat and audio output. The log stays on the phone unless you share it yourself.
@@ -24,14 +23,10 @@ You need Xcode 27 and an iPhone with iOS 27.
 
 1. Open `LateDeveloper.xcodeproj`. Under *Signing & Capabilities*, choose your team.
 2. Run it on your iPhone, then press Stop in Xcode and open the app from the Home Screen. A run under the debugger does not behave like a normal one.
-3. In Shortcuts, add an automation for *Charger → Is Connected*, set it to *Run Immediately*, and choose *Charger Connected* from Late Developer.
-4. Add another for *Is Disconnected* with *Charger Disconnected*.
-5. Use the phone as usual for a week. Don't swipe the app away in the app switcher, because iOS then stops waking it.
-6. Share the log as CSV with the button in the top corner.
+3. Use the phone as usual for a week. Don't swipe the app away in the app switcher, because iOS then stops waking it.
+4. Share the log as CSV with the button in the top corner.
 
-The automations in steps 3 and 4 are optional. Without them you measure only what iOS gives the app by itself, and the log can't show that the phone was charging while iOS left the app alone.
-
-To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. Two phones of the same model look alike, so rename the files yourself. In iOS 27, automations sync between phones on the same Apple Account but can arrive switched off, so check them in Shortcuts on both.
+To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. Two phones of the same model look alike, so rename the files yourself.
 
 ## Put it on your Mac
 
@@ -50,7 +45,7 @@ After ten decisions the app asks once if it may send numbers about its edits to 
 The app is in Danish when the iPhone or Mac is, or when Danish is chosen for the app in Settings. Otherwise it is in English.
 
 - Texts on the screens are in `LateDeveloper/Localizable.xcstrings`, with the English in the code as the key. CI fails if one has no Danish (`ci/check-danish.sh`).
-- The question about photos is in `InfoPlist.xcstrings`, and what you can say to Siri in `AppShortcuts.xcstrings`.
+- The question about photos is in `InfoPlist.xcstrings`.
 - Sentences about the photos come from `Caption` in `LateDeveloperKit`, with their cases in `shared-tests/telling.json`.
 - The shared log is always in English, so logs from different phones can be compared.
 
@@ -58,7 +53,7 @@ To see a debug build in Danish, launch it with `-AppleLanguages "(da)" -AppleLoc
 
 ## Send it to TestFlight
 
-Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md). Once the app is installed from TestFlight, set up the automations from steps 3 and 4 above.
+Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md).
 
 ## Reading the log
 
@@ -67,6 +62,16 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 - **Background task:** expect about 5 minutes every half hour on power. Stopping earlier does not bring the next run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
+
+## How far he may go
+
+Under *More* on iPhone and Mac, and under *Log* on Android, you choose between three steps. Each does what the one before it does, and more:
+
+- **Classic developing** is the default: crop, light, colours and touches, all worked out from the photo itself.
+- **Hold the camera still** also uses a sharper moment from the video of a shaken Live Photo or Motion Photo.
+- **AI Balalaika** can be seen, but not chosen, because it isn't built.
+
+The choice stays on the device and counts for the next photos. After a change, photos that would look clearly different can come back as new suggestions. The rules are in `Freedom`, in Swift and Kotlin, with their cases in `shared-tests/freedom.json`.
 
 ## One more round
 

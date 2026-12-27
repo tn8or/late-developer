@@ -40,8 +40,12 @@ private struct SampleView: View {
 
     var body: some View {
         Group {
-            if screen == "more", let model {
+            if screen == "libraryShape", let model {
+                LibraryShapeView(model: model)
+            } else if screen == "more", let model {
                 MoreView(model: model)
+            } else if screen == "howFar", let model {
+                HowFarView(model: model)
             } else if screen == "statistics", let model {
                 StatisticsView(model: model)
             } else if let model {
@@ -51,23 +55,23 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("Series") ? 5 : 1, isSlow: screen == "working", isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0)
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0)
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
             default: .authorized
             }
             guard let darkroom = try? await library.darkroom() else { return }
-            let model = DarkroomModel(darkroom: darkroom, access: { access })
+            let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, access: { access })
             self.model = model
-            if ["welcome", "refused", "working", "nothing", "found", "foundSeries"].contains(screen) { return }
+            if ["welcome", "refused", "working", "nothing", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
 
             if screen == "statistics" { await model.allowStatistics(true) }
             await model.start()
             guard case .found(let suggestion) = model.screen else { return }
             await model.open(suggestion)
             switch screen {
-            case "lookSeries":
+            case "lookSeries", "lookLongSeries":
                 await model.judge(keep: true)
                 await model.judge(keep: false)
             case "kept", "doneSeries":
@@ -124,8 +128,9 @@ private struct SampleLibrary: PhotoLibrary {
         return try draw(Int(id) ?? 0, width: 1_200)
     }
 
-    func original(of id: String) throws -> Data { try Picture(draw(Int(id) ?? 0, width: 1_200)).file(quality: 0.9) }
-    func save(_ copy: Data, nextTo id: String) {}
+    func original(of id: String, mayDownload: Bool) throws -> Data { try Picture(draw(Int(id) ?? 0, width: 1_200)).file(quality: 0.9) }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) {}
+    func add(_ copy: Data, taken: Date) {}
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
     func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
 

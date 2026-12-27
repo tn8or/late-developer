@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -33,13 +34,19 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -49,8 +56,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -60,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -89,6 +99,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dk.latedeveloper.rules.Caption
+import dk.latedeveloper.rules.Freedom
 
 private val Loud = FontFamily(Font(R.font.bagel_fat_one))
 private val Plain = FontFamily(Font(R.font.figtree_medium, FontWeight.Medium), Font(R.font.figtree_bold, FontWeight.Bold))
@@ -128,6 +139,7 @@ fun PhotoPage(page: Page, actions: Actions) {
         }
         is Page.Bin -> BinPage(page, actions)
         Page.Question -> QuestionPage(actions)
+        is Page.HowFar -> HowFarPage(page, actions)
         Page.Log, Page.Licences, is Page.Statistics -> Unit   // drawn by their own screens
     }
 }
@@ -201,8 +213,10 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
             Print(picture, shape, Modifier.padding(start = 28.dp, top = 14.dp).width(width).rotate(-3f))
             Dodge(Mood.READY, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).width(minOf(178.dp, maxHeight * 0.36f)))
         } else {
-            Film(page.pictures, minOf(108.dp, maxHeight * 0.3f), Modifier.padding(top = 8.dp))
-            Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f)), look = -4f, film = false)
+            val frames = frameHeight(page.pictures.map { it.width.toFloat() / it.height }, maxWidth - FilmEdge * 2, maxHeight * 0.5f - FilmHoles)
+            Film(page.pictures, frames, Modifier.padding(top = 8.dp))
+            // He is a quarter taller than he is wide, and stands clear of the film.
+            Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f, (maxHeight - frames - FilmHoles - 16.dp) * 0.8f)), look = -4f, film = false)
         }
     }
     Buttons { Primary(stringResource(R.string.look), text = Yellow, onClick = actions::look) }
@@ -301,6 +315,51 @@ private fun QuestionPage(actions: Actions) = Ground(Mint, Color(0xFF6FC4BA)) {
     }
 }
 
+/** The three steps, each going further than the one before. The last one can be seen, but not chosen. */
+@Composable
+private fun HowFarPage(page: Page.HowFar, actions: Actions) = Ground(Yellow, Color(0xFFFF8FB2), { BackArrow(Ink, actions::back) }) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Heading(stringResource(R.string.far_title), stringResource(R.string.far_line), Ink)
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp).selectableGroup(), Arrangement.spacedBy(12.dp)) {
+            for (step in Freedom.entries) Step(step, step == page.chosen) { actions.choose(step) }
+        }
+        Dodge(Mood.SHRUG, Modifier.padding(end = 24.dp, bottom = 16.dp).width(110.dp).align(Alignment.End))
+    }
+}
+
+@Composable
+private fun Step(step: Freedom, isChosen: Boolean, onChoose: () -> Unit) {
+    val (name, line) = when (step) {
+        Freedom.CLASSIC -> R.string.far_classic to R.string.far_classic_line
+        Freedom.STEADY -> R.string.far_steady to R.string.far_steady_line
+        Freedom.WILD -> R.string.far_wild to R.string.far_wild_line
+    }
+    val frame = if (step.isReady) {
+        Modifier.clip(Round).background(Color.White).border(3.dp, Ink, Round).selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
+    } else {
+        // Filled, so the edge of the floor doesn't show through.
+        Modifier.semantics(mergeDescendants = true) {}.background(Yellow, Round).drawBehind {
+            val line = 3.dp.toPx()
+            drawRoundRect(
+                Ink, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(16.dp.toPx() - line / 2),
+                Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))),
+            )
+        }
+    }
+    Row(Modifier.fillMaxWidth().then(frame).padding(16.dp), Arrangement.spacedBy(14.dp)) {
+        Canvas(Modifier.size(26.dp)) {
+            if (!step.isReady) return@Canvas
+            drawCircle(Ink, 11.5.dp.toPx(), style = Stroke(3.dp.toPx()))
+            if (isChosen) drawCircle(Ink, 6.dp.toPx())
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(name), color = Ink, style = body(18.sp, FontWeight.Bold))
+            Text(stringResource(line), color = Ink, style = body(16.sp))
+            if (!step.isReady) Text(stringResource(R.string.far_not_yet), color = Ink, style = body(16.sp, FontWeight.Bold))
+        }
+    }
+}
+
 // The parts
 
 /** A page with a few words, Dodge in one of his moods, and a button or two. */
@@ -309,18 +368,28 @@ private fun Scene(
     ground: Color, floor: Color, title: String, line: String, mood: Mood,
     corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
     buttons: @Composable ColumnScope.() -> Unit,
-) = Ground(ground, floor, corner) {
-    Heading(title, line, Ink)
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), Alignment.BottomCenter) {
-        Dodge(mood, Modifier.width(minOf(290.dp, maxHeight * 0.8f, maxWidth * 0.8f)))
+) {
+    var feet by remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
+    Ground(ground, floor, corner, feet) {
+        Heading(title, line, Ink)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).onGloballyPositioned { feet = it.positionInRoot().y + it.size.height }, Alignment.BottomCenter) {
+            Dodge(mood, Modifier.width(minOf(290.dp, maxHeight * 0.8f, maxWidth * 0.8f)))
+        }
+        Buttons(buttons)
     }
-    Buttons(buttons)
 }
 
+/** The floor goes a little further up than the [feet], in pixels from the top, when the buttons below them take a lot of room. */
 @Composable
-private fun Ground(ground: Color, floor: Color, corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) }, content: @Composable ColumnScope.() -> Unit) =
+private fun Ground(
+    ground: Color, floor: Color, corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
+    feet: Float = Float.POSITIVE_INFINITY, content: @Composable ColumnScope.() -> Unit,
+) =
     Box(Modifier.fillMaxSize().background(ground)) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.27f).align(Alignment.BottomCenter).background(floor))
+        Canvas(Modifier.fillMaxSize()) {
+            val top = minOf(size.height * 0.73f, feet - 28.dp.toPx())
+            drawRect(floor, Offset(0f, top), Size(size.width, size.height - top))
+        }
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             corner()
             content()
@@ -399,11 +468,23 @@ private fun Print(picture: ImageBitmap, shape: Float, modifier: Modifier) = BoxW
     }
 }
 
-/** Photos on a strip of film that runs off both edges. */
+private val FilmEdge = 8.dp
+private val FilmGap = 7.dp
+/** The film above and below the photos, with the holes. */
+private val FilmHoles = 44.dp
+
+/**
+ * Frames side by side, all the same height, each as wide as its photo needs. So nobody loses their head.
+ * As high as is [offered], but at most 100, and low enough for all the photos to fit in the [width]. [shapes] are width divided by height.
+ */
+internal fun frameHeight(shapes: List<Float>, width: Dp, offered: Dp): Dp =
+    minOf((width - FilmGap * (shapes.size - 1)).coerceAtLeast(0.dp) / shapes.sum().coerceAtLeast(0.1f), offered.coerceIn(40.dp, 100.dp))
+
+/** Whole photos on a strip of film that runs off both edges. */
 @Composable
-private fun Film(pictures: List<ImageBitmap>, height: Dp, modifier: Modifier = Modifier) = FilmBase(height, modifier) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.spacedBy(7.dp)) {
-        for (picture in pictures) Image(picture, null, Modifier.weight(1f).height(height * 0.6f).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+private fun Film(pictures: List<ImageBitmap>, frames: Dp, modifier: Modifier = Modifier) = FilmBase(frames + FilmHoles, modifier) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = FilmEdge), Arrangement.spacedBy(FilmGap, Alignment.CenterHorizontally)) {
+        for (picture in pictures) Image(picture, null, Modifier.size(frames * (picture.width.toFloat() / picture.height), frames).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.FillBounds)
     }
 }
 
@@ -422,21 +503,34 @@ private fun FilmBase(height: Dp, modifier: Modifier, content: @Composable BoxSco
         content()
     }
 
+/** A short series fills the width. A long one runs off the edge, and follows the photo being looked at. */
 @Composable
 private fun Strip(page: Page.Look, actions: Actions) = FilmBase(104.dp, Modifier.padding(bottom = 14.dp)) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(7.dp)) {
-        page.review.photos.forEachIndexed { i, photo ->
-            val verdict = page.review.verdicts[photo]
-            val said = stringResource(when (verdict) { true -> R.string.photo_kept; false -> R.string.photo_binned; null -> R.string.photo_number }, i + 1)
-            Box(
-                Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(6.dp)).background(Ink)
-                    .then(if (photo == page.review.current) Modifier.border(4.dp, Yellow, RoundedCornerShape(6.dp)) else Modifier)
-                    .clickable(role = Role.Button) { actions.pick(photo) }.semantics { contentDescription = said },
-            ) {
-                page.strip[photo]?.let { Image(it, null, Modifier.fillMaxSize().padding(4.dp).alpha(if (verdict == false) 0.35f else 1f), contentScale = ContentScale.Crop) }
-                if (verdict != null) Mark(verdict, Modifier.align(Alignment.BottomEnd).padding(3.dp))
-            }
+    val photos = page.review.photos
+    if (photos.size <= 7) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(7.dp)) {
+            photos.forEachIndexed { i, photo -> Frame(page, i, photo, Modifier.weight(1f), actions) }
         }
+    } else {
+        val state = rememberLazyListState()
+        LaunchedEffect(page.review.current) { state.animateScrollToItem((photos.indexOf(page.review.current) - 2).coerceAtLeast(0)) }
+        LazyRow(Modifier.fillMaxWidth(), state, PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            itemsIndexed(photos) { i, photo -> Frame(page, i, photo, Modifier.width(48.dp), actions) }
+        }
+    }
+}
+
+@Composable
+private fun Frame(page: Page.Look, index: Int, photo: String, modifier: Modifier, actions: Actions) {
+    val verdict = page.review.verdicts[photo]
+    val said = stringResource(when (verdict) { true -> R.string.photo_kept; false -> R.string.photo_binned; null -> R.string.photo_number }, index + 1)
+    Box(
+        modifier.height(58.dp).clip(RoundedCornerShape(6.dp)).background(Ink)
+            .then(if (photo == page.review.current) Modifier.border(4.dp, Yellow, RoundedCornerShape(6.dp)) else Modifier)
+            .clickable(role = Role.Button) { actions.pick(photo) }.semantics { contentDescription = said },
+    ) {
+        page.strip[photo]?.let { Image(it, null, Modifier.fillMaxSize().padding(4.dp).alpha(if (verdict == false) 0.35f else 1f), contentScale = ContentScale.Crop) }
+        if (verdict != null) Mark(verdict, Modifier.align(Alignment.BottomEnd).padding(3.dp))
     }
 }
 

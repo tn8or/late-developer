@@ -10,6 +10,8 @@ final class DarkroomModel {
         case welcome
         /// The user said no to photos, which only Settings can change.
         case refused
+        /// A photo that was shared to the app is being developed, or could not be read.
+        case taking, unreadable
         case found(Suggestion)
         case look(Suggestion)
         case done(Suggestion)
@@ -32,27 +34,37 @@ final class DarkroomModel {
     private(set) var isCropping = false
     private(set) var mayAskToNotify = false
     private(set) var statistics = Statistics()
+    /// How far the user lets him go.
+    private(set) var freedom: Freedom
 
     private var asksAboutStatistics = false
     private var isAllowed: Bool
     private var wasAsked: Bool
     private var openID: String?
+    private var isTaking = false
+    private var couldNotRead = false
     private var hasMoreWork = false
     private let darkroom: Darkroom?
     private let reader = PictureReader()
     private let access: () -> PHAuthorizationStatus
+    private let defaults: UserDefaults
 
-    init(darkroom: Darkroom? = .shared,
+    init(darkroom: Darkroom? = .shared, defaults: UserDefaults = .standard,
          access: @escaping () -> PHAuthorizationStatus = { PHPhotoLibrary.authorizationStatus(for: .readWrite) }) {
         self.darkroom = darkroom
+        self.defaults = defaults
         self.access = access
+        freedom = .chosen(in: defaults)
         isAllowed = [.authorized, .limited].contains(access())
         wasAsked = access() != .notDetermined
     }
 
     var screen: Screen {
-        guard isAllowed else { return wasAsked ? .refused : .welcome }
+        // These come from sharing, which works without access to the library.
+        if isTaking { return .taking }
+        if couldNotRead { return .unreadable }
         if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
+        guard isAllowed else { return wasAsked ? .refused : .welcome }
         if asksAboutStatistics { return .question }
         if let next = suggestions.next(at: .now) { return .found(next) }
         return isWorking || round?.isOver == false ? .working : .nothing
@@ -92,7 +104,8 @@ final class DarkroomModel {
     }
 
     private func work() async {
-        guard isAllowed, let darkroom else { return }
+        guard let darkroom else { return }
+        if !isAllowed, await darkroom.suggestions.isEmpty { return }   // nothing was shared either
         hasMoreWork = true
         if isWorking { return }   // the round that is going on sees that there is more
         isWorking = true
@@ -111,6 +124,38 @@ final class DarkroomModel {
         progress = await darkroom.progress
         suggestions = await darkroom.suggestions
         statistics = await darkroom.statistics
+    }
+
+    // MARK: A photo that was shared to the app
+
+    func take(_ file: URL) async {
+        await settle()   // answers on the screen it replaces
+        openID = nil
+        couldNotRead = false
+        isTaking = true
+        defer { isTaking = false }
+        do {
+            guard let darkroom else { throw PhotoLibraryError.unreadable }
+            let suggestion = try await darkroom.ask(for: Self.contents(of: file))
+            await refresh()
+            await open(suggestion)
+        } catch {
+            couldNotRead = true
+        }
+    }
+
+    func dismissUnreadable() { couldNotRead = false }
+
+    /// iOS leaves a copy in the app's inbox, which has done its job once it is read.
+    @concurrent private static func contents(of file: URL) async throws -> Data {
+        let isOutside = file.startAccessingSecurityScopedResource()
+        defer { if isOutside { file.stopAccessingSecurityScopedResource() } }
+        let data = try Data(contentsOf: file)
+        #if !os(macOS)   // on a Mac this is the user's own file
+        let inbox = URL.documentsDirectory.appending(path: "Inbox").resolvingSymlinksInPath().path
+        if file.resolvingSymlinksInPath().path.hasPrefix(inbox + "/") { try? FileManager.default.removeItem(at: file) }
+        #endif
+        return data
     }
 
     // MARK: The user's answers
@@ -177,11 +222,24 @@ final class DarkroomModel {
         asksAboutStatistics = false
     }
 
+    /// Counts from the next round, which starts now. Photos that would look clearly different may come back.
+    func choose(_ freedom: Freedom) {
+        guard freedom.isReady, freedom != self.freedom else { return }
+        freedom.choose(in: defaults)
+        self.freedom = freedom
+        Task { await work() }
+    }
+
     func undo(_ suggestion: Suggestion) async {
         try? await darkroom?.undo(suggestion.id)
         await refresh()
         Task { await work() }
     }
+
+    // MARK: Measuring the library, only in test builds (LATE-84)
+
+    /// Empty without access to the photos.
+    func libraryFacts() async -> [PhotoFacts] { isAllowed ? await darkroom?.libraryFacts() ?? [] : [] }
 
     // MARK: One more round, only in test builds (LATE-72)
 
@@ -212,6 +270,14 @@ final class DarkroomModel {
 /// and the simulator's HEIC codec never finishes when it gets several.
 private actor PictureReader {
     func picture(in file: URL, longestSide: Int) -> CGImage? { thumbnail(of: file, longestSide: longestSide) }
+}
+
+/// Kept on this device.
+extension Freedom {
+    private static let key = "freedom"
+
+    static func chosen(in defaults: UserDefaults) -> Freedom { chosen(defaults.string(forKey: key)) }
+    func choose(in defaults: UserDefaults) { defaults.set(rawValue, forKey: Self.key) }
 }
 
 extension [Suggestion] {

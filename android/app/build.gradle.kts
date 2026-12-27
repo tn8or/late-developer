@@ -16,12 +16,19 @@ android {
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["listener"] = "dk.latedeveloper.photos.StandstillListener"
         // Where the anonymous statistics go. Empty is nowhere, so a debug build and the tests never send any.
         buildConfigField("String", "STATISTICS_ADDRESS", "\"\"")
     }
 
     buildTypes {
         release { buildConfigField("String", "STATISTICS_ADDRESS", "\"https://latedeveloper.dk/statistics\"") }
+    }
+
+    // The store screenshots show the app people get, without what is only for testing. Signed with the debug key, so it can be installed.
+    if (providers.gradleProperty("storeScreenshots").isPresent) {
+        testBuildType = "release"
+        buildTypes.named("release") { signingConfig = signingConfigs.getByName("debug") }
     }
 
     compileOptions {
@@ -37,8 +44,11 @@ android {
         buildConfig = true
     }
 
-    // The photos the tests draw are the same in both modules.
-    sourceSets.named("androidTest") { kotlin.directories.add("../photos/src/sharedTest/kotlin") }
+    // The photos the tests draw are the same in both modules. The real ones are for the store screenshots.
+    sourceSets.named("androidTest") {
+        kotlin.directories.add("../photos/src/sharedTest/kotlin")
+        assets.directories.add("../../design/photos/originals")
+    }
 
     lint {
         warningsAsErrors = false

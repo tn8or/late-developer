@@ -7,6 +7,16 @@ struct Surveyed: Codable, Equatable, Sendable {
     var score: Double?
     var look: UInt64?
     var isDocument: Bool
+    /// Whether its video was searched for a sharper moment. Only done when the user allows it, see `Freedom`.
+    var isSought: Bool?
+    var sharper: SharperMoment?
+}
+
+/// The frame of a photo's own video that is better than the photo.
+struct SharperMoment: Codable, Equatable, Sendable {
+    /// Into the video.
+    var seconds: Double
+    var score: Double?
 }
 
 /// Everything the darkroom remembers, in small files that can be written while the phone is locked.
@@ -16,6 +26,13 @@ struct DarkroomStore {
         var weights: [String: Double] = [:]
         /// Photos of kept suggestions whose copies are saved already, so a stop halfway doesn't save them twice.
         var savedCopies: [String: [String]] = [:]
+        var alike: Alike?
+    }
+
+    /// How far apart Apple's descriptions of two pictures are when the pictures count as different. A new system may describe them in a new way.
+    private struct Alike: Codable {
+        var limit: Double
+        var system: String
     }
 
     /// The anonymous statistics, and what is needed to count them right. Only `statistics` is ever sent.
@@ -101,6 +118,15 @@ struct DarkroomStore {
         try write(JSONEncoder().encode(next), to: tallyFile)
         tally = next
     }
+
+    var alikeLimit: Double? { notes.alike.flatMap { $0.system == Self.system ? $0.limit : nil } }
+
+    mutating func setAlikeLimit(_ limit: Double) throws {
+        notes.alike = Alike(limit: limit, system: Self.system)
+        try saveNotes()
+    }
+
+    private static var system: String { ProcessInfo.processInfo.operatingSystemVersionString }
 
     func isCopySaved(_ photo: String, in suggestion: String) -> Bool { notes.savedCopies[suggestion]?.contains(photo) ?? false }
 

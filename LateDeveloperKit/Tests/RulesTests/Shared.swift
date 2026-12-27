@@ -106,13 +106,23 @@ func photos(_ items: JSON) throws -> [PhotoFacts] {
                 longitude: place.last,
                 rank: item["rank"].number ?? 0.5,
                 look: item["look"].text.flatMap { UInt64($0, radix: 16) },
+                camera: item["camera"].text,
+                faces: item["faces"].numbers,
                 isScreenshot: flags.contains("screenshot"),
                 isDocument: flags.contains("document"),
                 isUnavailable: flags.contains("unavailable"),
-                wasInSeries: flags.contains("inSeries")
+                wasInSeries: flags.contains("inSeries"),
+                isSeen: !flags.contains("unseen")
             )
         }
     }
+}
+
+/// Nil if the case has no `limit`.
+func likeness(_ item: JSON) -> PictureLikeness? {
+    guard let limit = item["limit"].number else { return nil }
+    let described = item["photos"].array.map { ($0["id"].text!, $0["description"].numbers.map { Float($0) }) }
+    return PictureLikeness(Dictionary(uniqueKeysWithValues: described), limit: limit)
 }
 
 func measured(_ json: JSON) throws -> Measured {
@@ -129,8 +139,53 @@ func scene(_ json: JSON) -> SceneFacts {
     let size = json["size"].isNull ? [4000, 3000] : json["size"].numbers
     return SceneFacts(
         width: size[0], height: size[1], horizon: json["horizon"].number, subject: json["subject"].box,
-        people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box)
+        people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box),
+        upright: json["upright"].number, things: json["things"].array.compactMap(\.box),
+        clutter: json["clutter"].array.compactMap(\.box), metres: json["metres"].number
     )
+}
+
+/// A grey picture with bars, each [x, y, length, thickness, degrees from upright, grey], with soft edges.
+func drawing(_ json: JSON) -> Picture {
+    let width = Int(json["size"].numbers[0]), height = Int(json["size"].numbers[1])
+    var grey = Array(repeating: json["grey"].number!, count: width * height)
+    for bar in json["bars"].array.map(\.numbers) {
+        let alongX = sin(bar[4] * .pi / 180), alongY = -cos(bar[4] * .pi / 180)
+        for i in grey.indices {
+            let dx = Double(i % width) + 0.5 - bar[0], dy = Double(i / width) + 0.5 - bar[1]
+            let along = min(max(bar[2] / 2 - abs(dx * alongX + dy * alongY) + 0.5, 0), 1)
+            let aside = min(max(bar[3] / 2 - abs(dx * alongY - dy * alongX) + 0.5, 0), 1)
+            grey[i] += (bar[5] - grey[i]) * (along * aside)
+        }
+    }
+    return Picture(width: width, height: height, rgba: grey.flatMap { value -> [UInt8] in
+        let level = UInt8(value + 0.5)
+        return [level, level, level, 255]
+    })
+}
+
+/// The picture that pictures.json describes.
+func picture(width: Int, height: Int, stripes: Int?) -> Picture {
+    var pixels: [UInt8] = []
+    for y in 0..<height {
+        for x in 0..<width {
+            let quarters = stripes.map { x / $0 % 2 == 1 } == true ? 3 : 4
+            pixels += [UInt8(x * 255 / (width - 1) * quarters / 4), UInt8(y * 255 / (height - 1) * quarters / 4), 128, 255]
+        }
+    }
+    return Picture(width: width, height: height, rgba: pixels)
+}
+
+/// The depth that touches.json describes, if the case has one.
+func depth(_ json: JSON) -> Depth? {
+    let ground = json["ground"].numbers, near = json["thing"]["near"].numbers
+    if ground.isEmpty { return nil }
+    let box = json["thing"]["box"].box
+    return Depth(width: 80, height: 60, near: (0..<80 * 60).map { i in
+        let x = (Double(i % 80) + 0.5) / 80, y = (Double(i / 80) + 0.5) / 60
+        let away = box.map { pow((x - $0.x) / $0.width * 2 - 1, 2) + pow((y - $0.y) / $0.height * 2 - 1, 2) } ?? 1
+        return Float(away >= 1 ? ground[0] + (ground[1] - ground[0]) * y : near[1] + (near[0] - near[1]) * away)
+    })
 }
 
 func isNear(_ a: Colour, _ b: Colour, within: Int = 1) -> Bool {

@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import Rules
 
 extension Language {
@@ -13,7 +14,8 @@ struct Found: Equatable, Sendable {
     var line: String
 
     init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?, in language: Language = .current) {
-        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count, in: language) }
+        // The line for a photo the user picked says nothing about when it was taken.
+        let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, in: language) }
         let isDanish = language == .danish
         if !kind.isSeries {
             title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
@@ -40,12 +42,15 @@ actor Darkroom {
 
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
-        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here
+        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here,
+        mayDownload: connectionIsFree, freedom: { .chosen(in: .standard) }
     )
 
     private static let glanceSide = 512
     static let previewSide = 2_048
     private static let glancesPerStep = 10
+    /// Faces in a group are small.
+    private static let closerSide = 1_440
     /// Enough of the library to tell a good photo from the rest of it.
     private static let looksBeforePlanning = 300
     private static let readyBeforeLookingOn = 3
@@ -54,10 +59,15 @@ actor Darkroom {
     private let queue = DispatchSerialQueue(label: "dk.latedeveloper.app.darkroom", qos: .utility)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
-    private let library: any PhotoLibrary
+    private let library: SharedPhotos
     private let eyes: any PhotoEyes
     private let pace: Pace
     private let now: @Sendable () -> Date
+    /// Asked before each photo when the app works by itself. What the user is waiting for may always be fetched.
+    private let mayDownload: @Sendable () async -> Bool
+    private let chosenFreedom: @Sendable () -> Freedom
+    /// As it was when this round began.
+    private var freedom = Freedom.classic
     private var store: DarkroomStore
     private var random: SeededRandom
     private var isWorking = false
@@ -67,18 +77,27 @@ actor Darkroom {
     private var photos: [LibraryPhoto] = []
     /// Local ids for the stable ones in the suggestions.
     private var localIDs: [String: String] = [:]
-    /// Photos that failed in this round, such as those only in iCloud without a connection. The next round tries again.
+    /// Photos that failed in this round, such as those only in iCloud without a connection that is free to use. The next round tries again.
     private var failed: Set<String> = []
+    /// Photos whose video could not be read in this round.
+    private var videoFailed: Set<String> = []
+    /// The rest of a trip or an event, to look at before anything else. Nil when it has to be found out again.
+    private var lookFirst: [String]?
+    private var series: SeriesInProgress?
 
     init(
         folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes, pace: Pace = .phone,
-        seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now }
+        seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now },
+        mayDownload: @escaping @Sendable () async -> Bool = { true },
+        freedom: @escaping @Sendable () -> Freedom = { .classic }
     ) throws {
         store = try DarkroomStore(folder: folder)
-        self.library = library
+        self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
         self.eyes = eyes
         self.pace = pace
         self.now = now
+        self.mayDownload = mayDownload
+        chosenFreedom = freedom
         random = SeededRandom(seed: seed)
     }
 
@@ -133,17 +152,25 @@ actor Darkroom {
 
     private func begin() async throws {
         failed = []
+        videoFailed = []
+        freedom = chosenFreedom()
+        lookFirst = nil
         photos = await library.photos()
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
-        localIDs = await library.ids(forStable: Array(stable))
+        let found = await library.ids(forStable: Array(stable))
+        // A photo may be shared to the app during the wait. It wasn't looked up, so it isn't gone.
+        for photo in stable { localIDs[photo] = found[photo] }
         for suggestion in store.suggestions.values {
             if let expired = suggestion.expired(now: seconds) {
                 try store.save(expired)
-            } else if [.waiting, .shown].contains(suggestion.state), suggestion.photos.allSatisfy({ localIDs[$0.photo] == nil }) {
+            } else if library.isAllowed, [.waiting, .shown].contains(suggestion.state),
+                      suggestion.photos.allSatisfy({ stable.contains($0.photo) && found[$0.photo] == nil }) {
                 // The user deleted the photo, so there is nothing to suggest.
                 try store.remove(suggestion)
             }
         }
+        let needed = store.suggestions.values.filter { [.waiting, .shown, .kept].contains($0.state) || $0.undone(now: seconds) != nil }
+        library.clear(except: Set(needed.flatMap(\.photos).map(\.photo)))
         var tally = store.tally
         tally.uncropped = tally.uncropped.filter { store.suggestions[$0.key]?.state == .shown }
         try store.save(tally)
@@ -154,19 +181,21 @@ actor Darkroom {
             try await saveCopy(photo)
             return .saved
         }
+        // Looking closer is looking too, so it keeps to his turns, unless somebody is waiting for it.
+        if series != nil, !round.isOver || isMyTurn() { return try await stepOfSeries() }
         if let step = try await stepOfRound() { return step }
         if let (suggestion, photo) = nextToDevelop() {
-            try await develop(photo, in: suggestion)
+            try await develop(photo, in: suggestion, mayDownload: mayDownload())
             return .developed
         }
-        let unseen = photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
+        let unseen = self.unseen
         let ready = store.suggestions.values.count { $0.isReady(now: seconds) }
         let mayLook = !unseen.isEmpty && isMyTurn()
         if !unseen.isEmpty, store.surveyed.count < Self.looksBeforePlanning || ready >= Self.readyBeforeLookingOn {
             guard mayLook else { return .idle }
             return .looked(try await look(at: unseen))
         }
-        if hasRoom, try await plan() { return .planned }
+        if series == nil, hasRoom, try await plan() { return .planned }
         guard mayLook else { return .idle }
         return .looked(try await look(at: unseen))
     }
@@ -189,48 +218,156 @@ actor Darkroom {
         return true
     }
 
-    /// A few photos, from all over the library, so that ranks mean something early on. Gives how many it could see.
+    private var unseen: [LibraryPhoto] {
+        photos.filter { photo in
+            guard !failed.contains(photo.id) else { return false }
+            guard let seen = store.surveyed[photo.id] else { return true }
+            return freedom.mayRepair && photo.hasVideo && seen.isSought != true && !videoFailed.contains(photo.id)
+        }
+    }
+
+    /// A few photos. First from all over the library, so that ranks mean something, and then a whole trip at a time.
+    /// Gives how many it could see.
     private func look(at unseen: [LibraryPhoto]) async throws -> Int {
         var found: [Surveyed] = []
-        for photo in unseen.map({ (fingerprint($0.id), $0) }).sorted(by: { $0.0 < $1.0 }).prefix(Self.glancesPerStep).map(\.1) {
+        for photo in next(of: unseen) {
             guard let image = try? await library.picture(of: photo.id, longestSide: Self.glanceSide, mayDownload: false) else {
                 failed.insert(photo.id)
                 continue
             }
             let glance = await eyes.glance(at: image)
-            found.append(Surveyed(id: photo.id, score: glance.score, look: differenceHash(of: image), isDocument: glance.isDocument))
+            var seen = Surveyed(id: photo.id, score: glance.score, look: differenceHash(of: image), isDocument: glance.isDocument)
+            if freedom.mayRepair, photo.hasVideo {
+                do {
+                    seen.sharper = try await sharperMoment(than: image, of: photo.id)
+                    seen.isSought = true
+                } catch {
+                    videoFailed.insert(photo.id)
+                }
+            }
+            found.append(seen)
         }
         try store.add(found)
         return found.count
     }
 
-    private func plan() async throws -> Bool {
-        let seen = photos.compactMap { photo in store.surveyed[photo.id].map { (photo, $0) } }.filter { !failed.contains($0.0.id) }
-        let places = ranks(seen.map { $0.1.score ?? 0 })
+    /// Nil if the photo is sharp enough, or its video has nothing better.
+    private func sharperMoment(than image: CGImage, of id: String) async throws -> SharperMoment? {
+        let shaken = Shaken.chance(in: try Picture(image))
+        guard Sharper.isWorthSeeking(shaken: shaken) else { return nil }
+        let video = try await library.frames(of: id, longestSide: Self.glanceSide, mayDownload: mayDownload())
+        let photo = Sharper.Frame(
+            fromPhoto: 0, shaken: shaken, look: differenceHash(of: image), faces: Sharper.Faces(try await eyes.scene(in: image).faces)
+        )
+        var frames = try video.map {
+            Sharper.Frame(
+                fromPhoto: $0.fromPhoto, shaken: Shaken.chance(in: try Picture($0.image)), look: differenceHash(of: $0.image), faces: photo.faces
+            )
+        }
+        // Looking for faces is slow, so it's only done in the frame that would win.
+        while let place = Sharper.choose(insteadOf: photo, among: frames) {
+            frames[place].faces = Sharper.Faces(try await eyes.scene(in: video[place].image).faces)
+            if frames[place].faces.hasAll(of: photo.faces) {
+                return SharperMoment(seconds: video[place].seconds, score: await eyes.glance(at: video[place].image).score)
+            }
+        }
+        return nil
+    }
+
+    /// The moment to use instead of the photo, if the user allows it.
+    private func sharper(_ id: String) -> SharperMoment? {
+        guard freedom.mayRepair, let moment = store.surveyed[id]?.sharper,
+              photos.contains(where: { $0.id == id && $0.hasVideo }) else { return nil }
+        return moment
+    }
+
+    /// The photo itself, or the frame its recipe was made for.
+    private func picture(of id: String, moment: Double?, mayDownload: Bool) async throws -> CGImage {
+        if let moment { return try await library.frame(of: id, at: moment, mayDownload: mayDownload) }
+        return try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: mayDownload)
+    }
+
+    private func next(of unseen: [LibraryPhoto]) -> [LibraryPhoto] {
+        if store.surveyed.count >= Self.looksBeforePlanning {
+            if lookFirst == nil { lookFirst = SeriesFinder.toLookAt(facts(), now: moment(now())) }
+            let first = Set(lookFirst!)
+            let rest = unseen.filter { first.contains($0.id) }
+            // When it is done, the next step finds another one. If there was none, there won't be until something changes.
+            if rest.count <= Self.glancesPerStep, !first.isEmpty { lookFirst = nil }
+            if !rest.isEmpty { return Array(rest.prefix(Self.glancesPerStep)) }
+        }
+        return unseen.map { (fingerprint($0.id), $0) }.sorted { $0.0 < $1.0 }.prefix(Self.glancesPerStep).map(\.1)
+    }
+
+    /// Also about photos he hasn't looked at yet, so that half a trip isn't taken for a whole one.
+    private func facts() -> [PhotoFacts] {
+        let known = photos.filter { !failed.contains($0.id) }
+        let seen = known.compactMap { photo in
+            store.surveyed[photo.id].map { (id: photo.id, score: (freedom.mayRepair && photo.hasVideo ? $0.sharper?.score : nil) ?? $0.score ?? 0) }
+        }
+        let places = Dictionary(uniqueKeysWithValues: zip(seen.map(\.id), ranks(seen.map(\.score))))
         var used: Set<String> = [], usedInSeries: Set<String> = []
-        for suggestion in store.suggestions.values where !suggestion.maySuggestAgain(now: seconds) {
+        for suggestion in store.suggestions.values {
             let ids = suggestion.photos.compactMap { localIDs[$0.photo] }
+            // Only photos with a sharper moment look different on another step.
+            let isDifferent = ids.contains { store.surveyed[$0]?.sharper != nil }
+            if suggestion.maySuggestAgain(now: seconds, at: freedom, isClearlyDifferent: isDifferent) { continue }
             used.formUnion(ids)
             if suggestion.kind.isSeries { usedInSeries.formUnion(ids) }
         }
-        let facts = zip(seen, places).map { photo, rank in
-            PhotoFacts(
-                id: photo.0.id, taken: moment(photo.0.taken), latitude: photo.0.latitude, longitude: photo.0.longitude,
-                rank: rank, look: photo.1.look, isScreenshot: photo.0.isScreenshot, isDocument: photo.1.isDocument,
-                isUnavailable: used.contains(photo.0.id), wasInSeries: usedInSeries.contains(photo.0.id)
+        return known.map { photo in
+            let look = store.surveyed[photo.id]
+            return PhotoFacts(
+                id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
+                rank: places[photo.id] ?? 0, look: look?.look, isScreenshot: photo.isScreenshot, isDocument: look?.isDocument ?? false,
+                isUnavailable: used.contains(photo.id), wasInSeries: usedInSeries.contains(photo.id), isSeen: look != nil
             )
         }
+    }
+
+    private func plan() async throws -> Bool {
+        let facts = facts()
         guard let plan = Picker.next(facts, now: moment(now()), taste: store.taste, random: &random) else { return false }
-        let stable = await library.stableIDs(for: plan.photos)
-        guard stable.count == plan.photos.count else {
-            failed.formUnion(plan.photos.filter { stable[$0] == nil })
-            return true   // try again without them
+        if plan.kind.isSeries {
+            series = SeriesInProgress(plan, in: facts, known: store.alikeLimit)
+        } else {
+            try await suggest(plan.kind, plan.photos)
+        }
+        return true
+    }
+
+    /// Looks closer at a few photos of the series that was picked, or chooses among them when all have been looked at.
+    private func stepOfSeries() async throws -> Step {
+        guard var working = series else { return .planned }
+        for photo in working.next(Self.glancesPerStep) {
+            var image: CGImage?
+            if let moment = sharper(photo)?.seconds { image = try? await library.frame(of: photo, at: moment, mayDownload: false) }
+            if image == nil { image = try? await library.picture(of: photo, longestSide: Self.closerSide, mayDownload: false) }
+            // The phone may only have a small one, with the rest in iCloud.
+            if image == nil { image = try? await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: false) }
+            if let image { working.add(await eyes.closerLook(at: image), of: photo) }
+        }
+        guard working.isDone else {
+            series = working
+            return .planned
+        }
+        series = nil
+        if store.alikeLimit == nil, let limit = working.limit() { try store.setAlikeLimit(limit) }
+        try await suggest(working.kind, working.choose(limit: store.alikeLimit))
+        return .planned
+    }
+
+    private func suggest(_ kind: Suggestion.Kind, _ photos: [String]) async throws {
+        let stable = await library.stableIDs(for: photos)
+        guard stable.count == photos.count else {
+            failed.formUnion(photos.filter { stable[$0] == nil })
+            return   // the next step tries again without them
         }
         for (local, stable) in stable { localIDs[stable] = local }
-        try store.save(Suggestion(
-            id: UUID().uuidString, kind: plan.kind, photos: plan.photos.map { stable[$0]! }, now: seconds, device: store.device
-        ))
-        return true
+        let new = Suggestion(id: UUID().uuidString, kind: kind, photos: photos.map { stable[$0]! }, now: seconds, device: store.device)
+        try store.save(new)
+        if kind.isSeries { lookFirst = nil }
+        if round == .looking { round = .developing(new.id) }
     }
 
     private func nextToDevelop() -> (Suggestion, String)? {
@@ -243,27 +380,29 @@ actor Darkroom {
         return nil
     }
 
-    private func develop(_ photo: String, in suggestion: Suggestion) async throws {
+    private func develop(_ photo: String, in suggestion: Suggestion, mayDownload: Bool) async throws {
         do {
             guard let id = localIDs[photo] else { throw PhotoLibraryError.missing }
-            let image = try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: true)
+            let moment = sharper(id)?.seconds
+            let image = try await self.picture(of: id, moment: moment, mayDownload: mayDownload)
             let picture = try Picture(image), measured = picture.measured
             let scene = try await eyes.scene(in: image)
 
             var recipe = Recipe(
-                balance: Balance(for: measured),
-                style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion),
-                crop: Cropper.choose(scene)
+                balance: Balance(for: measured, hasFaces: !scene.faces.isEmpty),
+                style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion, mayDownload: mayDownload),
+                crop: Cropper.choose(scene, turned: await turned(picture, scene)), moment: moment
             )
-            // Only one photo in a series may get a touch, and it is the same one every time it's developed.
-            let luck = fingerprint(suggestion.id)
-            if suggestion.photos[Int(luck % UInt64(suggestion.photos.count))].photo == photo {
-                var random = SeededRandom(seed: luck)
-                recipe.touch = Touch.choose(for: scene, random: &random)
+            // Only one photo in a series may get a touch.
+            var depth: Depth?
+            if scene.subject != nil, suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
+                depth = await eyes.depth(in: image)
+                recipe.touch = Touch.choose(for: scene, picture: picture, depth: depth)
+                if recipe.touch?.kind == .fisheye { recipe.crop = nil }   // the bend is made to fit the whole photo
             }
-            let preview = try Renderer(picture, recipe).picture().file(quality: 0.85)
+            let preview = try Renderer(picture, recipe, depth: depth).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.
-            guard let developed = store.suggestions[suggestion.id]?.developed(photo, recipe: recipe, now: seconds) else { return }
+            guard let developed = store.suggestions[suggestion.id]?.developed(photo, recipe: recipe, at: freedom, now: seconds) else { return }
             try store.writePreview(preview, of: photo, in: suggestion.id)
             try store.save(developed)
         } catch is PhotoLibraryError {
@@ -273,16 +412,81 @@ actor Darkroom {
         }
     }
 
+    /// What is in a photo that leans, once it is turned level. Nil if the subject isn't found again.
+    /// A box around something that leans is too large, so this keeps more of the photo.
+    private func turned(_ picture: Picture, _ scene: SceneFacts) async -> SceneFacts? {
+        let lean = Cropper.lean(scene)
+        guard lean != 0, let subject = scene.subject, scene.people.isEmpty, scene.faces.isEmpty else { return nil }
+        var level = Crop.whole
+        level.angle = -lean
+        guard let image = try? Renderer(picture, Recipe(balance: .none, style: .none, crop: level)).picture().image(),
+              let found = try? await eyes.scene(in: image), let again = found.subject,
+              found.people.isEmpty, found.faces.isEmpty,
+              again.width * again.height >= subject.width * subject.height / 2 else { return nil }
+        return found
+    }
+
+    /// What a blurred background needs. Without it the photo would not look like its recipe, so then it fails.
+    /// The image is as large as when the recipe was made.
+    private func depth(in image: CGImage, for recipe: Recipe) async throws -> Depth? {
+        guard recipe.touch?.kind == .bokeh else { return nil }
+        guard let found = await eyes.depth(in: image) else { throw PhotoLibraryError.unreadable }
+        return found
+    }
+
     /// A series is given its style once, from all its photos.
-    private func style(for photo: String, measured: Measured, hasFaces: Bool, in suggestion: Suggestion) async throws -> Style {
+    private func style(for photo: String, measured: Measured, hasFaces: Bool, in suggestion: Suggestion, mayDownload: Bool) async throws -> Style {
         if let chosen = suggestion.photos.lazy.compactMap(\.recipe).first { return chosen.style }
         var all = [measured]
         for other in suggestion.photos where other.photo != photo {
             guard let id = localIDs[other.photo],
-                  let image = try? await library.picture(of: id, longestSide: Self.glanceSide, mayDownload: true) else { continue }
+                  let image = try? await library.picture(of: id, longestSide: Self.glanceSide, mayDownload: mayDownload) else { continue }
             all.append(try Picture(image).measured)
         }
         return StyleName.choose(all, hasFaces: hasFaces, taste: store.taste).style
+    }
+
+    // MARK: A photo the user picked
+
+    /// Develops a photo that was shared to the app, right away. Gives the suggestion to open, which is an earlier one
+    /// if the photo is waiting for an answer already.
+    func ask(for file: Data) async throws -> Suggestion {
+        guard let source = CGImageSourceCreateWithData(file as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: Self.glanceSide,
+              ] as CFDictionary)
+        else { throw PhotoLibraryError.unreadable }
+
+        let known = await original(of: file, looksLike: image)
+        let photo = try known ?? library.take(file)
+        let earlier = suggestions.first { suggestion in
+            [.waiting, .shown].contains(suggestion.state) && suggestion.photos.contains { $0.photo == photo && ($0.recipe != nil || suggestion.photos.count == 1) }
+        }
+        let asked = earlier ?? Suggestion(id: UUID().uuidString, kind: .asked, photos: [photo], now: seconds, device: store.device)
+        if earlier == nil { try store.save(asked) }
+        _ = await localID(photo)
+        if asked.photos.contains(where: { $0.photo == photo && $0.recipe == nil }) { try await develop(photo, in: asked, mayDownload: true) }
+        guard let developed = store.suggestions[asked.id], developed.photos.contains(where: { $0.photo == photo && $0.recipe != nil }) else {
+            if earlier == nil, let failed = store.suggestions[asked.id] { try store.remove(failed) }
+            throw PhotoLibraryError.unreadable
+        }
+        return developed
+    }
+
+    /// The photo in the library that a shared file was made from, if there is no doubt. iOS hands over a copy that
+    /// doesn't say, so this goes by the second it was taken and what it looks like.
+    private func original(of file: Data, looksLike image: CGImage) async -> String? {
+        guard library.isAllowed, let taken = dateTaken(of: file), let look = differenceHash(of: image) else { return nil }
+        var alike: [String] = []
+        for photo in await library.photos() where abs(photo.taken.timeIntervalSince(taken)) < 1 {
+            guard let other = try? await library.picture(of: photo.id, longestSide: Self.glanceSide, mayDownload: true),
+                  let otherLook = differenceHash(of: other), (look ^ otherLook).nonzeroBitCount <= 4 else { continue }
+            alike.append(photo.id)
+        }
+        guard alike.count == 1 else { return nil }
+        return await library.stableIDs(for: alike)[alike[0]]
     }
 
     // MARK: The user's answers
@@ -296,7 +500,9 @@ actor Darkroom {
     func crop(_ photo: String, in id: String, to crop: Crop?) async throws {
         guard let recipe = store.suggestions[id]?.cropped(photo, to: crop, now: seconds)?.photos.first(where: { $0.photo == photo })?.recipe
         else { return }
-        let preview = try await Renderer(Picture(before(photo)), recipe).picture().file(quality: 0.85)
+        guard let local = await localID(photo) else { throw PhotoLibraryError.missing }
+        let image = try await picture(of: local, moment: recipe.moment, mayDownload: true)
+        let preview = try await Renderer(Picture(image), recipe, depth: depth(in: image, for: recipe)).picture().file(quality: 0.85)
         // The user may have answered in the meantime.
         guard let changed = store.suggestions[id]?.cropped(photo, to: crop, now: seconds) else { return }
         let hadCrop = store.suggestions[id]?.photos.first { $0.photo == photo }?.recipe?.crop != nil
@@ -387,9 +593,23 @@ actor Darkroom {
         if !store.isCopySaved(photo.photo, in: suggestion.id) {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
-                let original = try await library.original(of: id)
-                let copy = try Renderer(Picture(file: original), recipe).picture().file(detailsFrom: original, quality: 0.9)
-                try await library.save(copy, nextTo: id)
+                let isFree = await mayDownload()
+                let original = try await library.original(of: id, mayDownload: isFree)
+                let picture = if let moment = recipe.moment {
+                    try Picture(await library.frame(of: id, at: moment, mayDownload: isFree))
+                } else {
+                    try Picture(file: original)
+                }
+                var depth: Depth?
+                if recipe.touch?.kind == .bokeh {
+                    // As large as when the recipe was made. The photo itself has just been fetched.
+                    let image = try await self.picture(of: id, moment: recipe.moment, mayDownload: true)
+                    depth = try await self.depth(in: image, for: recipe)
+                }
+                let developed = try Renderer(picture, recipe, depth: depth).picture()
+                // The original's HDR belongs to another moment than the frame.
+                let copy = try developed.file(detailsFrom: original, recipe: recipe.moment == nil ? recipe : nil, quality: 0.9)
+                try await library.save(copy, nextTo: id, recipe: recipe, mayDownload: isFree)
             } catch {
                 failed.insert(photo.photo)   // stays kept, and is tried again next time
                 return
@@ -414,6 +634,19 @@ actor Darkroom {
     /// Photos doesn't tell apps which time zone a photo was taken in, so this uses the phone's own at that date.
     private func moment(_ date: Date) -> Moment {
         Moment(seconds: Int64(date.timeIntervalSince1970), offset: TimeZone.current.secondsFromGMT(for: date))
+    }
+
+    // MARK: Measuring the library, only in test builds (LATE-84)
+
+    /// The whole library, with what is known about the photos that have been looked at.
+    func libraryFacts() async -> [PhotoFacts] {
+        await library.photos().map { photo in
+            let seen = store.surveyed[photo.id]
+            return PhotoFacts(
+                id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
+                look: seen?.look, isScreenshot: photo.isScreenshot, isDocument: seen?.isDocument ?? false
+            )
+        }
     }
 
     // MARK: One more round, only in test builds (LATE-72)
@@ -460,14 +693,9 @@ actor Darkroom {
             round = !photos.isEmpty && photos.allSatisfy { $0.recipe != nil } ? .found(id) : .notReady
             return .planned
         case .looking:
-            let unseen = self.photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
+            let unseen = self.unseen
             if unseen.isEmpty || store.surveyed.count >= Self.looksBeforePlanning {
-                let before = Set(store.suggestions.keys)
-                if try await plan() {
-                    let new = store.suggestions.values.first { !before.contains($0.id) && $0.kind != .asked }
-                    if let new { round = .developing(new.id) }
-                    return .planned
-                }
+                if try await plan() { return .planned }
             }
             if !unseen.isEmpty { return .looked(try await look(at: unseen)) }
             round = .nothing

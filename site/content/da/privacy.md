@@ -7,7 +7,7 @@ slug = "privatliv"
 lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version, og det står der, hvis noget først kommer senere."
 short = [
   "Dine billeder bliver fremkaldt på din egen enhed. Appen uploader dem aldrig.",
-  "Vi modtager intet fra appen, medmindre du siger ja til at sende anonym statistik. Den handler om rettelserne, aldrig om billederne, og vi kan ikke se, hvem den kommer fra.",
+  "Vi modtager intet fra den færdige app, medmindre du siger ja til at sende anonym statistik. Den handler om rettelserne, aldrig om billederne, og vi kan ikke se, hvem den kommer fra.",
   "Genkendelse af ansigter og deling mellem dine enheder er ikke med i den første version. Når de kommer, er begge dele slået fra, til du selv slår dem til.",
 ]
 +++
@@ -27,6 +27,7 @@ Appen har det her liggende i sit eget lager på din enhed:
 - et kort notat om hvert billede, den har kigget på: hvor godt det ser ud til at være, om det er en kvittering eller lignende, og et tal, der bruges til at finde billeder, som ligner hinanden
 - opskriften på hvert forslag, altså værdierne for lys, farve og beskæring
 - et lille eksempelbillede, indtil du vælger, eller forslaget udløber
+- en kopi af et billede, du deler til appen et andet sted fra, indtil din kopi er gemt, eller forslaget udløber. Kasserer du det, 30 dage, så du kan fortryde
 - hvad du har gemt og kasseret, så det samme billede ikke bliver foreslået igen
 - hvad den har lært om din smag ud fra de valg
 
@@ -34,7 +35,7 @@ Når du gemmer et billede, lægges en kopi i dit fotobibliotek med originalens d
 
 Ligger et billede kun i iCloud, henter din telefon det hos Apple, når det skal bruges. Det foregår mellem din telefon og Apple.
 
-Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder og notater om de enkelte billeder er ikke med.
+Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder, delte billeder og notater om de enkelte billeder er ikke med.
 
 ## Notifikationer
 
@@ -58,6 +59,14 @@ Cirka en gang om ugen sender den tallene sammen med appens version, og om det er
 - Som ved al trafik på nettet følger din IP-adresse med, når tallene bliver sendt. Cloudflare behandler den for os for at tage imod dem og stoppe misbrug. Vi gemmer den ikke. Retsgrundlaget er dit samtykke.
 - Du kan slå det fra i appen når som helst. Så bliver det, der ikke er sendt, slettet med det samme. Det, der er sendt, kan vi ikke finde igen og slette, for vi ved ikke, hvad der kom fra dig.
 
+## Testudgaver
+
+Testudgaver af appen til iPhone og Mac har en ekstra måling, som hjælper os med at gøre appen færdig: en oversigt i runde tal over, hvordan dit fotobibliotek er grupperet, for eksempel hvor mange ture der er, og hvor lange de er. Den bliver kun sendt, når du selv trykker på knappen, og siden i appen viser præcis hvad. Den er ikke med i den færdige app.
+
+- Der er aldrig billeder, steder, datoer eller navne med. Der er kun få, der tester, så vi kan måske gætte, hvem en oversigt kommer fra.
+- Oversigterne ligger hver for sig hos Cloudflare i EU og bliver slettet senest 28. februar 2027. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din.
+- IP-adressen bliver behandlet på samme måde som for statistikken. Retsgrundlaget er dit samtykke.
+
 ## Senere: genkendelse af ansigter
 
 Ikke med i den første version. Når det kommer, er det slået fra, og appen spørger, før den gør noget. Siger du ja, samler appen ansigter, der ligner hinanden, og du kan give dem navne.
@@ -77,7 +86,7 @@ Ikke med i den første version. Når det kommer, er det slået fra, til du selv 
 
 ## Hvem får ellers data fra appen
 
-Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statistik for os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer fra andre, og ingen dele, der melder tilbage til andre.
+Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statistik og oversigterne fra testudgaver for os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer fra andre, og ingen dele, der melder tilbage til andre.
 
 Hvis du slår deling til på Android, når det kommer, logger du ind med Google. Så håndterer Google dit login og kan registrere, at det er brugt.
 

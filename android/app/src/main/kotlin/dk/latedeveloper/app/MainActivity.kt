@@ -29,6 +29,7 @@ import androidx.core.content.IntentCompat
 import dk.latedeveloper.log.Csv
 import dk.latedeveloper.log.WakeEntry
 import dk.latedeveloper.photos.PhoneLibrary
+import dk.latedeveloper.rules.Freedom
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
             onBack = actions::back,
             onLicences = actions::openLicences,
             onStatistics = actions::openStatistics,
+            onHowFar = (actions::openHowFar).takeIf { Freedom.isChoice },
         )
     }
 

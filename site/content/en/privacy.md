@@ -7,7 +7,7 @@ slug = "privacy"
 lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version and says so where something comes later."
 short = [
   "Your photos are developed on your own device. The app never uploads them.",
-  "We receive nothing from the app unless you agree to send anonymous statistics. They are about the edits, never the photos, and we can’t see who they come from.",
+  "We receive nothing from the finished app unless you agree to send anonymous statistics. They are about the edits, never the photos, and we can’t see who they come from.",
   "Recognising faces and sharing between your devices are not in the first version. When they come, both are off until you turn them on.",
 ]
 +++
@@ -27,6 +27,7 @@ The app keeps this in its own storage on your device:
 - a short note on each photo it has looked at: how good it seems, whether it is a receipt or the like, and a number used to spot photos that look alike
 - the recipe for each suggestion, which is the values for light, colour and crop
 - a small preview, until you decide or the suggestion expires
+- a copy of a photo you share to the app from somewhere else, until your copy is saved or the suggestion expires. If you bin it, 30 days, so you can put it back
 - what you kept and what you binned, so the same photo isn’t suggested again
 - what it has learned about your taste from those choices
 
@@ -34,7 +35,7 @@ When you keep a photo, a copy is saved in your photo library with the original�
 
 If a photo is only in iCloud, your phone fetches it from Apple when it’s needed. That is between your phone and Apple.
 
-Recipes and choices may be part of your phone’s own backup, if you have one. Previews and the notes on each photo are left out.
+Recipes and choices may be part of your phone’s own backup, if you have one. Previews, shared photos and the notes on each photo are left out.
 
 ## Notifications
 
@@ -58,6 +59,14 @@ About once a week it sends the numbers, together with the app’s version and wh
 - As with all traffic on the internet, your IP address comes along when the numbers are sent. Cloudflare handles it for us in order to receive them and stop abuse. We don’t store it. The legal basis is your consent.
 - You can turn it off in the app at any time. What hasn’t been sent is then deleted at once. We can’t find and delete what has been sent, because we don’t know what came from you.
 
+## Test versions
+
+Test versions of the app for iPhone and Mac have an extra measurement that helps us finish it: a summary in round numbers of how your photo library is grouped, such as how many trips there are and how long they are. It is only sent when you press the button yourself, and the page in the app shows exactly what. It is not in the finished app.
+
+- It never holds photos, places, dates or names. Only a few people are testing, so we might guess who a summary comes from.
+- The summaries are kept one by one at Cloudflare in the EU and deleted by 28 February 2027. Until then we can’t find and delete yours, because we don’t know which one it is.
+- The IP address is handled in the same way as for the statistics. The legal basis is your consent.
+
 ## Later: recognising faces
 
 Not in the first version. When it comes, it is off, and the app asks before it does anything. If you say yes, the app groups faces that look alike, and you can give them names.
@@ -77,7 +86,7 @@ Not in the first version. When it comes, it is off until you turn it on. It then
 
 ## Who else gets data from the app
 
-No one gets any from us, except that Cloudflare stores the anonymous statistics for us. The app has no ads, no tracking and no analytics tools from others, and no parts that report back to others.
+No one gets any from us, except that Cloudflare stores the anonymous statistics and the summaries from test versions for us. The app has no ads, no tracking and no analytics tools from others, and no parts that report back to others.
 
 If you turn on sharing on Android once it exists, you sign in with Google. Google then handles your sign-in and may log that it was used.
 

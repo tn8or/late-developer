@@ -60,13 +60,132 @@
       "series": []
     },
     {
-      "name": "months abroad are not a trip",
+      "name": "months abroad are a new home, not a trip",
       "now": "2026-12-26T12:00:00+01:00",
       "photos": [
         {"id": "home", "at": "2025-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 60, "every": 86400}},
-        {"id": "abroad", "at": "2026-04-01T12:00:00+02:00", "place": [40.4, -3.7], "repeat": {"count": 40, "every": 86400}}
+        {"id": "abroad", "at": "2026-04-01T12:00:00+02:00", "place": [40.4, -3.7], "repeat": {"count": 100, "every": 86400}}
       ],
       "series": []
+    },
+    {
+      "name": "five weeks away are a trip, also with quiet days in the same place",
+      "now": "2026-12-26T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2025-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 60, "every": 86400}},
+        {"id": "abroad", "at": "2026-04-01T12:00:00+02:00", "place": [40.4, -3.7], "repeat": {"count": 12, "every": 259200}}
+      ],
+      "series": [{"kind": "trip", "photos": ["abroad-1", "abroad-2", "abroad-3", "abroad-4", "abroad-5", "abroad-6", "abroad-7", "abroad-8", "abroad-9", "abroad-10", "abroad-11", "abroad-12"]}]
+    },
+    {
+      "name": "a summer house someone keeps going back to is not a trip",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 120, "every": 259200}},
+        {"id": "may", "at": "2026-05-15T09:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 4, "every": 86000}},
+        {"id": "june", "at": "2026-06-15T09:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 4, "every": 86000}},
+        {"id": "july", "at": "2026-07-15T09:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 4, "every": 86000}},
+        {"id": "august", "at": "2026-08-15T09:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 4, "every": 86000}}
+      ],
+      "series": []
+    },
+    {
+      "name": "a few short visits don't hide a trip nearby",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 120, "every": 259200}},
+        {"id": "may", "at": "2026-05-15T09:00:00+02:00", "place": [57.72, 10.58]},
+        {"id": "june", "at": "2026-06-15T09:00:00+02:00", "place": [57.72, 10.58]},
+        {"id": "august", "at": "2026-08-15T09:00:00+02:00", "place": [57.72, 10.58]},
+        {"id": "trip", "at": "2026-07-15T09:00:00+02:00", "place": [57.6, 10.3], "repeat": {"count": 3, "every": 3600}}
+      ],
+      "series": [{"kind": "trip", "photos": ["trip-1", "trip-2", "trip-3"]}]
+    },
+    {
+      "name": "far apart and more than a day later is another trip",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 60, "every": 259200}},
+        {"id": "festival", "at": "2026-08-01T12:00:00+02:00", "place": [56.04, 9.93], "repeat": {"count": 3, "every": 3600}},
+        {"id": "puppies", "at": "2026-08-03T12:00:00+02:00", "place": [56.5, 9.9], "repeat": {"count": 3, "every": 3600}}
+      ],
+      "series": [{"kind": "trip", "photos": ["festival-1", "festival-2", "festival-3"]}, {"kind": "trip", "photos": ["puppies-1", "puppies-2", "puppies-3"]}]
+    },
+    {
+      "name": "a phone that knows its places doesn't borrow another phone's",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-01-01T12:00:00+01:00", "place": [55.68, 12.57], "camera": "B", "repeat": {"count": 60, "every": 259200}},
+        {"id": "conference", "at": "2026-09-01T09:00:00+02:00", "place": [59.91, 10.75], "camera": "A", "repeat": {"count": 4, "every": 7200}},
+        {"id": "dog", "at": "2026-09-01T10:00:00+02:00", "camera": "B", "repeat": {"count": 3, "every": 7200}}
+      ],
+      "series": [{"kind": "trip", "photos": ["conference-1", "conference-2", "conference-3", "conference-4"]}]
+    },
+    {
+      "name": "a big camera borrows the place, also from a phone photo that borrowed its own",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-01-01T12:00:00+01:00", "place": [55.68, 12.57], "camera": "phone", "repeat": {"count": 60, "every": 259200}},
+        {"id": "race", "at": "2026-08-01T09:00:00+02:00", "place": [55.0, 9.8], "camera": "phone", "repeat": {"count": 3, "every": 3600}},
+        {"id": "later", "at": "2026-08-02T08:00:00+02:00", "camera": "phone"},
+        {"id": "big", "at": "2026-08-02T14:00:00+02:00", "camera": "big", "repeat": {"count": 3, "every": 3600}}
+      ],
+      "series": [{"kind": "trip", "photos": ["race-1", "race-2", "race-3", "later", "big-1", "big-2", "big-3"]}]
+    },
+    {
+      "name": "a trip waits until nearly all of it has been looked at",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 120, "every": 259200}},
+        {"id": "skagen", "at": "2026-07-10T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 8, "every": 3600}},
+        {"id": "new", "at": "2026-07-11T12:00:00+02:00", "place": [57.72, 10.58], "flags": ["unseen"]}
+      ],
+      "series": []
+    },
+    {
+      "name": "a trip in the same week of an earlier year is told as a trip",
+      "now": "2026-07-11T12:00:00+02:00",
+      "photos": [
+        {"id": "home", "at": "2025-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 60, "every": 259200}},
+        {"id": "skagen", "at": "2025-07-07T12:00:00+02:00", "place": [57.72, 10.58], "repeat": {"count": 6, "every": 86400}}
+      ],
+      "series": [{"kind": "trip", "photos": ["skagen-1", "skagen-2", "skagen-3", "skagen-4", "skagen-5", "skagen-6"]}]
+    },
+    {
+      "name": "many shots of one thing are not an event",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 120, "every": 259200}},
+        {"id": "cat", "at": "2026-05-09T14:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 40, "every": 10}}
+      ],
+      "series": []
+    },
+    {
+      "name": "a busy day is only an event if days aren't usually like that",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "d1", "at": "2026-05-01T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 3, "every": 1200}},
+        {"id": "d2", "at": "2026-05-02T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 3, "every": 1200}},
+        {"id": "d3", "at": "2026-05-03T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 3, "every": 1200}},
+        {"id": "d4", "at": "2026-05-04T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 3, "every": 1200}},
+        {"id": "d5", "at": "2026-05-05T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 3, "every": 1200}},
+        {"id": "d6", "at": "2026-05-06T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 3, "every": 1200}},
+        {"id": "d7", "at": "2026-05-07T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 3, "every": 1200}},
+        {"id": "eight", "at": "2026-05-20T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 8, "every": 1200}},
+        {"id": "ten", "at": "2026-05-25T10:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 10, "every": 1200}}
+      ],
+      "series": [{"kind": "event", "photos": ["ten-1", "ten-2", "ten-3", "ten-4", "ten-5", "ten-6", "ten-7", "ten-8", "ten-9", "ten-10"]}]
+    },
+    {
+      "name": "the day before belongs to the party, also with a quiet moment in between",
+      "now": "2027-02-01T12:00:00+01:00",
+      "photos": [
+        {"id": "home", "at": "2026-01-01T12:00:00+01:00", "place": [55.68, 12.57], "repeat": {"count": 120, "every": 259200}},
+        {"id": "before", "at": "2026-04-17T14:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 4, "every": 1200}},
+        {"id": "quiet", "at": "2026-04-17T21:00:00+02:00"},
+        {"id": "party", "at": "2026-04-18T11:00:00+02:00", "place": [55.68, 12.57], "repeat": {"count": 12, "every": 1200}}
+      ],
+      "series": [{"kind": "event", "photos": ["before-1", "before-2", "before-3", "before-4", "quiet", "party-1", "party-2", "party-3", "party-4", "party-5", "party-6", "party-7", "party-8", "party-9", "party-10", "party-11", "party-12"]}]
     }
   ],
   "choose": [
@@ -75,7 +194,7 @@
       "photos": [
         {"id": "a", "at": "2026-07-10T12:00:00+02:00", "rank": 0.9},
         {"id": "b", "at": "2026-07-11T12:00:00+02:00", "rank": 0.8},
-        {"id": "c", "at": "2026-07-12T12:00:00+02:00", "rank": 0.39}
+        {"id": "c", "at": "2026-07-12T12:00:00+02:00", "rank": 0.19}
       ],
       "chosen": null
     },
@@ -107,12 +226,87 @@
         {"id": "lunch", "at": "2026-07-13T12:00:00+02:00", "rank": 0.6},
         {"id": "ferry", "at": "2026-07-14T12:00:00+02:00", "rank": 0.6}
       ],
-      "includes": ["beach", "dunes", "lunch", "ferry"], "count": 6
+      "includes": ["beach", "dunes", "lunch", "ferry"], "count": 9
     },
     {
-      "name": "never more than seven",
-      "photos": [{"id": "p", "at": "2026-07-10T08:00:00+02:00", "rank": 0.8, "repeat": {"count": 60, "every": 7200}}],
-      "includes": ["p-1", "p-60"], "count": 7
+      "name": "no fixed number: a long and varied trip gives many",
+      "photos": [{"id": "p", "at": "2026-07-10T08:00:00+02:00", "rank": 0.8, "repeat": {"count": 12, "every": 7200}}],
+      "includes": ["p-1", "p-12"], "count": 12
+    },
+    {
+      "name": "a very big trip is still something to look through",
+      "photos": [{"id": "p", "at": "2026-07-10T08:00:00+02:00", "rank": 0.8, "repeat": {"count": 200, "every": 7200}}],
+      "includes": ["p-1", "p-200"], "count": 35
+    },
+    {
+      "name": "one shot of a burst, when nothing tells how alike the pictures are",
+      "photos": [
+        {"id": "burst", "at": "2026-07-10T12:00:00+02:00", "rank": 0.9, "repeat": {"count": 4, "every": 5}},
+        {"id": "b", "at": "2026-07-10T15:00:00+02:00", "rank": 0.7},
+        {"id": "c", "at": "2026-07-10T18:00:00+02:00", "rank": 0.8}
+      ],
+      "chosen": ["burst-1", "b", "c"]
+    },
+    {
+      "name": "every day gets its best fair photo",
+      "photos": [
+        {"id": "good", "at": "2026-07-10T08:00:00+02:00", "rank": 0.95, "repeat": {"count": 10, "every": 3600}},
+        {"id": "poor", "at": "2026-07-11T20:00:00+02:00", "rank": 0.1},
+        {"id": "fair", "at": "2026-07-11T21:00:00+02:00", "rank": 0.21},
+        {"id": "best", "at": "2026-07-12T08:00:00+02:00", "rank": 0.96, "repeat": {"count": 10, "every": 3600}}
+      ],
+      "includes": ["fair"], "excludes": ["poor"]
+    },
+    {
+      "name": "the same door hours apart once, but two different pictures seconds apart both",
+      "limit": 1,
+      "photos": [
+        {"id": "door", "at": "2026-07-10T10:00:00+02:00", "rank": 0.9, "description": [0, 0]},
+        {"id": "left", "at": "2026-07-10T12:00:00+02:00", "rank": 0.96, "description": [5, 0]},
+        {"id": "right", "at": "2026-07-10T12:00:04+02:00", "rank": 0.95, "description": [0, 5]},
+        {"id": "again", "at": "2026-07-10T16:00:00+02:00", "rank": 0.85, "description": [0.3, 0]},
+        {"id": "dance", "at": "2026-07-10T18:00:00+02:00", "rank": 0.7, "description": [5, 5]}
+      ],
+      "chosen": ["door", "left", "right", "dance"]
+    },
+    {
+      "name": "of the same people posed again, the one with the best faces",
+      "limit": 1,
+      "photos": [
+        {"id": "away", "at": "2026-07-10T10:00:00+02:00", "rank": 0.9, "description": [0, 0], "faces": [0.6, 0.2]},
+        {"id": "looking", "at": "2026-07-10T10:00:06+02:00", "rank": 0.85, "description": [0.4, 0], "faces": [0.6, 0.5]},
+        {"id": "other", "at": "2026-07-10T10:00:12+02:00", "rank": 0.8, "description": [0.6, 0], "faces": [0.9]},
+        {"id": "b", "at": "2026-07-10T14:00:00+02:00", "rank": 0.8, "description": [5, 0]},
+        {"id": "c", "at": "2026-07-10T18:00:00+02:00", "rank": 0.8, "description": [0, 5]}
+      ],
+      "includes": ["looking", "b", "c"], "excludes": ["away"]
+    },
+    {
+      "name": "the people are not forgotten among better pictures without any",
+      "photos": [
+        {"id": "view", "at": "2026-07-10T08:00:00+02:00", "rank": 0.9, "repeat": {"count": 6, "every": 900}},
+        {"id": "friends", "at": "2026-07-10T09:35:00+02:00", "rank": 0.5, "faces": [0.5, 0.5]},
+        {"id": "road", "at": "2026-07-10T09:45:00+02:00", "rank": 0.5, "repeat": {"count": 6, "every": 900}}
+      ],
+      "includes": ["view-1", "friends"]
+    },
+    {
+      "name": "the same picture without people has to be better",
+      "photos": [
+        {"id": "view", "at": "2026-07-10T08:00:00+02:00", "rank": 0.9, "repeat": {"count": 6, "every": 900}},
+        {"id": "friends", "at": "2026-07-10T09:35:00+02:00", "rank": 0.5},
+        {"id": "road", "at": "2026-07-10T09:45:00+02:00", "rank": 0.5, "repeat": {"count": 6, "every": 900}}
+      ],
+      "includes": ["view-1"], "excludes": ["friends"]
+    }
+  ],
+  "limit": [
+    {"name": "all the same picture", "numbers": [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5], "limit": null},
+    {"name": "too few photos to tell", "numbers": [1, 2, 3], "limit": null},
+    {
+      "name": "closer than 99 of 100 pairs",
+      "numbers": [0.0, 3.7, 7.4, 1.0, 4.7, 8.4, 2.0, 5.7, 9.4, 3.0, 6.7, 0.3, 4.0, 7.7, 1.3, 5.0, 8.7, 2.3, 6.0, 9.7, 3.3, 7.0, 0.6, 4.3, 8.0, 1.6, 5.3, 9.0, 2.6, 6.3, 10.0, 3.6, 7.3, 0.9, 4.6, 8.3, 1.9, 5.6, 9.3, 2.9],
+      "limit": 0.1
     }
   ]
 }

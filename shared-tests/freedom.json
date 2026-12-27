@@ -1,0 +1,27 @@
+{
+  "steps": [
+    {"name": "classic", "ready": true, "mayRepair": false},
+    {"name": "steady", "ready": true, "mayRepair": true},
+    {"name": "wild", "ready": false, "mayRepair": true}
+  ],
+  "isChoice": true,
+  "chosen": [
+    {"stored": null, "freedom": "classic"},
+    {"stored": "classic", "freedom": "classic"},
+    {"stored": "steady", "freedom": "steady"},
+    {"stored": "wild", "freedom": "classic"},
+    {"stored": "from a later version", "freedom": "classic"}
+  ],
+  "comesBack": [
+    {"state": "rejected", "from": "classic", "to": "steady", "different": true, "again": true},
+    {"state": "expired", "from": "classic", "to": "wild", "different": true, "again": true},
+    {"state": "saved", "from": "classic", "to": "steady", "different": true, "again": true},
+    {"state": "rejected", "from": "steady", "to": "classic", "different": true, "again": true},
+    {"state": "rejected", "from": "classic", "to": "steady", "different": false, "again": false},
+    {"state": "rejected", "from": "classic", "to": "classic", "different": true, "again": false},
+    {"state": "rejected", "from": "steady", "to": "steady", "different": true, "again": false},
+    {"state": "waiting", "from": "classic", "to": "steady", "different": true, "again": false},
+    {"state": "shown", "from": "classic", "to": "steady", "different": true, "again": false},
+    {"state": "kept", "from": "classic", "to": "steady", "different": true, "again": false}
+  ]
+}

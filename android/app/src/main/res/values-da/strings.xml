@@ -73,6 +73,17 @@
     <string name="developed_photo">Det fremkaldte billede</string>
     <string name="dodge">Dodge, en lille filmrulle i forklæde</string>
 
+    <!-- How far he may go -->
+    <string name="far_title">Hvor langt må han gå?</string>
+    <string name="far_line">Det gælder de næste billeder. Originalen rører han aldrig.</string>
+    <string name="far_classic">Klassisk fremkaldelse</string>
+    <string name="far_classic_line">Dodge går til den med beskærersaksen, pifter farverne op og holder fokus på dit motiv.</string>
+    <string name="far_steady">Hold kameraet stille</string>
+    <string name="far_steady_line">Det hele fra før. Er et Motion Photo rystet, finder Dodge et skarpere øjeblik i videoen. Det får færre pixels end originalen, men intet er gættet.</string>
+    <string name="far_wild">AI-Balalejka</string>
+    <string name="far_wild_line">Fuld kreativitet. Nissehuer, solskin på en gråvejrsdag, og hvad vi ellers kan finde på.</string>
+    <string name="far_not_yet">Ikke fremkaldt endnu.</string>
+
     <!-- The licences -->
     <string name="licences">Licenser</string>
     <string name="licences_intro">Late Developer er bygget med andres arbejde. Her er, hvad de har lavet, og de vilkår, de deler det på. Selve licenserne er på engelsk.</string>

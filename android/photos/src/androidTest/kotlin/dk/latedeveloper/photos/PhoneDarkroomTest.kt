@@ -2,18 +2,30 @@ package dk.latedeveloper.photos
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorSpace
+import android.graphics.Gainmap
+import android.graphics.ImageDecoder
 import android.provider.MediaStore.Images.Media
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import dk.latedeveloper.darkroom.LibraryPhoto
 import dk.latedeveloper.darkroom.Thing
+import dk.latedeveloper.darkroom.VideoFrame
 import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
 import dk.latedeveloper.rules.Balance
+import dk.latedeveloper.rules.Crop
+import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.Renderer
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Style
 import dk.latedeveloper.rules.StyleName
+import dk.latedeveloper.rules.Touch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -109,11 +121,82 @@ class PhoneDarkroomTest {
         val library = PhoneLibrary(context)
         val recipe = Recipe(balance = Balance(0.2, 0.1, 1.0, 1.0, 1.0), style = StyleName.WARM.style)
         val photo = library.photo(id)!!
-        Log.i(TAG, "TIME saving 12 megapixels: ${measureTimeMillis { PhoneAlbum(context, library).save(photo, recipe, "large") }} ms, " +
+        Log.i(TAG, "TIME saving 12 megapixels: ${measureTimeMillis { PhoneAlbum(context, library).save(photo, recipe, "large", depth = null) }} ms, " +
             "memory ${Runtime.getRuntime().maxMemory() shr 20} MB")
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(PhoneLibrary.uri(copies().single().id))!!.use { BitmapFactory.decodeStream(it, null, size) }
         assertEquals(4080 to 3060, size.outWidth to size.outHeight)
+    }
+
+    /** The video is black for a second and then white. */
+    @Test fun aMotionPhotoShowsItsMoments() = runBlocking {
+        val video = InstrumentationRegistry.getInstrumentation().context.assets.open("video.mp4").use { it.readBytes() }
+        val library = PhoneLibrary(context)
+        val photo = library.photo(drawn.shoot("late-developer-test-motion", landscape(4), "2025:04:01 12:00:00", video = video))!!
+        val frames = mutableListOf<VideoFrame>()
+        library.frames(photo, 160) { frames += it }
+        fun light(picture: Picture) = picture.argb[picture.argb.size / 2] and 255
+        assertTrue("${frames.size}", frames.size in 20..24)
+        assertTrue(frames.all { it.picture.width == 160 && (light(it.picture) > 128) == (it.seconds >= 1) && it.fromPhoto == it.seconds - 1.25 })
+        assertEquals(320 to 240, library.frame(photo, 1.5)!!.let { it.width to it.height })
+
+        val recipe = Recipe(balance = Balance.none, style = StyleName.WARM.style, moment = 1.5)
+        PhoneAlbum(context, library).save(photo, recipe, "motion", depth = null)
+        assertEquals(320, library.picture(library.photo(copies().single().id) ?: LibraryPhoto(copies().single().id, 0, 0, 0, false), 400)!!.width)
+
+        val still = library.photo(drawn.shoot("late-developer-test-still", landscape(4), "2025:04:02 12:00:00"))!!
+        library.frames(still, 160) { throw AssertionError("an ordinary photo has no video") }
+        assertNull(library.frame(still, 1.0))
+    }
+
+    /** Strong red in Display P3, bright in the left half, and a favourite. */
+    @Test fun theCopyKeepsColoursHdrAndFavourite() = runBlocking {
+        val wide = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888, false, ColorSpace.get(ColorSpace.Named.DISPLAY_P3))
+        wide.eraseColor(Color.pack(0.9f, 0.1f, 0.1f, 1f, wide.colorSpace!!))
+        val glow = Bitmap.createBitmap(200, 150, Bitmap.Config.ARGB_8888)
+        Canvas(glow).apply { drawColor(Color.BLACK); clipRect(0, 0, 100, 150); drawColor(Color.WHITE) }
+        wide.gainmap = Gainmap(glow).apply { setRatioMax(4f, 4f, 4f); displayRatioForFullHdr = 4f }
+        val id = drawn.shoot("late-developer-test-wide", wide, "2025:07:02 12:00:00")
+        drawn.like(id)
+        val library = PhoneLibrary(context)
+        assertTrue("the original is a favourite", library.isFavourite(id))
+
+        // The right three quarters, so the glow ends a third of the way in.
+        val recipe = Recipe(balance = Balance.none, style = Style.none, crop = Crop(0.25, 0.0, 0.75, 1.0, 0.0))
+        PhoneAlbum(context, library).save(library.photo(id)!!, recipe, "wide", depth = null)
+        val copy = copies().single().id
+        assertTrue("the copy is a favourite", library.isFavourite(copy))
+        val saved = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, PhoneLibrary.uri(copy))) { decoder, _, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        assertEquals(600 to 600, saved.width to saved.height)
+        assertTrue("${saved.colorSpace}", saved.colorSpace!!.isWideGamut)
+        val red = saved.getColor(300, 300).convert(ColorSpace.get(ColorSpace.Named.DISPLAY_P3))
+        assertEquals("$red", 0.9f, red.red(), 0.03f)
+        assertEquals("$red", 0.1f, red.green(), 0.03f)
+
+        val layer = saved.gainmap!!
+        assertEquals(4f, layer.ratioMax[0], 0.05f)
+        fun glow(x: Double) = layer.gainmapContents.let { it.getPixel((it.width * x).toInt(), it.height / 2) }
+            .let { if (layer.gainmapContents.config == Bitmap.Config.ALPHA_8) Color.alpha(it) else Color.red(it) }
+        assertTrue("${glow(0.2)} ${glow(0.5)}", glow(0.2) > 230 && glow(0.5) < 25)
+    }
+
+    /** The astronaut sits in front of a flag and a model of the shuttle. */
+    @Test fun aBackgroundIsBlurred() {
+        val portrait = InstrumentationRegistry.getInstrumentation().context.assets.open("portrait.png").use { BitmapFactory.decodeStream(it) }.toPicture()
+        val depth = ModelEyes(context).use { it.depth(portrait)!! }
+        val face = depth.at(0.44, 0.22)
+        val shuttle = depth.at(0.85, 0.1)
+        assertTrue("face $face, shuttle $shuttle", face > shuttle + 0.15)
+        val recipe = Recipe(balance = Balance.none, style = StyleName.MUTED.style, touch = Touch(Touch.BOKEH, strength = 0.02, focus = face))
+        val sharp = Renderer(portrait, recipe).picture()
+        var blurred: Picture
+        Log.i(TAG, "TIME blurring: ${measureTimeMillis { blurred = Renderer(portrait, recipe, depth).picture() }} ms")
+        note("blurred", blurred.toBitmap())
+        fun changed(x: IntRange, y: IntRange) = y.sumOf { row -> x.count { sharp.argb[row * 512 + it] != blurred.argb[row * 512 + it] } }
+        assertEquals("the face stays as it is", 0, changed(205..245, 95..135))
+        assertTrue("the background doesn't", changed(420..500, 20..100) > 3000)
     }
 
     @Test fun theModelsAnswer() {
@@ -122,7 +205,7 @@ class PhoneDarkroomTest {
             val score = eyes.score(picture)
             assertTrue("$score", score in 1.0..10.0)
             assertEquals("faces in a landscape", 0, eyes.faces(picture).size)
-            for ((name, work) in listOf<Pair<String, () -> Any>>("score" to { eyes.score(picture) }, "faces" to { eyes.faces(picture) }, "things" to { eyes.things(picture) })) {
+            for ((name, work) in listOf<Pair<String, () -> Any>>("score" to { eyes.score(picture) }, "faces" to { eyes.faces(picture) }, "things" to { eyes.things(picture) }, "depth" to { eyes.depth(picture)!! })) {
                 Log.i(TAG, "TIME $name: ${measureTimeMillis { repeat(5) { work() } } / 5} ms")
             }
         }

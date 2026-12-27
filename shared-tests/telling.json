@@ -22,7 +22,9 @@
     {"kind": "asked", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "place": "Skagen", "text": "This one was your idea.", "danish": "Det her var din idé."}
   ],
   "done": [
+    {"name": "a sharper moment first", "recipe": {"moment": 1.2, "touch": "fisheye"}, "text": "Found a sharper moment, with fewer pixels.", "danish": "Fandt et skarpere øjeblik med færre pixels."},
     {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Gave it a slight bulge.", "danish": "Gav det en lille bule."},
+    {"name": "blurred background", "recipe": {"touch": "bokeh"}, "text": "Softened the background.", "danish": "Gjorde baggrunden blød."},
     {"name": "light", "recipe": {"touch": "light"}, "text": "Put a little light on the subject.", "danish": "Satte lidt lys på motivet."},
     {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out.", "danish": "Tog farven ud."},
     {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Straightened it up.", "danish": "Rettede det op."},
@@ -32,6 +34,7 @@
     {"name": "brighter", "recipe": {"exposure": 0.3}, "text": "Brightened it a touch.", "danish": "Gjorde det en anelse lysere."},
     {"name": "darker", "recipe": {"exposure": -0.3}, "text": "Toned it down a touch.", "danish": "Gjorde det en anelse mørkere."},
     {"name": "hardly anything", "recipe": {"exposure": 0.05}, "text": "Calmed the colours a bit.", "danish": "Dæmpede farverne lidt."},
+    {"name": "clarity", "recipe": {"exposure": 0.05, "clarity": 0.8}, "text": "Gave it a little more contrast.", "danish": "Gav det lidt mere kontrast."},
     {"name": "more colour", "recipe": {"style": "vivid", "exposure": 0.05}, "text": "Brought out the colours a bit.", "danish": "Fremhævede farverne lidt."}
   ],
   "ready": [[1, "One photo ready.", "Ét billede klar."], [2, "Two photos ready.", "To billeder klar."], [12, "Twelve photos ready.", "Tolv billeder klar."], [13, "13 photos ready.", "13 billeder klar."]]

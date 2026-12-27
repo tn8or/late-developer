@@ -11,19 +11,28 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
 import androidx.exifinterface.media.ExifInterface
 import dk.latedeveloper.darkroom.Library
 import dk.latedeveloper.darkroom.LibraryPhoto
+import dk.latedeveloper.darkroom.MotionPhoto
 import dk.latedeveloper.darkroom.Sighting
+import dk.latedeveloper.darkroom.VideoFrame
 import dk.latedeveloper.rules.Picture
+import dk.latedeveloper.rules.Shaken
+import dk.latedeveloper.rules.shrunk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.time.LocalDateTime
@@ -31,8 +40,10 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * The photos taken with the phone, or moved to it from another camera: what is in DCIM. Chat pictures and downloads are left alone,
@@ -120,28 +131,97 @@ class PhoneLibrary(private val context: Context) : Library {
         open(photo.mediaId) { width, height -> longest.toDouble() / max(width, height) }
     }
 
+    override suspend fun frames(photo: LibraryPhoto, longest: Int, see: (VideoFrame) -> Unit) = withContext(Dispatchers.IO) {
+        video(photo.mediaId) { video, photoAt ->
+            val length = (video.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) / 1000.0
+            val middle = photoAt ?: (length / 2)
+            for (number in 0 until (length * FRAMES_PER_SECOND).toInt()) {
+                ensureActive()
+                val seconds = number.toDouble() / FRAMES_PER_SECOND
+                if (abs(seconds - middle) > REACH) continue
+                see(VideoFrame(seconds, seconds - middle, video.at(seconds)?.shrunk(longest) ?: continue))
+            }
+        }
+        Unit
+    }
+
+    override suspend fun frame(photo: LibraryPhoto, seconds: Double): Picture? = withContext(Dispatchers.IO) {
+        video(photo.mediaId) { video, _ -> video.at(seconds) }
+    }
+
+    /** Upright, and exactly the frame shown at that time. */
+    private fun MediaMetadataRetriever.at(seconds: Double): Picture? {
+        val bitmap = getFrameAtTime((seconds * 1e6).roundToLong(), MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+        return bitmap.toPicture().also { bitmap.recycle() }
+    }
+
+    /** Null if the photo has no video, or it can't be read. [use] gets the video, and when in it the photo was taken, if known. */
+    private suspend fun <T> video(mediaId: Long, use: suspend (MediaMetadataRetriever, Double?) -> T): T? = try {
+        val handed = if (mediaId < 0) handedFile(mediaId) else null
+        val open = { handed?.let { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) } ?: resolver.openFileDescriptor(uri(mediaId), "r") }
+        open()?.use { file ->
+            if (file.statSize !in 1..LARGEST) return@use null
+            val bytes = open()?.let { ParcelFileDescriptor.AutoCloseInputStream(it).use { stream -> stream.readBytes() } } ?: return@use null
+            val xmp = ExifInterface(ByteArrayInputStream(bytes)).getAttributeBytes(ExifInterface.TAG_XMP)?.decodeToString()
+            val found = MotionPhoto.find(bytes, xmp) ?: return@use null
+            val video = MediaMetadataRetriever()
+            try {
+                video.setDataSource(file.fileDescriptor, found.start.toLong(), found.length.toLong())
+                use(video, found.photoAt)
+            } finally {
+                video.release()
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: IOException) {
+        null
+    } catch (_: RuntimeException) {
+        // What the retriever throws at a video it can't read.
+        null
+    }
+
     /** The whole photo, or as much of it as [mostPixels] allows. */
-    internal fun fullPicture(mediaId: Long, mostPixels: Long): Picture? =
-        open(mediaId) { width, height -> Math.sqrt(mostPixels / (width.toDouble() * height)) }
+    internal fun fullPicture(mediaId: Long, mostPixels: Long): FullPicture? {
+        val bitmap = decode(mediaId, keepWide = true) { width, height -> Math.sqrt(mostPixels / (width.toDouble() * height)) } ?: return null
+        try {
+            val isWide = bitmap.colorSpace == ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
+            // Pixels are always handed out as ordinary colours. Calling them that keeps the numbers as they are.
+            if (isWide) bitmap.setColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+            return FullPicture(bitmap.toPicture(), isWide, if (Build.VERSION.SDK_INT >= 34) HdrLayer.of(bitmap) else null)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** If the user has marked it as a favourite, as far as Android knows. Some gallery apps keep that to themselves. */
+    internal fun isFavourite(mediaId: Long): Boolean = mediaId >= 0 && try {
+        resolver.query(uri(mediaId), arrayOf(Media.IS_FAVORITE), null, null, null)?.use { it.moveToFirst() && it.getInt(0) == 1 } == true
+    } catch (_: SecurityException) {
+        false
+    }
 
     /** Turned the right way up and in ordinary colours. [scale] is never used to enlarge. */
-    private fun open(mediaId: Long, scale: (width: Int, height: Int) -> Double): Picture? {
-        val bitmap = try {
+    private fun open(mediaId: Long, scale: (width: Int, height: Int) -> Double): Picture? =
+        decode(mediaId, keepWide = false, scale)?.let { bitmap -> bitmap.toPicture().also { bitmap.recycle() } }
+
+    /** With [keepWide] a photo with more colours than ordinary keeps them. */
+    private fun decode(mediaId: Long, keepWide: Boolean, scale: (width: Int, height: Int) -> Double): Bitmap? =
+        try {
             val source = if (mediaId < 0) ImageDecoder.createSource(handedFile(mediaId)) else ImageDecoder.createSource(resolver, uri(mediaId))
             ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+                val isWide = keepWide && info.colorSpace?.isWideGamut == true
+                decoder.setTargetColorSpace(ColorSpace.get(if (isWide) ColorSpace.Named.DISPLAY_P3 else ColorSpace.Named.SRGB))
                 val share = scale(info.size.width, info.size.height)
                 if (share < 1) decoder.setTargetSize(
                     (info.size.width * share).roundToInt().coerceAtLeast(1), (info.size.height * share).roundToInt().coerceAtLeast(1))
             }
         } catch (_: IOException) {
-            return null
+            null
         } catch (_: SecurityException) {
-            return null
+            null
         }
-        return bitmap.toPicture().also { bitmap.recycle() }
-    }
 
     /** Null if the file has nothing to say, or can't be opened. */
     internal fun exif(mediaId: Long): ExifInterface? = try {
@@ -160,7 +240,13 @@ class PhoneLibrary(private val context: Context) : Library {
 
     companion object {
         internal val COLLECTION: Uri = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        private const val LOOK_AT = 256
+        private const val LOOK_AT = Shaken.READ_AT
+        /** Enough to catch a still moment, and few enough to look at one by one. */
+        private const val FRAMES_PER_SECOND = 12
+        /** Seconds from the photo. Further away the phone is often on its way up or down. */
+        private const val REACH = 1.5
+        /** Bytes. The file is held in memory while the video is found. */
+        private const val LARGEST = 64L shl 20
 
         fun uri(mediaId: Long): Uri = ContentUris.withAppendedId(COLLECTION, mediaId)
 
@@ -176,6 +262,9 @@ class PhoneLibrary(private val context: Context) : Library {
             permissions.any { it != ACCESS_MEDIA_LOCATION && context.checkSelfPermission(it) == PERMISSION_GRANTED }
     }
 }
+
+/** An original at full size. [isWide] says that its numbers are Display P3 colours. */
+internal class FullPicture(val picture: Picture, val isWide: Boolean, val hdr: HdrLayer?)
 
 private val EXIF_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
 

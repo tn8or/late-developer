@@ -13,6 +13,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import java.io.File
 import java.time.OffsetDateTime
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** The data in shared-tests/, which the Swift tests check too. */
 object Shared {
@@ -49,12 +53,22 @@ fun photos(items: List<JsonElement>): List<PhotoFacts> = items.flatMap { element
             longitude = place?.get(1),
             rank = item.number("rank") ?: 0.5,
             look = item.text("look")?.toULong(16),
+            camera = item.text("camera"),
+            faces = item.at("faces")?.numbers.orEmpty(),
             isScreenshot = "screenshot" in flags,
             isDocument = "document" in flags,
             isUnavailable = "unavailable" in flags,
             wasInSeries = "inSeries" in flags,
+            isSeen = "unseen" !in flags,
         )
     }
+}
+
+/** Null if the case has no `limit`. */
+fun likeness(case: JsonObject): PictureLikeness? {
+    val limit = case.number("limit") ?: return null
+    val described = case.list("photos").map { it as JsonObject }
+    return PictureLikeness(described.associate { it.text("id")!! to it.at("description")!!.numbers.map { n -> n.toFloat() }.toFloatArray() }, limit)
 }
 
 fun measured(o: JsonObject) = Measured(
@@ -69,7 +83,50 @@ fun scene(o: JsonObject): Scene {
     return Scene(
         width = size[0], height = size[1], horizon = o.number("horizon"), subject = o.at("subject")?.box,
         people = o.list("people").map { it.box }, faces = o.list("faces").map { it.box },
+        upright = o.number("upright"), things = o.list("things").map { it.box }, clutter = o.list("clutter").map { it.box },
+        metres = o.number("metres"),
     )
+}
+
+/** A grey picture with bars, each [x, y, length, thickness, degrees from upright, grey], with soft edges. */
+fun drawing(o: JsonObject): Picture {
+    val (width, height) = o.at("size")!!.numbers.map { it.toInt() }
+    val grey = DoubleArray(width * height) { o.number("grey")!! }
+    for (bar in o.list("bars")) {
+        val (x, y, length, thickness, lean) = bar.numbers
+        val alongX = sin(lean * PI / 180)
+        val alongY = -cos(lean * PI / 180)
+        for (i in grey.indices) {
+            val dx = i % width + 0.5 - x
+            val dy = i / width + 0.5 - y
+            val cover = (length / 2 - abs(dx * alongX + dy * alongY) + 0.5).coerceIn(0.0, 1.0) *
+                (thickness / 2 - abs(dx * alongY - dy * alongX) + 0.5).coerceIn(0.0, 1.0)
+            grey[i] += (bar.numbers[5] - grey[i]) * cover
+        }
+    }
+    return Picture(width, height, IntArray(width * height) { (grey[it] + 0.5).toInt().let { g -> (255 shl 24) or (g shl 16) or (g shl 8) or g } })
+}
+
+/** The picture that pictures.json describes. */
+fun picture(width: Int, height: Int, stripes: Int?) = Picture(width, height, IntArray(width * height) { i ->
+    val dark = stripes != null && i % width / stripes % 2 == 1
+    val red = (i % width) * 255 / (width - 1) * (if (dark) 3 else 4) / 4
+    val green = (i / width) * 255 / (height - 1) * (if (dark) 3 else 4) / 4
+    (255 shl 24) or (red shl 16) or (green shl 8) or 128
+})
+
+/** The depth that touches.json describes, if the case has one. */
+fun depth(o: JsonObject): Depth? {
+    val (top, bottom) = o.at("ground")?.numbers ?: return null
+    val thing = o.obj("thing")
+    val box = thing?.at("box")?.box
+    val near = thing?.at("near")?.numbers
+    return Depth(80, 60, FloatArray(80 * 60) { i ->
+        val x = (i % 80 + 0.5) / 80
+        val y = (i / 80 + 0.5) / 60
+        val away = if (box == null) 1.0 else ((x - box.x) / box.width * 2 - 1).let { it * it } + ((y - box.y) / box.height * 2 - 1).let { it * it }
+        (if (near == null || away >= 1) top + (bottom - top) * y else near[1] + (near[0] - near[1]) * away).toFloat()
+    })
 }
 
 /** Same structure and text, and numbers within 0.0001. */

@@ -11,12 +11,17 @@ on:
         type: choice
         options: [en, da]
         default: en
+      device:
+        description: The iPhone. The smallest is iPhone SE (3rd generation)
+        type: choice
+        options: [the newest, iPhone SE (3rd generation), iPhone 13 mini, iPhone 16, iPhone 12 Pro Max]
+        default: the newest
 
 permissions:
   contents: read
 
 concurrency:
-  group: iphone-screenshots-${{ github.ref }}
+  group: iphone-screenshots-${{ github.ref }}-${{ inputs.language }}-${{ inputs.device }}
   cancel-in-progress: true
 
 jobs:
@@ -30,9 +35,23 @@ jobs:
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
       - name: Pick a simulator
+        env:
+          DEVICE: ${{ inputs.device }}
         run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          if [ "$DEVICE" = "the newest" ]; then
+            udid=$(xcrun simctl list devices available -j | jq -r '
+              [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          else
+            # Not every simulator can be every iPhone.
+            xcrun simctl list runtimes available -j | jq '[.runtimes[] | select(.identifier | contains("iOS-27"))]' > runtimes.json
+            runtime=$(jq -r --arg device "$DEVICE" '[.[] | select(any(.supportedDeviceTypes[]?; .name == $device))][-1].identifier // empty' runtimes.json)
+            if [ -z "$runtime" ]; then
+              echo "::error::No simulator here can be an $DEVICE. These are possible:"
+              jq -r '.[] | "\(.identifier): \([.supportedDeviceTypes[]?.name | select(startswith("iPhone"))] | join(", "))"' runtimes.json
+              exit 1
+            fi
+            udid=$(xcrun simctl create screenshots "$DEVICE" "$runtime")
+          fi
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - name: Build for the simulator
         run: |
@@ -60,9 +79,9 @@ jobs:
           }
           # The first launch after an install is slow.
           shoot log 10 -sampleLog
-          for screen in welcome refused working nothing found look lookCropped kept binned foundSeries lookSeries doneSeries more question statistics; do
+          for screen in welcome refused working nothing found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries doneSeries more howFar question statistics libraryShape; do
             # Five photos take longer to develop than one.
-            case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
+            case $screen in *LongSeries) wait=45 ;; *Series) wait=15 ;; *) wait=6 ;; esac
             shoot "$screen" $wait -sample "$screen"
           done
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
