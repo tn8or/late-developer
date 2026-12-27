@@ -1,0 +1,66 @@
+{
+  "sourceLanguage" : "en-GB",
+  "strings" : {
+    "Couldn’t fetch the photo" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke hente billedet"
+          }
+        }
+      }
+    },
+    "Didn’t get to the end" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blev ikke færdig"
+          }
+        }
+      }
+    },
+    "Found a new one" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fandt noget nyt"
+          }
+        }
+      }
+    },
+    "Found nothing new" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fandt ikke noget nyt"
+          }
+        }
+      }
+    },
+    "He’s at it…" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han er i gang…"
+          }
+        }
+      }
+    },
+    "One more round" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kør en runde mere"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
