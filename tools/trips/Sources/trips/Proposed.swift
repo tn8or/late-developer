@@ -30,6 +30,9 @@ enum Proposed {
     static let sameMoment = 0.35
     static let sameThing = 0.35
     static let sameShotSeconds: Int64 = 15
+    /// Up to this long apart, pictures that are nearly the same count as one shot too.
+    static let nearSeconds: Int64 = 60
+    static let nearlySame = 0.7
     static let aroundSeconds: Int64 = 3_600
     static let few = 3
     static let newPart = 0.25
@@ -233,7 +236,15 @@ enum Proposed {
             if values[best] < bar, chosen.count >= few || photos[left[best]].rank < fair { break }
             chosen.append(left.remove(at: best))
         }
-        return chosen.sorted().map { bestFaces(photos[$0], among: photos, faces) }
+        // Every day gets its best photo, if it is fair, also when the other days are far better.
+        for (_, day) in Dictionary(grouping: photos.indices, by: { photos[$0].taken.day }).sorted(by: { $0.key < $1.key }) {
+            if chosen.contains(where: day.contains) { continue }
+            let new = day.filter { index in
+                photos[index].rank >= fair && !chosen.contains { isSameShot(photos[$0], photos[index], likeness) }
+            }
+            if let best = new.max(by: { worths[$0] < worths[$1] }) { chosen.append(best) }
+        }
+        return chosen.sorted().map { bestFaces(photos[$0], among: photos, likeness, faces) }
     }
 
     /// Seconds from the first photo, but a night or a quiet day counts as two hours only.
@@ -244,16 +255,16 @@ enum Proposed {
     }
 
     /// Of the same people posed again, the one where the faces came out best.
-    private static func bestFaces(_ photo: PhotoFacts, among photos: [PhotoFacts], _ faces: [String: [Double]]) -> PhotoFacts {
+    private static func bestFaces(_ photo: PhotoFacts, among photos: [PhotoFacts], _ likeness: Likeness?, _ faces: [String: [Double]]) -> PhotoFacts {
         func quality(_ photo: PhotoFacts) -> Double {
             let all = faces[photo.id] ?? []
             return all.isEmpty ? 0 : all.reduce(0, +) / Double(all.count)
         }
         guard let count = faces[photo.id]?.count, count > 0 else { return photo }
         let again = photos.filter {
-            abs($0.taken.seconds - photo.taken.seconds) <= sameShotSeconds && faces[$0.id]?.count == count && $0.rank >= photo.rank - 0.2
+            abs($0.taken.seconds - photo.taken.seconds) <= sameShotSeconds && (likeness?.between($0.id, photo.id) ?? 0) >= nearlySame && faces[$0.id]?.count == count && $0.rank >= photo.rank - 0.2
         }
-        guard let best = again.max(by: { quality($0) < quality($1) }), quality(best) > quality(photo) + 0.03 else { return photo }
+        guard let best = again.max(by: { quality($0) < quality($1) }), quality(best) > quality(photo) + 0.05 else { return photo }
         return best
     }
 
@@ -276,7 +287,7 @@ enum Proposed {
     private static func isSameShot(_ a: PhotoFacts, _ b: PhotoFacts, _ likeness: Likeness?) -> Bool {
         if likeness?.between(a.id, b.id) == 1 { return true }
         let apart = abs(a.taken.seconds - b.taken.seconds)
-        if apart <= sameShotSeconds { return true }
+        if apart <= sameShotSeconds || apart <= nearSeconds && (likeness?.between(a.id, b.id) ?? 0) >= nearlySame { return true }
         guard apart <= 120, let look = a.look, let other = b.look else { return false }
         return (look ^ other).nonzeroBitCount <= 10
     }
