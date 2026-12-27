@@ -134,7 +134,7 @@ class PhoneDarkroomTest {
         assertEquals(320 to 240, library.frame(photo, 1.5)!!.let { it.width to it.height })
 
         val recipe = Recipe(balance = Balance.none, style = StyleName.WARM.style, moment = 1.5)
-        PhoneAlbum(context, library).save(photo, recipe, "motion")
+        PhoneAlbum(context, library).save(photo, recipe, "motion", depth = null)
         assertEquals(320, library.picture(library.photo(copies().single().id) ?: LibraryPhoto(copies().single().id, 0, 0, 0, false), 400)!!.width)
 
         val still = library.photo(drawn.shoot("late-developer-test-still", landscape(4), "2025:04:02 12:00:00"))!!
