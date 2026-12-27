@@ -47,10 +47,11 @@ struct VisionEyes: PhotoEyes {
             salient: (salient?.salientObjects ?? []).sorted { $0.confidence > $1.confidence }.map { Self.box($0.boundingBox) }
         )
 
+        let upright = (try? Picture(image)).flatMap(Level.of)
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
-            horizon: horizon.map { Self.lean($0) },
-            subject: found.subject, people: people, faces: faces, things: found.things, clutter: found.clutter
+            horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright) },
+            subject: found.subject, people: people, faces: faces, upright: upright, things: found.things, clutter: found.clutter
         )
     }
 
@@ -108,6 +109,12 @@ struct VisionEyes: PhotoEyes {
             x: Double(left) / Double(width), y: Double(top) / Double(height),
             width: Double(right + 1 - left) / Double(width), height: Double(bottom + 1 - top) / Double(height)
         )
+    }
+
+    /// Vision sees a horizon in a bed or a drawing too, and is just as sure of it. The ones that leaned more than 5 degrees
+    /// were wrong in every photo we tried, so those need posts or walls to back them up. `Cropper` checks that they agree.
+    static func trusted(horizon: Double, upright: Double?) -> Double? {
+        abs(horizon) <= 5 || upright != nil ? horizon : nil
     }
 
     /// Degrees clockwise, which is also how Vision counts here, although its boxes have their origin at the bottom left.

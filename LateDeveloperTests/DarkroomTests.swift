@@ -227,6 +227,28 @@ struct VisionTests {
         #expect(close.clutter.isEmpty)
     }
 
+    @Test func aSteepHorizonNeedsPostsThatLeanToo() {
+        #expect(VisionEyes.trusted(horizon: -4.9, upright: nil) == -4.9)
+        #expect(VisionEyes.trusted(horizon: 6.6, upright: nil) == nil)
+        #expect(VisionEyes.trusted(horizon: 6.6, upright: 6) == 6.6)
+    }
+
+    /// Light and dark posts with soft edges that lean clockwise by 6 degrees.
+    @Test func postsThatLeanAreSeen() async throws {
+        let width = 600, height = 800, turn = 6 * Double.pi / 180
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let across = Double(x - width / 2) * cos(turn) + Double(y - height / 2) * sin(turn)
+                let level = UInt8(135 + 75 * min(max(sin(across / 80 * .pi) * 27, -1), 1))
+                pixels += [level, level, level, 255]
+            }
+        }
+        let scene = try await VisionEyes().scene(in: Picture(width: width, height: height, rgba: pixels).image())
+        let upright = try #require(scene.upright)
+        #expect(abs(upright - 6) < 0.5)
+    }
+
     @Test func aMaskHasABoxAroundWhatIsLit() throws {
         for format in [kCVPixelFormatType_OneComponent8, kCVPixelFormatType_OneComponent32Float] {
             var made: CVPixelBuffer?
