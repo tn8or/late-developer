@@ -26,6 +26,10 @@ data class Balance(
     val red: Double,
     val green: Double,
     val blue: Double,
+    /** How much brightness is taken off as haze, from 0 to 1. */
+    val haze: Double = 0.0,
+    /** Above 1 brings out the colours of a photo that is flat and grey. */
+    val colour: Double = 1.0,
 ) {
     companion object {
         val none = Balance(0.0, 0.0, 1.0, 1.0, 1.0)

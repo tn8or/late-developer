@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for test builds, and goes away with the button (LATE-72). -->
+<resources>
+    <string name="round_start">Kør en runde mere</string>
+    <string name="round_running">Han er i gang…</string>
+    <string name="round_nothing">Fandt ikke noget nyt</string>
+    <string name="round_stopped">Blev ikke færdig</string>
+</resources>
