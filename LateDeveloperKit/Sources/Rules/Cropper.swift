@@ -66,10 +66,12 @@ public struct SceneFacts: Equatable, Sendable {
     public var things: [Box]
     /// Whatever else stands out. A photo may cut it to be turned level, but not just to come closer.
     public var clutter: [Box]
+    /// About how long the subject is in real life, if it is something big.
+    public var metres: Double?
 
     public init(
         width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = [],
-        upright: Double? = nil, things: [Box] = [], clutter: [Box] = []
+        upright: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil
     ) {
         self.width = width
         self.height = height
@@ -80,6 +82,7 @@ public struct SceneFacts: Equatable, Sendable {
         self.upright = upright
         self.things = things
         self.clutter = clutter
+        self.metres = metres
     }
 }
 
@@ -87,7 +90,7 @@ public enum Cropper {
     private static let whole = Box(x: 0, y: 0, width: 1, height: 1)
     private static let edge = 0.005
     /// Of the box, on each side.
-    private static let rough = 0.04
+    private static let rough = 0.06
     private static let air = 0.08
     /// Of the frame, when the subject takes up as much as it needs.
     private static let filled = 0.35

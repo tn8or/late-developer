@@ -5,9 +5,9 @@ class Picture(val width: Int, val height: Int, val argb: IntArray)
 
 /**
  * Draws the result of a recipe. Works on a preview and on the full original alike,
- * since a recipe has no sizes in pixels. Runs on the processor, so it works in the background too.
+ * since a recipe has no sizes in pixels. A blurred background needs the [Depth] of the photo, and is left out without it. Runs on the processor, so it works in the background too.
  */
-class Renderer(private val original: Picture, recipe: Recipe) {
+class Renderer(private val original: Picture, recipe: Recipe, depth: Depth? = null) {
     /** The size of the result. */
     val width = size(original.width, recipe.crop?.width)
     val height = size(original.height, recipe.crop?.height)
@@ -15,6 +15,9 @@ class Renderer(private val original: Picture, recipe: Recipe) {
     private val geometry = Geometry(original.width.toDouble(), original.height.toDouble(), recipe.crop, recipe.touch)
     private val developer = Developer(recipe.balance, recipe.style)
     private val table = ColourTable(developer)
+    private val clarity = recipe.balance.clarity
+    private val surroundings = if (clarity > 0) Surroundings(original) else null
+    private val bokeh = Bokeh.of(original, recipe.touch, depth)
 
     fun picture() = Picture(width, height, rows(0, height))
 
@@ -22,6 +25,7 @@ class Renderer(private val original: Picture, recipe: Recipe) {
     fun rows(first: Int, end: Int): IntArray {
         val out = IntArray(width * (end - first))
         val exact = DoubleArray(3)
+        val colour = DoubleArray(3)
         val fullWidth = original.width
         val fullHeight = original.height
 
@@ -38,9 +42,29 @@ class Renderer(private val original: Picture, recipe: Recipe) {
             val b = original.argb[top * fullWidth + right]
             val c = original.argb[bottom * fullWidth + left]
             val d = original.argb[bottom * fullWidth + right]
-            val red = mix(a shr 16 and 255, b shr 16 and 255, c shr 16 and 255, d shr 16 and 255, x - left, y - top)
-            val green = mix(a shr 8 and 255, b shr 8 and 255, c shr 8 and 255, d shr 8 and 255, x - left, y - top)
-            val blue = mix(a and 255, b and 255, c and 255, d and 255, x - left, y - top)
+            var red = mix(a shr 16 and 255, b shr 16 and 255, c shr 16 and 255, d shr 16 and 255, x - left, y - top)
+            var green = mix(a shr 8 and 255, b shr 8 and 255, c shr 8 and 255, d shr 8 and 255, x - left, y - top)
+            var blue = mix(a and 255, b and 255, c and 255, d and 255, x - left, y - top)
+
+            if (bokeh != null) {
+                colour[0] = red
+                colour[1] = green
+                colour[2] = blue
+                bokeh.over(source, colour)
+                red = colour[0]
+                green = colour[1]
+                blue = colour[2]
+            }
+
+            if (surroundings != null) {
+                val light = brightness(red, green, blue)
+                val clearer = light + clarity * (light - surroundings.at(source, light))
+                // The same for all three, and never past the top of any, so the colour stays the same.
+                val scale = if (light < 1) 1.0 else (clearer / light).coerceIn(0.0, 255 / maxOf(red, green, blue))
+                red *= scale
+                green *= scale
+                blue *= scale
+            }
 
             val stops = geometry.extraStops(source)
             out[(row - first) * width + column] = if (stops > 0) {
@@ -62,7 +86,7 @@ class Renderer(private val original: Picture, recipe: Recipe) {
     }
 }
 
-private fun pack(red: Int, green: Int, blue: Int): Int = (255 shl 24) or (red shl 16) or (green shl 8) or blue
+internal fun pack(red: Int, green: Int, blue: Int): Int = (255 shl 24) or (red shl 16) or (green shl 8) or blue
 
 /** Results for evenly spaced colours, with the rest read in between. Much faster than the exact maths for millions of pixels. */
 internal class ColourTable(developer: Developer) {

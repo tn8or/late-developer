@@ -15,7 +15,6 @@ object Proposals {
     const val EVENT_MIN_PHOTOS = 8
     /** A trip or an event is left alone this long after it ends. */
     const val REST_DAYS = 7
-    const val TOUCH_SHARE = 0.2
     const val CROP_MIN_AREA = 0.6
     /** For a subject that is very small in the photo. */
     const val CROP_MIN_AREA_LOST = 0.3
@@ -41,7 +40,7 @@ object Proposals {
         "seriesWaitDays" to SERIES_WAIT_DAYS, "awayKilometres" to AWAY_KILOMETRES, "tripGapHours" to TRIP_GAP_HOURS,
         "tripMaxDays" to TRIP_MAX_DAYS, "eventGapHours" to EVENT_GAP_HOURS, "eventMaxHours" to EVENT_MAX_HOURS,
         "eventKilometres" to EVENT_KILOMETRES, "eventMinPhotos" to EVENT_MIN_PHOTOS, "restDays" to REST_DAYS,
-        "touchShare" to TOUCH_SHARE, "cropMinArea" to CROP_MIN_AREA, "cropMinAreaLost" to CROP_MIN_AREA_LOST, "cropMinGain" to CROP_MIN_GAIN,
+        "cropMinArea" to CROP_MIN_AREA, "cropMinAreaLost" to CROP_MIN_AREA_LOST, "cropMinGain" to CROP_MIN_GAIN,
         "straightenMin" to STRAIGHTEN_MIN, "straightenMax" to STRAIGHTEN_MAX,
         "uprightMin" to UPRIGHT_MIN, "uprightMax" to UPRIGHT_MAX, "maxWaiting" to MAX_WAITING,
         "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,

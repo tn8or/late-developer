@@ -113,12 +113,18 @@ class ModelsTest {
         val statue = Thing(Thing.PERSON, Box(0.1, 0.05, 0.2, 0.3), 0.12)
         val photo = drawn(300, 400) { _, _ -> 0 }
         val things = Seeing.things(photo) { if (it.width == photo.width) listOf(rabbit, double, statue) else emptyList() }
-        assertEquals(listOf(rabbit.box, statue.box), things.map { it.box })
+        assertEquals(setOf(rabbit.box, statue.box), things.map { it.box }.toSet())
         val torn = Seeing.things(photo) {
             if (it.width == photo.width) listOf(rabbit.copy(sureness = 0.3), double.copy(sureness = 0.2)) else emptyList()
         }
         assertEquals(rabbit.box, torn.single().box)
         assertTrue(torn.single().isSure, "a little like two animals is one animal")
+        // The second is a double of the first, and overlaps the third too.
+        val chain = Seeing.things(photo) {
+            if (it.width != photo.width) emptyList()
+            else listOf(0.9 to 16, 0.3 to 15, 0.2 to 16).mapIndexed { i, (sureness, kind) -> Thing(kind, Box(0.1 + 0.1 * i, 0.4, 0.4, 0.2), sureness) }
+        }
+        assertEquals(Box(0.1, 0.4, 0.4, 0.2), chain.single { it.isSure }.box)
     }
 
     @Test fun `faces alone and people far away are kept whole, but not cropped to`() {
@@ -191,6 +197,23 @@ class ModelsTest {
         assertNear(levelDog, turned.subject!!)
         assertNear(levelCar, turned.things.single())
         assertTrue(turned.subject!!.area < 0.8 * leaningScene.subject!!.area, "the box is closer than in the photo that leans")
+    }
+
+    @Test fun `the level photo is looked at with grey all around, where the model's boxes hold still`() {
+        val seen = mutableListOf<Picture>()
+        Seeing.turned(leaning, leaningScene) { seen += it; colours(it) }
+        val first = seen.first()
+        assertEquals(leaning.width * 13 / 10, first.width)
+        assertEquals(0xFF727272.toInt(), first.argb.first())
+        assertEquals(0xFF727272.toInt(), first.argb.last())
+    }
+
+    @Test fun `each animal in a level flock is kept, and not only the box around them all`() {
+        val flock = listOf(Box(0.2, 0.3, 0.3, 0.4), Box(0.6, 0.3, 0.2, 0.4)).map { Thing(18, it, 0.9) }
+        val turned = Seeing.turned(leaning, leaningScene) { if (it.width > leaning.width) flock else emptyList() }!!
+        assertEquals(2, turned.things.size)
+        assertEquals(turned.subject!!.x, turned.things.minOf { it.x }, 1e-9)
+        assertEquals(turned.subject!!.right, turned.things.maxOf { it.right }, 1e-9)
     }
 
     @Test fun `a photo is only looked at again when it is to be turned, and has an animal and no people`() {

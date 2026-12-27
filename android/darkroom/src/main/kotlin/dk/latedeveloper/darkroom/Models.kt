@@ -164,6 +164,7 @@ object Seeing {
     private const val SMALLEST_RARE = 0.003
     private const val SMALLEST_PERSON = 0.02
     private const val SURE = 0.6
+    private const val AIR = 0.15 // of the photo, on each side
 
     /** Looks at the whole photo, and then closer at each corner for animals too small to be seen at first. */
     fun things(picture: Picture, look: (Picture) -> List<Thing>): List<Thing> {
@@ -195,13 +196,15 @@ object Seeing {
      */
     private fun withoutDoubles(found: List<Thing>): List<Thing> {
         val (alive, others) = found.partition { it.kind in animals }
-        val kept = mutableListOf<Thing>()
+        // Each one goes with the surest it covers, so it only counts once.
+        val groups = mutableListOf<MutableList<Thing>>()
         for (thing in alive.sortedByDescending { it.sureness }) {
-            if (kept.any { sharedPart(it.box, thing.box) > 0.5 }) continue
-            val alike = alive.filter { sharedPart(it.box, thing.box) > 0.5 }.groupBy { it.kind }.values
-            kept += thing.copy(sureness = min(1.0, alike.sumOf { kind -> kind.maxOf { it.sureness } }))
+            val group = groups.firstOrNull { sharedPart(it.first().box, thing.box) > 0.5 }
+            if (group == null) groups += mutableListOf(thing) else group += thing
         }
-        kept += others
+        val kept = others + groups.map { group ->
+            group.first().copy(sureness = min(1.0, group.groupBy { it.kind }.values.sumOf { kind -> kind.maxOf { it.sureness } }))
+        }
         return kept.filter { thing -> thing.isSure || kept.none { it.isSure && sharedPart(it.box, thing.box) > 0.5 } }
     }
 
@@ -234,11 +237,34 @@ object Seeing {
         val lean = Cropper.lean(scene)
         if (lean == 0.0 || scene.subject == null || scene.people.isNotEmpty() || scene.faces.isNotEmpty()) return null
         val level = Renderer(picture, Recipe(balance = Balance.none, style = asItIs, crop = Crop(0.0, 0.0, 1.0, 1.0, -lean))).picture()
-        val things = things(level, look)
+        val things = things(level) { if (it === level) withAir(it, look) else look(it) }
         val group = group(things)
         val subject = if (group.isEmpty()) return null else around(group.map { it.box })
         if (subject.area < scene.subject!!.area / 2) return null
-        return scene.copy(subject = subject, things = besides(group, things))
+        // In a flock, the rules must know where each one is, and not only how far they all go.
+        return scene.copy(subject = subject, things = besides(group, things) + if (group.size > 1) group.map { it.box } else emptyList())
+    }
+
+    /**
+     * The model is unsure how far something goes when it nearly fills the photo, and small changes to the photo then move
+     * the box by several percent. With grey all around, it holds still.
+     */
+    private fun withAir(picture: Picture, look: (Picture) -> List<Thing>): List<Thing> {
+        val left = (picture.width * AIR).toInt()
+        val top = (picture.height * AIR).toInt()
+        val width = picture.width + 2 * left
+        val height = picture.height + 2 * top
+        val grey = 0xFF shl 24 or (Yolox.PADDING * 0x010101)
+        val larger = Picture(width, height, IntArray(width * height) { grey })
+        for (y in 0 until picture.height) picture.argb.copyInto(larger.argb, (top + y) * width + left, y * picture.width, (y + 1) * picture.width)
+        return look(larger).mapNotNull { thing ->
+            val box = thing.box
+            val x = ((box.x * width - left) / picture.width).coerceIn(0.0, 1.0)
+            val y = ((box.y * height - top) / picture.height).coerceIn(0.0, 1.0)
+            val right = ((box.right * width - left) / picture.width).coerceIn(0.0, 1.0)
+            val bottom = ((box.bottom * height - top) / picture.height).coerceIn(0.0, 1.0)
+            if (right > x && bottom > y) thing.copy(box = Box(x, y, right - x, bottom - y)) else null
+        }
     }
 
     /** Every animal, if one of them is large enough. Otherwise the largest vehicle, with others of its kind nearly as large. */

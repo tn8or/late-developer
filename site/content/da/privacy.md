@@ -7,7 +7,7 @@ slug = "privatliv"
 lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version, og det står der, hvis noget først kommer senere."
 short = [
   "Dine billeder bliver fremkaldt på din egen enhed. Appen uploader dem aldrig.",
-  "Vi har ingen server og modtager intet fra appen om dig, dine billeder eller din brug af den.",
+  "Vi modtager intet fra den færdige app, medmindre du siger ja til at sende anonym statistik. Den handler om rettelserne, aldrig om billederne, og vi kan ikke se, hvem den kommer fra.",
   "Genkendelse af ansigter og deling mellem dine enheder er ikke med i den første version. Når de kommer, er begge dele slået fra, til du selv slår dem til.",
 ]
 +++
@@ -40,6 +40,32 @@ Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har e
 
 Hvis du tillader notifikationer, laver appen dem på enheden. De kommer ikke forbi os.
 
+## Anonym statistik, hvis du siger ja
+
+Når du har brugt appen lidt, spørger den, om du vil sende anonym statistik om dens rettelser, så vi kan gøre dem bedre. Det er slået fra, til du siger ja, og appen virker lige så godt uden.
+
+Siger du ja, tæller appen fra da af, hvor mange billeder der passer på hver kombination af det her:
+
+- hvilken stil billedet fik
+- om lys, farver og beskæring blev rettet lidt eller meget
+- om det var et enkelt billede eller en del af en serie
+- om du beholdt det, kasserede det eller fortrød beskæringen
+
+Cirka en gang om ugen sender den tallene sammen med appens version, og om det er iPhone, Mac eller Android. Du kan se i appen, hvad der venter på at blive sendt.
+
+- Der er aldrig billeder, steder, datoer, navne eller ansigter med, og heller ikke et nummer, der kan følge dig eller din enhed.
+- Vi lægger tallene sammen med alle andres uge for uge og gemmer ikke det, den enkelte har sendt. Vi noterer også, hvor mange der har sendt noget. Tallene ligger hos Cloudflare i EU.
+- Som ved al trafik på nettet følger din IP-adresse med, når tallene bliver sendt. Cloudflare behandler den for os for at tage imod dem og stoppe misbrug. Vi gemmer den ikke. Retsgrundlaget er dit samtykke.
+- Du kan slå det fra i appen når som helst. Så bliver det, der ikke er sendt, slettet med det samme. Det, der er sendt, kan vi ikke finde igen og slette, for vi ved ikke, hvad der kom fra dig.
+
+## Testudgaver
+
+Testudgaver af appen til iPhone og Mac har en ekstra måling, som hjælper os med at gøre appen færdig: en oversigt i runde tal over, hvordan dit fotobibliotek er grupperet, for eksempel hvor mange ture der er, og hvor lange de er. Den bliver kun sendt, når du selv trykker på knappen, og siden i appen viser præcis hvad. Den er ikke med i den færdige app.
+
+- Der er aldrig billeder, steder, datoer eller navne med. Der er kun få, der tester, så vi kan måske gætte, hvem en oversigt kommer fra.
+- Oversigterne ligger hver for sig hos Cloudflare i EU og bliver slettet senest 28. februar 2027. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din.
+- IP-adressen bliver behandlet på samme måde som for statistikken. Retsgrundlaget er dit samtykke.
+
 ## Senere: genkendelse af ansigter
 
 Ikke med i den første version. Når det kommer, er det slået fra, og appen spørger, før den gør noget. Siger du ja, samler appen ansigter, der ligner hinanden, og du kan give dem navne.
@@ -59,7 +85,7 @@ Ikke med i den første version. Når det kommer, er det slået fra, til du selv 
 
 ## Hvem får ellers data fra appen
 
-Ingen får noget fra os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer, og ingen dele fra andre, der melder tilbage til dem.
+Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statistik og oversigterne fra testudgaver for os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer fra andre, og ingen dele, der melder tilbage til andre.
 
 Hvis du slår deling til på Android, når det kommer, logger du ind med Google. Så håndterer Google dit login og kan registrere, at det er brugt.
 
@@ -71,7 +97,7 @@ Apple og Google kan sende udviklere fejlrapporter og generel statistik fra folk,
 - **Alt, appen har gemt:** slet appen. De billeder, du har gemt, bliver i dit bibliotek, for de er dine.
 - **Delte data, når det kommer:** slet dem i indstillingerne for iCloud eller Google Drev. De forsvinder ikke derfra, fordi du sletter appen.
 
-Det, der ligger på din enhed, bliver der, til du sletter det. Undtagelsen er eksempelbilleder, som ryger, når du vælger, eller forslaget udløber. Vi har ingen kopi, så der er ikke noget, vi kan slette eller sende til dig.
+Det, der ligger på din enhed, bliver der, til du sletter det. Undtagelsen er eksempelbilleder, som ryger, når du vælger, eller forslaget udløber. Vi har ingen kopi, så der er ikke noget, vi kan slette eller sende til dig. Det gælder også den anonyme statistik, hvor vi ikke kan se, hvad der er dit.
 
 ## Denne hjemmeside
 

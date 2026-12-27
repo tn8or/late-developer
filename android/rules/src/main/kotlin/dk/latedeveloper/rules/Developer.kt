@@ -23,7 +23,7 @@ private fun brightened(light: Double, gain: Double): Double {
  * As much as the photo needs, and only part of the way: a good photo is left almost alone,
  * a dark evening should still be an evening, and a white beach stays white.
  */
-fun Balance.Companion.of(m: Measured): Balance {
+fun Balance.Companion.of(m: Measured, hasFaces: Boolean): Balance {
     // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
     val flat = ((0.85 - (m.p95 - m.p5)) / 0.5).coerceIn(0.0, 1.0)
     val haze = (0.6 * flat * (m.p5 - 0.15)).coerceIn(0.0, 0.08)
@@ -45,12 +45,15 @@ fun Balance.Companion.of(m: Measured): Balance {
     val shadows = (6 * (1 - mood) * (0.38 - cleared(m.p25))).coerceIn(0.0, 1.5)
     val colour = 1 + 0.35 * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
+    // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
+    val clarity = if (hasFaces) 0.0 else (0.55 + 0.15 * flat) * (1 - 0.35 * stops.coerceIn(0.0, 1.0))
+
     // A cast is removed only in part, and strong colours are taken to be meant.
     fun gain(channel: Double): Double =
         if (m.saturation > 0.45 || channel <= 0 || m.green <= 0) 1.0 else (m.green / channel).pow(0.3).coerceIn(0.92, 1.08)
     return Balance(
         stops.coerceIn(-0.25, 1.0).rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded(),
-        haze.rounded(), colour.rounded(),
+        haze.rounded(), colour.rounded(), clarity.rounded(),
     )
 }
 
