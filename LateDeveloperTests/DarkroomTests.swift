@@ -929,6 +929,21 @@ struct VisionTests {
         #expect(found.count == 3)
     }
 
+    @Test func someoneCutOffByAPartOfThePhotoIsNotAdded() {
+        #expect(VisionEyes.tiles.count == 9)
+        let middle = VisionEyes.tiles[4]
+        #expect(middle == Box(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
+        let left = Box(x: 0, y: 0.4, width: 0.2, height: 0.2), right = Box(x: 0.8, y: 0.4, width: 0.2, height: 0.2)
+        let above = Box(x: 0.4, y: 0, width: 0.2, height: 0.2), below = Box(x: 0.4, y: 0.8, width: 0.2, height: 0.2)
+        var found: [Box] = []
+        VisionEyes.add([left, right, above, below, Box(x: 0.4, y: 0.4, width: 0.2, height: 0.2)], from: middle, to: &found)
+        #expect(found.count == 1)
+        // At the edge of the photo itself they are as whole as they get.
+        VisionEyes.add([left], from: VisionEyes.tiles[3], to: &found)
+        VisionEyes.add([right], from: VisionEyes.tiles[5], to: &found)
+        #expect(found.count == 3)
+    }
+
     @Test func aSteepHorizonNeedsPostsThatLeanToo() {
         #expect(VisionEyes.trusted(horizon: -4.9, upright: nil) == -4.9)
         #expect(VisionEyes.trusted(horizon: 6.6, upright: nil) == nil)
