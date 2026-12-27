@@ -21,29 +21,38 @@ final class BackgroundScheduler {
         activity.tolerance = 10 * 60
         activity.qualityOfService = .utility
         activity.schedule { completion in
-            Task { @MainActor in completion(await self.run() == .expired ? .deferred : .finished) }
+            Task { @MainActor in
+                // The Mac may be needed for something else. macOS only answers that during a run it started, and throws otherwise.
+                let outcome = await self.developIfAllowed { self.activity.shouldDefer }
+                completion(outcome == .expired ? .deferred : .finished)
+            }
         }
-        Task { await run() }
+        Task { await developIfAllowed() }
+    }
+
+    @discardableResult
+    private func developIfAllowed(shouldStop: @escaping @MainActor () -> Bool = { false }) async -> WakeOutcome? {
+        guard ApplePhotos.isAllowed else { return nil }
+        return await run(recorder: WakeRecorder(), work: workInDarkroom, shouldStop: shouldStop)
     }
 
     /// Nil if this isn't the time for it.
-    @discardableResult
-    private func run() async -> WakeOutcome? {
-        guard !isRunning, ApplePhotos.isAllowed, PhoneState.current().onPower else { return nil }
+    func run(recorder: WakeRecorder, work: @escaping @Sendable (WorkTally) async -> Void,
+             shouldStop: @escaping @MainActor () -> Bool = { false }) async -> WakeOutcome? {
+        guard !isRunning, recorder.state().onPower else { return nil }
         isRunning = true
         defer { isRunning = false }
         // Without this macOS slows down an app that has no window. The Mac may still go to sleep.
         let token = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Developing photos")
         defer { ProcessInfo.processInfo.endActivity(token) }
 
-        let work = Task {
-            await WakeRecorder().run(source: .mac, limit: Self.limit, work: workInDarkroom) { _ in
+        let working = Task {
+            await recorder.run(source: .mac, limit: Self.limit, work: work) { _ in
                 Task { await DarkroomModel.shared.refresh() }
-                // The Mac is needed for something else.
-                if self.activity.shouldDefer { withUnsafeCurrentTask { $0?.cancel() } }
+                if shouldStop() { withUnsafeCurrentTask { $0?.cancel() } }
             }
         }
-        let outcome = await work.value
+        let outcome = await working.value
         await DarkroomModel.shared.refresh()
         return outcome
     }
