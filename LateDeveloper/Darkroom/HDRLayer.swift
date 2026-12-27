@@ -11,7 +11,7 @@ struct HDRLayer {
     /// How the brightness is to be read, and in which colours. Kept as the camera wrote it.
     private var reading: [CFString: Any]
 
-    /// Both the kind iPhones have written for years and the newer standard, if the photo has them.
+    /// Both the kind iPhones have written for years and the newer standard, in that order, if the photo has them.
     static func layers(of source: CGImageSource) -> [HDRLayer] {
         let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let orientation = properties?[kCGImagePropertyOrientation] as? Int ?? 1
