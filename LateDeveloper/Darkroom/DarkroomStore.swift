@@ -28,10 +28,7 @@ struct DarkroomStore {
         for name in ["suggestions", "previews"] {
             try FileManager.default.createDirectory(at: folder.appending(path: name), withIntermediateDirectories: true)
         }
-        var previews = folder.appending(path: "previews")
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try previews.setResourceValues(values)
+        try excludeFromBackup(folder.appending(path: "previews"))
 
         if let data = try? Data(contentsOf: notesFile), let stored = try? JSONDecoder().decode(Notes.self, from: data) {
             notes = stored
@@ -58,7 +55,11 @@ struct DarkroomStore {
             surveyed[photo.id] = photo
             lines += try JSONEncoder().encode(photo) + Data("\n".utf8)
         }
-        if !FileManager.default.fileExists(atPath: surveyFile.path) { try write(Data(), to: surveyFile) }
+        if !FileManager.default.fileExists(atPath: surveyFile.path) {
+            try write(Data(), to: surveyFile)
+            // Another phone has other ids for the same photos, so there it would be of no use.
+            try excludeFromBackup(surveyFile)
+        }
         let file = try FileHandle(forWritingTo: surveyFile)
         defer { try? file.close() }
         try file.seekToEnd()
@@ -103,6 +104,12 @@ struct DarkroomStore {
     private var notesFile: URL { folder.appending(path: "notes.json") }
     private func suggestionFile(_ id: String) -> URL { folder.appending(path: "suggestions/\(id).json") }
     private func saveNotes() throws { try write(JSONEncoder().encode(notes), to: notesFile) }
+
+    private func excludeFromBackup(_ file: URL) throws {
+        var file = file, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try file.setResourceValues(values)
+    }
 
     private func write(_ data: Data, to file: URL) throws {
         try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
