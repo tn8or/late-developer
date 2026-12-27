@@ -83,7 +83,7 @@ private actor FakeLibrary: PhotoLibrary {
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try (isUntidy ? untidyPicture() : testPicture(width: 800, height: 600)).file(quality: 0.9)
     }
-    func save(_ copy: Data, nextTo id: String) { saved.append((copy, id)) }
+    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) { saved.append((copy, id)) }
     func add(_ copy: Data, taken: Date) { added.append((copy, taken)) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, "cloud:\($0)") }) }
     func ids(forStable stableIDs: [String]) async -> [String: String] {
@@ -184,6 +184,41 @@ private func library() -> [LibraryPhoto] {
 /// In the app there is only one darkroom.
 @Suite(.serialized, .timeLimit(.minutes(3)))
 struct DarkroomTests {
+    /// The photo lies on its side in the file, as when an iPhone is held upright.
+    @Test func hdrFollowsTheCropIntoTheCopy() throws {
+        let plain = NSMutableData()
+        let writer = try #require(CGImageDestinationCreateWithData(plain, UTType.heic.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(writer, try testPicture(width: 800, height: 600).image(), [kCGImagePropertyOrientation: 6] as CFDictionary)
+        // Bright only where the upright photo has its top left quarter: the bottom left of the file.
+        let layer = Data((0..<300).flatMap { y in (0..<400).map { x in x < 200 && y >= 150 ? UInt8(200) : 0 } })
+        let reading = CGImageMetadataCreateMutable()
+        let space = "http://ns.apple.com/HDRGainMap/1.0/" as CFString
+        #expect(CGImageMetadataRegisterNamespaceForPrefix(reading, space, "HDRGainMap" as CFString, nil))
+        #expect(CGImageMetadataSetValueWithPath(reading, nil, "HDRGainMap:HDRGainMapVersion" as CFString, 65_536 as CFNumber))
+        CGImageDestinationAddAuxiliaryDataInfo(writer, kCGImageAuxiliaryDataTypeHDRGainMap, [
+            kCGImageAuxiliaryDataInfoData: layer, kCGImageAuxiliaryDataInfoMetadata: reading,
+            kCGImageAuxiliaryDataInfoDataDescription: [
+                kCGImagePropertyWidth: 400, kCGImagePropertyHeight: 300, kCGImagePropertyBytesPerRow: 400,
+                kCGImagePropertyPixelFormat: Int(kCVPixelFormatType_OneComponent8),
+            ],
+        ] as CFDictionary)
+        #expect(CGImageDestinationFinalize(writer))
+        let original = plain as Data
+
+        // The top half of the photo.
+        let recipe = Recipe(balance: .none, style: StyleName.muted.style, crop: Crop(x: 0, y: 0, width: 1, height: 0.5, angle: 0))
+        let copy = try Renderer(Picture(file: original), recipe).picture().file(detailsFrom: original, recipe: recipe, quality: 0.9)
+        let source = try #require(CGImageSourceCreateWithData(copy as CFData, nil))
+        let info = try #require(CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeHDRGainMap) as? [CFString: Any])
+        let about = try #require(info[kCGImageAuxiliaryDataInfoDataDescription] as? [CFString: Any])
+        #expect(about[kCGImagePropertyWidth] as? Int == 300 && about[kCGImagePropertyHeight] as? Int == 200)
+        #expect(info[kCGImageAuxiliaryDataInfoMetadata] != nil)
+        let row = try #require(about[kCGImagePropertyBytesPerRow] as? Int)
+        let grey = [UInt8](try #require(info[kCGImageAuxiliaryDataInfoData] as? Data))
+        #expect(grey[100 * row + 50] > 180 && grey[100 * row + 250] < 20, "bright to the left, dark to the right")
+        #expect(grey[190 * row + 50] > 180, "all the way down, because the rest is cropped away")
+    }
+
     @Test func fillsTheBufferAndStops() async throws {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
         await darkroom.work()
@@ -744,7 +779,7 @@ private struct PlainLibrary: PhotoLibrary {
         try await library.picture(of: id, longestSide: longestSide, mayDownload: mayDownload)
     }
     func original(of id: String, mayDownload: Bool) async throws -> Data { try await library.original(of: id, mayDownload: mayDownload) }
-    func save(_ copy: Data, nextTo id: String) async { await library.save(copy, nextTo: id) }
+    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) async { await library.save(copy, nextTo: id, mayDownload: mayDownload) }
     func add(_ copy: Data, taken: Date) async { await library.add(copy, taken: taken) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
     func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
@@ -925,7 +960,14 @@ struct ApplePhotosTests {
             request.addResource(with: .photo, data: file, options: nil)
             request.creationDate = taken
             request.location = CLLocation(latitude: 57.72, longitude: 10.58)
+            request.isFavorite = true
+            request.rating = .four
+            request.caption = "The lighthouse"
+            request.addKeyword("Skagen")
+            if #available(iOS 27.3, macOS 27.3, *) { request.timeZone = TimeZone(identifier: "Asia/Tokyo") }
             created = request.placeholderForCreatedAsset?.localIdentifier
+            let album = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: "Holiday")
+            album.addAssets([request.placeholderForCreatedAsset!] as NSArray)
         }
         let id = try #require(created)
 
@@ -939,11 +981,28 @@ struct ApplePhotosTests {
         #expect(await library.ids(forStable: [stable])[stable] == id)
 
         let before = await library.photos().count
-        try await library.save(try await library.original(of: id, mayDownload: true), nextTo: id)
+        let developed = try testPicture(width: 1_200, height: 900, seed: 30).file(quality: 0.9)
+        try await library.save(developed, nextTo: id, mayDownload: true)
         #expect(await library.photos().count == before, "the app's own copies are left out")
         let copies = PHAsset.fetchAssets(with: .image, options: nil)
         let sameDate = copies.objects(at: IndexSet(integersIn: 0..<copies.count)).filter { $0.creationDate == taken }
         #expect(sameDate.count == 2)
         #expect(sameDate.allSatisfy { $0.location != nil })
+
+        let copy = try #require(sameDate.first { $0.localIdentifier != id })
+        #expect(copy.isFavorite && copy.rating == .four)
+        #expect(copy.extendedMetadata.caption == "The lighthouse")
+        #expect(copy.extendedMetadata.keywords == ["Skagen"])
+        if #available(iOS 27.3, macOS 27.3, *) { #expect(copy.extendedMetadata.timeZone?.identifier == "Asia/Tokyo") }
+        let albums = PHAssetCollection.fetchAssetCollectionsContaining(copy, with: .album, options: nil)
+        #expect(Set(albums.objects(at: IndexSet(integersIn: 0..<albums.count)).map(\.localizedTitle)) == ["Holiday", ApplePhotos.albumName])
+
+        #expect(copy.pixelWidth == 1_200 && copy.pixelHeight == 900, "Photos shows the developed picture")
+        #expect(try Picture(file: await library.original(of: copy.localIdentifier, mayDownload: false)).width == 1_200)
+        let resources = PHAssetResource.assetResources(for: copy)
+        let inside = try #require(resources.first { $0.type == .photo })
+        let untouched = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try await PHAssetResourceManager.default().writeData(for: inside, toFile: untouched, options: nil)
+        #expect(try Data(contentsOf: untouched) == file, "the original is inside, byte for byte")
     }
 }

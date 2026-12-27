@@ -433,3 +433,8 @@ struct SharedRulesTests {
         }
     }
 }
+
+@Test func noStyleLeavesEveryGreyAsItIs() {
+    let greys = Picture(width: 256, height: 1, rgba: (0..<256).flatMap { [UInt8($0), UInt8($0), UInt8($0), 255] })
+    #expect(Renderer(greys, Recipe(balance: .none, style: .none)).picture().rgba == greys.rgba)
+}
