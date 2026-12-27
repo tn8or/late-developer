@@ -1,6 +1,7 @@
 package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
@@ -10,6 +11,7 @@ import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
@@ -170,5 +172,16 @@ class VisitTest {
         assertTrue(before.argb.all { (it and 255) in shades.min() - 1..shades.max() + 1 })
         assertNotEquals(0, before.argb.size)
         assertNull(room.before("nothing", key))
+    }
+
+    @Test fun `before is the whole crooked photo when it was turned`() = runBlocking {
+        val id = single()
+        val photo = room.shelf[id]!!.photos.single()
+        val turned = photo.recipe!!.copy(crop = Crop(0.1, 0.1, 0.8, 0.8, 9.0))
+        room.shelf.change(id) { it.copy(photos = listOf(photo.copy(recipe = turned))) }
+        val before = assertNotNull(room.before(id, photo.photo))
+        val whole = library.entries.getValue(1).sighting!!.picture
+        assertEquals(whole.width to whole.height, before.width to before.height)
+        assertContentEquals(whole.argb, before.argb)
     }
 }

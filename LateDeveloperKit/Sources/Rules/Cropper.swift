@@ -50,14 +50,17 @@ public struct SceneFacts: Equatable, Sendable {
     public var subject: Box?
     public var people: [Box]
     public var faces: [Box]
+    /// About how long the subject is in real life, if it is something big.
+    public var metres: Double?
 
-    public init(width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = []) {
+    public init(width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = [], metres: Double? = nil) {
         self.width = width
         self.height = height
         self.horizon = horizon
         self.subject = subject
         self.people = people
         self.faces = faces
+        self.metres = metres
     }
 }
 
