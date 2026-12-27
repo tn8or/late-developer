@@ -401,6 +401,16 @@
         }
       }
     },
+    "He can’t make that out." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kan han ikke tyde."
+          }
+        }
+      }
+    },
     "He can’t see your photos." : {
       "localizations" : {
         "da" : {
@@ -531,6 +541,16 @@
         }
       }
     },
+    "In the tray." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I bakken."
+          }
+        }
+      }
+    },
     "It all happens on this Mac. Your originals stay as they are." : {
       "localizations" : {
         "da" : {
@@ -547,6 +567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det hele sker på telefonen. Originalerne bliver, som de er."
+          }
+        }
+      }
+    },
+    "It doesn’t open as a photo. Try another one." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kan ikke åbnes som et billede. Prøv et andet."
           }
         }
       }
@@ -700,6 +730,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mere"
+          }
+        }
+      }
+    },
+    "Never mind" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem det"
           }
         }
       }
@@ -1250,6 +1290,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dine billeder, fremkaldt mens du lavede noget andet."
+          }
+        }
+      }
+    },
+    "Yours jumped the queue." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit kom foran i køen."
           }
         }
       }

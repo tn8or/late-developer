@@ -128,8 +128,9 @@ private struct SampleLibrary: PhotoLibrary {
         return try draw(Int(id) ?? 0, width: 1_200)
     }
 
-    func original(of id: String) throws -> Data { try Picture(draw(Int(id) ?? 0, width: 1_200)).file(quality: 0.9) }
+    func original(of id: String, mayDownload: Bool) throws -> Data { try Picture(draw(Int(id) ?? 0, width: 1_200)).file(quality: 0.9) }
     func save(_ copy: Data, nextTo id: String) {}
+    func add(_ copy: Data, taken: Date) {}
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
     func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
 

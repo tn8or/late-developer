@@ -27,25 +27,30 @@ enum PhotoLibraryError: Error {
 
 /// The user's photos. Reads originals and adds copies, and can't change or delete anything.
 protocol PhotoLibrary: Sendable {
+    /// Whether the user lets the app see any photos. If not, there are none.
+    var isAllowed: Bool { get }
     /// Every photo except the app's own copies.
     func photos() async -> [LibraryPhoto]
-    /// Upright, and about as large as asked for.
+    /// Upright, and about as large as asked for. Without a download it fails if the phone only has a much smaller one.
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage
     /// Frames from around the time the photo was taken. Small, because they are only for choosing between.
     func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame]
     /// One frame, as large as the video has it.
     func frame(of id: String, at seconds: Double, mayDownload: Bool) async throws -> CGImage
-    /// The file at full size, fetched from iCloud if need be.
-    func original(of id: String) async throws -> Data
+    /// The file at full size.
+    func original(of id: String, mayDownload: Bool) async throws -> Data
     /// Adds a new photo with the date and place of the original.
     func save(_ copy: Data, nextTo id: String) async throws
+    /// Adds a new photo that has no original in the library. Works without access to the user's photos.
+    func add(_ copy: Data, taken: Date) async throws
     /// Identities that hold across the user's devices. A photo without one is left out.
     func stableIDs(for ids: [String]) async -> [String: String]
     func ids(forStable stableIDs: [String]) async -> [String: String]
 }
 
-/// Made-up libraries have no videos.
 extension PhotoLibrary {
+    var isAllowed: Bool { true }
+    // Made-up libraries have no videos.
     func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame] { [] }
     func frame(of id: String, at seconds: Double, mayDownload: Bool) async throws -> CGImage { throw PhotoLibraryError.missing }
 }
