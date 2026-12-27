@@ -12,7 +12,7 @@
 <section class="blue">
 <div class="wrap">
 <div class="compare" id="compare">
-<img src="/img/cabin.svg" alt="{{ $p.compare.alt }}"><img class="before" src="/img/cabin.svg" alt="">
+<img src="/img/photos/after.jpg" alt="{{ $p.compare.alt }}"><img class="before" src="/img/photos/before.jpg" alt="">
 <span class="tag l">{{ $p.compare.before }}</span><span class="tag r">{{ $p.compare.after }}</span><i class="bar"></i>
 <input type="range" min="0" max="100" value="50" aria-label="{{ $p.compare.slider }}">
 </div>
@@ -23,8 +23,7 @@
 <section class="yellow">
 <div class="wrap"><div class="words"><h2>{{ $p.series.heading }}</h2><p>{{ $p.series.text }}</p></div><img class="dodge" src="/img/dodge-ready.svg" alt=""></div>
 <div class="film" role="img" aria-label="{{ $p.series.alt }}"><div>
-{{- /* Five crops of the one drawing */ -}}
-{{- range slice "0,0,350,260" "150,90,190,180" "0,130,210,200" "120,190,230,230" "40,60,300,300" }}<img src="/img/cabin.svg#svgView(viewBox({{ . }}))" alt="">{{ end -}}
+{{- range seq 5 }}<img src="/img/photos/trip-{{ . }}.jpg" alt="">{{ end -}}
 </div></div>
 </section>
 
