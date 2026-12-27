@@ -20,11 +20,20 @@ disown -a   # or bash reports each one that is killed below
 # When every test has been run, the last line says so: "Test run with 94 tests in 18 suites passed after 71 seconds."
 verdict() { grep -oE "Test run with [0-9]+ tests?.* (passed|failed) after" "$log" | tail -1; }
 
+look() { exec sample LateDeveloper 1 -mayDie -file "$log.stuck" >/dev/null 2>&1 </dev/null; }
+
 # Measured by the clock: on a busy machine a sleep of 2 seconds can take much longer.
-SECONDS=0; done_at=
+SECONDS=0; done_at=; steps=0; moved_at=0; sampler=
 while kill -0 $tests 2>/dev/null && [ $SECONDS -lt "$limit" ]; do
   sleep 2
   [ -z "$done_at" ] && [ -n "$(verdict)" ] && done_at=$SECONDS
+  # No test has started or ended for a while, so one of them hangs. See where, while it still does.
+  now=$(grep -cE "[◇✔✘] Test" "$log")
+  [ "$now" -ne $steps ] && steps=$now && moved_at=$SECONDS
+  if [ -z "$sampler$done_at" ] && [ $steps -gt 0 ] && [ $((SECONDS - moved_at)) -ge 45 ]; then
+    echo "Nothing has happened for $((SECONDS - moved_at)) seconds. Looking at where the app is."
+    look & sampler=$!
+  fi
   # The simulator can keep the Mac so busy that xcodebuild never gets to clean up after the tests. The answer
   # is known by then, so don't wait for it.
   [ -n "$done_at" ] && [ $((SECONDS - done_at)) -ge 20 ] && break
@@ -41,8 +50,7 @@ else
   # Busy or waiting? The processor time used so far tells, also when there is no answer from sample.
   ps -Ao pcpu,time,comm -r 2>/dev/null | head -15
   ps -Ao pid,pcpu,time,comm | grep -E "LateDeveloper$"
-  sample LateDeveloper 1 -mayDie -file "$log.stuck" >/dev/null 2>&1 </dev/null &
-  sampler=$!
+  [ -n "$sampler" ] || { look & sampler=$!; }
   SECONDS=0
   while kill -0 $sampler 2>/dev/null && [ $SECONDS -lt 150 ]; do sleep 2; done
   kill -9 $sampler 2>/dev/null
