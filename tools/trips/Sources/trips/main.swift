@@ -75,7 +75,7 @@ func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])], count: Int?
         return "  \(key)  \(months[key]!.count) photos, \(usual) usual place\(usual == 1 ? "" : "s")"
     }
     summary += ["", "Today's rules find:"] + today.map { "  " + line($0, chosen: SeriesFinder.choose($0.photos)?.count ?? 0) }
-    summary += ["", "The proposed rules find:"] + proposed.map { "  " + line($0, chosen: Proposed.choose($0.photos, likeness: likeness, faces: faces).count) }
+    summary += ["", "The proposed rules find:"] + proposed.map { "  " + line($0, chosen: Proposed.choose($0.photos, likeness: likeness, faces: faces).count) + ", and \(Proposed.choose($0.photos).count) without likeness and faces" }
 
     // Both choose from the series the proposed rules found, so only the choosing differs.
     let oldName = earlier.isEmpty ? "today" : "preferred before"
