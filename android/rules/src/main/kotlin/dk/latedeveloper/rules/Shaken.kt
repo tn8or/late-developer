@@ -112,32 +112,3 @@ object Shaken {
     private const val START = -0.3936
     private val trees = SHAKEN_TREES.trim().lines().map { tree(it.trim().split(" ").iterator()) }
 }
-
-/** Averages, so nothing falls between the pixels. A smaller picture stays as it is. */
-fun Picture.shrunk(longest: Int): Picture {
-    val side = max(width, height)
-    if (side <= longest) return this
-    val newWidth = max(1, width * longest / side)
-    val newHeight = max(1, height * longest / side)
-    val out = IntArray(newWidth * newHeight)
-    for (y in 0 until newHeight) {
-        val top = y * height / newHeight
-        val bottom = max(top + 1, (y + 1) * height / newHeight)
-        for (x in 0 until newWidth) {
-            val left = x * width / newWidth
-            val right = max(left + 1, (x + 1) * width / newWidth)
-            var red = 0
-            var green = 0
-            var blue = 0
-            for (row in top until bottom) for (column in left until right) {
-                val pixel = argb[row * width + column]
-                red += pixel shr 16 and 255
-                green += pixel shr 8 and 255
-                blue += pixel and 255
-            }
-            val n = (bottom - top) * (right - left)
-            out[y * newWidth + x] = (255 shl 24) or (red / n shl 16) or (green / n shl 8) or blue / n
-        }
-    }
-    return Picture(newWidth, newHeight, out)
-}

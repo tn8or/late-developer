@@ -16,7 +16,7 @@ public enum Shaken {
     private static let enoughContrast = 60.0
 
     public static func chance(in picture: Picture) -> Double {
-        let picture = picture.shrunk(toLongest: measuredAt)
+        let picture = picture.shrunk(to: measuredAt)
         guard min(picture.width, picture.height) >= 32, let measured = measure(picture) else { return 0 }
         return judge(measured)
     }
@@ -116,36 +116,5 @@ public enum Shaken {
     private static let trees = shakenTrees.split(separator: "\n").map { line in
         var words = line.split(separator: " ")[...]
         return Tree(&words)
-    }
-}
-
-extension Picture {
-    /// Averages, so nothing falls between the pixels. A smaller picture stays as it is.
-    func shrunk(toLongest longest: Int) -> Picture {
-        guard max(width, height) > longest else { return self }
-        let newWidth = max(1, width * longest / max(width, height)), newHeight = max(1, height * longest / max(width, height))
-        var out = [UInt8](repeating: 255, count: newWidth * newHeight * 4)
-        rgba.withUnsafeBufferPointer { pixels in
-            for y in 0..<newHeight {
-                let top = y * height / newHeight, bottom = max(top + 1, (y + 1) * height / newHeight)
-                for x in 0..<newWidth {
-                    let left = x * width / newWidth, right = max(left + 1, (x + 1) * width / newWidth)
-                    var red = 0, green = 0, blue = 0
-                    for row in top..<bottom {
-                        for column in left..<right {
-                            let i = (row * width + column) * 4
-                            red += Int(pixels[i])
-                            green += Int(pixels[i + 1])
-                            blue += Int(pixels[i + 2])
-                        }
-                    }
-                    let n = (bottom - top) * (right - left), i = (y * newWidth + x) * 4
-                    out[i] = UInt8(red / n)
-                    out[i + 1] = UInt8(green / n)
-                    out[i + 2] = UInt8(blue / n)
-                }
-            }
-        }
-        return Picture(width: newWidth, height: newHeight, rgba: out)
     }
 }
