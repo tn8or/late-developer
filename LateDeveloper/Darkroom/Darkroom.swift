@@ -454,8 +454,6 @@ actor Darkroom {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 let mayDownload = await mayDownload()
                 let original = try await library.original(of: id, mayDownload: mayDownload)
-                let mayDownload = await mayDownload()
-                let original = try await library.original(of: id, mayDownload: mayDownload)
                 let depth = try await depth(of: photo.photo, for: recipe)
                 let picture = try Renderer(Picture(file: original), recipe, depth: depth).picture()
                 try await library.save(try picture.file(detailsFrom: original, recipe: recipe, quality: 0.9), nextTo: id, recipe: recipe, mayDownload: mayDownload)
