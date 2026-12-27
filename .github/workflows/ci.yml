@@ -54,7 +54,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,19 +76,13 @@ jobs:
           udid=$(xcrun simctl list devices available -j | jq -r '
             [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
-      - name: Build the tests
-        run: |
-          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -destination "id=$UDID" -derivedDataPath build -quiet
-      - name: Boot the simulator
-        timeout-minutes: 18
-        run: ci/boot-simulator.sh
-      # All in one go, because each start of xcodebuild costs minutes on a machine this busy.
+      # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
+      # and widgets first, which on 3 cores leaves no room for the tests.
       - name: Test
-        timeout-minutes: 15
-        run: ci/run-tests.sh 600
+        timeout-minutes: 18
+        run: ci/run-tests.sh 720
       - name: Screenshots
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
