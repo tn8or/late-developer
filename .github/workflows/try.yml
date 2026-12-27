@@ -1,0 +1,60 @@
+name: Try LATE-108
+on:
+  push:
+    branches: [LATE-108-try]
+permissions:
+  contents: read
+concurrency:
+  group: try-108
+  cancel-in-progress: true
+jobs:
+  boot:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [warm, warm-newer, quiet, quiet-newer]
+    env:
+      HOW: ${{ matrix.how }}
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/select-xcode
+      - name: Pick
+        run: |
+          key=iOS-27-0; case $HOW in *newer) key=iOS-27-2 ;; esac
+          udid=$(xcrun simctl list devices available -j | jq -r --arg key $key '
+            [.devices | to_entries[] | select(.key | endswith($key)) | .value[] | select(.name | startswith("iPhone 1"))][0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"; xcrun simctl list devices | grep "$udid"
+          du -sh ~/Library/Developer/CoreSimulator/Devices/$udid
+      - name: Build the tests
+        run: |
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build -quiet
+      - name: Warm
+        if: startsWith(matrix.how, 'warm')
+        timeout-minutes: 16
+        run: |
+          SECONDS=0
+          xcrun simctl bootstatus "$UDID" -b | tail -2; echo "== booted after $SECONDS"
+          while [ $SECONDS -lt 780 ]; do
+            sleep 20; l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); echo "warm $SECONDS load $l"; [ $l -lt 12 ] && break
+          done
+          ps -Ao time,comm | sed 's/ \/.*\// /' | sort -rn | awk 'NR<16'
+          time xcrun simctl shutdown "$UDID"; sleep 30; uptime
+          du -sh ~/Library/Developer/CoreSimulator/Devices/$UDID
+      - name: Quiet
+        if: startsWith(matrix.how, 'quiet')
+        run: |
+          echo "FLAGS=-collect-test-diagnostics never" >> "$GITHUB_ENV"
+          sudo mdutil -a -i off || true
+          sudo launchctl bootout system/com.apple.diagnosticd || true
+          sudo launchctl disable system/com.apple.diagnosticd || true
+      - name: Test
+        timeout-minutes: 16
+        run: |
+          ( while sleep 30; do echo "-- $(uptime | sed 's/.*averages*: //') processes $(ps -A | wc -l) in simulator $(ps -Ao comm | grep -c simruntime)"; done ) &
+          ci/run-tests.sh 720; r=$?
+          ps -Ao time,comm | sed 's/ \/.*\// /' | sort -rn | awk 'NR<20'
+          exit $r
