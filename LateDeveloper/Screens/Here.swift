@@ -8,12 +8,16 @@ enum Here {
     static let anotherGo = "He’ll have another go in a while."
     static let letHimIn = "Let him in from System Settings, under Privacy & Security and then Photos."
     static let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")
+    static let whatIsSent = "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is a Mac."
+    static let device = "Mac"
     #else
     static let itAllHappens = "It all happens on this phone. Your originals stay as they are."
     static let leaveHimToIt = "You can leave him to it. He carries on when the phone charges."
     static let anotherGo = "He’ll have another go next time you charge."
     static let letHimIn = "Let him in from Settings, under Photos."
     static let settings = URL(string: UIApplication.openSettingsURLString)
+    static let whatIsSent = "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is an iPhone."
+    static let device = "iPhone"
     #endif
 }
 
