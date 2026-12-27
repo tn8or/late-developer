@@ -85,13 +85,14 @@ jobs:
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
+      - name: Check that every text has Danish
+        run: ci/check-danish.sh
+      # Last, because the simulator can leave the Mac too busy to do anything afterwards.
       # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
       # and widgets first, which on 3 cores leaves no room for the tests. Usually 7 minutes, most of it starting up.
       - name: Test
         timeout-minutes: 20
         run: ci/run-tests.sh 900
-      - name: Check that every text has Danish
-        run: ci/check-danish.sh
 
   # The same app and the same tests, straight on the Mac. Only here do ApplePhotosTests run, which use the
   # machine's own photo library: in a simulator they often froze the whole Mac.
