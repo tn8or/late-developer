@@ -10,6 +10,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `series.json` | Finding trips, events and earlier years, and choosing 3 to 7 photos |
 | `developing.json` | Measuring, style, balance, and the colours that come out |
 | `cropping.json` | Straightening, cropping, extra touches, and where each point in the result comes from |
+| `level.json` | How much a photo leans, read from its posts and walls, and when that can't be told |
 | `pictures.json` | Whole pictures, from recipe to result |
 | `recipes.json` | The stored format |
 | `buffer.json` | What may happen to a suggestion, and when, and what a decision teaches the app |

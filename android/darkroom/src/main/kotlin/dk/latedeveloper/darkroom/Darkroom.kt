@@ -517,12 +517,12 @@ class Darkroom(
         val known = looked.withKey(key) ?: return null
         val picture = library.picture(original, SEE_AT) ?: return null
         val faces = eyes.faces(picture)
-        val scene = Seeing.scene(picture, faces, eyes.things(picture))
+        val scene = Seeing.scene(picture, faces, Seeing.things(picture, eyes::things))
         val others = suggestion.photos.filter { it.photo != key }
         val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, known, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
         val touch = if (others.any { it.recipe?.touch != null }) null else Touch.choose(scene, SeededRandom(known.look.toULong(16)))
-        return Recipe(balance = Balance.of(known.light), style = style, crop = Cropper.choose(scene), touch = touch)
+        return Recipe(balance = Balance.of(known.light), style = style, crop = Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things)), touch = touch)
     }
 
     /** One look for the whole series, chosen from all the photos together. */

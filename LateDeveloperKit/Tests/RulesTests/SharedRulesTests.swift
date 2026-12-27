@@ -232,7 +232,7 @@ struct SharedRulesTests {
 
     @Test func crops() throws {
         for item in try Shared.cases("cropping.json", "crop") {
-            let crop = Cropper.choose(scene(item))
+            let crop = Cropper.choose(scene(item), turned: item["turned"].isNull ? nil : scene(item["turned"]))
             #expect(try item["crop"].isSame(as: crop.map { try JSON(encoding: $0) } ?? .null), "\(item["name"]) \(String(describing: crop))")
             if item["area"].isNull { continue }
             let found = try #require(crop, "\(item["name"])")
@@ -276,6 +276,19 @@ struct SharedRulesTests {
             let geometry = Geometry(width: size[0], height: size[1], crop: nil, touch: try item["touch"].decoded(Touch.self))
             for pair in item["stops"].array {
                 #expect(abs(geometry.extraStops(at: pair[0].point) - pair[1].number!) < 1e-4, "\(pair)")
+            }
+        }
+    }
+
+    // level.json
+
+    @Test func findsHowMuchAPhotoLeans() throws {
+        for item in try Shared.cases("level.json", "level") {
+            let lean = Level.of(drawing(item))
+            if let expected = item["lean"].number {
+                #expect(abs(expected - (lean ?? 99)) < 0.01, "\(item["name"]) \(String(describing: lean))")
+            } else {
+                #expect(lean == nil, "\(item["name"])")
             }
         }
     }
