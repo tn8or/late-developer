@@ -25,10 +25,14 @@ enum Proposed {
     static let aroundMinMoments = 3
     static let aroundTimesUsual = 2.0
     static let momentSeconds: Int64 = 600
-    static let bar = 0.5
-    static let sameMoment = 0.4
-    static let sameDay = 0.07
-    static let sameSeries = 0.08
+    static let bar = 0.45
+    static let sameSeries = 0.12
+    static let sameMoment = 0.35
+    static let sameThing = 0.35
+    static let sameShotSeconds: Int64 = 15
+    static let aroundSeconds: Int64 = 3_600
+    static let few = 3
+    static let fair = 0.2
 
     struct Place: Hashable { var latitude: Double, longitude: Double }
 
@@ -194,45 +198,53 @@ enum Proposed {
     // MARK: Which photos stay
 
     /// Every photo has to get over a bar, which rises with what is already chosen. So there is no fixed number.
-    static func choose(_ all: [PhotoFacts]) -> [PhotoFacts] {
-        let photos = withoutDoubles(all)
-        let own = ranks(photos.map(\.rank))
-        var left = zip(photos, own).map { (photo: $0, worth: ($0.rank + $1) / 2) }
-        // Holds a day back in favour of the others, so it means nothing when there is only one.
-        let fairness = sameDay * (1 - 1 / Double(max(Set(photos.map(\.taken.day)).count, 1)))
+    static func choose(_ all: [PhotoFacts], likeness: Likeness? = nil) -> [PhotoFacts] {
+        let photos = all.sorted { ($0.taken.seconds, $0.id) < ($1.taken.seconds, $1.id) }
+        var left = zip(photos, worth(photos)).map { (photo: $0, worth: $1) }
         var chosen: [PhotoFacts] = []
         func value(_ one: (photo: PhotoFacts, worth: Double)) -> Double {
-            let isSeen = chosen.contains { isSameMoment($0, one.photo) }
-            let fromDay = chosen.count { $0.taken.day == one.photo.taken.day }
-            return one.worth - (isSeen ? sameMoment : 0) - fairness * Double(fromDay) - sameSeries * log(1 + Double(chosen.count))
+            let seen = chosen.map { sameness($0, one.photo, likeness) }.max() ?? 0
+            return one.worth - seen - sameSeries * log(1 + Double(chosen.count))
         }
-        while !left.isEmpty {
+        while true {
+            left.removeAll { one in chosen.contains { isSameShot($0, one.photo) } }
+            if left.isEmpty { break }
             let values = left.map(value)
             let best = values.indices.max { values[$0] < values[$1] }!
-            if values[best] < bar { break }
+            // A small series still gets its few photos, if they are fair.
+            if values[best] < bar, chosen.count >= few || left[best].photo.rank < fair { break }
             chosen.append(left.remove(at: best).photo)
         }
         return chosen.sorted { ($0.taken.seconds, $0.id) < ($1.taken.seconds, $1.id) }
     }
 
-    /// The best of those that are nearly the same picture, such as several exports of one photo.
-    private static func withoutDoubles(_ photos: [PhotoFacts]) -> [PhotoFacts] {
-        var best: [PhotoFacts] = []
-        for photo in photos.sorted(by: { ($0.rank, $1.taken.seconds, $1.id) > ($1.rank, $0.taken.seconds, $0.id) }) {
-            let isDouble = best.contains { other in
-                guard let look = photo.look, let otherLook = other.look else { return false }
-                return abs(photo.taken.seconds - other.taken.seconds) <= 120 && (look ^ otherLook).nonzeroBitCount <= 10
-            }
-            if !isDouble { best.append(photo) }
+    /// How good a photo is in the whole library, in its series and among those taken around the same time, in equal parts.
+    /// Without the last one, a bright morning would leave nothing for a dark evening.
+    private static func worth(_ photos: [PhotoFacts]) -> [Double] {
+        let own = ranks(photos.map(\.rank))
+        return photos.indices.map { index in
+            let photo = photos[index]
+            let around = photos.filter { abs($0.taken.seconds - photo.taken.seconds) <= aroundSeconds }
+            let others = Double(around.count - 1)
+            // Best of two or three says little, so then the series counts instead.
+            let trust = min(others / 5, 1)
+            let local = others > 0 ? Double(around.count { $0.rank < photo.rank }) / others : 0
+            return (photo.rank + own[index] + trust * local + (1 - trust) * own[index]) / 3
         }
-        return best
     }
 
-    /// Taken close together, or looking the same on the same day.
-    private static func isSameMoment(_ a: PhotoFacts, _ b: PhotoFacts) -> Bool {
-        if abs(a.taken.seconds - b.taken.seconds) <= momentSeconds { return true }
-        guard a.taken.day == b.taken.day, let look = a.look, let other = b.look else { return false }
+    /// Posed again, one of a burst, or an edited copy.
+    private static func isSameShot(_ a: PhotoFacts, _ b: PhotoFacts) -> Bool {
+        let apart = abs(a.taken.seconds - b.taken.seconds)
+        if apart <= sameShotSeconds { return true }
+        guard apart <= 120, let look = a.look, let other = b.look else { return false }
         return (look ^ other).nonzeroBitCount <= 10
+    }
+
+    /// How much a photo loses because of one already chosen: more the closer in time, or if it shows the same thing.
+    private static func sameness(_ a: PhotoFacts, _ b: PhotoFacts, _ likeness: Likeness?) -> Double {
+        let apart = Double(abs(a.taken.seconds - b.taken.seconds)) / Double(momentSeconds)
+        return max(sameMoment * max(0, 1 - apart), likeness?.isAlike(a.id, b.id) == true ? sameThing : 0)
     }
 
     static func place(_ photo: PhotoFacts) -> Place? {

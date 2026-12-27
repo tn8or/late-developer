@@ -1,7 +1,7 @@
 import Foundation
 
 /// One series on the page. `a` and `b` are what the two sets of rules chose, in a hidden order.
-struct Judged: Encodable {
+struct Judged: Codable {
     var title: String
     var all: [Int]
     var a: [Int]
@@ -30,7 +30,7 @@ func page(_ series: [Judged]) throws -> String {
     textarea { width: 100%; box-sizing: border-box; font: 14px/1.5 ui-monospace, monospace } button.copy { font: inherit; padding: 6px 16px; margin-top: 8px }
     </style>
     <h1>Hvilke billeder skal blive?</h1>
-    <p>For hver serie er der to udvalg. Det ene er lavet med de regler, Dodge har nu, det andet med de nye. Rækkefølgen skifter.<br>
+    <p>For hver serie er der to udvalg. Det ene er lavet med de nyeste regler. Rækkefølgen skifter.<br>
     Klik på et billede i et udvalg, hvis det ikke skulle have været med. Åbn alle billederne, og klik på dem, der mangler.</p>
     <main></main>
     <section><h2>Dine svar</h2>

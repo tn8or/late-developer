@@ -13,6 +13,10 @@ struct Seen: Codable {
     var look: UInt64?
     var isDocument: Bool
     var isScreenshot: Bool
+    /// Whether the file says which time zone the time is in.
+    var hasZone: Bool?
+    /// Apple's description of the picture, as 32-bit numbers.
+    var print: Data?
 }
 
 struct Failure: Error, CustomStringConvertible { var description: String }
@@ -57,6 +61,7 @@ private func see(_ file: URL, number: Int, small: URL) async throws -> Seen? {
     let gps = all[kCGImagePropertyGPSDictionary] as? [CFString: Any] ?? [:]
     let (seconds, offset) = time(exif)
     let place = place(gps)
+    let print = try? await GenerateImageFeaturePrintRequest().perform(on: image)
     let result = try? await CalculateImageAestheticsScoresRequest().perform(on: image)
 
     let copy = small.appending(path: "\(number).jpg")
@@ -68,7 +73,9 @@ private func see(_ file: URL, number: Int, small: URL) async throws -> Seen? {
     return Seen(
         file: file.path, number: number, seconds: seconds, offset: offset, latitude: place?.0, longitude: place?.1,
         score: result.map { Double($0.overallScore) }, look: differenceHash(of: image),
-        isDocument: result?.isUtility ?? false, isScreenshot: comment == "Screenshot"
+        isDocument: result?.isUtility ?? false, isScreenshot: comment == "Screenshot",
+        hasZone: exif[kCGImagePropertyExifOffsetTimeOriginal] != nil,
+        print: print?.elementType == .float ? print?.data : nil
     )
 }
 

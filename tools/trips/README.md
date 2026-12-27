@@ -8,6 +8,12 @@ swift run -c release trips choose <work folder>
 open <work folder>/index.html
 ```
 
+To judge a new version against what was preferred last time, add the earlier page and the letter preferred for each series. Only the series where the choice changed are shown:
+
+```
+swift run -c release trips choose <work folder> <earlier index.html> BBAAB
+```
+
 The first command needs a Mac with macOS 27. It only reads the photos. Run the second one again after changing a number in `Proposed.swift`; it doesn't look at the photos again.
 
 | In the work folder | |
