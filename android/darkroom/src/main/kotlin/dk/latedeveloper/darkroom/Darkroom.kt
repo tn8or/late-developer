@@ -218,7 +218,7 @@ class Darkroom(
             val open = shelf[id] ?: return null
             if (open.state != State.WAITING) return open.takeIf { it.state == State.SHOWN }
             val photo = open.photos.firstOrNull { it.recipe == null } ?: return show(id) ?: shelf[id]?.takeIf { it.state == State.SHOWN }
-            develop(open, photo.photo)
+            develop(open, photo.photo, isAskedFor = true)
         }
     }
 
@@ -407,7 +407,7 @@ class Darkroom(
         val decidedOrOpen = shelf.all.value.filter { !it.maySuggestAgain(now) }
         val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
-        val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && it.mediaId >= 0 }.distinctBy { it.key }
+        val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && !it.isOfScreen && it.mediaId >= 0 }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
         val ranks = ranks(photos.map { it.score })
         return photos.mapIndexed { i, photo ->
@@ -418,9 +418,14 @@ class Darkroom(
         }
     }
 
-    /** False if the photo can't be developed, and is out of the buffer. */
-    private suspend fun develop(suggestion: Suggestion, key: String): Boolean {
+    /** False if the photo can't be developed or isn't worth it, and is out of the buffer. */
+    private suspend fun develop(suggestion: Suggestion, key: String, isAskedFor: Boolean = false): Boolean {
         val original = original(key)
+        if (original != null && !isAskedFor && isOfScreen(original)) {
+            looked.withKey(key)?.let { looked.add(listOf(it.copy(isOfScreen = true))) }
+            drop(suggestion.id, key)
+            return false
+        }
         val recipe = original?.let { recipe(suggestion, key, it) }
         val picture = recipe?.let { library.picture(original, PREVIEW_AT) }
         if (picture == null) {
@@ -433,6 +438,9 @@ class Darkroom(
         currentCoroutineContext().ensureActive()
         return shelf.change(suggestion.id) { it.developed(key, recipe, now) } != null
     }
+
+    private suspend fun isOfScreen(photo: LibraryPhoto): Boolean =
+        !photo.isHanded && library.picture(photo, SEE_AT)?.let { Seeing.isOfScreen(eyes.things(it)) } == true
 
     /** The same photo and taste give the same recipe. Null if the photo can't be opened. */
     private suspend fun recipe(suggestion: Suggestion, key: String, original: LibraryPhoto): Recipe? {

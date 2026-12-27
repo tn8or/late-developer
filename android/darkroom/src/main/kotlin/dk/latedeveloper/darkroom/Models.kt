@@ -147,6 +147,20 @@ object Seeing {
     private val subjects = (1..8).toSet() + (14..23)
     private const val SMALLEST_SUBJECT = 0.01
 
+    /** Televisions, laptops and phones. */
+    private val screens = setOf(62, 63, 67)
+    private const val MOST_OF_THE_PHOTO = 0.5
+
+    /** A photo of what is on a screen, taken to remember something. Better to miss one than to leave out a photo of someone. */
+    fun isOfScreen(things: List<Thing>): Boolean {
+        val screen = things.filter { it.kind in screens && it.box.area >= MOST_OF_THE_PHOTO }.maxByOrNull { it.box.area }?.box ?: return false
+        return things.none { it.kind == Thing.PERSON && !(it.box in screen) }
+    }
+
+    private operator fun Box.contains(other: Box) =
+        other.x >= x - EDGE && other.y >= y - EDGE && other.right <= right + EDGE && other.bottom <= bottom + EDGE
+    private const val EDGE = 0.02
+
     fun scene(picture: Picture, faces: List<Box>, things: List<Thing>): Scene {
         val people = things.filter { it.kind == Thing.PERSON }.map { it.box }
         val subject = if (people.isNotEmpty() || faces.isNotEmpty()) around(people + faces)

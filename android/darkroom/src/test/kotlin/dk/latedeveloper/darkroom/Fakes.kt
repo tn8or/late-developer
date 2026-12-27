@@ -51,7 +51,8 @@ internal class FakeEyes : Eyes {
     var faces = emptyList<Box>()
     override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
     override fun faces(picture: Picture) = faces
-    override fun things(picture: Picture) = emptyList<Thing>()
+    var things: (Picture) -> List<Thing> = { emptyList() }
+    override fun things(picture: Picture) = things.invoke(picture)
 }
 
 internal class FakeAlbum : Album {

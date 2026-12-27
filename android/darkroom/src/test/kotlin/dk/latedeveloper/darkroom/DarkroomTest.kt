@@ -52,6 +52,25 @@ class DarkroomTest {
         assertEquals(20, library.looks)
     }
 
+    @Test fun `a photo of a screen is left out and not tried again`() = runBlocking {
+        scattered(3)
+        library.add(100, NOW - 500 * DAY, shade = 90)
+        val screen = library.scene(100, 90)
+        var tries = 0
+        eyes.things = { if (it.argb.contentEquals(screen.argb)) { tries++; listOf(Thing(62, Box(0.1, 0.1, 0.8, 0.8), 0.9)) } else emptyList() }
+        darkroom().run()
+        assertEquals(3, buffer().size)
+        now += 400 * DAY
+        darkroom().run()
+        assertEquals(1, tries)
+        assertTrue(buffer().flatMap { it.photos }.none { darkroom().original(it.photo)?.mediaId == 100L })
+    }
+
+    @Test fun `a photo of a screen that the user asks for is developed`() = runBlocking {
+        eyes.things = { listOf(Thing(62, Box(0.0, 0.0, 1.0, 1.0), 0.9)) }
+        assertEquals(1, darkroom().ask(library.hand(1, NOW))!!.item.photos.size)
+    }
+
     @Test fun `screenshots and photos that can't be opened are never suggested`() = runBlocking {
         scattered(3)
         library.add(100, NOW - 500 * DAY, screenshot = true, shade = 90)
