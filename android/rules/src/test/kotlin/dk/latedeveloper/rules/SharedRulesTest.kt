@@ -381,7 +381,7 @@ class SharedRulesTest {
             balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0, r.number("haze") ?: 0.0, clarity = r.number("clarity") ?: 0.0),
             style = StyleName.of(r.text("style") ?: "muted")!!.style,
             crop = r.number("angle")?.let { Crop(0.0, 0.0, side, side, it) },
-            touch = r.text("touch")?.let { Touch(it, 0.3) },
+            touch = r.text("touch")?.let { Touch(it, 0.3) }, moment = r.number("moment"),
         )
         for ((language, expected) in languages) assertEquals(case.text("name"), case.text(expected)!!, Caption.done(recipe, language))
     }

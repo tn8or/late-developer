@@ -152,7 +152,7 @@ internal class Judge(private val scene: Scene, picture: Picture, private val dep
 }
 
 /** A copy with the longer side at most [longest]. Each pixel is the average of those that fall in it. */
-internal fun Picture.shrunk(longest: Int): Picture {
+fun Picture.shrunk(longest: Int): Picture {
     if (max(width, height) <= longest) return this
     val shrink = longest.toDouble() / max(width, height)
     val newWidth = (width * shrink + 0.5).toInt().coerceAtLeast(1)

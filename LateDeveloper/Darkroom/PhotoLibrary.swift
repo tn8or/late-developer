@@ -9,6 +9,17 @@ struct LibraryPhoto: Equatable, Sendable {
     var latitude: Double?
     var longitude: Double?
     var isScreenshot = false
+    /// A Live Photo.
+    var hasVideo = false
+}
+
+/// A frame from the video of a Live Photo, upright.
+struct VideoFrame: Sendable {
+    /// Into the video. The same number gives the same frame again.
+    var seconds: Double
+    /// Seconds from the photo, below zero before it.
+    var fromPhoto: Double
+    var image: CGImage
 }
 
 enum PhotoLibraryError: Error {
@@ -23,6 +34,10 @@ protocol PhotoLibrary: Sendable {
     func photos() async -> [LibraryPhoto]
     /// Upright, and about as large as asked for. Without a download it fails if the phone only has a much smaller one.
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage
+    /// Frames from around the time the photo was taken. Small, because they are only for choosing between.
+    func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame]
+    /// One frame, as large as the video has it.
+    func frame(of id: String, at seconds: Double, mayDownload: Bool) async throws -> CGImage
     /// The file at full size.
     func original(of id: String, mayDownload: Bool) async throws -> Data
     /// Adds a new photo with all that the user and the camera have noted about the original.
@@ -37,4 +52,7 @@ protocol PhotoLibrary: Sendable {
 
 extension PhotoLibrary {
     var isAllowed: Bool { true }
+    // Made-up libraries have no videos.
+    func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame] { [] }
+    func frame(of id: String, at seconds: Double, mayDownload: Bool) async throws -> CGImage { throw PhotoLibraryError.missing }
 }

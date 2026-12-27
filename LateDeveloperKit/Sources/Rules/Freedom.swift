@@ -3,7 +3,7 @@
 public enum Freedom: String, CaseIterable, Sendable {
     /// Classic developing: light, colour, crop and touches, all worked out from the photo itself.
     case classic
-    /// Hold the camera still: may also repair the photo, such as a shaken one, even if a model has to fill in detail.
+    /// Hold the camera still: may also use a sharper moment from the photo's own video when the photo is shaken. Nothing is guessed.
     case steady
     /// AI balalaika: free generative editing. Nothing is built.
     case wild
@@ -11,7 +11,7 @@ public enum Freedom: String, CaseIterable, Sendable {
     /// Whether the apps can do it yet. A step that isn't ready can be shown, but not chosen.
     public var isReady: Bool { self == .classic }
 
-    /// Faces too. Without this, a face gets the light and colour of the rest of the photo and nothing else.
+    /// Whether a shaken photo may give way to a frame from its own video. See `Sharper`.
     public var mayRepair: Bool { self != .classic }
 
     /// A choice is only worth showing when there is more than one thing to choose.

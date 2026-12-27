@@ -56,6 +56,20 @@ class Shelf(private val folder: File) {
         .sortedWith(compareBy({ it.createdAt }, { it.id }))
 }
 
+/** The frame of a photo's own video that is better than the photo. */
+@Serializable
+data class SharperMoment(
+    /** Into the video. */
+    val seconds: Double,
+    val score: Double,
+    val shaken: Double,
+    val measured: List<Double>,
+) {
+    val light: Measured get() = measured.asMeasured()
+}
+
+private fun List<Double>.asMeasured() = Measured(this[0], this[1], this[2], this[3], this[4], this[5], this[6], this[7])
+
 private const val SAME_LIGHT = 0.03
 
 /** What was found the one time a photo was looked at. Never where faces are. */
@@ -79,11 +93,14 @@ data class LookedAt(
     val isScreenshot: Boolean = false,
     /** It could not be opened, so it is never suggested. */
     val isBroken: Boolean = false,
+    /** Whether its video was searched for a sharper moment. Only done when the user allows it, see [dk.latedeveloper.rules.Freedom]. */
+    val isSought: Boolean = false,
+    val sharper: SharperMoment? = null,
     /** The model that took it. Not known for photos looked at before the app asked. */
     val camera: String? = null,
 ) {
     val moment: Moment get() = Moment(taken, offset)
-    val light: Measured get() = measured.let { Measured(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7]) }
+    val light: Measured get() = measured.asMeasured()
 
     fun isCurrent(photo: LibraryPhoto) = modified == photo.modified && size == photo.size
 

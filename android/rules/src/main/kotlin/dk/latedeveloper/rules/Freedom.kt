@@ -7,7 +7,7 @@ package dk.latedeveloper.rules
 enum class Freedom(val key: String) {
     /** Classic developing: light, colour, crop and touches, all worked out from the photo itself. */
     CLASSIC("classic"),
-    /** Hold the camera still: may also repair the photo, such as a shaken one, even if a model has to fill in detail. */
+    /** Hold the camera still: may also use a sharper moment from the photo's own video when the photo is shaken. Nothing is guessed. */
     STEADY("steady"),
     /** AI balalaika: free generative editing. Nothing is built. */
     WILD("wild");
@@ -15,7 +15,7 @@ enum class Freedom(val key: String) {
     /** Whether the apps can do it yet. A step that isn't ready can be shown, but not chosen. */
     val isReady: Boolean get() = this == CLASSIC
 
-    /** Faces too. Without this, a face gets the light and colour of the rest of the photo and nothing else. */
+    /** Whether a shaken photo may give way to a frame from its own video. See [Sharper]. */
     val mayRepair: Boolean get() = this != CLASSIC
 
     companion object {

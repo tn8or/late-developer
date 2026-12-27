@@ -65,11 +65,16 @@ class DrawnPhotos : ExternalResource() {
     }
 
     /** Puts a photo in the library the way a camera would, so this app doesn't own it. Returns its number. */
-    fun shoot(name: String, picture: Bitmap, taken: String, place: Pair<Double, Double>? = null, orientation: Int = ExifInterface.ORIENTATION_NORMAL): Long =
-        shoot(name, ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray(), taken, place, orientation)
+    fun shoot(
+        name: String, picture: Bitmap, taken: String, place: Pair<Double, Double>? = null,
+        orientation: Int = ExifInterface.ORIENTATION_NORMAL, video: ByteArray? = null,
+    ): Long = shoot(name, ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray(), taken, place, orientation, video)
 
-    /** The same with a finished JPEG, whose picture isn't touched. */
-    fun shoot(name: String, jpeg: ByteArray, taken: String, place: Pair<Double, Double>? = null, orientation: Int = ExifInterface.ORIENTATION_NORMAL): Long {
+    /** The same with a finished JPEG, whose picture isn't touched. With a [video] it is a Motion Photo, taken 1.25 seconds into it. */
+    fun shoot(
+        name: String, jpeg: ByteArray, taken: String, place: Pair<Double, Double>? = null,
+        orientation: Int = ExifInterface.ORIENTATION_NORMAL, video: ByteArray? = null,
+    ): Long {
         val file = File(scratch, "$name.jpg")
         file.writeBytes(jpeg)
         ExifInterface(file).apply {
@@ -79,8 +84,10 @@ class DrawnPhotos : ExternalResource() {
             setAttribute(ExifInterface.TAG_MODEL, "By hand")
             setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
             place?.let { setLatLong(it.first, it.second) }
+            video?.let { setAttribute(ExifInterface.TAG_XMP, motionPhoto(it.size)) }
             saveAttributes()
         }
+        video?.let(file::appendBytes)
         return put(name, file)
     }
 
@@ -111,6 +118,15 @@ class DrawnPhotos : ExternalResource() {
     companion object {
         private const val FOLDER = "LateDeveloperTest"
         private const val CAMERA = "/sdcard/DCIM/$FOLDER"
+
+        private fun motionPhoto(length: Int) = """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""
+              xmlns:GCamera="http://ns.google.com/photos/1.0/camera/" xmlns:Container="http://ns.google.com/photos/1.0/container/"
+              xmlns:Item="http://ns.google.com/photos/1.0/container/item/"
+              GCamera:MotionPhoto="1" GCamera:MotionPhotoVersion="1" GCamera:MotionPhotoPresentationTimestampUs="1250000"><Container:Directory><rdf:Seq>
+              <rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="image/jpeg" Item:Semantic="Primary"/></rdf:li>
+              <rdf:li rdf:parseType="Resource"><Container:Item Item:Mime="video/mp4" Item:Semantic="MotionPhoto" Item:Length="$length"/></rdf:li>
+            </rdf:Seq></Container:Directory></rdf:Description></rdf:RDF></x:xmpmeta>""".trimIndent()
 
         fun landscape(seed: Int, width: Int = 1600, height: Int = 1200): Bitmap {
             val random = Random(seed)

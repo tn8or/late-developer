@@ -7,6 +7,7 @@ import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Edit
+import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Measured
@@ -22,6 +23,7 @@ import dk.latedeveloper.rules.Report
 import dk.latedeveloper.rules.SeededRandom
 import dk.latedeveloper.rules.SeriesFinder
 import dk.latedeveloper.rules.Shaken
+import dk.latedeveloper.rules.Sharper
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Style
 import dk.latedeveloper.rules.StyleName
@@ -31,6 +33,7 @@ import dk.latedeveloper.rules.Touch
 import dk.latedeveloper.rules.choose
 import dk.latedeveloper.rules.of
 import dk.latedeveloper.rules.ranks
+import dk.latedeveloper.rules.shrunk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -72,7 +75,19 @@ interface Library {
     suspend fun look(photo: LibraryPhoto): Sighting?
     /** Turned the right way up, with the longer side at most [longest]. Null if it can't be opened. */
     suspend fun picture(photo: LibraryPhoto, longest: Int): Picture?
+    /** Shows [see] the frames from around the time a Motion Photo was taken, one at a time. None if there is no video. */
+    suspend fun frames(photo: LibraryPhoto, longest: Int, see: (VideoFrame) -> Unit)
+    /** One frame, as large as the video has it. Null if it can't be read. */
+    suspend fun frame(photo: LibraryPhoto, seconds: Double): Picture?
 }
+
+class VideoFrame(
+    /** Into the video. The same number gives the same frame again. */
+    val seconds: Double,
+    /** Seconds from the photo, below zero before it. */
+    val fromPhoto: Double,
+    val picture: Picture,
+)
 
 interface Eyes {
     fun score(picture: Picture): Double
@@ -117,6 +132,8 @@ class Darkroom(
     folder: File,
     private val clock: () -> Moment,
     private val seed: () -> ULong,
+    /** How far the user lets the app go. */
+    private val freedom: () -> Freedom = { Freedom.CLASSIC },
 ) {
     val shelf = Shelf(File(folder, "buffer"))
     val notes = Notes(File(folder, "notes.json"))
@@ -182,7 +199,7 @@ class Darkroom(
         tidy(photos)
         val seed = seed()
         // In a mixed order, so the first ranks say something about the whole library.
-        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null } != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
+        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null && !shouldSeek(it) } != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
         val random = SeededRandom(seed)
         while (true) {
             repeat(minOf(BATCH, unseen.size)) {
@@ -296,9 +313,10 @@ class Darkroom(
         val shown = shelf[id]?.takeIf { it.state == State.SHOWN } ?: return
         val old = shown.photos.find { it.photo == key }?.recipe ?: return
         val original = original(key) ?: return
-        val crop = if (on) recipe(shown, key, original)?.crop else null
+        val moment = looked.withKey(key)?.sharper?.takeIf { it.seconds == old.moment }
+        val crop = if (on) recipe(shown, key, original, moment)?.crop else null
         val new = old.copy(crop = crop)
-        previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new, depth(new, original)).picture())
+        previews.save(key, Renderer(picture(original, PREVIEW_AT, old.moment) ?: return, new, depth(new, original)).picture())
         shelf.change(id) { it.cropped(key, crop, now) } ?: return
         if (on) forgetUncropped(id, key)
         else if (old.crop != null) notes.change { it.copy(uncropped = it.uncropped + (id to it.uncropped[id].orEmpty() + key)) }
@@ -328,7 +346,7 @@ class Darkroom(
                 if (original == null || recipe == null) { done = false; continue }
                 val current = if (looked[original.mediaId]?.isCurrent(original) == true) recipe else {
                     looked.add(listOf(lookAt(original)))
-                    recipe(suggestion, photo.photo, original) ?: recipe
+                    recipe(suggestion, photo.photo, original, sharper(photo.photo, freedom())) ?: recipe
                 }
                 try {
                     val depth = depth(current, original)
@@ -423,6 +441,8 @@ class Darkroom(
         val look = Look.of(sighting.picture)
         val takenLocal = sighting.takenLocal
         val fingerprint = if (takenLocal != null) Fingerprint.of(takenLocal, sighting.camera, look) else Fingerprint.withoutTime(photo.addedAt, look)
+        val shaken = if (photo.isScreenshot || photo.isHanded) 0.0 else Shaken.chance(sighting.picture)
+        val maySeek = freedom().mayRepair
         return LookedAt(
             photo.mediaId, photo.modified, photo.size,
             // A private copy only lives on this phone, so its number will do.
@@ -431,10 +451,42 @@ class Darkroom(
             taken = if (takenLocal != null) takenLocal - sighting.offset else photo.addedAt, offset = sighting.offset,
             latitude = sighting.latitude, longitude = sighting.longitude,
             score = if (photo.isScreenshot || photo.isHanded) 0.0 else eyes.score(sighting.picture),
-            shaken = if (photo.isScreenshot || photo.isHanded) 0.0 else Shaken.chance(sighting.picture),
+            shaken = shaken,
             look = look.toString(16), measured = measure(sighting.picture).values, isScreenshot = photo.isScreenshot, camera = sighting.camera,
+            isSought = maySeek, sharper = if (maySeek) seek(photo, sighting.picture, shaken) else null,
         )
     }
+
+    /** A shaken photo from before the user allowed a sharper moment. */
+    private fun shouldSeek(seen: LookedAt) = freedom().mayRepair && !seen.isSought && !seen.isBroken && Sharper.isWorthSeeking(seen.shaken ?: 0.0)
+
+    /** Null if the photo is sharp enough, or has no video with anything better. */
+    private suspend fun seek(photo: LibraryPhoto, picture: Picture, shaken: Double): SharperMoment? {
+        if (!Sharper.isWorthSeeking(shaken)) return null
+        val faces = Sharper.Faces.of(eyes.faces(picture.shrunk(SEE_AT)))
+        val seconds = mutableListOf<Double>()
+        val frames = mutableListOf<Sharper.Frame>()
+        library.frames(photo, Shaken.READ_AT) {
+            seconds += it.seconds
+            frames += Sharper.Frame(it.fromPhoto, Shaken.chance(it.picture), Look.of(it.picture), faces)
+        }
+        // Looking for faces is slow, so it's only done in the frame that would win.
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val place = Sharper.choose(Sharper.Frame(0.0, shaken, Look.of(picture), faces), frames) ?: return null
+            val best = library.frame(photo, seconds[place])?.shrunk(Shaken.READ_AT) ?: return null
+            val found = Sharper.Faces.of(eyes.faces(best.shrunk(SEE_AT)))
+            if (found.hasAll(faces)) return SharperMoment(seconds[place], eyes.score(best), frames[place].shaken, measure(best).values)
+            frames[place] = frames[place].copy(faces = found)
+        }
+    }
+
+    /** The moment to use instead of the photo, if the user allows it. */
+    private fun sharper(key: String, freedom: Freedom): SharperMoment? = if (freedom.mayRepair) looked.withKey(key)?.sharper else null
+
+    /** The photo itself, or the frame its recipe was made for. */
+    private suspend fun picture(photo: LibraryPhoto, longest: Int, moment: Double?): Picture? =
+        if (moment == null) library.picture(photo, longest) else library.frame(photo, moment)?.shrunk(longest)
 
     /** Photos in the buffer that no photo in the library answers to yet. */
     private fun lost(fingerprint: String): List<String> {
@@ -491,12 +543,17 @@ class Darkroom(
     }
 
     private fun facts(): List<PhotoFacts> {
-        val decidedOrOpen = shelf.all.value.filter { !it.maySuggestAgain(now) }
+        val freedom = freedom()
+        // Only photos with a sharper moment look different on another step.
+        val decidedOrOpen = shelf.all.value.filter { item ->
+            !item.maySuggestAgain(now, freedom, isClearlyDifferent = item.photos.any { looked.withKey(it.photo)?.sharper != null })
+        }
         val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && it.mediaId >= 0 }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
-        val ranks = ranks(photos.map { it.score }, photos.map { it.shaken ?: 0.0 })
+        val better = photos.map { it.sharper?.takeIf { freedom.mayRepair } }
+        val ranks = ranks(photos.zip(better) { photo, moment -> moment?.score ?: photo.score }, photos.zip(better) { photo, moment -> moment?.shaken ?: photo.shaken ?: 0.0 })
         return photos.mapIndexed { i, photo ->
             PhotoFacts(
                 photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16), photo.camera,
@@ -508,8 +565,9 @@ class Darkroom(
     /** False if the photo can't be developed, and is out of the buffer. */
     private suspend fun develop(suggestion: Suggestion, key: String): Boolean {
         val original = original(key)
-        val recipe = original?.let { recipe(suggestion, key, it) }
-        val picture = recipe?.let { library.picture(original, PREVIEW_AT) }
+        val freedom = freedom()
+        val recipe = original?.let { recipe(suggestion, key, it, sharper(key, freedom)) }
+        val picture = recipe?.let { picture(original, PREVIEW_AT, it.moment) }
         if (picture == null) {
             looked.withKey(key)?.let { looked.add(listOf(it.copy(isBroken = true))) }
             drop(suggestion.id, key)
@@ -518,32 +576,33 @@ class Darkroom(
         // The preview first: a recipe in the buffer always has one.
         previews.save(key, Renderer(picture, recipe, depth(recipe, original)).picture())
         currentCoroutineContext().ensureActive()
-        return shelf.change(suggestion.id) { it.developed(key, recipe, now) } != null
+        return shelf.change(suggestion.id) { it.developed(key, recipe, now, freedom) } != null
     }
 
     /** The same photo and taste give the same recipe. Null if the photo can't be opened. */
-    private suspend fun recipe(suggestion: Suggestion, key: String, original: LibraryPhoto): Recipe? {
+    private suspend fun recipe(suggestion: Suggestion, key: String, original: LibraryPhoto, moment: SharperMoment?): Recipe? {
         val known = looked.withKey(key) ?: return null
-        val picture = library.picture(original, SEE_AT) ?: return null
+        val light = moment?.light ?: known.light
+        val picture = picture(original, SEE_AT, moment?.seconds) ?: return null
         val faces = eyes.faces(picture)
         val scene = Seeing.scene(picture, faces, Seeing.things(picture, eyes::things))
         val others = suggestion.photos.filter { it.photo != key }
-        val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, known, faces.isNotEmpty())
+        val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, light, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
         // One extra in a series is plenty.
         val touch = if (scene.subject == null || others.any { it.recipe?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
         // A bend is made to fit the whole photo.
         val crop = if (touch?.kind == Touch.FISHEYE) null else Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things))
-        return Recipe(balance = Balance.of(known.light, faces.isNotEmpty()), style = style, crop = crop, touch = touch)
+        return Recipe(balance = Balance.of(light, faces.isNotEmpty()), style = style, crop = crop, touch = touch, moment = moment?.seconds)
     }
 
     /** Looked at the same way as when the recipe was made. Null if the recipe doesn't need it. */
     private suspend fun depth(recipe: Recipe, original: LibraryPhoto): Depth? =
-        if (recipe.touch?.kind == Touch.BOKEH) library.picture(original, SEE_AT)?.let(eyes::depth) else null
+        if (recipe.touch?.kind == Touch.BOKEH) picture(original, SEE_AT, recipe.moment)?.let(eyes::depth) else null
 
     /** One look for the whole series, chosen from all the photos together. */
-    private suspend fun style(others: List<LookedAt>, photo: LookedAt, hasFaces: Boolean) = StyleName.choose(
-        (others + photo).map { it.light },
+    private suspend fun style(others: List<LookedAt>, light: Measured, hasFaces: Boolean) = StyleName.choose(
+        others.map { it.light } + light,
         hasFaces || others.any { other -> original(other.key)?.let { library.picture(it, SEE_AT) }?.let(eyes::faces)?.isNotEmpty() == true },
         taste,
     ).style
