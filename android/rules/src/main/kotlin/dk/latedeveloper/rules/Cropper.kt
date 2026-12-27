@@ -162,7 +162,7 @@ object Cropper {
 
     private val WHOLE = Box(0.0, 0.0, 1.0, 1.0)
     private const val EDGE = 0.005
-    private const val ROUGH = 0.08      // of the box, on each side
+    private const val ROUGH = 0.04      // of the box, on each side
     private const val CLEARLY = 5.0     // degrees
     private const val AIR = 0.08        // of the box, on each side
     private const val FILLED = 0.35     // of the frame, when the subject takes up as much as it needs
