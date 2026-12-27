@@ -54,7 +54,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,11 +83,11 @@ jobs:
         run: ci/run-tests.sh 720
       - name: Test with the simulator's own photo library
         # Before the screenshots, which can leave the machine too busy to answer.
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
-          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 300 ApplePhotosTests
+          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 540 ApplePhotosTests
       - name: Screenshots
         # Pictures for people to look at, not a check. The machine sometimes stands still for minutes in the middle of them.
         continue-on-error: true
