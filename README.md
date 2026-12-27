@@ -70,7 +70,7 @@ The Android app in `android/` asks the same question as the iPhone app, and one 
 | Charging job | Android starts it on power, at a desk or in the car (`JobScheduler`). The next one is queued when it ends | 30 minutes |
 | Check | About every 15 minutes, also on battery | At once. It only notes the state of the phone and what the next run is waiting for |
 
-Once a minute during a run, unless the app is on screen, it draws a 12-megapixel picture on the graphics chip and checks the result. The app has no internet permission.
+Once a minute during a run, unless the app is on screen, it draws a 12-megapixel picture on the graphics chip and checks the result. The app uses the internet for one thing: anonymous statistics on the edits, sent to latedeveloper.dk at most once a week. They are off until you say yes, and *Statistics* under *Log* shows what is waiting. A debug build never sends anything.
 
 While it runs, the app also works in the darkroom, and that is what you see when you open it. The log is under *Log*. How many photos a run looked at and developed is in the CSV.
 

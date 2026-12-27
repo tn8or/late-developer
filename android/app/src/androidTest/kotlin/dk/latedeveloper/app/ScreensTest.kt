@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore.Images.Media
+import android.security.NetworkSecurityPolicy
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -16,7 +17,14 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -44,10 +52,12 @@ import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Statistics
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -56,6 +66,9 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.io.File
+import java.security.KeyStore
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -143,7 +156,8 @@ class ScreensTest {
 
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.LOOK, true)).use {
             waitFor("Keep it")
-            assertEquals("it is gone once the app is open", 0, manager.activeNotifications.size)
+            // Android takes it away a moment after it is told to.
+            compose.waitUntil("it to go once the app is open", 10_000) { manager.activeNotifications.isEmpty() }
         }
     }
 
@@ -226,6 +240,62 @@ class ScreensTest {
         }
     }
 
+    @Test fun theStatisticsAreOffUntilTurnedOnAndShowWhatIsWaiting() {
+        val tally = app.darkroom.room.tally
+        tally.choose(false)
+        shoot(6)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("Log")
+            tap("Log")
+            waitFor("Statistics")
+            tap("Statistics")
+            waitFor("Nothing is waiting to be sent.")
+            compose.onNode(isToggleable()).assertIsOff().performClick()
+            compose.waitUntil("a yes", 10_000) { tally.current.choice == true }
+            compose.onNodeWithText("Back").performClick()
+            waitFor("Share log")
+            compose.onNodeWithText("Back").performClick()
+            waitFor("Have a look")
+            tap("Have a look")
+            waitFor("After")
+            tap("Keep it")
+            waitFor("Saved.")
+            tap("Back to the darkroom")
+            waitFor("Log")
+            tap("Log")
+            waitFor("Statistics")
+            tap("Statistics")
+            waitFor("1 photo")
+            note("statistics", picture())
+            compose.onNode(isToggleable()).assertIsOn().performClick()
+            waitFor("Nothing is waiting to be sent.")
+            assertEquals(false, tally.current.choice)
+        }
+    }
+
+    @Test fun thePolicyOpensFromTheQuestionAndFromTheStatistics() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val screens = listOf<@Composable () -> Unit>({ PhotoPage(Page.Question, Actions) }, { StatisticsScreen(Statistics(), Actions) })
+            for (screen in screens) {
+                scenario.onActivity { it.setContent { CompositionLocalProvider(LocalUriHandler provides browser) { screen() } } }
+                compose.waitForIdle()
+                compose.onNodeWithText("Privacy policy").performClick()
+                compose.waitForIdle()
+            }
+        }
+        assertEquals(List(2) { "https://latedeveloper.dk/privacy/" }, opened)
+    }
+
+    @Test fun nothingIsSentFromATestAndNoOtherServerIsTrusted() {
+        assertEquals("", BuildConfig.STATISTICS_ADDRESS)
+        assertFalse(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted)
+        // Who vouches for a server that isn't named in res/xml/network.xml: nobody.
+        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(null as KeyStore?) }
+        assertEquals(0, trust.trustManagers.filterIsInstance<X509TrustManager>().single().acceptedIssuers.size)
+    }
+
     /** Every page on an ordinary phone, and on a small one with large text. All the buttons have to be there. */
     @Test fun everyPageFits() {
         val photos = (1..5).map { landscape(it, 800, if (it == 2) 1000 else 600).asImageBitmap() }
@@ -243,7 +313,7 @@ class ScreensTest {
             "look-series" to Page.Look(some, true, "Lifted the shadows a bit.", photos[2], photos[3], Cropped(photos[2], null), strip),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
-            "developing" to Page.Developing, "unreadable" to Page.Unreadable,
+            "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", "Found one from September 2024.", it) }),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

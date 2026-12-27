@@ -24,7 +24,12 @@ class CheckJob : JobService() {
             startState = app.phone.current()))
         // Photos are often ready in the night. This is what tells of them in the morning.
         scope.launch {
-            try { app.tell() } finally { jobFinished(params, false) }
+            try {
+                app.tell()
+                app.sendStatisticsNow()
+            } finally {
+                jobFinished(params, false)
+            }
         }
         return true
     }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 import dk.latedeveloper.darkroom.Darkroom
+import dk.latedeveloper.darkroom.Mail
 import dk.latedeveloper.log.WakeLog
 import dk.latedeveloper.log.WakeRun
 import dk.latedeveloper.photos.PhoneDarkroom
@@ -81,6 +82,15 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
     /** Notifies the user if something is ready and it is a good time. */
     fun tell() {
         if (!isVisible && Telling.isAllowed(this)) darkroom.room.tell()?.let { Telling.show(this, it) }
+    }
+
+    /** The anonymous statistics, if the user said yes and a week has passed. */
+    fun sendStatistics() { scope.launch { sendStatisticsNow() } }
+
+    suspend fun sendStatisticsNow() {
+        val address = BuildConfig.STATISTICS_ADDRESS.ifEmpty { return }
+        val version = Mail.version(BuildConfig.VERSION_NAME) ?: return
+        darkroom.room.sendStatistics(version, Mail(address)::send)
     }
 
     override fun onActivityStarted(activity: Activity) = count(+1)

@@ -16,6 +16,12 @@ android {
         versionCode = 1
         versionName = "0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Where the anonymous statistics go. Empty is nowhere, so a debug build and the tests never send any.
+        buildConfigField("String", "STATISTICS_ADDRESS", "\"\"")
+    }
+
+    buildTypes {
+        release { buildConfigField("String", "STATISTICS_ADDRESS", "\"https://latedeveloper.dk/statistics\"") }
     }
 
     compileOptions {
