@@ -110,9 +110,15 @@ struct FittingTests {
     func theScreensWithDodgeFitWithoutScrolling(size: CGSize, language: String) async throws {
         let model = DarkroomModel(darkroom: nil, access: { .notDetermined })
         let suggestion = try #require(Suggestion.binned("a")), series = try ready(["a", "b", "c", "d", "e"])
-        let long = language == "da"
-            ? Found(title: "Fandt et billede fra september 2022.", line: "Lysnede skyggerne, gjorde det lidt varmere og rettede det op.")
-            : Found(title: "Found one from September 2022.", line: "Lifted the shadows, warmed it a touch and straightened it up.")
+        // Long words: September 2022, seen in December 2026.
+        let isDanish = language == "da"
+        var long = Found(
+            kind: .single, taken: Moment(seconds: 1_663_243_200, offset: 0), now: Moment(seconds: 1_798_286_400, offset: 0),
+            count: 1, recipe: nil, in: isDanish ? .danish : .english
+        )
+        #expect(long.title == (isDanish ? "Fandt et billede fra september 2022." : "Found one from September 2022."))
+        long.line = isDanish
+            ? "Lysnede skyggerne, gjorde det lidt varmere og rettede det op." : "Lifted the shadows, warmed it a touch and straightened it up."
         let screens: [(String, AnyView)] = [
             ("welcome", AnyView(WelcomeScreen(model: model))), ("refused", AnyView(RefusedScreen())),
             ("working", AnyView(WorkingScreen(model: model))), ("nothing", AnyView(NothingScreen(model: model))),
