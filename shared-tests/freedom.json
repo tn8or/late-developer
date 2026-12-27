@@ -1,0 +1,15 @@
+{
+  "steps": [
+    {"name": "natural", "ready": true, "mayRepair": false, "mayRepairFaces": false},
+    {"name": "steady", "ready": false, "mayRepair": true, "mayRepairFaces": false},
+    {"name": "wild", "ready": false, "mayRepair": true, "mayRepairFaces": false}
+  ],
+  "isChoice": false,
+  "chosen": [
+    {"stored": null, "freedom": "natural"},
+    {"stored": "natural", "freedom": "natural"},
+    {"stored": "steady", "freedom": "natural"},
+    {"stored": "wild", "freedom": "natural"},
+    {"stored": "from a later version", "freedom": "natural"}
+  ]
+}

@@ -8,6 +8,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `basics.json` | The random generator, calendar days, ranks and near-duplicates |
 | `picking.json` | Which single photo is picked, and why |
 | `series.json` | Finding trips, events and earlier years, and choosing 3 to 7 photos |
+| `freedom.json` | How far the app may go with a photo, which steps are ready, and what a stored choice means |
 | `developing.json` | Measuring, style, balance, and the colours that come out |
 | `cropping.json` | Straightening, cropping, extra touches, and where each point in the result comes from |
 | `pictures.json` | Whole pictures, from recipe to result |
