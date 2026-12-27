@@ -102,6 +102,26 @@ struct DarkroomModelTests {
     }
 }
 
+@MainActor
+struct FilmRowTests {
+    @Test(arguments: [[4.0 / 3], [3.0 / 4, 3.0 / 4], [4.0 / 3, 3.0 / 4, 4.0 / 3], [4.0, 4.0 / 3, 1.0, 3.0 / 4]])
+    func wholePhotosFitBesideEachOther(shapes: [Double]) {
+        let shapes = shapes.map { CGFloat($0) }
+        for offered in [0, 80, 500] as [CGFloat] {
+            let height = FilmRow.height(shapes: shapes, width: 327, offered: offered)
+            let width = shapes.reduce(0) { $0 + $1 * height } + 8 * CGFloat(shapes.count - 1)
+            #expect(height > 40 && height <= 100)
+            #expect(width <= 327.01)
+        }
+    }
+
+    @Test func theFramesGetLowerWhenThereIsLittleRoom() {
+        #expect(FilmRow.height(shapes: [0.75, 0.75], width: 327, offered: 500) == 100)
+        #expect(FilmRow.height(shapes: [0.75, 0.75], width: 327, offered: 80) == 80)
+        #expect(FilmRow.height(shapes: [0.75, 0.75], width: 327, offered: 10) == 64)
+    }
+}
+
 #if os(iOS)
 /// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16.
 @MainActor
