@@ -32,6 +32,27 @@ private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> 
     return Picture(width: width, height: height, rgba: pixels)
 }
 
+/// Overlapping blocks with clear edges. `smear` is how many pixels the camera moved sideways.
+private func blocks(smear: Int, width: Int = 512, height: Int = 384) -> Picture {
+    var random = SeededRandom(seed: 7)
+    func number(_ limit: Int) -> Int { random.nextIndex(limit) }
+    var grey = [Int](repeating: 120, count: width * height)
+    for _ in 0..<300 {
+        let left = number(width), top = number(height), light = number(220)
+        let right = min(width, left + 10 + number(60)), bottom = min(height, top + 10 + number(60))
+        for y in top..<bottom { for x in left..<right { grey[y * width + x] = light } }
+    }
+    var pixels: [UInt8] = []
+    for y in 0..<height {
+        for x in 0..<width {
+            let end = min(width, x + smear)
+            let light = UInt8(grey[(y * width + x)..<(y * width + end)].reduce(0, +) / (end - x))
+            pixels += [light, light, light, 255]
+        }
+    }
+    return Picture(width: width, height: height, rgba: pixels)
+}
+
 /// Small squares, light and dark in turn.
 private func untidyPicture() -> Picture {
     Picture(width: 400, height: 300, rgba: (0..<400 * 300).flatMap { i -> [UInt8] in
@@ -54,11 +75,20 @@ private actor FakeLibrary: PhotoLibrary {
     private var duringLookup: (@Sendable () async -> Void)?
 
     let isUntidy: Bool
+    /// What the photos show, if it matters, and the frames of their videos.
+    let shown: Picture?
+    let video: [(seconds: Double, picture: Picture)]
+    var looks = 0
 
-    init(_ all: [LibraryPhoto], twins: [String: String]? = nil, isUntidy: Bool = false) {
+    init(
+        _ all: [LibraryPhoto], twins: [String: String]? = nil, isUntidy: Bool = false,
+        picture: Picture? = nil, video: [(seconds: Double, picture: Picture)] = []
+    ) {
         self.all = all
         self.twins = twins
         self.isUntidy = isUntidy
+        shown = picture
+        self.video = video
     }
 
     func set(unreadable: Set<String>) { self.unreadable = unreadable }
@@ -70,6 +100,8 @@ private actor FakeLibrary: PhotoLibrary {
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
         if longestSide > 512 { try fetch(id, mayDownload) }
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
+        looks += 1
+        if let shown { return try shown.image() }
         if let twins { return try testPicture(width: 400 + Int(fingerprint(twins[id] ?? id) % 1_000)).image() }
         return try (isUntidy ? untidyPicture() : testPicture(seed: Int(fingerprint(id) % 50))).image()
     }
@@ -83,7 +115,17 @@ private actor FakeLibrary: PhotoLibrary {
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try (isUntidy ? untidyPicture() : testPicture(width: 800, height: 600)).file(quality: 0.9)
     }
-    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) { saved.append((copy, id)) }
+    func frames(of id: String, longestSide: Int, mayDownload: Bool) throws -> [VideoFrame] {
+        try fetch(id, mayDownload)
+        // Taken a second and a half into the video.
+        return try video.map { VideoFrame(seconds: $0.seconds, fromPhoto: $0.seconds - 1.5, image: try $0.picture.image()) }
+    }
+    func frame(of id: String, at seconds: Double, mayDownload: Bool) throws -> CGImage {
+        try fetch(id, mayDownload)
+        guard let frame = video.first(where: { $0.seconds == seconds }) else { throw PhotoLibraryError.unreadable }
+        return try frame.picture.image()
+    }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) { saved.append((copy, id)) }
     func add(_ copy: Data, taken: Date) { added.append((copy, taken)) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, "cloud:\($0)") }) }
     func ids(forStable stableIDs: [String]) async -> [String: String] {
@@ -110,13 +152,16 @@ private struct FakeEyes: PhotoEyes {
 
 /// Sees a pet in the middle of every photo, with a garden far behind it.
 private struct PetEyes: PhotoEyes {
+    /// Can't tell how far away things are in a shaken photo.
+    var needsSharp = false
     func glance(at image: CGImage) -> Glance { Glance(score: 0.5, isDocument: false) }
     func closerLook(at image: CGImage) -> CloserLook { CloserLook() }
     func scene(in image: CGImage) -> SceneFacts {
         SceneFacts(width: Double(image.width), height: Double(image.height), subject: Box(x: 0.3, y: 0.35, width: 0.4, height: 0.5))
     }
     func depth(in image: CGImage) -> Depth? {
-        Depth(width: 80, height: 60, answer: (0..<80 * 60).map { i in
+        if needsSharp, let picture = try? Picture(image), Shaken.chance(in: picture) > 0.5 { return nil }
+        return Depth(width: 80, height: 60, answer: (0..<80 * 60).map { i in
             (24...55).contains(i % 80) && (21...50).contains(i / 80) ? 1 : Float(i / 80) * 0.4 / 60
         })
     }
@@ -154,6 +199,10 @@ private final class TestClock: Sendable {
         get { stored.withLock { $0 } }
         set { stored.withLock { $0 = newValue } }
     }
+}
+
+private final class Choice: Sendable {
+    let freedom = Mutex(Freedom.classic)
 }
 
 private struct SlowEyes: PhotoEyes {
@@ -486,6 +535,111 @@ struct DarkroomTests {
         try await darkroom.decide(made.id, keep: [photo.photo])
         await darkroom.work()
         #expect(try Picture(file: try #require(await library.saved.first).copy).width == 800, "saved in the original's full shape")
+    }
+
+    @Test func aShakenPhotoGivesWayToASharperMoment() async throws {
+        let shaken = blocks(smear: 24), sharp = blocks(smear: 1)
+        #expect(Shaken.chance(in: shaken) > 0.5 && Shaken.chance(in: sharp) < 0.1)
+        let live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+        let library = FakeLibrary([live], picture: shaken, video: [(1, shaken), (1.25, sharp), (2.5, sharp)])
+        let folder = tempFolder(), chosen = Choice()
+        let darkroom = try Darkroom(
+            folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon }, freedom: { chosen.freedom.withLock { $0 } }
+        )
+        await darkroom.work()
+        let first = try #require(await darkroom.suggestions.first), photo = try #require(first.photos.first?.photo)
+        #expect(first.photos.first?.recipe != nil && first.photos.first?.recipe?.moment == nil)
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+
+        // Going further, the same photo may come back, because it looks different now.
+        chosen.freedom.withLock { $0 = .steady }
+        await darkroom.work()
+        let second = try #require(await darkroom.suggestions.first { $0.id != first.id })
+        #expect(second.photos.first?.recipe?.moment == 1.25)
+        #expect(second.freedom == "steady")
+        try await darkroom.show(second.id)
+        try await darkroom.crop(photo, in: second.id, to: nil)
+        try await darkroom.decide(second.id, keep: [photo])
+        await darkroom.work()
+        let copy = try Picture(file: try #require(await library.saved.first).copy)
+        #expect(copy.width == 512 && Shaken.chance(in: copy) < 0.1, "saved from the video")
+
+        let looks = await library.looks
+        await darkroom.work()
+        #expect(await library.looks == looks, "searched only once")
+        #expect(await darkroom.suggestions.count == 2)
+    }
+
+    @MainActor @Test func aChoiceIsRememberedAndBringsAPhotoBack() async throws {
+        let suite = "test-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+        let library = FakeLibrary([live], picture: blocks(smear: 24), video: [(1, blocks(smear: 24)), (1.25, blocks(smear: 1))])
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon },
+            freedom: { UserDefaults(suiteName: suite).map { .chosen(in: $0) } ?? .classic }
+        )
+        let model = DarkroomModel(darkroom: darkroom, defaults: defaults, access: { .authorized })
+        #expect(model.freedom == .classic)
+        await darkroom.work()
+        let first = try #require(await darkroom.suggestions.first)
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+
+        model.choose(.wild)
+        #expect(model.freedom == .classic, "it isn't ready")
+        model.choose(.steady)
+        #expect(DarkroomModel(darkroom: nil, defaults: defaults).freedom == .steady)
+        for _ in 0..<200 where !model.suggestions.contains(where: { $0.freedom == "steady" && $0.photos.first?.recipe != nil }) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(model.suggestions.first { $0.id != first.id }?.photos.first?.recipe?.moment == 1.25)
+    }
+
+    @Test func theBackgroundIsBlurredByTheDepthOfTheMoment() async throws {
+        let shaken = blocks(smear: 24)
+        var untidy = blocks(smear: 1)
+        untidy.rgba = untidy.rgba.enumerated().map { i, value in
+            let x = i / 4 % untidy.width, y = i / 4 / untidy.width
+            return i % 4 == 3 ? 255 : UInt8(min(max(Int(value) + ((x / 6 + y / 6) % 2 == 0 ? 20 : -20), 0), 255))
+        }
+        let live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+        let library = FakeLibrary([live], picture: shaken, video: [(1.25, untidy)])
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: PetEyes(needsSharp: true), seed: 1, now: { noon }, freedom: { .steady }
+        )
+        await darkroom.work()
+        let made = try #require(await darkroom.suggestions.first), photo = try #require(made.photos.first)
+        #expect(photo.recipe?.moment == 1.25 && photo.recipe?.touch?.kind == .bokeh)
+        try await darkroom.show(made.id)
+        try await darkroom.crop(photo.photo, in: made.id, to: nil)
+        try await darkroom.decide(made.id, keep: [photo.photo])
+        await darkroom.work()
+        #expect(await library.saved.count == 1)
+    }
+
+    @Test func aVideoInTheCloudIsOnlyFetchedWhenThatIsFree() async throws {
+        for isFree in [false, true] {
+            let live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+            let library = FakeLibrary([live], picture: blocks(smear: 24), video: [(1.25, blocks(smear: 1))])
+            await library.set(inCloud: ["a"])
+            let darkroom = try Darkroom(
+                folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, mayDownload: { isFree }, freedom: { .steady }
+            )
+            await darkroom.work()
+            #expect(await library.downloads == (isFree ? 2 : 0), "to search it, and to develop")
+            #expect(await darkroom.suggestions.first?.photos.first?.recipe?.moment == (isFree ? 1.25 : nil))
+        }
+    }
+
+    @Test func aSharpPhotoStays() async throws {
+        let live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+        let library = FakeLibrary([live], picture: blocks(smear: 1), video: [(1.5, blocks(smear: 1))])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, freedom: { .steady })
+        await darkroom.work()
+        let recipe = try #require(await darkroom.suggestions.first?.photos.first?.recipe)
+        #expect(recipe.moment == nil)
     }
 
     @Test func aCopyThatFailsIsTriedAgain() async throws {
@@ -854,7 +1008,7 @@ private struct PlainLibrary: PhotoLibrary {
         try await library.picture(of: id, longestSide: longestSide, mayDownload: mayDownload)
     }
     func original(of id: String, mayDownload: Bool) async throws -> Data { try await library.original(of: id, mayDownload: mayDownload) }
-    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) async { await library.save(copy, nextTo: id, mayDownload: mayDownload) }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async { await library.save(copy, nextTo: id, recipe: recipe, mayDownload: mayDownload) }
     func add(_ copy: Data, taken: Date) async { await library.add(copy, taken: taken) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
     func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
@@ -894,6 +1048,25 @@ struct PictureTests {
         let a = try #require(differenceHash(of: testPicture().image()))
         let smaller = try #require(differenceHash(of: testPicture(width: 200, height: 150).image()))
         #expect((a ^ smaller).nonzeroBitCount <= 10)
+    }
+}
+
+private final class ThisBundle {}
+
+@Suite(.timeLimit(.minutes(3)))
+struct LivePhotoTests {
+    /// The video is black for a second and then white, and doesn't say when the photo was taken.
+    @Test func readsTheFramesOfAVideo() async throws {
+        let file = try #require(Bundle(for: ThisBundle.self).url(forResource: "video", withExtension: "mp4"))
+        func isLight(_ image: CGImage) throws -> Bool { try Picture(image).rgba[0] > 128 }
+        let frames = try await videoFrames(in: file, longestSide: 160, perSecond: 12, reach: 1.5)
+        #expect((20...24).contains(frames.count), "\(frames.count)")
+        for frame in frames {
+            #expect(frame.image.width == 160)
+            #expect(try isLight(frame.image) == (frame.seconds >= 1), "\(frame.seconds)")
+        }
+        let whole = try await videoFrame(in: file, at: 1.5)
+        #expect(whole.width == 320 && whole.height == 240)
     }
 }
 
@@ -1023,8 +1196,19 @@ struct VisionTests {
     }
 }
 
+struct LooseCopiesTests {
+    @Test func areRememberedAfterARestart() {
+        let key = UUID().uuidString
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        #expect(LooseCopies(key: key).ids.isEmpty)
+        LooseCopies(key: key).ids.insert("a")
+        LooseCopies(key: key).ids.insert("b")
+        #expect(LooseCopies(key: key).ids == ["a", "b"])
+    }
+}
+
 /// Against the simulator's own library, where CI has said yes to photos.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
 struct ApplePhotosTests {
     @Test func readsAPhotoAndSavesACopyNextToIt() async throws {
         let taken = Date(timeIntervalSince1970: 1_700_000_000)
@@ -1057,7 +1241,7 @@ struct ApplePhotosTests {
 
         let before = await library.photos().count
         let developed = try testPicture(width: 1_200, height: 900, seed: 30).file(quality: 0.9)
-        try await library.save(developed, nextTo: id, mayDownload: true)
+        try await library.save(developed, nextTo: id, recipe: Recipe(balance: .none, style: .none), mayDownload: true)
         #expect(await library.photos().count == before, "the app's own copies are left out")
         let copies = PHAsset.fetchAssets(with: .image, options: nil)
         let sameDate = copies.objects(at: IndexSet(integersIn: 0..<copies.count)).filter { $0.creationDate == taken }
@@ -1079,5 +1263,27 @@ struct ApplePhotosTests {
         let untouched = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try await PHAssetResourceManager.default().writeData(for: inside, toFile: untouched, options: nil)
         #expect(try Data(contentsOf: untouched) == file, "the original is inside, byte for byte")
+
+        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: copy).revertAssetContentToOriginal() }
+        let reverted = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [copy.localIdentifier], options: nil).firstObject)
+        #expect(reverted.pixelWidth == 1_600, "and can be brought back")
+    }
+
+    @Test func aCopySavedBeforeTheAppCouldSeeTheLibraryIsItsOwn() async throws {
+        let file = try testPicture(seed: 7).file(quality: 0.9)
+        nonisolated(unsafe) var created: String?
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, data: file, options: nil)
+            created = request.placeholderForCreatedAsset?.localIdentifier
+        }
+        let id = try #require(created)
+        let library = ApplePhotos(looseCopies: LooseCopies(key: UUID().uuidString))
+        #expect(await library.photos().contains { $0.id == id })
+
+        library.looseCopies.ids = [id]
+        #expect(await !library.photos().contains { $0.id == id })
+        #expect(library.looseCopies.ids.isEmpty, "it is in the album now")
+        #expect(await !library.photos().contains { $0.id == id })
     }
 }

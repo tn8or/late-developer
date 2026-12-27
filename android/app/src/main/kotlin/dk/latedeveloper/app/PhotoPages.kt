@@ -39,6 +39,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -54,8 +56,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -65,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -94,6 +99,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dk.latedeveloper.rules.Caption
+import dk.latedeveloper.rules.Freedom
 
 private val Loud = FontFamily(Font(R.font.bagel_fat_one))
 private val Plain = FontFamily(Font(R.font.figtree_medium, FontWeight.Medium), Font(R.font.figtree_bold, FontWeight.Bold))
@@ -128,6 +134,7 @@ fun PhotoPage(page: Page, actions: Actions) {
         }
         is Page.Bin -> BinPage(page, actions)
         Page.Question -> QuestionPage(actions)
+        is Page.HowFar -> HowFarPage(page, actions)
         Page.Log, Page.Licences, is Page.Statistics -> Unit   // drawn by their own screens
     }
 }
@@ -300,6 +307,51 @@ private fun QuestionPage(actions: Actions) = Ground(Mint, Color(0xFF6FC4BA)) {
     Buttons {
         Secondary(stringResource(R.string.statistics_no)) { actions.allowStatistics(false) }
         Secondary(stringResource(R.string.statistics_yes)) { actions.allowStatistics(true) }
+    }
+}
+
+/** The three steps, each going further than the one before. The last one can be seen, but not chosen. */
+@Composable
+private fun HowFarPage(page: Page.HowFar, actions: Actions) = Ground(Yellow, Color(0xFFFF8FB2), { BackArrow(Ink, actions::back) }) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Heading(stringResource(R.string.far_title), stringResource(R.string.far_line), Ink)
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp).selectableGroup(), Arrangement.spacedBy(12.dp)) {
+            for (step in Freedom.entries) Step(step, step == page.chosen) { actions.choose(step) }
+        }
+        Dodge(Mood.SHRUG, Modifier.padding(end = 24.dp, bottom = 16.dp).width(110.dp).align(Alignment.End))
+    }
+}
+
+@Composable
+private fun Step(step: Freedom, isChosen: Boolean, onChoose: () -> Unit) {
+    val (name, line) = when (step) {
+        Freedom.CLASSIC -> R.string.far_classic to R.string.far_classic_line
+        Freedom.STEADY -> R.string.far_steady to R.string.far_steady_line
+        Freedom.WILD -> R.string.far_wild to R.string.far_wild_line
+    }
+    val frame = if (step.isReady) {
+        Modifier.clip(Round).background(Color.White).border(3.dp, Ink, Round).selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
+    } else {
+        // Filled, so the edge of the floor doesn't show through.
+        Modifier.semantics(mergeDescendants = true) {}.background(Yellow, Round).drawBehind {
+            val line = 3.dp.toPx()
+            drawRoundRect(
+                Ink, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(16.dp.toPx() - line / 2),
+                Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))),
+            )
+        }
+    }
+    Row(Modifier.fillMaxWidth().then(frame).padding(16.dp), Arrangement.spacedBy(14.dp)) {
+        Canvas(Modifier.size(26.dp)) {
+            if (!step.isReady) return@Canvas
+            drawCircle(Ink, 11.5.dp.toPx(), style = Stroke(3.dp.toPx()))
+            if (isChosen) drawCircle(Ink, 6.dp.toPx())
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(name), color = Ink, style = body(18.sp, FontWeight.Bold))
+            Text(stringResource(line), color = Ink, style = body(16.sp))
+            if (!step.isReady) Text(stringResource(R.string.far_not_yet), color = Ink, style = body(16.sp, FontWeight.Bold))
+        }
     }
 }
 

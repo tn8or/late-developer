@@ -9,6 +9,7 @@ import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
 import dk.latedeveloper.photos.toBitmap
 import dk.latedeveloper.rules.Caption
+import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Recipe
@@ -37,6 +38,8 @@ class PhotoModel(
     isWorking: StateFlow<Boolean>,
     access: StateFlow<Access>,
     language: StateFlow<Language>,
+    /** Has the darkroom look for more to do. */
+    private val wake: () -> Unit,
 ) : Actions {
     private val room = darkroom.room
     private val visit = Visit(room)
@@ -78,6 +81,7 @@ class PhotoModel(
             Place.Licences -> emit(Page.Licences)
             Place.Question -> emit(Page.Question)
             Place.Statistics -> room.tally.all.collect { emit(Page.Statistics(it)) }
+            Place.HowFar -> darkroom.choice.all.collect { emit(Page.HowFar(it)) }
         }
     }
 
@@ -148,6 +152,8 @@ class PhotoModel(
     override fun openLicences() = tap { it.openLicences() }
     override fun openStatistics() = tap { it.openStatistics() }
     override fun allowStatistics(yes: Boolean) = tap { it.allowStatistics(yes) }
+    override fun openHowFar() = tap { it.openHowFar() }
+    override fun choose(freedom: Freedom) = tap { darkroom.choice.choose(freedom); wake() }
     override fun openBin() = tap { it.openBin() }
     override fun look() = tap { it.look() }
     /** Straight to one that was just made. */

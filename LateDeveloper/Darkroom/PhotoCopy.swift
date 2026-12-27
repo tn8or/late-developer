@@ -1,28 +1,48 @@
 import CoreLocation
 import Photos
+import Rules
 import UniformTypeIdentifiers
 
 /// A developed copy that has all that the original has, so the user can delete the original without missing anything.
 extension ApplePhotos {
     /// The untouched original goes along inside the copy, the way Photos keeps it for its own edits. "Revert to Original"
     /// brings it back, with what was cropped away. The original in the library is only read.
-    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) async throws {
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws {
         guard let original = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw PhotoLibraryError.missing }
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
+
         // Everything that can go wrong with a file does so here, before the library is touched.
-        var files = try await Self.untouchedFiles(of: original, in: folder, mayDownload: mayDownload)
-        let hasTwoOriginals = files.count > 1
-        if !files.isEmpty { files += try Self.edit(copy, in: folder) }
+        let resources = PHAssetResource.assetResources(for: original)
+        var parts: [Part] = []
+        for resource in resources where [.photo, .alternatePhoto, .pairedVideo].contains(resource.type) {
+            parts.append(try await Self.part(resource, in: folder, mayDownload: mayDownload))
+        }
+        let hasTwoOriginals = parts.contains { $0.type == .alternatePhoto }
+        // The video as it plays now, which the user may have edited. A Live Photo that is turned off keeps only the untouched one.
+        let video = resources.first { $0.type == .fullSizePairedVideo } ?? resources.first { $0.type == .pairedVideo }
+        let isLive = original.mediaSubtypes.contains(.photoLive) && video != nil
+        var moving: URL?
+        if isLive, let video {
+            moving = parts.first { $0.type == video.type }?.url
+            if moving == nil { moving = try await Self.part(video, in: folder, mayDownload: mayDownload).url }
+        }
+        parts += try await Self.edit(copy, video: moving, recipe, in: folder)
+        let canKeepAll = PHAssetCreationRequest.supportsAssetResourceTypes(parts.map { NSNumber(value: $0.type.rawValue) })
+        // Better to say that it wasn't saved than to make a still of a Live Photo.
+        if isLive, !canKeepAll { throw PhotoLibraryError.notSaved }
         let albums = Self.albums(with: original)
         let details = original.extendedMetadata
 
-        try await PHPhotoLibrary.shared().performChanges { [files] in
+        try await PHPhotoLibrary.shared().performChanges { [parts] in
             let request = PHAssetCreationRequest.forAsset()
-            if files.isEmpty { request.addResource(with: .photo, data: copy, options: nil) }
-            for file in files { request.addResource(with: file.type, fileURL: file.url, options: file.options) }
-            if hasTwoOriginals { request.originalResourceChoice = original.originalResourceChoice }
+            if canKeepAll {
+                for part in parts { request.addResource(with: part.type, fileURL: part.url, options: part.options) }
+                if hasTwoOriginals { request.originalResourceChoice = original.originalResourceChoice }
+            } else {
+                request.addResource(with: .photo, data: copy, options: nil)
+            }
             request.creationDate = original.creationDate
             request.location = original.location
             // Before that, Photos goes by what the camera noted in the file.
@@ -38,42 +58,33 @@ extension ApplePhotos {
         }
     }
 
-    private struct File {
+    private struct Part {
         var type: PHAssetResourceType
         var url: URL
-        var options: PHAssetResourceCreationOptions?
+        var options = PHAssetResourceCreationOptions()
     }
 
-    /// The photo as the camera made it, and its RAW version if there is one. None for a Live Photo, whose video can't follow yet.
-    private static func untouchedFiles(of original: PHAsset, in folder: URL, mayDownload: Bool) async throws -> [File] {
-        guard !original.mediaSubtypes.contains(.photoLive) else { return [] }
-        let resources = PHAssetResource.assetResources(for: original).filter { [.photo, .alternatePhoto].contains($0.type) }
-        guard PHAssetCreationRequest.supportsAssetResourceTypes(
-            (resources.map(\.type) + [.fullSizePhoto, .adjustmentData]).map { NSNumber(value: $0.rawValue) }) else { return [] }
-        var files: [File] = []
-        for resource in resources {
-            let request = PHAssetResourceRequestOptions()
-            request.isNetworkAccessAllowed = mayDownload
-            // Photos goes by the end of the name, and turns down a file without one.
-            let ending = UTType(resource.uniformTypeIdentifier)?.preferredFilenameExtension ?? URL(filePath: resource.originalFilename).pathExtension
-            let url = folder.appending(path: "\(resource.type.rawValue).\(ending)")
-            do {
-                try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: request)
-            } catch {
-                throw PhotoLibraryError.unreadable
-            }
-            let options = PHAssetResourceCreationOptions()
-            options.originalFilename = resource.originalFilename
-            options.uniformTypeIdentifier = resource.uniformTypeIdentifier
-            options.shouldMoveFile = true
-            files.append(File(type: resource.type, url: url, options: options))
+    /// One of the original's files, as it is.
+    private static func part(_ resource: PHAssetResource, in folder: URL, mayDownload: Bool) async throws -> Part {
+        let request = PHAssetResourceRequestOptions()
+        request.isNetworkAccessAllowed = mayDownload
+        // Photos goes by the end of the name, and turns down a file without one.
+        let ending = UTType(resource.uniformTypeIdentifier)?.preferredFilenameExtension ?? URL(filePath: resource.originalFilename).pathExtension
+        let part = Part(type: resource.type, url: folder.appending(path: "\(resource.type.rawValue).\(ending)"))
+        do {
+            try await PHAssetResourceManager.default().writeData(for: resource, toFile: part.url, options: request)
+        } catch {
+            throw PhotoLibraryError.unreadable
         }
-        return files
+        part.options.originalFilename = resource.originalFilename
+        part.options.uniformTypeIdentifier = resource.uniformTypeIdentifier
+        return part
     }
 
-    /// The developed picture in the parts that Photos itself makes when a photo is edited. `PHContentEditingOutput` would do too,
-    /// but it only works inside the change, where a failure can no longer stop the copy from being made.
-    private static func edit(_ copy: Data, in folder: URL) throws -> [File] {
+    /// The developed photo, and video if there is one, in the parts that Photos itself makes when a photo is edited.
+    /// `PHContentEditingOutput` only has room for a photo, and only works inside the change, where a failure can no longer stop
+    /// the copy from being made.
+    private static func edit(_ copy: Data, video: URL?, _ recipe: Recipe, in folder: URL) async throws -> [Part] {
         let photo = folder.appending(path: "developed.heic"), note = folder.appending(path: "Adjustments.plist")
         try copy.write(to: photo)
         // The same note that Photos writes from a `PHAdjustmentData`. It turns down the parts without one, and nothing reads it.
@@ -82,7 +93,13 @@ extension ApplePhotos {
             "adjustmentData": Data("developed".utf8), "adjustmentEditorBundleID": "dk.latedeveloper.app",
             "adjustmentBaseVersion": 0, "adjustmentRenderTypes": 16_384, "adjustmentTimestamp": Date.now,
         ] as [String: Any], format: .binary, options: 0).write(to: note)
-        return [File(type: .fullSizePhoto, url: photo), File(type: .adjustmentData, url: note)]
+        var parts = [Part(type: .fullSizePhoto, url: photo), Part(type: .adjustmentData, url: note)]
+        if let video {
+            let developed = folder.appending(path: "developed.mov")
+            try await LiveVideo.develop(video, recipe, to: developed)
+            parts.append(Part(type: .fullSizePairedVideo, url: developed))
+        }
+        return parts
     }
 
     /// The user's own albums. Not the shared ones, where others would see the copy.

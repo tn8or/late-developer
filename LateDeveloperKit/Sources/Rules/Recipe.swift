@@ -5,12 +5,15 @@ public struct Recipe: Codable, Equatable, Sendable {
     public var style: Style
     public var crop: Crop?
     public var touch: Touch?
+    /// Seconds into the photo's own video, when a frame from there is used instead of the photo. See `Sharper`.
+    public var moment: Double?
 
-    public init(balance: Balance, style: Style, crop: Crop? = nil, touch: Touch? = nil) {
+    public init(balance: Balance, style: Style, crop: Crop? = nil, touch: Touch? = nil, moment: Double? = nil) {
         self.balance = balance
         self.style = style
         self.crop = crop
         self.touch = touch
+        self.moment = moment
     }
 }
 
@@ -56,9 +59,6 @@ public struct Style: Codable, Equatable, Sendable {
     public var saturation: Double
     /// Above 0 is warmer, below is cooler.
     public var warmth: Double
-
-    /// Leaves the photo as it is.
-    public static let none = Style(name: "", curve: [0, 0.25, 0.5, 0.75, 1], saturation: 1, warmth: 0)
 }
 
 /// The part to keep, from 0 to 1 of the photo after turning it `angle` degrees clockwise about its middle.

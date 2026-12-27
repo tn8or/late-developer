@@ -44,6 +44,8 @@ private struct SampleView: View {
                 LibraryShapeView(model: model)
             } else if screen == "more", let model {
                 MoreView(model: model)
+            } else if screen == "howFar", let model {
+                HowFarView(model: model)
             } else if screen == "statistics", let model {
                 StatisticsView(model: model)
             } else if let model {
@@ -60,9 +62,9 @@ private struct SampleView: View {
             default: .authorized
             }
             guard let darkroom = try? await library.darkroom() else { return }
-            let model = DarkroomModel(darkroom: darkroom, access: { access })
+            let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, access: { access })
             self.model = model
-            if ["welcome", "refused", "working", "nothing", "found", "foundSeries", "foundLongSeries", "libraryShape"].contains(screen) { return }
+            if ["welcome", "refused", "working", "nothing", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
 
             if screen == "statistics" { await model.allowStatistics(true) }
             await model.start()
@@ -127,7 +129,7 @@ private struct SampleLibrary: PhotoLibrary {
     }
 
     func original(of id: String, mayDownload: Bool) throws -> Data { try Picture(draw(Int(id) ?? 0, width: 1_200)).file(quality: 0.9) }
-    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) {}
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) {}
     func add(_ copy: Data, taken: Date) {}
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
     func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }

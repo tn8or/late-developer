@@ -58,6 +58,7 @@ object Caption {
     fun done(recipe: Recipe, language: Language = Language.ENGLISH): String {
         val crop = recipe.crop
         val (english, danish) = when {
+            recipe.moment != null -> "Found a sharper moment, with fewer pixels." to "Fandt et skarpere øjeblik med færre pixels."
             recipe.touch?.kind == Touch.FISHEYE -> "Gave it a slight bulge." to "Gav det en lille bule."
             recipe.touch?.kind == Touch.LIGHT -> "Put a little light on the subject." to "Satte lidt lys på motivet."
             recipe.touch?.kind == Touch.BOKEH -> "Softened the background." to "Gjorde baggrunden blød."

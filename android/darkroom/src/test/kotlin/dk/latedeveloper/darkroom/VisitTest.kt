@@ -60,6 +60,13 @@ class VisitTest {
         assertEquals(Place.Front, visit.place.value)
     }
 
+    @Test fun `back from how far he may go is the log`() = runBlocking {
+        visit.openHowFar()
+        assertEquals(Place.HowFar, visit.place.value)
+        visit.back()
+        assertEquals(Place.Log, visit.place.value)
+    }
+
     @Test fun `keeping a single photo saves it`() = runBlocking {
         val id = single()
         visit.keep()

@@ -43,7 +43,7 @@ actor Darkroom {
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
         folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here,
-        mayDownload: connectionIsFree
+        mayDownload: connectionIsFree, freedom: { .chosen(in: .standard) }
     )
 
     private static let glanceSide = 512
@@ -65,6 +65,9 @@ actor Darkroom {
     private let now: @Sendable () -> Date
     /// Asked before each photo when the app works by itself. What the user is waiting for may always be fetched.
     private let mayDownload: @Sendable () async -> Bool
+    private let chosenFreedom: @Sendable () -> Freedom
+    /// As it was when this round began.
+    private var freedom = Freedom.classic
     private var store: DarkroomStore
     private var random: SeededRandom
     private var isWorking = false
@@ -76,6 +79,8 @@ actor Darkroom {
     private var localIDs: [String: String] = [:]
     /// Photos that failed in this round, such as those only in iCloud without a connection that is free to use. The next round tries again.
     private var failed: Set<String> = []
+    /// Photos whose video could not be read in this round.
+    private var videoFailed: Set<String> = []
     /// The rest of a trip or an event, to look at before anything else. Nil when it has to be found out again.
     private var lookFirst: [String]?
     private var series: SeriesInProgress?
@@ -83,7 +88,8 @@ actor Darkroom {
     init(
         folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes, pace: Pace = .phone,
         seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now },
-        mayDownload: @escaping @Sendable () async -> Bool = { true }
+        mayDownload: @escaping @Sendable () async -> Bool = { true },
+        freedom: @escaping @Sendable () -> Freedom = { .classic }
     ) throws {
         store = try DarkroomStore(folder: folder)
         self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
@@ -91,6 +97,7 @@ actor Darkroom {
         self.pace = pace
         self.now = now
         self.mayDownload = mayDownload
+        chosenFreedom = freedom
         random = SeededRandom(seed: seed)
     }
 
@@ -145,6 +152,8 @@ actor Darkroom {
 
     private func begin() async throws {
         failed = []
+        videoFailed = []
+        freedom = chosenFreedom()
         lookFirst = nil
         photos = await library.photos()
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
@@ -179,7 +188,7 @@ actor Darkroom {
             try await develop(photo, in: suggestion, mayDownload: mayDownload())
             return .developed
         }
-        let unseen = photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
+        let unseen = self.unseen
         let ready = store.suggestions.values.count { $0.isReady(now: seconds) }
         let mayLook = !unseen.isEmpty && isMyTurn()
         if !unseen.isEmpty, store.surveyed.count < Self.looksBeforePlanning || ready >= Self.readyBeforeLookingOn {
@@ -209,6 +218,14 @@ actor Darkroom {
         return true
     }
 
+    private var unseen: [LibraryPhoto] {
+        photos.filter { photo in
+            guard !failed.contains(photo.id) else { return false }
+            guard let seen = store.surveyed[photo.id] else { return true }
+            return freedom.mayRepair && photo.hasVideo && seen.isSought != true && !videoFailed.contains(photo.id)
+        }
+    }
+
     /// A few photos. First from all over the library, so that ranks mean something, and then a whole trip at a time.
     /// Gives how many it could see.
     private func look(at unseen: [LibraryPhoto]) async throws -> Int {
@@ -219,10 +236,55 @@ actor Darkroom {
                 continue
             }
             let glance = await eyes.glance(at: image)
-            found.append(Surveyed(id: photo.id, score: glance.score, look: differenceHash(of: image), isDocument: glance.isDocument))
+            var seen = Surveyed(id: photo.id, score: glance.score, look: differenceHash(of: image), isDocument: glance.isDocument)
+            if freedom.mayRepair, photo.hasVideo {
+                do {
+                    seen.sharper = try await sharperMoment(than: image, of: photo.id)
+                    seen.isSought = true
+                } catch {
+                    videoFailed.insert(photo.id)
+                }
+            }
+            found.append(seen)
         }
         try store.add(found)
         return found.count
+    }
+
+    /// Nil if the photo is sharp enough, or its video has nothing better.
+    private func sharperMoment(than image: CGImage, of id: String) async throws -> SharperMoment? {
+        let shaken = Shaken.chance(in: try Picture(image))
+        guard Sharper.isWorthSeeking(shaken: shaken) else { return nil }
+        let video = try await library.frames(of: id, longestSide: Self.glanceSide, mayDownload: mayDownload())
+        let photo = Sharper.Frame(
+            fromPhoto: 0, shaken: shaken, look: differenceHash(of: image), faces: Sharper.Faces(try await eyes.scene(in: image).faces)
+        )
+        var frames = try video.map {
+            Sharper.Frame(
+                fromPhoto: $0.fromPhoto, shaken: Shaken.chance(in: try Picture($0.image)), look: differenceHash(of: $0.image), faces: photo.faces
+            )
+        }
+        // Looking for faces is slow, so it's only done in the frame that would win.
+        while let place = Sharper.choose(insteadOf: photo, among: frames) {
+            frames[place].faces = Sharper.Faces(try await eyes.scene(in: video[place].image).faces)
+            if frames[place].faces.hasAll(of: photo.faces) {
+                return SharperMoment(seconds: video[place].seconds, score: await eyes.glance(at: video[place].image).score)
+            }
+        }
+        return nil
+    }
+
+    /// The moment to use instead of the photo, if the user allows it.
+    private func sharper(_ id: String) -> SharperMoment? {
+        guard freedom.mayRepair, let moment = store.surveyed[id]?.sharper,
+              photos.contains(where: { $0.id == id && $0.hasVideo }) else { return nil }
+        return moment
+    }
+
+    /// The photo itself, or the frame its recipe was made for.
+    private func picture(of id: String, moment: Double?, mayDownload: Bool) async throws -> CGImage {
+        if let moment { return try await library.frame(of: id, at: moment, mayDownload: mayDownload) }
+        return try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: mayDownload)
     }
 
     private func next(of unseen: [LibraryPhoto]) -> [LibraryPhoto] {
@@ -240,11 +302,16 @@ actor Darkroom {
     /// Also about photos he hasn't looked at yet, so that half a trip isn't taken for a whole one.
     private func facts() -> [PhotoFacts] {
         let known = photos.filter { !failed.contains($0.id) }
-        let seen = known.compactMap { store.surveyed[$0.id] }
-        let places = Dictionary(uniqueKeysWithValues: zip(seen.map(\.id), ranks(seen.map { $0.score ?? 0 })))
+        let seen = known.compactMap { photo in
+            store.surveyed[photo.id].map { (id: photo.id, score: (freedom.mayRepair && photo.hasVideo ? $0.sharper?.score : nil) ?? $0.score ?? 0) }
+        }
+        let places = Dictionary(uniqueKeysWithValues: zip(seen.map(\.id), ranks(seen.map(\.score))))
         var used: Set<String> = [], usedInSeries: Set<String> = []
-        for suggestion in store.suggestions.values where !suggestion.maySuggestAgain(now: seconds) {
+        for suggestion in store.suggestions.values {
             let ids = suggestion.photos.compactMap { localIDs[$0.photo] }
+            // Only photos with a sharper moment look different on another step.
+            let isDifferent = ids.contains { store.surveyed[$0]?.sharper != nil }
+            if suggestion.maySuggestAgain(now: seconds, at: freedom, isClearlyDifferent: isDifferent) { continue }
             used.formUnion(ids)
             if suggestion.kind.isSeries { usedInSeries.formUnion(ids) }
         }
@@ -273,7 +340,9 @@ actor Darkroom {
     private func stepOfSeries() async throws -> Step {
         guard var working = series else { return .planned }
         for photo in working.next(Self.glancesPerStep) {
-            var image = try? await library.picture(of: photo, longestSide: Self.closerSide, mayDownload: false)
+            var image: CGImage?
+            if let moment = sharper(photo)?.seconds { image = try? await library.frame(of: photo, at: moment, mayDownload: false) }
+            if image == nil { image = try? await library.picture(of: photo, longestSide: Self.closerSide, mayDownload: false) }
             // The phone may only have a small one, with the rest in iCloud.
             if image == nil { image = try? await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: false) }
             if let image { working.add(await eyes.closerLook(at: image), of: photo) }
@@ -314,14 +383,15 @@ actor Darkroom {
     private func develop(_ photo: String, in suggestion: Suggestion, mayDownload: Bool) async throws {
         do {
             guard let id = localIDs[photo] else { throw PhotoLibraryError.missing }
-            let image = try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: mayDownload)
+            let moment = sharper(id)?.seconds
+            let image = try await self.picture(of: id, moment: moment, mayDownload: mayDownload)
             let picture = try Picture(image), measured = picture.measured
             let scene = try await eyes.scene(in: image)
 
             var recipe = Recipe(
                 balance: Balance(for: measured, hasFaces: !scene.faces.isEmpty),
                 style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion, mayDownload: mayDownload),
-                crop: Cropper.choose(scene, turned: await turned(picture, scene))
+                crop: Cropper.choose(scene, turned: await turned(picture, scene)), moment: moment
             )
             // Only one photo in a series may get a touch.
             var depth: Depth?
@@ -332,7 +402,7 @@ actor Darkroom {
             }
             let preview = try Renderer(picture, recipe, depth: depth).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.
-            guard let developed = store.suggestions[suggestion.id]?.developed(photo, recipe: recipe, now: seconds) else { return }
+            guard let developed = store.suggestions[suggestion.id]?.developed(photo, recipe: recipe, at: freedom, now: seconds) else { return }
             try store.writePreview(preview, of: photo, in: suggestion.id)
             try store.save(developed)
         } catch is PhotoLibraryError {
@@ -357,10 +427,9 @@ actor Darkroom {
     }
 
     /// What a blurred background needs. Without it the photo would not look like its recipe, so then it fails.
-    /// It looks at a copy as large as when the recipe was made.
-    private func depth(of photo: String, for recipe: Recipe) async throws -> Depth? {
+    /// The image is as large as when the recipe was made.
+    private func depth(in image: CGImage, for recipe: Recipe) async throws -> Depth? {
         guard recipe.touch?.kind == .bokeh else { return nil }
-        let image = try await before(photo)
         guard let found = await eyes.depth(in: image) else { throw PhotoLibraryError.unreadable }
         return found
     }
@@ -431,7 +500,9 @@ actor Darkroom {
     func crop(_ photo: String, in id: String, to crop: Crop?) async throws {
         guard let recipe = store.suggestions[id]?.cropped(photo, to: crop, now: seconds)?.photos.first(where: { $0.photo == photo })?.recipe
         else { return }
-        let preview = try await Renderer(Picture(before(photo)), recipe, depth: depth(of: photo, for: recipe)).picture().file(quality: 0.85)
+        guard let local = await localID(photo) else { throw PhotoLibraryError.missing }
+        let image = try await picture(of: local, moment: recipe.moment, mayDownload: true)
+        let preview = try await Renderer(Picture(image), recipe, depth: depth(in: image, for: recipe)).picture().file(quality: 0.85)
         // The user may have answered in the meantime.
         guard let changed = store.suggestions[id]?.cropped(photo, to: crop, now: seconds) else { return }
         let hadCrop = store.suggestions[id]?.photos.first { $0.photo == photo }?.recipe?.crop != nil
@@ -522,11 +593,23 @@ actor Darkroom {
         if !store.isCopySaved(photo.photo, in: suggestion.id) {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
-                let mayDownload = await mayDownload()
-                let original = try await library.original(of: id, mayDownload: mayDownload)
-                let depth = try await depth(of: photo.photo, for: recipe)
-                let picture = try Renderer(Picture(file: original), recipe, depth: depth).picture()
-                try await library.save(try picture.file(detailsFrom: original, recipe: recipe, quality: 0.9), nextTo: id, mayDownload: mayDownload)
+                let isFree = await mayDownload()
+                let original = try await library.original(of: id, mayDownload: isFree)
+                let picture = if let moment = recipe.moment {
+                    try Picture(await library.frame(of: id, at: moment, mayDownload: isFree))
+                } else {
+                    try Picture(file: original)
+                }
+                var depth: Depth?
+                if recipe.touch?.kind == .bokeh {
+                    // As large as when the recipe was made. The photo itself has just been fetched.
+                    let image = try await self.picture(of: id, moment: recipe.moment, mayDownload: true)
+                    depth = try await self.depth(in: image, for: recipe)
+                }
+                let developed = try Renderer(picture, recipe, depth: depth).picture()
+                // The original's HDR belongs to another moment than the frame.
+                let copy = try developed.file(detailsFrom: original, recipe: recipe.moment == nil ? recipe : nil, quality: 0.9)
+                try await library.save(copy, nextTo: id, recipe: recipe, mayDownload: isFree)
             } catch {
                 failed.insert(photo.photo)   // stays kept, and is tried again next time
                 return
@@ -610,7 +693,7 @@ actor Darkroom {
             round = !photos.isEmpty && photos.allSatisfy { $0.recipe != nil } ? .found(id) : .notReady
             return .planned
         case .looking:
-            let unseen = self.photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
+            let unseen = self.unseen
             if unseen.isEmpty || store.surveyed.count >= Self.looksBeforePlanning {
                 if try await plan() { return .planned }
             }

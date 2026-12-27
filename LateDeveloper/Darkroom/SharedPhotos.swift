@@ -45,14 +45,24 @@ struct SharedPhotos: PhotoLibrary {
         return picture
     }
 
+    func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame] {
+        if isShared(id) { return [] }
+        return try await library.frames(of: id, longestSide: longestSide, mayDownload: mayDownload)
+    }
+
+    func frame(of id: String, at seconds: Double, mayDownload: Bool) async throws -> CGImage {
+        if isShared(id) { throw PhotoLibraryError.missing }
+        return try await library.frame(of: id, at: seconds, mayDownload: mayDownload)
+    }
+
     func original(of id: String, mayDownload: Bool) async throws -> Data {
         guard isShared(id) else { return try await library.original(of: id, mayDownload: mayDownload) }
         guard let data = try? Data(contentsOf: file(id)) else { throw PhotoLibraryError.missing }
         return data
     }
 
-    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) async throws {
-        guard isShared(id) else { return try await library.save(copy, nextTo: id, mayDownload: mayDownload) }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws {
+        guard isShared(id) else { return try await library.save(copy, nextTo: id, recipe: recipe, mayDownload: mayDownload) }
         let shared = (try? FileManager.default.attributesOfItem(atPath: file(id).path))?[.creationDate] as? Date
         try await library.add(copy, taken: dateTaken(of: try await original(of: id, mayDownload: false)) ?? shared ?? .now)
     }

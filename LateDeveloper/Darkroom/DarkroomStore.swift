@@ -7,6 +7,16 @@ struct Surveyed: Codable, Equatable, Sendable {
     var score: Double?
     var look: UInt64?
     var isDocument: Bool
+    /// Whether its video was searched for a sharper moment. Only done when the user allows it, see `Freedom`.
+    var isSought: Bool?
+    var sharper: SharperMoment?
+}
+
+/// The frame of a photo's own video that is better than the photo.
+struct SharperMoment: Codable, Equatable, Sendable {
+    /// Into the video.
+    var seconds: Double
+    var score: Double?
 }
 
 /// Everything the darkroom remembers, in small files that can be written while the phone is locked.

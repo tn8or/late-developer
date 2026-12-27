@@ -53,15 +53,15 @@ extension Picture {
     /// With the recipe that this picture was made by, the original's HDR comes along too.
     func file(detailsFrom original: Data? = nil, recipe: Recipe? = nil, quality: Double) throws -> Data {
         var details: [CFString: Any] = [:]
-        var layers: [HDRLayer] = [], notes: Any?
+        var layers: [HDRLayer] = [], notes: [String: Any]?
         if let original, let source = CGImageSourceCreateWithData(original as CFData, nil),
            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
             for key in [kCGImagePropertyExifDictionary, kCGImagePropertyGPSDictionary, kCGImagePropertyTIFFDictionary, kCGImagePropertyIPTCDictionary] {
                 details[key] = properties[key]
             }
             if let recipe { layers = HDRLayer.layers(of: source).map { $0.following(recipe) } }
-            // The iPhone notes here how bright its HDR may get.
-            notes = properties[kCGImagePropertyMakerAppleDictionary]
+            // The iPhone notes here how bright its HDR may get, and under 17 which video belongs to a Live Photo.
+            notes = properties[kCGImagePropertyMakerAppleDictionary] as? [String: Any]
             // These describe the original's pixels, not ours.
             if var exif = details[kCGImagePropertyExifDictionary] as? [CFString: Any] {
                 exif[kCGImagePropertyExifPixelXDimension] = nil
@@ -78,7 +78,7 @@ extension Picture {
         // Not every device can write the newer kind of HDR (the simulator can't), so do with the older or none rather than no copy.
         let image = try self.image()
         for count in (0...layers.count).reversed() {
-            details[kCGImagePropertyMakerAppleDictionary] = count > 0 ? notes : nil
+            details[kCGImagePropertyMakerAppleDictionary] = count > 0 ? notes : notes?.filter { $0.key == "17" }
             let data = NSMutableData()
             guard let destination = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil) else { break }
             CGImageDestinationAddImage(destination, image, details as CFDictionary)
