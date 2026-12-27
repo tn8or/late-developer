@@ -24,6 +24,8 @@ struct VideoFrame: Sendable {
 
 enum PhotoLibraryError: Error {
     case missing, unreadable, notSaved
+    /// The phone has no version that is large enough, so it has to be fetched.
+    case inCloud
 }
 
 /// The user's photos. Reads originals and adds copies, and can't change or delete anything.
@@ -32,7 +34,7 @@ protocol PhotoLibrary: Sendable {
     var isAllowed: Bool { get }
     /// Every photo except the app's own copies.
     func photos() async -> [LibraryPhoto]
-    /// Upright, and about as large as asked for. Without a download it fails if the phone only has a much smaller one.
+    /// Upright, and about as large as asked for. Without a download it fails with `inCloud` if the phone has none, or only a much smaller one.
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage
     /// Frames from around the time the photo was taken. Small, because they are only for choosing between.
     func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame]

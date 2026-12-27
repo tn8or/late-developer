@@ -77,12 +77,16 @@ actor Darkroom {
     private var photos: [LibraryPhoto] = []
     /// Local ids for the stable ones in the suggestions.
     private var localIDs: [String: String] = [:]
-    /// Photos that failed in this round, such as those only in iCloud without a connection that is free to use. The next round tries again.
+    /// Photos that failed in this round. The next round tries again.
     private var failed: Set<String> = []
     /// Photos whose video could not be read in this round.
     private var videoFailed: Set<String> = []
+    /// Photos he hasn't looked at because they are only in iCloud. They are fetched if a trip or an event needs them.
+    private var inCloud: Set<String> = []
+    /// Those of them that couldn't be fetched in this round either.
+    private var notFetched: Set<String> = []
     /// The rest of a trip or an event, to look at before anything else. Nil when it has to be found out again.
-    private var lookFirst: [String]?
+    private var lookFirst: Set<String>?
     private var series: SeriesInProgress?
 
     init(
@@ -154,6 +158,8 @@ actor Darkroom {
         failed = []
         videoFailed = []
         freedom = chosenFreedom()
+        inCloud = []
+        notFetched = []
         lookFirst = nil
         photos = await library.photos()
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
@@ -188,16 +194,16 @@ actor Darkroom {
             try await develop(photo, in: suggestion, mayDownload: mayDownload())
             return .developed
         }
-        let unseen = self.unseen
+        let next = await next()
         let ready = store.suggestions.values.count { $0.isReady(now: seconds) }
-        let mayLook = !unseen.isEmpty && isMyTurn()
-        if !unseen.isEmpty, store.surveyed.count < Self.looksBeforePlanning || ready >= Self.readyBeforeLookingOn {
+        let mayLook = !next.photos.isEmpty && isMyTurn()
+        if !next.photos.isEmpty, store.surveyed.count < Self.looksBeforePlanning || ready >= Self.readyBeforeLookingOn {
             guard mayLook else { return .idle }
-            return .looked(try await look(at: unseen))
+            return .looked(try await look(at: next.photos, mayFetch: next.mayFetch))
         }
         if series == nil, hasRoom, try await plan() { return .planned }
         guard mayLook else { return .idle }
-        return .looked(try await look(at: unseen))
+        return .looked(try await look(at: next.photos, mayFetch: next.mayFetch))
     }
 
     private var hasRoom: Bool {
@@ -226,15 +232,11 @@ actor Darkroom {
         }
     }
 
-    /// A few photos. First from all over the library, so that ranks mean something, and then a whole trip at a time.
     /// Gives how many it could see.
-    private func look(at unseen: [LibraryPhoto]) async throws -> Int {
+    private func look(at photos: [LibraryPhoto], mayFetch: Bool) async throws -> Int {
         var found: [Surveyed] = []
-        for photo in next(of: unseen) {
-            guard let image = try? await library.picture(of: photo.id, longestSide: Self.glanceSide, mayDownload: false) else {
-                failed.insert(photo.id)
-                continue
-            }
+        for photo in photos {
+            guard let image = await glanced(at: photo.id, mayFetch: mayFetch) else { continue }
             let glance = await eyes.glance(at: image)
             var seen = Surveyed(id: photo.id, score: glance.score, look: differenceHash(of: image), isDocument: glance.isDocument)
             if freedom.mayRepair, photo.hasVideo {
@@ -287,16 +289,42 @@ actor Darkroom {
         return try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: mayDownload)
     }
 
-    private func next(of unseen: [LibraryPhoto]) -> [LibraryPhoto] {
-        if store.surveyed.count >= Self.looksBeforePlanning {
-            if lookFirst == nil { lookFirst = SeriesFinder.toLookAt(facts(), now: moment(now())) }
-            let first = Set(lookFirst!)
-            let rest = unseen.filter { first.contains($0.id) }
-            // When it is done, the next step finds another one. If there was none, there won't be until something changes.
-            if rest.count <= Self.glancesPerStep, !first.isEmpty { lookFirst = nil }
-            if !rest.isEmpty { return Array(rest.prefix(Self.glancesPerStep)) }
+    private func glanced(at photo: String, mayFetch: Bool) async -> CGImage? {
+        do {
+            return try await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: false)
+        } catch PhotoLibraryError.inCloud {
+            inCloud.insert(photo)
+            guard mayFetch, await mayDownload() else { return nil }
+            guard let image = try? await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: true) else {
+                notFetched.insert(photo)
+                return nil
+            }
+            inCloud.remove(photo)
+            return image
+        } catch {
+            failed.insert(photo)
+            return nil
         }
-        return unseen.map { (fingerprint($0.id), $0) }.sorted { $0.0 < $1.0 }.prefix(Self.glancesPerStep).map(\.1)
+    }
+
+    /// A few photos to look at. First from all over the library, so that ranks mean something, and then a whole trip at a time.
+    /// Only what a trip or an event needs may be fetched.
+    private func next() async -> (photos: [LibraryPhoto], mayFetch: Bool) {
+        let unseen = self.unseen.filter { !notFetched.contains($0.id) }
+        let here = unseen.filter { !inCloud.contains($0.id) }
+        if !unseen.isEmpty, here.isEmpty || store.surveyed.count >= Self.looksBeforePlanning {
+            let mayFetch = await mayDownload()
+            let within = mayFetch ? unseen : here
+            func rest() -> [LibraryPhoto] { within.filter { lookFirst?.contains($0.id) == true } }
+            // When one is done, this finds another. If there was none, there won't be until something changes.
+            if lookFirst?.isEmpty != true, rest().isEmpty {
+                let outOfReach = mayFetch ? notFetched : notFetched.union(inCloud)
+                lookFirst = Set(SeriesFinder.toLookAt(facts(), outOfReach: outOfReach, now: moment(now())))
+            }
+            let first = rest()
+            if !first.isEmpty { return (Array(first.prefix(Self.glancesPerStep)), mayFetch) }
+        }
+        return (here.map { (fingerprint($0.id), $0) }.sorted { $0.0 < $1.0 }.prefix(Self.glancesPerStep).map(\.1), false)
     }
 
     /// Also about photos he hasn't looked at yet, so that half a trip isn't taken for a whole one.
@@ -326,7 +354,12 @@ actor Darkroom {
     }
 
     private func plan() async throws -> Bool {
-        let facts = facts()
+        var facts = facts()
+        if !inCloud.isEmpty {
+            // A trip waits for those it lacks. Nothing else does.
+            let together = SeriesFinder.together(facts)
+            facts.removeAll { !$0.isSeen && inCloud.contains($0.id) && !together.contains($0.id) }
+        }
         guard let plan = Picker.next(facts, now: moment(now()), taste: store.taste, random: &random) else { return false }
         if plan.kind.isSeries {
             series = SeriesInProgress(plan, in: facts, known: store.alikeLimit)
@@ -345,6 +378,8 @@ actor Darkroom {
             if image == nil { image = try? await library.picture(of: photo, longestSide: Self.closerSide, mayDownload: false) }
             // The phone may only have a small one, with the rest in iCloud.
             if image == nil { image = try? await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: false) }
+            // Or none at all, if it was fetched for the first look.
+            if image == nil, await mayDownload() { image = try? await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: true) }
             if let image { working.add(await eyes.closerLook(at: image), of: photo) }
         }
         guard working.isDone else {
@@ -693,11 +728,11 @@ actor Darkroom {
             round = !photos.isEmpty && photos.allSatisfy { $0.recipe != nil } ? .found(id) : .notReady
             return .planned
         case .looking:
-            let unseen = self.unseen
-            if unseen.isEmpty || store.surveyed.count >= Self.looksBeforePlanning {
+            let next = await next()
+            if next.photos.isEmpty || store.surveyed.count >= Self.looksBeforePlanning {
                 if try await plan() { return .planned }
             }
-            if !unseen.isEmpty { return .looked(try await look(at: unseen)) }
+            if !next.photos.isEmpty { return .looked(try await look(at: next.photos, mayFetch: next.mayFetch)) }
             round = .nothing
             return .planned
         }
