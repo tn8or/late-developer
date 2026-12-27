@@ -36,9 +36,11 @@ public enum Caption {
         }
         if recipe.style.saturation == 0 { return "Took the colour out." }
         if let crop = recipe.crop { return crop.angle != 0 ? "Levelled the horizon." : "Cropped it a little." }
-        if recipe.balance.shadows >= 0.1 { return "Lifted the shadows a bit." }
+        if recipe.balance.haze >= 0.05 { return "Gave it a little more contrast." }
+        if recipe.balance.shadows >= 0.2 { return "Lifted the shadows a bit." }
         if recipe.balance.exposure >= 0.2 { return "Brightened it a touch." }
         if recipe.balance.exposure <= -0.2 { return "Toned it down a touch." }
+        if recipe.style.saturation * recipe.balance.colour > 1 { return "Brought out the colours a bit." }
         return "Calmed the colours a bit."
     }
 

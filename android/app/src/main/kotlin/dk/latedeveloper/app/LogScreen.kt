@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dk.latedeveloper.log.Summary
@@ -44,6 +45,7 @@ fun LogScreen(
     onShare: (List<WakeEntry>) -> Unit,
     onBack: (() -> Unit)? = null,
     onLicences: (() -> Unit)? = null,
+    onStatistics: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
@@ -65,6 +67,7 @@ fun LogScreen(
             ) {
                 items(problems) { Problem(it) }
                 item { SummaryCard(remember(entries) { Summary.of(entries, System.currentTimeMillis()) }, waitingFor) }
+                onStatistics?.let { item { TextButton(onClick = it) { Text(stringResource(R.string.statistics)) } } }
                 onLicences?.let { item { TextButton(onClick = it) { Text("Licences") } } }
                 item { Text("Log", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                 if (runs.isEmpty()) {
