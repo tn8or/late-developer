@@ -11,7 +11,7 @@ struct Found: Equatable, Sendable {
         let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count) }
         if !kind.isSeries {
             title = text ?? "Found one."
-            line = recipe.map(Caption.done) ?? ""
+            line = recipe.map { Caption.done($0) } ?? ""
         } else {
             title = text.flatMap { $0.range(of: ". ", options: .backwards).map { end in text![..<end.lowerBound] + "." } }.map(String.init)
                 ?? "Found a few that belong together."

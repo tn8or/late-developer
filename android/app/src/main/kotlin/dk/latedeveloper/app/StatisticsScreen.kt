@@ -42,7 +42,7 @@ fun StatisticsScreen(statistics: Statistics, actions: Actions) {
     val isOn = statistics.choice == true
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
         Scaffold(topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.statistics)) }, navigationIcon = { TextButton(onClick = actions::back) { Text("Back") } })
+            TopAppBar(title = { Text(stringResource(R.string.statistics)) }, navigationIcon = { TextButton(onClick = actions::back) { Text(stringResource(R.string.back)) } })
         }) { insets ->
             LazyColumn(
                 contentPadding = PaddingValues(

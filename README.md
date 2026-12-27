@@ -103,6 +103,14 @@ Debug builds have a button in the top corner that makes one new suggestion right
 - **Waits for: charging,** while the phone is on power, is normal at first. Below 90% Android doesn't count the phone as charging until it has seen the level rise for a while, so a short drive can end before a run starts.
 - **Ended without warning** comes with Android's own reason, if it gave one. Android keeps the job, but the next run can take a few minutes to start on a phone nobody touches.
 
+### Languages
+
+The app is in Danish when the phone, or the app under *App languages* in Android's settings, is set to Danish. Otherwise it is in English.
+
+- Texts on the screens are in `app/src/main/res/values/strings.xml` and `values-da/strings.xml`. Add every new one to both.
+- Sentences about the photos come from `Caption`, in Swift and Kotlin, with their cases in `shared-tests/telling.json`.
+- The shared log is always in English, so logs from different phones can be compared.
+
 ### Test it
 
 ```
