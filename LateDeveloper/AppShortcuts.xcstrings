@@ -1,0 +1,46 @@
+{
+  "sourceLanguage" : "en-GB",
+  "strings" : {
+    "Charger connected in ${applicationName}" : {
+      "localizations" : {
+        "da" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Laderen er sat til i ${applicationName}"
+            ]
+          }
+        },
+        "en-GB" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Charger connected in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Charger disconnected in ${applicationName}" : {
+      "localizations" : {
+        "da" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Laderen er taget fra i ${applicationName}"
+            ]
+          }
+        },
+        "en-GB" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Charger disconnected in ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

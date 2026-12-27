@@ -3,17 +3,21 @@ import SwiftUI
 /// What is different to say, and to notice, on an iPhone and on a Mac. The screens themselves are shared.
 enum Here {
     #if os(macOS)
-    static let itAllHappens = "It all happens on this Mac. Your originals stay as they are."
-    static let leaveHimToIt = "You can close the window. He carries on from the menu bar while the Mac is on power."
-    static let anotherGo = "He’ll have another go in a while."
-    static let letHimIn = "Let him in from System Settings, under Privacy & Security and then Photos."
+    static let itAllHappens: LocalizedStringResource = "It all happens on this Mac. Your originals stay as they are."
+    static let leaveHimToIt: LocalizedStringResource = "You can close the window. He carries on from the menu bar while the Mac is on power."
+    static let anotherGo: LocalizedStringResource = "He’ll have another go in a while."
+    static let letHimIn: LocalizedStringResource = "Let him in from System Settings, under Privacy & Security and then Photos."
     static let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")
+    static let whatIsSent: LocalizedStringResource = "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is a Mac."
+    static let device = "Mac"
     #else
-    static let itAllHappens = "It all happens on this phone. Your originals stay as they are."
-    static let leaveHimToIt = "You can leave him to it. He carries on when the phone charges."
-    static let anotherGo = "He’ll have another go next time you charge."
-    static let letHimIn = "Let him in from Settings, under Photos."
+    static let itAllHappens: LocalizedStringResource = "It all happens on this phone. Your originals stay as they are."
+    static let leaveHimToIt: LocalizedStringResource = "You can leave him to it. He carries on when the phone charges."
+    static let anotherGo: LocalizedStringResource = "He’ll have another go next time you charge."
+    static let letHimIn: LocalizedStringResource = "Let him in from Settings, under Photos."
     static let settings = URL(string: UIApplication.openSettingsURLString)
+    static let whatIsSent: LocalizedStringResource = "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is an iPhone."
+    static let device = "iPhone"
     #endif
 }
 

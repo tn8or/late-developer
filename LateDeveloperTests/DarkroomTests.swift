@@ -4,6 +4,7 @@ import Foundation
 import ImageIO
 import Photos
 import Rules
+import Synchronization
 import Testing
 import UniformTypeIdentifiers
 @testable import LateDeveloper
@@ -62,6 +63,26 @@ private struct FakeEyes: PhotoEyes {
     func scene(in image: CGImage) -> SceneFacts { SceneFacts(width: Double(image.width), height: Double(image.height), horizon: horizon) }
 }
 
+private final class TestClock: Sendable {
+    private let stored: Mutex<Date>
+    init(_ time: Date) { stored = Mutex(time) }
+    var time: Date {
+        get { stored.withLock { $0 } }
+        set { stored.withLock { $0 = newValue } }
+    }
+}
+
+private struct SlowEyes: PhotoEyes {
+    let clock: TestClock
+    let seconds: Double
+
+    func glance(at image: CGImage) -> Glance {
+        clock.time += seconds
+        return FakeEyes().glance(at: image)
+    }
+    func scene(in image: CGImage) -> SceneFacts { FakeEyes().scene(in: image) }
+}
+
 /// Twenty days at home and a trip with six photos.
 private func library() -> [LibraryPhoto] {
     let home = (0..<20).map { LibraryPhoto(id: "home-\($0)", taken: noon - Double(200 - $0) * 86_400, latitude: 55.68, longitude: 12.57) }
@@ -91,6 +112,43 @@ struct DarkroomTests {
                 #expect(preview.width > 0)
             }
         }
+    }
+
+    @Test func onAMacThereIsOneNewSuggestionADay() async throws {
+        let clock = TestClock(noon)
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), pace: .mac, seed: 1, now: { clock.time })
+        await darkroom.work()
+        await darkroom.work()
+        let first = try #require(await darkroom.suggestions.first)
+        #expect(await darkroom.suggestions.count == 1)
+
+        // An answer doesn't bring the next one.
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+        await darkroom.work()
+        #expect(await darkroom.suggestions.count == 1)
+
+        // Nobody looks for a week.
+        for day in 1...7 {
+            clock.time = noon + Double(day) * 86_400
+            await darkroom.work()
+            #expect(await darkroom.suggestions.count == 1 + min(day, 3))
+        }
+    }
+
+    @Test func onAMacTheLibraryIsLookedThroughInTurns() async throws {
+        let clock = TestClock(noon)
+        // Looking at each photo takes a quarter of a minute.
+        let eyes = SlowEyes(clock: clock, seconds: 15)
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: eyes, pace: .mac, seed: 1, now: { clock.time })
+        await darkroom.work()
+        #expect(await darkroom.progress == .init(looked: 20, photos: 26))
+        await darkroom.work()
+        #expect(await darkroom.progress.looked == 20, "too soon")
+        clock.time = noon + 30 * 60
+        await darkroom.work()
+        #expect(await darkroom.progress.looked == 26)
+        #expect(await darkroom.suggestions.count == 1)
     }
 
     @Test func onlyWhatIsOfUseOnAnotherPhoneIsBackedUp() async throws {
@@ -123,6 +181,75 @@ struct DarkroomTests {
         await short.value
         await long.value
         #expect(await darkroom.suggestions.count == Proposals.maxWaiting)
+    }
+
+    @Test func oneMoreRoundGivesOneNewSuggestionHoweverManyAreWaiting() async throws {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let before = await Set(darkroom.suggestions.map(\.id))
+        #expect(before.count == Proposals.maxWaiting)
+        guard case .found(let id) = await darkroom.oneMoreRound() else { Issue.record("found nothing"); return }
+        #expect(await Set(darkroom.suggestions.map(\.id)) == before.union([id]))
+        #expect(!before.contains(id))
+        #expect(await darkroom.suggestions.first { $0.id == id }?.isReady(now: Int64(noon.timeIntervalSince1970)) == true)
+        await darkroom.work()
+        #expect(await darkroom.suggestions.count == before.count + 1, "ordinary rounds keep their limit")
+    }
+
+    @Test func oneMoreRoundStopsAfterOneAndSaysWhenNothingIsLeft() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        guard case .found = await darkroom.oneMoreRound() else { Issue.record("found nothing"); return }
+        #expect(await darkroom.oneMoreRound() == .nothing)
+        #expect(await darkroom.suggestions.count == 1)
+
+        let many = try Darkroom(folder: tempFolder(), library: FakeLibrary(LateDeveloperTests.library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        _ = await many.oneMoreRound()
+        #expect(await many.suggestions.count == 1)
+    }
+
+    @Test func oneMoreRoundSaysWhenThePhotoCannotBeFetched() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
+        let folder = tempFolder()
+        var store = try DarkroomStore(folder: folder)
+        try store.add([Surveyed(id: "a", score: 0.5, look: 0, isDocument: false)])   // seen before it was only in iCloud
+        await library.set(unreadable: ["a"])
+        let darkroom = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        #expect(await darkroom.oneMoreRound() == .notReady)
+        await library.set(unreadable: [])
+        await darkroom.work()
+        #expect(await darkroom.suggestions.first?.isReady(now: Int64(noon.timeIntervalSince1970)) == true)
+    }
+
+    @Test func oneMoreRoundFitsIntoAnOrdinaryOne() async throws {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        async let ordinary: Void = darkroom.work()
+        async let asked = darkroom.oneMoreRound()
+        let round = await asked
+        await ordinary
+        guard case .found(let id) = round else { Issue.record("\(round)"); return }
+        #expect(await darkroom.suggestions.contains { $0.id == id })
+        #expect(await darkroom.suggestions.count >= Proposals.maxWaiting)
+    }
+
+    @Test @MainActor func theScreenFollowsOneMoreRound() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1)
+        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        let asked = Task { await model.oneMoreRound() }
+        while model.round == nil { await Task.yield() }
+        #expect(model.screen == .working)
+        await asked.value
+        guard case .found(let suggestion) = model.screen else { Issue.record("\(model.screen)"); return }
+        #expect(model.round == .found(suggestion.id))
+        await model.oneMoreRound()
+        #expect(model.round == .nothing)
+        model.forgetRound()
+        #expect(model.round == nil)
+
+        let refused = DarkroomModel(darkroom: darkroom, access: { .denied })
+        await refused.oneMoreRound()
+        #expect(refused.round == nil)
     }
 
     @Test func savesACopyOfWhatIsKeptAndLearns() async throws {
@@ -196,6 +323,138 @@ struct DarkroomTests {
         await darkroom.work()
         #expect(await !darkroom.suggestions.contains { $0.id == single.id })
     }
+}
+
+private final class Clock: @unchecked Sendable {
+    var now = noon
+}
+
+private actor Postbox {
+    var isOpen = true
+    private(set) var reports: [Report] = []
+
+    func set(isOpen: Bool) { self.isOpen = isOpen }
+    func take(_ report: Report) -> Bool {
+        reports.append(report)
+        return isOpen
+    }
+}
+
+/// The anonymous statistics.
+extension DarkroomTests {
+    /// With `decided` answers already given, and one photo that is ready.
+    private func prepared(decided: Int) throws -> URL {
+        let folder = tempFolder()
+        var store = try DarkroomStore(folder: folder)
+        for number in 0..<decided { try store.save(#require(Suggestion.binned("old-\(number)", now: noon))) }
+        let recipe = Recipe(balance: .none, style: StyleName.warm.style, crop: .whole)
+        let seconds = Int64(noon.timeIntervalSince1970)
+        try store.save(#require(Suggestion(id: "new", kind: .single, photos: ["a"], now: seconds, device: "test").developed("a", recipe: recipe, now: seconds)))
+        return folder
+    }
+
+    @Test func asksAfterTenAnswersAndTakesNoForAnAnswer() async throws {
+        let folder = try prepared(decided: Proposals.statisticsAskAfter - 1)
+        let darkroom = try Darkroom(folder: folder, library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
+        #expect(await !darkroom.shouldAskAboutStatistics)
+        try await darkroom.show("new")
+        try await darkroom.decide("new", keep: ["a"])
+        #expect(await darkroom.shouldAskAboutStatistics)
+        #expect(await darkroom.statistics == Statistics(), "nothing is counted before a yes")
+
+        try await darkroom.allowStatistics(false)
+        let restarted = try Darkroom(folder: folder, library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
+        #expect(await !restarted.shouldAskAboutStatistics)
+        #expect(await restarted.statistics.choice == false)
+    }
+
+    @Test func anUndoneCropIsCountedAlsoAfterARestart() async throws {
+        let folder = try prepared(decided: 0), library = FakeLibrary([LibraryPhoto(id: "a", taken: noon)])
+        let first = try Darkroom(folder: folder, library: PlainLibrary(library), eyes: FakeEyes(), now: { noon })
+        try await first.allowStatistics(true)
+        try await first.show("new")
+        try await first.crop("a", in: "new", to: nil)
+
+        let second = try Darkroom(folder: folder, library: PlainLibrary(library), eyes: FakeEyes(), now: { noon })
+        try await second.decide("new", keep: [])
+        let counted = try #require(await second.statistics.edits.first)
+        #expect(counted.count == 1)
+        #expect(counted.edit.crop == .undone && counted.edit.style == "warm" && !counted.edit.kept && !counted.edit.series)
+    }
+
+    @Test func aCropThatIsPutBackIsNotUndone() async throws {
+        let library = PlainLibrary(FakeLibrary([LibraryPhoto(id: "a", taken: noon)]))
+        let darkroom = try Darkroom(folder: prepared(decided: 0), library: library, eyes: FakeEyes(), now: { noon })
+        try await darkroom.allowStatistics(true)
+        try await darkroom.show("new")
+        try await darkroom.crop("a", in: "new", to: nil)
+        try await darkroom.crop("a", in: "new", to: .whole)
+        try await darkroom.decide("new", keep: ["a"])
+        #expect(await darkroom.statistics.edits.map(\.edit.crop) == [.little])
+    }
+
+    @Test func sendsOnceAWeekAndTriesOnceADay() async throws {
+        let clock = Clock(), postbox = Postbox()
+        let darkroom = try Darkroom(folder: prepared(decided: 0), library: FakeLibrary([]), eyes: FakeEyes(), now: { clock.now })
+        func send() async throws { try await darkroom.sendStatistics(from: .mac, app: "1.2") { await postbox.take($0) } }
+        try await darkroom.allowStatistics(true)
+        try await darkroom.show("new")
+        try await darkroom.decide("new", keep: ["a"])
+
+        clock.now += 6 * 86_400
+        try await send()
+        #expect(await postbox.reports.isEmpty)
+
+        clock.now += 86_400
+        await postbox.set(isOpen: false)
+        try await send()
+        try await send()
+        #expect(await postbox.reports.count == 1)
+        #expect(await darkroom.statistics.edits.count == 1, "it stays until it is received")
+
+        clock.now += 86_400
+        await postbox.set(isOpen: true)
+        try await send()
+        let report = try #require(await postbox.reports.last)
+        #expect(report.platform == .mac && report.app == "1.2" && report.edits.map(\.count) == [1])
+        #expect(await darkroom.statistics.edits.isEmpty)
+
+        clock.now += 30 * 86_400
+        try await send()
+        #expect(await postbox.reports.count == 2)
+    }
+
+    @MainActor @Test func theQuestionComesWhenThePhotoIsGone() async throws {
+        let darkroom = try Darkroom(folder: prepared(decided: Proposals.statisticsAskAfter - 1), library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
+        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        await model.refresh()
+        let new = try #require(model.suggestions.first { $0.id == "new" })
+        await model.open(new)
+        await model.judge(keep: false)
+        let opened = try #require(model.suggestions.first { $0.id == "new" })
+        #expect(model.screen == .done(opened))
+        await model.close()
+        #expect(model.screen == .question)
+        await model.allowStatistics(true)
+        #expect(model.screen != .question)
+        #expect(model.statistics.choice == true)
+    }
+}
+
+/// Has the same ids everywhere.
+private struct PlainLibrary: PhotoLibrary {
+    let library: FakeLibrary
+
+    init(_ library: FakeLibrary) { self.library = library }
+
+    func photos() async -> [LibraryPhoto] { await library.photos() }
+    func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage {
+        try await library.picture(of: id, longestSide: longestSide, mayDownload: mayDownload)
+    }
+    func original(of id: String) async throws -> Data { try await library.original(of: id) }
+    func save(_ copy: Data, nextTo id: String) async { await library.save(copy, nextTo: id) }
+    func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
+    func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
 }
 
 struct PictureTests {
