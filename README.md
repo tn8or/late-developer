@@ -73,6 +73,17 @@ Under *More* on iPhone and Mac, and under *Log* on Android, you choose between t
 
 The choice stays on the device and counts for the next photos. After a change, photos that would look clearly different can come back as new suggestions. The rules are in `Freedom`, in Swift and Kotlin, with their cases in `shared-tests/freedom.json`.
 
+## People and animals
+
+On Android the app can learn who is in the photos, under *People and animals* in the *Log*. Nothing is looked for before you say yes there. Faces and names stay on the phone and are left out of backups, and *Forget everyone* deletes them at once.
+
+- **People:** a name goes for everyone who looks like the same one, also in photos found later.
+- **Animals:** they look too much alike for that. He asks about a few at a time, with the names it may be, and only the ones you agree to get the name.
+- **You know them already** joins a new look to someone who has a name.
+- Photos with someone you don't want to see are not suggested.
+
+The rules are shared (`people.json` in `shared-tests/`). The iPhone and Mac app doesn't have the pages yet.
+
 ## One more round
 
 Builds from Xcode and TestFlight have a button in the top corner that makes one new suggestion right away, also on battery and when enough is waiting. A version from the App Store doesn't show it: the app checks at launch how it was installed. It goes away when the app leaves TestFlight (LATE-72).

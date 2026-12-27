@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The people and animals he knows. "Han" is Dodge. -->
+<resources>
+    <string name="people">Mennesker og dyr</string>
+    <string name="people_ask">Må han lære, hvem der er hvem?</string>
+    <string name="people_ask_line">Han sammenligner ansigter og dyr på dine billeder og spørger, hvad de hedder. Er der nogen, du helst ikke vil se, lader han deres billeder ligge.</string>
+    <string name="people_never">Ansigter og navne bliver på telefonen. De bliver aldrig sendt nogen steder hen eller sikkerhedskopieret. Fortryder du, bliver de slettet med det samme.</string>
+    <string name="people_no">Nej tak</string>
+    <string name="people_yes">Ja, det må han godt</string>
+    <string name="people_title">Dem han kender.</string>
+    <string name="people_line">Fordi du har fortalt ham det.</string>
+    <string name="people_none_title">Han kender ingen endnu.</string>
+    <string name="people_none_line">Han kigger, mens du lader, og spørger, når han har set den samme på nogle billeder.</string>
+    <string name="people_hidden">Vises ikke</string>
+    <string name="who_title">Hvem er det?</string>
+    <string name="who_one">Er det %1$s?</string>
+    <string name="who_two">Er det %1$s eller %2$s?</string>
+    <string name="who_three">Er det %1$s, %2$s eller %3$s?</string>
+    <string name="who_alike">De her ligner hinanden. Tryk på dem, der ikke er den samme.</string>
+    <string name="who_else">En anden</string>
+    <string name="who_name">Navn</string>
+    <string name="who_save">Husk navnet</string>
+    <string name="who_known">Du kender dem i forvejen</string>
+    <string name="who_never">Spørg ikke igen</string>
+    <string name="who_note">Navnet og ansigtet bliver på telefonen.</string>
+    <string name="which_title">Nå. Hvem af dem?</string>
+    <string name="which_none">Ingen af dem</string>
+    <string name="met_new_title">Javel. %1$s.</string>
+    <string name="met_new_line">Så kender han også den.</string>
+    <string name="met_title">Nå ja. %1$s.</string>
+    <string name="met_line">Han lægger billederne sammen.</string>
+    <string name="met_undo">Fortryd</string>
+    <string name="met_done">Færdig</string>
+    <string name="someone_faces">Tryk på et, der ikke er %1$s.</string>
+    <string name="someone_not">Det er ikke %1$s</string>
+    <string name="someone_face">Udsnit %1$d</string>
+    <string name="someone_hide">Vis ikke billeder med %1$s</string>
+    <string name="someone_show">Vis billeder med %1$s igen</string>
+    <string name="someone_forget">Glem %1$s</string>
+    <string name="forget_title">Glem %1$s?</string>
+    <string name="forget_line">Navnet bliver slettet. Billederne bliver, som de er.</string>
+    <string name="forget_all">Glem alle</string>
+    <string name="forget_all_title">Glem alle?</string>
+    <string name="forget_all_line">Alle ansigter og navne bliver slettet med det samme, og han holder op med at kigge. Billederne bliver, som de er.</string>
+    <string name="forget_yes">Glem</string>
+    <string name="forget_no">Nej, lad være</string>
+    <plurals name="people_photos">
+        <item quantity="one">%1$d billede</item>
+        <item quantity="other">%1$d billeder</item>
+    </plurals>
+    <plurals name="who_line">
+        <item quantity="one">Han har fundet den samme på %1$d billede.</item>
+        <item quantity="other">Han har fundet den samme på %1$d billeder.</item>
+    </plurals>
+</resources>

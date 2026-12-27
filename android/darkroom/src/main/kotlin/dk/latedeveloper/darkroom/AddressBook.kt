@@ -20,8 +20,10 @@ import dk.latedeveloper.rules.Sighting as Seen
 class Figure(val kind: Kind, val box: Box, val look: FloatArray)
 
 /** Tells faces and animals apart from others of their kind. Only [AddressBook] asks it. */
-fun interface Recogniser {
+fun interface Recogniser : AutoCloseable {
     fun figures(picture: Picture): List<Figure>
+    /** After a run. */
+    override fun close() = Unit
 }
 
 private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
@@ -129,6 +131,18 @@ class AddressBook(private val folder: File) {
     @Synchronized fun place(sighting: String): Box? {
         val photo = state.value.sightings.find { it.id == sighting }?.photo ?: return null
         return seen[photo]?.figures?.find { it.id == sighting }?.box
+    }
+
+    /** The ones in a group that nobody has named. The largest in its photo comes first, because it shows best who it is. */
+    fun unnamed(group: String): List<Seen> = largestFirst(all.value.unnamed(group))
+
+    /** Everyone the user agrees is them, the largest first. */
+    fun faces(id: String): List<Seen> = largestFirst(all.value.let { now -> now.sightings.filter { now.who(it)?.id == id } })
+
+    @Synchronized private fun largestFirst(sightings: List<Seen>): List<Seen> {
+        val sizes = HashMap<String, Double>()
+        for (sighting in sightings) for (note in seen[sighting.photo]?.figures.orEmpty()) sizes[note.id] = note.box.width * note.box.height
+        return sightings.sortedByDescending { sizes[it.id] ?: 0.0 }
     }
 
     /** Those in the photo that is being added, which are not on a page yet. */
