@@ -27,8 +27,6 @@
 			</array>
 		</dict>
 	</array>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<false/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Late Developer saves the developed copy next to your other photos. Your original is never changed.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

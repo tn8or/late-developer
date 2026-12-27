@@ -71,6 +71,8 @@ jobs:
           plist=build/Build/Products/Release-iphoneos/LateDeveloper.app/Info.plist
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist"
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" = false
+          # Needed next to CFBundleDocumentTypes. Only for the iPhone, because macOS doesn't take it.
+          test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$plist")" = false
       - name: Pick a simulator
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '
