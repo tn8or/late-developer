@@ -91,6 +91,8 @@ data class Acquaintances(
     /** For animals, [only] are the ones the user agrees to. Without it, all in the group that have no name yet. */
     fun name(group: String, name: String, id: String, only: Set<String>? = null): Acquaintances {
         val kind = sightings.firstOrNull { it.group == group }?.kind ?: return this
+        // Their photos may be gone, or someone else's name on them. A name nobody has would be left in the list.
+        if (kind == Sighting.Kind.ANIMAL && unnamed(group).none { only == null || it.id in only }) return this
         return copy(known = known + Someone(id, kind, name, emptySet())).join(group, id, only)
     }
 
