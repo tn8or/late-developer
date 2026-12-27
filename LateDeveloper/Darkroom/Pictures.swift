@@ -53,17 +53,15 @@ extension Picture {
     /// With the recipe that this picture was made by, the original's HDR comes along too.
     func file(detailsFrom original: Data? = nil, recipe: Recipe? = nil, quality: Double) throws -> Data {
         var details: [CFString: Any] = [:]
-        var layers: [HDRLayer] = []
+        var layers: [HDRLayer] = [], notes: [String: Any]?
         if let original, let source = CGImageSourceCreateWithData(original as CFData, nil),
            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
             for key in [kCGImagePropertyExifDictionary, kCGImagePropertyGPSDictionary, kCGImagePropertyTIFFDictionary, kCGImagePropertyIPTCDictionary] {
                 details[key] = properties[key]
             }
             if let recipe { layers = HDRLayer.layers(of: source).map { $0.following(recipe) } }
-            // The iPhone notes here how bright its HDR may get, and which video belongs to a Live Photo.
-            if let notes = properties[kCGImagePropertyMakerAppleDictionary] as? [String: Any] {
-                details[kCGImagePropertyMakerAppleDictionary] = layers.isEmpty ? notes.filter { $0.key == "17" } : notes
-            }
+            // The iPhone notes here how bright its HDR may get, and under 17 which video belongs to a Live Photo.
+            notes = properties[kCGImagePropertyMakerAppleDictionary] as? [String: Any]
             // These describe the original's pixels, not ours.
             if var exif = details[kCGImagePropertyExifDictionary] as? [CFString: Any] {
                 exif[kCGImagePropertyExifPixelXDimension] = nil
@@ -77,13 +75,17 @@ extension Picture {
         }
         details[kCGImageDestinationLossyCompressionQuality] = quality
 
-        let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil)
-        else { throw PhotoLibraryError.notSaved }
-        CGImageDestinationAddImage(destination, try image(), details as CFDictionary)
-        for layer in layers { layer.add(to: destination) }
-        guard CGImageDestinationFinalize(destination) else { throw PhotoLibraryError.notSaved }
-        return data as Data
+        // Not every device can write the newer kind of HDR (the simulator can't), so do with the older or none rather than no copy.
+        let image = try self.image()
+        for count in (0...layers.count).reversed() {
+            details[kCGImagePropertyMakerAppleDictionary] = count > 0 ? notes : notes?.filter { $0.key == "17" }
+            let data = NSMutableData()
+            guard let destination = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil) else { break }
+            CGImageDestinationAddImage(destination, image, details as CFDictionary)
+            for layer in layers.prefix(count) { layer.add(to: destination) }
+            if CGImageDestinationFinalize(destination) { return data as Data }
+        }
+        throw PhotoLibraryError.notSaved
     }
 
     /// About 20,000 pixels spread over the photo, which is plenty to measure light and colour.
