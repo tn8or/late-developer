@@ -2,6 +2,7 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Proposals
 import dk.latedeveloper.rules.Sighting.Kind
@@ -89,6 +90,17 @@ class PeopleTest {
         visit.back()
         assertEquals(Place.People, visit.place.value)
         assertEquals(6, room.people.faces(people.known.single().id).size)
+    }
+
+    @Test fun `the line names who is there, and the notification doesn't`() = runBlocking {
+        met()
+        visit.ask(); visit.name("N. Nougat")
+        val next = assertNotNull(room.next())
+        val title = assertNotNull(room.words(next, Language.ENGLISH)).title
+        assertTrue(" with N. Nougat from " in title && title.endsWith("."), title)
+        assertFalse("Nougat" in assertNotNull(room.tell(Language.ENGLISH)).title)
+        visit.openForget(null); visit.forget()
+        assertFalse("Nougat" in assertNotNull(room.words(next, Language.ENGLISH)).title)
     }
 
     @Test fun `you know them already`() = runBlocking {

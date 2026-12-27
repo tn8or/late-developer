@@ -15,16 +15,16 @@ public enum Language: Sendable { case english, danish }
 /// The app's voice: short and a little dry, in British English or Danish. Built from what is known, so it is always true.
 /// The Danish is written to sound right in Danish, not to match word for word.
 public enum Caption {
-    /// `person` only when the user has named them. A missing fact is left out.
+    /// `people` are those the user has named, from `Acquaintances.company`. A missing fact is left out.
     public static func found(
-        _ kind: Suggestion.Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, person: String? = nil, in language: Language = .english
+        _ kind: Suggestion.Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, people: [String] = [], in language: Language = .english
     ) -> String {
         let time = time(taken, now: now, in: language)
         let year = taken.date.year
         let number = number(count, in: language)
         switch language {
         case .english:
-            let company = person.map { " with \($0)" } ?? ""
+            let company = company(people, "with", "and")
             let start = switch kind {
             case .single: "Found one\(company) from \(time)."
             case .trip: "Found that trip\(place.map { " to \($0)" } ?? "")\(company) from \(time)."
@@ -34,7 +34,7 @@ public enum Caption {
             }
             return !kind.isSeries ? start : "\(start) \(number) of them."
         case .danish:
-            let company = person.map { " med \($0)" } ?? ""
+            let company = company(people, "med", "og")
             let start = switch kind {
             case .single: "Fandt et billede\(company) fra \(time)."
             case .trip: "Fandt den der tur\(place.map { " til \($0)" } ?? "")\(company) fra \(time)."
@@ -44,6 +44,13 @@ public enum Caption {
             }
             return !kind.isSeries ? start : "\(start) \(number) \(count == 1 ? "billede" : "billeder")."
         }
+    }
+
+    /// The first three, so the line stays short.
+    private static func company(_ people: [String], _ with: String, _ and: String) -> String {
+        let named = people.prefix(3)
+        guard let last = named.last else { return "" }
+        return named.count == 1 ? " \(with) \(last)" : " \(with) \(named.dropLast().joined(separator: ", ")) \(and) \(last)"
     }
 
     /// The one thing that changed the photo most.

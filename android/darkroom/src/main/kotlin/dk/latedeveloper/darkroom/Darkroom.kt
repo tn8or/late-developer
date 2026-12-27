@@ -284,8 +284,10 @@ class Darkroom(
     /** What the user meets first, if anything is ready. */
     fun next(): Suggestion? = Front.next(shelf.all.value, now)
 
-    /** The title and line for a suggestion. */
-    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language) }
+    /** The title and line for a suggestion, with the names of those who are in it. */
+    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let {
+        Front.words(item, it, clock(), language, people.all.value.company(item.photos.map { photo -> photo.photo }).map { someone -> someone.name })
+    }
 
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
@@ -380,7 +382,7 @@ class Darkroom(
         else if (old.crop != null) notes.change { it.copy(uncropped = it.uncropped + (id to it.uncropped[id].orEmpty() + key)) }
     }
 
-    /** What to notify the user of now, or null. Asking counts as telling. */
+    /** What to notify the user of now, or null. Asking counts as telling. Never with names, because others can see the screen. */
     fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
         val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, now) ?: return null
