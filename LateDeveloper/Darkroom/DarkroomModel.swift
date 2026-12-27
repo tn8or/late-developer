@@ -32,6 +32,7 @@ final class DarkroomModel {
     private var openID: String?
     private var hasMoreWork = false
     private let darkroom: Darkroom?
+    private let reader = PictureReader()
     private let access: () -> PHAuthorizationStatus
 
     init(darkroom: Darkroom? = .shared,
@@ -60,7 +61,8 @@ final class DarkroomModel {
     /// The app came to the front.
     func start() async {
         checkAccess()
-        mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
+        // The answer can take a while, and until the work starts the screen says that there is nothing.
+        Task { mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined }
         await work()
     }
 
@@ -167,9 +169,15 @@ final class DarkroomModel {
     func found(_ suggestion: Suggestion) async -> Found? { await darkroom?.found(suggestion) }
     func after(_ photo: String, in suggestion: Suggestion, side: Int) async -> CGImage? {
         guard let file = await darkroom?.preview(of: photo, in: suggestion) else { return nil }
-        return await Task.detached { thumbnail(of: file, longestSide: side) }.value
+        return await reader.picture(in: file, longestSide: side)
     }
     func before(_ photo: String, side: Int = 2_048) async -> CGImage? { try? await darkroom?.before(photo, side: side) }
+}
+
+/// Reads one picture at a time. A series would otherwise have all its pictures in memory at full size at once,
+/// and the simulator's HEIC codec never finishes when it gets several.
+private actor PictureReader {
+    func picture(in file: URL, longestSide: Int) -> CGImage? { thumbnail(of: file, longestSide: longestSide) }
 }
 
 extension [Suggestion] {

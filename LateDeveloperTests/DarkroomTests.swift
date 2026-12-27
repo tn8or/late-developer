@@ -84,6 +84,16 @@ struct DarkroomTests {
         }
     }
 
+    @Test func onlyWhatIsOfUseOnAnotherPhoneIsBackedUp() async throws {
+        let folder = tempFolder()
+        let darkroom = try Darkroom(folder: folder, library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isExcludedFromBackupKey])
+        let backedUp = try files.filter { try $0.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup != true }
+        #expect(Set(files.map(\.lastPathComponent)) == ["notes.json", "previews", "suggestions", "survey.jsonl"])
+        #expect(Set(backedUp.map(\.lastPathComponent)) == ["notes.json", "suggestions"])
+    }
+
     @Test func carriesOnFromTheFilesAfterAStop() async throws {
         let folder = tempFolder(), library = FakeLibrary(library())
         let first = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon })

@@ -6,6 +6,7 @@ struct LookScreen: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     @State private var position = 0.5
+    @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
 
     private var verdicts: Verdicts { model.verdicts }
@@ -22,9 +23,12 @@ struct LookScreen: View {
                         .id(photo.photo)
                         .overlay(alignment: .bottomLeading) { cropButton(photo).padding(12) }
                         .overlay(alignment: .topTrailing) {
-                            Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries)
-                                .frame(height: min(dodgeHeight, 150))
-                                .alignmentGuide(.top) { $0[.bottom] - 6 }
+                            // With very large text the title needs the room.
+                            if !textSize.isAccessibilitySize {
+                                Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries)
+                                    .frame(height: min(dodgeHeight, 150))
+                                    .alignmentGuide(.top) { $0[.bottom] - 6 }
+                            }
                         }
                     Text(Caption.done(recipe)).font(.reading)
                 }
