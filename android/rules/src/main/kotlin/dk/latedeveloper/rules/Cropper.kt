@@ -48,7 +48,7 @@ data class Scene(
     val faces: List<Box> = emptyList(),
     /** Degrees the photo leans clockwise by its posts and walls, if that can be told. See [Level]. */
     val upright: Double? = null,
-    /** Animals and the like besides the subject. Never cut, but may be left out. */
+    /** Animals and the like besides the subject. Never cut, but may be left out. With people around, also those in the subject. */
     val things: List<Box> = emptyList(),
     /** Whatever else stands out. A photo may cut it to be turned level, but not just to come closer. */
     val clutter: List<Box> = emptyList(),
@@ -89,7 +89,9 @@ object Cropper {
         val things = if (level) scene.things + scene.clutter
         else (found?.things ?: scene.things.map { geometry.turned(it) }).map { it.grown(-ROUGH) }
         // Some air around everyone, unless that is how the photo was taken.
-        val keep = (whole.map { geometry.turned(it) } + listOfNotNull(subject)).map { if (level) it.grown(AIR).within(WHOLE) else it }
+        // With people around, one box around them all is too large once it is turned, so each of them is kept instead.
+        val group = if (level || everyone.isEmpty()) listOfNotNull(subject) else emptyList()
+        val keep = (whole.map { geometry.turned(it) } + group).map { if (level) it.grown(AIR).within(WHOLE) else it }
         val strangers = cut.map { geometry.turned(it) }.filter { box -> subject?.overlaps(box) != true }
         val cutSubjects = cut.map { geometry.turned(it) }.filter { it !in strangers }
 

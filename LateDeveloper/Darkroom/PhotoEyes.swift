@@ -30,20 +30,28 @@ struct VisionEyes: PhotoEyes {
     /// Fails if faces or people can't be looked for, because the rules must know about them.
     func scene(in image: CGImage) async throws -> SceneFacts {
         // The newest way of finding faces and people runs on the Neural Engine only.
-        var humans = hasNeuralEngine ? DetectHumanRectanglesRequest() : DetectHumanRectanglesRequest(.revision2)
-        humans.upperBodyOnly = false
         let faceFinder = hasNeuralEngine ? DetectFaceRectanglesRequest() : DetectFaceRectanglesRequest(.revision3)
         let faces = try await faceFinder.runnable.perform(on: image).map { Self.box($0.boundingBox) }
-        let people = try await humans.runnable.perform(on: image).map { Self.box($0.boundingBox) }
+        var people = try await Self.people(in: image)
+        var animals = (try? await Self.animals(in: image)) ?? []
+        // Then closer at each corner, for those in the background who are too small to be seen at first.
+        for corner in Self.corners {
+            let place = CGRect(
+                x: corner.x * Double(image.width), y: corner.y * Double(image.height),
+                width: corner.width * Double(image.width), height: corner.height * Double(image.height)
+            )
+            guard let part = image.cropping(to: place) else { continue }
+            Self.add((try? await Self.people(in: part)) ?? [], from: corner, to: &people)
+            Self.add((try? await Self.animals(in: part)) ?? [], from: corner, to: &animals)
+        }
 
         // A horizon or a subject is nice to have.
         let horizon: HorizonObservation? = try? await DetectHorizonRequest().runnable.perform(on: image)
         let salient: SaliencyImageObservation? = try? await GenerateObjectnessBasedSaliencyImageRequest().runnable.perform(on: image)
-        // Only finds cats and dogs. What stands in the foreground can be anything, with its tail, its flag and its hat.
-        let animals: [RecognizedObjectObservation]? = try? await RecognizeAnimalsRequest().runnable.perform(on: image)
+        // What stands in the foreground can be anything, with its tail, its flag and its hat.
         let foreground: InstanceMaskObservation? = try? await GenerateForegroundInstanceMaskRequest().runnable.perform(on: image)
         let found = Self.subject(
-            standing: (animals ?? []).map { Self.box($0.boundingBox) } + (foreground.map(Self.boxes) ?? []),
+            animals: animals, foreground: foreground.map(Self.boxes) ?? [],
             salient: (salient?.salientObjects ?? []).sorted { $0.confidence > $1.confidence }.map { Self.box($0.boundingBox) }
         )
 
@@ -51,19 +59,55 @@ struct VisionEyes: PhotoEyes {
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright) },
-            subject: found.subject, people: people, faces: faces, upright: upright, things: found.things, clutter: found.clutter
+            subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter
         )
     }
 
-    /// Everything that stands in the foreground if there is anything, and otherwise what is most salient, which comes first.
-    /// The rest is clutter. If the foreground nearly fills the photo there is no subject to come closer to, only things not to cut.
-    static func subject(standing: [Box], salient: [Box]) -> (subject: Box?, things: [Box], clutter: [Box]) {
+    private static func people(in image: CGImage) async throws -> [Box] {
+        var request = hasNeuralEngine ? DetectHumanRectanglesRequest() : DetectHumanRectanglesRequest(.revision2)
+        request.upperBodyOnly = false
+        return try await request.runnable.perform(on: image).map { box($0.boundingBox) }
+    }
+
+    /// Only cats and dogs.
+    private static func animals(in image: CGImage) async throws -> [Box] {
+        try await RecognizeAnimalsRequest().runnable.perform(on: image).map { box($0.boundingBox) }
+    }
+
+    /// Two thirds of the photo each way, so they overlap.
+    static let corners = [0, 1.0 / 3].flatMap { y in [0, 1.0 / 3].map { x in Box(x: x, y: y, width: 2.0 / 3, height: 2.0 / 3) } }
+
+    /// Adds what was found in a corner of the photo, except those who are already there or are cut off by the corner's inner edges.
+    static func add(_ boxes: [Box], from corner: Box, to found: inout [Box]) {
+        for box in boxes {
+            let isCut = (corner.x == 0 ? box.x + box.width > 0.98 : box.x < 0.02)
+                || (corner.y == 0 ? box.y + box.height > 0.98 : box.y < 0.02)
+            if isCut { continue }
+            let placed = Box(
+                x: corner.x + box.x * corner.width, y: corner.y + box.y * corner.height,
+                width: box.width * corner.width, height: box.height * corner.height
+            )
+            if found.allSatisfy({ sharedPart($0, placed) <= 0.3 }) { found.append(placed) }
+        }
+    }
+
+    private static func sharedPart(_ a: Box, _ b: Box) -> Double {
+        let width = min(a.x + a.width, b.x + b.width) - max(a.x, b.x)
+        let height = min(a.y + a.height, b.y + b.height) - max(a.y, b.y)
+        let shared = max(width, 0) * max(height, 0)
+        return shared / (a.width * a.height + b.width * b.height - shared)
+    }
+
+    /// The animals and everything in the foreground if there is anything, and otherwise what is most salient, which comes first.
+    /// The rest is clutter. If they nearly fill the photo there is no subject to come closer to.
+    static func subject(animals: [Box], foreground: [Box], salient: [Box]) -> (subject: Box?, clutter: [Box]) {
+        let standing = animals + foreground
         // What nearly fills the photo is the photo itself.
         func isPart(_ box: Box) -> Bool { box.width * box.height < 0.7 }
         let others = salient.filter(isPart)
         guard let first = standing.first else {
             let subject = salient.first.flatMap { isPart($0) ? $0 : nil }
-            return (subject, [], others.filter { $0 != subject })
+            return (subject, others.filter { $0 != subject })
         }
         let all = standing.dropFirst().reduce(first) { one, other in
             let x = min(one.x, other.x), y = min(one.y, other.y)
@@ -72,7 +116,7 @@ struct VisionEyes: PhotoEyes {
                 height: max(one.y + one.height, other.y + other.height) - y
             )
         }
-        return isPart(all) ? (all, [], others) : (nil, standing, others)
+        return isPart(all) ? (all, others) : (nil, foreground + others)
     }
 
     /// The box around each thing in the foreground.

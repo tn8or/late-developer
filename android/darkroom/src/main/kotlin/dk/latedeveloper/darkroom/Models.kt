@@ -204,13 +204,14 @@ object Seeing {
         val subject = if (group.isEmpty()) null else around(group.map { it.box } + if (near) faces else emptyList())
         return Scene(
             picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject, people, faces,
-            upright = Level.of(picture), things = besides(group, things), clutter = (things - group.toSet()).map { it.box },
+            upright = Level.of(picture), things = besides(if (people.isEmpty() && faces.isEmpty()) group else emptyList(), things),
+            clutter = (things - group.toSet()).map { it.box },
         )
     }
 
     /** The figures, and the vehicles that are clearly seen, besides the subject. */
     private fun besides(group: List<Thing>, things: List<Thing>): List<Box> =
-        (things - group.toSet()).filter { it.kind in figures || it.isSure && it.kind in subjects }.map { it.box }
+        (things - group.toSet()).filter { it.kind in figures && !(it.isSure && it.kind == Thing.PERSON) || it.isSure && it.kind in subjects }.map { it.box }
 
     /** The subject and the things in a photo that leans, once it is turned level. Null if the subject isn't found again. */
     fun turned(picture: Picture, scene: Scene, look: (Picture) -> List<Thing>): Scene? {
