@@ -74,6 +74,7 @@ if [ $status -ne 0 ]; then
     grep -qF -e "✔ $name" -e "✘ $name" -e "➜ $name" "$log" || echo "  $name"
   done
   echo "The last lines:"; tail -40 "$log"
-  [ -f "$log.stuck" ] && grep -vE "^ *$" "$log.stuck" | cut -c1-180 | head -500
 fi
+# Also when the test got going again by itself.
+[ -f "$log.stuck" ] && grep -vE "^ *$" "$log.stuck" | cut -c1-180 | head -500
 exit $status
