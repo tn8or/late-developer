@@ -117,3 +117,10 @@ func thumbnail(of file: URL, longestSide: Int) -> CGImage? {
         kCGImageSourceThumbnailMaxPixelSize: longestSide,
     ] as CFDictionary)
 }
+
+func jpeg(_ image: CGImage, quality: Double) -> Data? {
+    let data = NSMutableData()
+    guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+    return CGImageDestinationFinalize(destination) ? data as Data : nil
+}

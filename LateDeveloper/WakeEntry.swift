@@ -5,6 +5,7 @@ enum WakeSource: String, Codable, CaseIterable {
     case processing   // BGProcessingTask: the long one, only on power
     case refresh      // BGAppRefreshTask: the short one
     case shortcut     // "Charger connected" automation in Shortcuts
+    case mac          // the Mac app, which stays open and works when it can
     case unplugged    // "Charger disconnected" automation, a marker and not a run
 }
 

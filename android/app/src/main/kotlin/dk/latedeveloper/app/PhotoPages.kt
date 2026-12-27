@@ -113,6 +113,10 @@ fun PhotoPage(page: Page, actions: Actions) {
             Primary("Back to the darkroom", onClick = actions::moveOn)
         }
         Page.Fetching -> Scene(Yellow, Color(0xFFF5A81C), "Digging it out.", "He knew you’d be back.", Mood.WORKING) {}
+        Page.Developing -> Scene(Yellow, Color(0xFFF5A81C), "In the tray.", "Yours jumped the queue.", Mood.WORKING) {}
+        Page.Unreadable -> Scene(Coral, Color(0xFFFF6F58), "He can’t make that out.", "It doesn’t open as a photo. Try another one.", Mood.SHRUG) {
+            Primary("Back to the darkroom", onClick = actions::moveOn)
+        }
         is Page.Bin -> BinPage(page, actions)
         Page.Log, Page.Licences -> Unit   // drawn by LogScreen and LicencesScreen
     }

@@ -34,7 +34,7 @@ internal fun brightness(argb: Int): Int = (2126 * (argb shr 16 and 255) + 7152 *
 object Fingerprint {
     private const val TIMED = "1"
     private const val UNTIMED = "0"
-    private const val MOST_BITS_APART = 10
+    internal const val MOST_BITS_APART = 10
 
     fun of(takenLocal: Long, camera: String?, look: ULong): String = name(TIMED, takenLocal, camera, look)
 

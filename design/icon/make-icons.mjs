@@ -2,12 +2,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Draws the app icon for iOS, Android and the website from one drawing of
+// Draws the app icon for iOS, the Mac, Android and the website from one drawing of
 // Dodge. Needs Playwright with Chromium.
 //
 //   node design/icon/make-icons.mjs
 import { createRequire } from "node:module";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -124,7 +124,29 @@ for (const [name, colours] of Object.entries({ icon: normal, "icon-dark": dark, 
   await page.setContent(`<style>body{margin:0}svg{display:block}</style>${svg(colours, 0)}`);
   save(`${ios}${name}.png`, await page.screenshot({ omitBackground: colours === dark }));
 }
+
+// The Mac's icons bring their own rounded shape, with air around it. The picture is 824 of the 1024 points.
+const mac = [];
+for (const [size, factors] of [[16, [1, 2]], [32, [1, 2]], [128, [1, 2]], [256, [1, 2]], [512, [1, 2]]]) {
+  for (const factor of factors) {
+    const pixels = size * factor, filename = `mac-${pixels}.png`;
+    mac.push({ filename, idiom: "mac", scale: `${factor}x`, size: `${size}x${size}` });
+    await page.setViewportSize({ width: pixels, height: pixels });
+    await page.setContent(`<style>body{margin:0}svg{display:block;position:absolute;left:${pixels * 100 / 1024}px;top:${pixels * 100 / 1024}px;width:${pixels * 824 / 1024}px;height:${pixels * 824 / 1024}px}</style>${svg(normal, 230)}`);
+    save(`${ios}${filename}`, await page.screenshot({ omitBackground: true }));
+  }
+}
 await browser.close();
+const contents = JSON.parse(readFileSync(`${root}${ios}Contents.json`));
+contents.images = [...contents.images.filter((image) => image.idiom !== "mac"), ...mac];
+save(`${ios}Contents.json`, JSON.stringify(contents, null, 2).replaceAll('": ', '" : ') + "\n");
+
+// Dodge's head for the Mac's menu bar, which colours it itself.
+const head = [oneColour[0], oneColour[1], oneColour[3]];
+save("LateDeveloper/Assets.xcassets/menuBar.imageset/menuBar.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="44 6 152 152">
+${head.map((p) => `<path d="${p.d}" fill="#000000"${p.evenOdd ? ' fill-rule="evenodd"' : ""}/>`).join("\n")}
+</svg>
+`);
 
 const res = "android/app/src/main/res/drawable/";
 save(`${res}ic_launcher_foreground.xml`, vector(dodge(normal)));

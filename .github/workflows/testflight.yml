@@ -25,6 +25,11 @@ on:
       version:
         description: Or an exact version, like 0.2.0 (wins over the bump); the current one makes another test build of it
         required: false
+      platform:
+        description: Which apps to upload
+        type: choice
+        options: [iPhone and Mac, iPhone, Mac]
+        default: iPhone and Mac
       notes:
         description: What's new or what to test (top of the release notes and the run summary)
         required: false
@@ -91,7 +96,13 @@ jobs:
     runs-on: xcode-27
     environment: testflight
     timeout-minutes: 45
+    strategy:
+      # One app that fails doesn't stop the other, but a release needs both.
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'iPhone and Mac' && '["iPhone", "Mac"]' || format('["{0}"]', inputs.platform)) }}
     env:
+      PLATFORM: ${{ matrix.platform }}
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -123,16 +134,20 @@ jobs:
           # certificate: the export below signs it with cloud signing.
           BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          SDK=iOS; [ "$PLATFORM" = Mac ] && SDK=macOS
           xcodebuild archive \
             -project LateDeveloper.xcodeproj \
             -scheme LateDeveloper \
             -configuration Release \
-            -destination 'generic/platform=iOS' \
+            -destination "generic/platform=$SDK" \
             -archivePath "$RUNNER_TEMP/LateDeveloper.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
-          codesign --force --sign - "$RUNNER_TEMP/LateDeveloper.xcarchive/Products/Applications/LateDeveloper.app"
+          # The export keeps the entitlements it finds here. Only the Mac app has any.
+          entitlements=(); [ "$PLATFORM" = Mac ] && entitlements=(--entitlements Config/Mac.entitlements)
+          codesign --force --sign - ${entitlements[@]+"${entitlements[@]}"} \
+            "$RUNNER_TEMP/LateDeveloper.xcarchive/Products/Applications/LateDeveloper.app"
 
       - name: Sign and check
         env:
@@ -150,7 +165,7 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          ci/check-signed-app.sh "$RUNNER_TEMP/check"/*.ipa dk.latedeveloper.app "$VERSION" "$BUILD_NUMBER"
+          ci/check-signed-app.sh "$(ls "$RUNNER_TEMP/check"/*.ipa "$RUNNER_TEMP/check"/*.pkg 2>/dev/null | head -n 1)" dk.latedeveloper.app "$VERSION" "$BUILD_NUMBER"
 
       - name: Upload to TestFlight
         env:
@@ -171,7 +186,7 @@ jobs:
           NOTES: ${{ inputs.notes }}
         run: |
           {
-            echo "### Uploaded Late Developer $VERSION ($BUILD_NUMBER)"
+            echo "### Uploaded Late Developer $VERSION ($BUILD_NUMBER) for $PLATFORM"
             echo "From \`${GITHUB_SHA::7}\`. App Store Connect processes it for about 10–30 minutes before it shows up in TestFlight."
             if [ -n "$NOTES" ]; then echo; echo "$NOTES"; fi
           } >> "$GITHUB_STEP_SUMMARY"
@@ -203,6 +218,7 @@ jobs:
           # from the repository's first commit.
           BASE: ${{ needs.version.outputs.first == 'true' && '251631612c61a54f69ce94049daf446f7b99fe15' || needs.version.outputs.previous_tag }}
           NOTES: ${{ inputs.notes }}
+          PLATFORM: ${{ inputs.platform }}
         run: |
           # Same build number as the upload job: 100 + run number.
           BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER)) ci/publish-release.sh

@@ -49,8 +49,12 @@ struct Stage<Art: View, Actions: View>: View {
     var room: Room
     var title: String
     var line: String?
+    /// Lets the middle use a wide window. The buttons stay as they are.
+    var isWide = false
     @ViewBuilder var art: Art
     @ViewBuilder var actions: Actions
+
+    private static var column: CGFloat { 520 }
 
     var body: some View {
         GeometryReader { space in
@@ -59,12 +63,22 @@ struct Stage<Art: View, Actions: View>: View {
                     Text(title).font(.headline1).lineSpacing(-4).accessibilityAddTraits(.isHeader)
                     if let line { Text(line).font(.reading) }
                     art.frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
+                    #if os(macOS)
+                    VStack(spacing: 12) { actions }.frame(maxWidth: Self.column).frame(maxWidth: .infinity)
+                    #else
                     actions
+                    #endif
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 52)
                 .padding(.bottom, 12)
-                .frame(maxWidth: 520, minHeight: space.size.height)
+                #if os(macOS)
+                // Windows come in all heights, so the middle gets what is left over.
+                .frame(height: max(space.size.height, 560))
+                .frame(maxWidth: isWide ? 1_100 : Self.column)
+                #else
+                .frame(maxWidth: Self.column, minHeight: space.size.height)
+                #endif
                 .frame(maxWidth: .infinity)
                 .background(alignment: .bottom) {
                     room.floor.frame(height: space.size.height * 0.24).padding(.bottom, -200)
