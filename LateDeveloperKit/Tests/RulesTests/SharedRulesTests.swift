@@ -135,7 +135,7 @@ struct SharedRulesTests {
         for item in try Shared.cases("series.json", "limit") {
             // One number for each photo, a day and a bit apart.
             let described = item["numbers"].numbers.enumerated().map { (taken: Moment(seconds: Int64($0) * 90_000), description: [Float($1)]) }
-            let limit = Likeness.limit(of: described)
+            let limit = PictureLikeness.limit(of: described)
             #expect(limit == nil ? item["limit"].isNull : abs(limit! - item["limit"].number!) < 1e-4, "\(item["name"]) \(limit ?? -1)")
         }
     }

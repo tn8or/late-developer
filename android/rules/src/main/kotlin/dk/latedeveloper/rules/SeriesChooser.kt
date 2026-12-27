@@ -4,7 +4,7 @@ import kotlin.math.abs
 import kotlin.math.ln
 
 /** Which photos of a series stay. Every photo has to get over a bar that rises with what is already chosen, so there is no fixed number. */
-internal class SeriesChooser(photos: List<PhotoFacts>, private val likeness: Likeness?) {
+internal class SeriesChooser(photos: List<PhotoFacts>, private val likeness: PictureLikeness?) {
     private val photos = photos.sortedWith(byTime)
 
     /** Seconds from the first photo, but a night or a quiet day counts as [LONG_PAUSE] only. */

@@ -1,6 +1,6 @@
 /// Tells whether two photos show the same thing, from a description of each picture as a list of numbers.
 /// A platform that can't describe pictures goes without, and then only the time tells two shots of the same thing.
-public struct Likeness: Sendable {
+public struct PictureLikeness: Sendable {
     private let descriptions: [String: [Float]]
     private let limit: Double
 

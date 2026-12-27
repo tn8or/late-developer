@@ -9,7 +9,7 @@ import kotlin.math.sqrt
  *
  * [descriptions] are by photo. From [limit] on, two pictures count as different. See [limitOf].
  */
-class Likeness(private val descriptions: Map<String, FloatArray>, private val limit: Double) {
+class PictureLikeness(private val descriptions: Map<String, FloatArray>, private val limit: Double) {
     /** From 0 for different things to 1 for the same: 1 up to half the limit. Null if either has no description. */
     internal fun between(a: PhotoFacts, b: PhotoFacts): Double? {
         val distance = distance(descriptions[a.id] ?: return null, descriptions[b.id] ?: return null) ?: return null

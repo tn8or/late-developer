@@ -65,10 +65,10 @@ fun photos(items: List<JsonElement>): List<PhotoFacts> = items.flatMap { element
 }
 
 /** Null if the case has no `limit`. */
-fun likeness(case: JsonObject): Likeness? {
+fun likeness(case: JsonObject): PictureLikeness? {
     val limit = case.number("limit") ?: return null
     val described = case.list("photos").map { it as JsonObject }
-    return Likeness(described.associate { it.text("id")!! to it.at("description")!!.numbers.map { n -> n.toFloat() }.toFloatArray() }, limit)
+    return PictureLikeness(described.associate { it.text("id")!! to it.at("description")!!.numbers.map { n -> n.toFloat() }.toFloatArray() }, limit)
 }
 
 fun measured(o: JsonObject) = Measured(

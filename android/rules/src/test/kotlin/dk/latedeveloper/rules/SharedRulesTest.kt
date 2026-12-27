@@ -120,7 +120,7 @@ class SharedRulesTest {
     @Test fun measuresWhatIsAlike() = Shared.cases("series.json", "limit").forEach { case ->
         // One number for each photo, a day and a bit apart.
         val described = case.list("numbers").mapIndexed { i, n -> Moment(i * 90_000L, 0) to floatArrayOf(n.number.toFloat()) }
-        val limit = Likeness.limitOf(described)
+        val limit = PictureLikeness.limitOf(described)
         assertEquals(case.text("name"), case.number("limit") ?: -1.0, limit ?: -1.0, 1e-4)
     }
 

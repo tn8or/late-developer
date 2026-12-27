@@ -28,7 +28,7 @@ object SeriesFinder {
      * The photos of a series that are worth keeping, in the order they were taken, or null if fewer than three are fair.
      * On its own scale even the worst trip has a best photo, so this looks at the whole library's.
      */
-    fun choose(photos: List<PhotoFacts>, likeness: Likeness? = null): List<PhotoFacts>? =
+    fun choose(photos: List<PhotoFacts>, likeness: PictureLikeness? = null): List<PhotoFacts>? =
         SeriesChooser(photos, likeness).choose().takeIf { chosen -> chosen.count { it.rank >= Proposals.SERIES_FAIR } >= Proposals.SERIES_MIN }
 
     /**

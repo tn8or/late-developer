@@ -31,7 +31,7 @@ struct SeriesInProgress {
 
     /// How far apart two pictures are when they count as different. Nil if there are too few to tell.
     func limit() -> Double? {
-        Likeness.limit(of: sample.compactMap { photo in looks[photo.id]?.description.map { (taken: photo.taken, description: $0) } })
+        PictureLikeness.limit(of: sample.compactMap { photo in looks[photo.id]?.description.map { (taken: photo.taken, description: $0) } })
     }
 
     /// The photos to suggest. Without a limit only the time tells two shots of the same thing.
@@ -41,7 +41,7 @@ struct SeriesInProgress {
             photo.faces = looks[photo.id]?.faces ?? []
             return photo
         }
-        let likeness = limit.map { Likeness(looks.compactMapValues(\.description), limit: $0) }
+        let likeness = limit.map { PictureLikeness(looks.compactMapValues(\.description), limit: $0) }
         return SeriesFinder.choose(photos, likeness: likeness)?.map(\.id) ?? plan.photos
     }
 }

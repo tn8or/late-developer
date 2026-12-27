@@ -119,10 +119,10 @@ func photos(_ items: JSON) throws -> [PhotoFacts] {
 }
 
 /// Nil if the case has no `limit`.
-func likeness(_ item: JSON) -> Likeness? {
+func likeness(_ item: JSON) -> PictureLikeness? {
     guard let limit = item["limit"].number else { return nil }
     let described = item["photos"].array.map { ($0["id"].text!, $0["description"].numbers.map { Float($0) }) }
-    return Likeness(Dictionary(uniqueKeysWithValues: described), limit: limit)
+    return PictureLikeness(Dictionary(uniqueKeysWithValues: described), limit: limit)
 }
 
 func measured(_ json: JSON) throws -> Measured {
