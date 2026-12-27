@@ -126,11 +126,14 @@ actor Darkroom {
         failed = []
         photos = await library.photos()
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
-        localIDs = await library.ids(forStable: Array(stable))
+        let found = await library.ids(forStable: Array(stable))
+        // A photo may be shared to the app during the wait. It wasn't looked up, so it isn't gone.
+        for photo in stable { localIDs[photo] = found[photo] }
         for suggestion in store.suggestions.values {
             if let expired = suggestion.expired(now: seconds) {
                 try store.save(expired)
-            } else if library.isAllowed, [.waiting, .shown].contains(suggestion.state), suggestion.photos.allSatisfy({ localIDs[$0.photo] == nil }) {
+            } else if library.isAllowed, [.waiting, .shown].contains(suggestion.state),
+                      suggestion.photos.allSatisfy({ stable.contains($0.photo) && found[$0.photo] == nil }) {
                 // The user deleted the photo, so there is nothing to suggest.
                 try store.remove(suggestion)
             }

@@ -25,10 +25,13 @@ private actor FakeLibrary: PhotoLibrary {
     var unreadable: Set<String> = []
     var saved: [(copy: Data, id: String)] = []
     var added: [(copy: Data, taken: Date)] = []
+    /// Runs once, while the darkroom waits for the next lookup of ids.
+    private var duringLookup: (@Sendable () async -> Void)?
 
     init(_ all: [LibraryPhoto]) { self.all = all }
 
     func set(unreadable: Set<String>) { self.unreadable = unreadable }
+    func set(duringLookup: @escaping @Sendable () async -> Void) { self.duringLookup = duringLookup }
     func delete(_ ids: Set<String>) { all.removeAll { ids.contains($0.id) } }
 
     func photos() -> [LibraryPhoto] { all }
@@ -43,7 +46,10 @@ private actor FakeLibrary: PhotoLibrary {
     func save(_ copy: Data, nextTo id: String) { saved.append((copy, id)) }
     func add(_ copy: Data, taken: Date) { added.append((copy, taken)) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, "cloud:\($0)") }) }
-    func ids(forStable stableIDs: [String]) -> [String: String] {
+    func ids(forStable stableIDs: [String]) async -> [String: String] {
+        let run = duringLookup
+        duringLookup = nil
+        await run?()
         let here = Set(all.map(\.id))
         return Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, String($0.dropFirst(6))) }.filter { here.contains($0.1) })
     }
@@ -221,6 +227,16 @@ extension DarkroomTests {
         let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon), LibraryPhoto(id: "a2", taken: noon)])
         let asked = try await darkroom(library).ask(for: file(of: "a", taken: "2026:12:26 12:00:00"))
         #expect(asked.photos[0].photo.hasPrefix("shared:"))
+    }
+
+    @Test func aPhotoSharedWhileTheWorkStartsIsNotTakenForDeleted() async throws {
+        let library = FakeLibrary([]), darkroom = try darkroom(library)
+        let photo = try file(of: "a", taken: nil)
+        await library.set(duringLookup: { _ = try? await darkroom.ask(for: photo) })
+        await darkroom.work()
+        let asked = try #require(await darkroom.suggestions.first)
+        #expect(asked.isReady(now: Int64(noon.timeIntervalSince1970)))
+        #expect(try await darkroom.before(asked.photos[0].photo).width == 400)
     }
 
     @Test func whatIsNotAPhotoLeavesNothingBehind() async throws {
