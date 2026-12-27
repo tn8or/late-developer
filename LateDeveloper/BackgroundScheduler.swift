@@ -1,3 +1,4 @@
+#if os(iOS)
 import BackgroundTasks
 import Observation
 
@@ -71,3 +72,4 @@ final class BackgroundScheduler {
         }
     }
 }
+#endif

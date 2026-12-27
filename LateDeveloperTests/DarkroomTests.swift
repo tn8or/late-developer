@@ -12,6 +12,15 @@ import Vision
 private let noon = Date(timeIntervalSince1970: 1_798_286_400)   // 26 December 2026, 12:00 UTC
 private func tempFolder() -> URL { .temporaryDirectory.appending(path: UUID().uuidString) }
 
+private func isLeftOutOfBackup(_ file: URL) throws -> Bool {
+    #if os(macOS)
+    // A sandboxed Mac app can set the mark but is always told that it isn't there, so look for the mark itself.
+    return getxattr(file.path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, 0) > 0
+    #else
+    return try file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+    #endif
+}
+
 /// Red rises from left to right and green from top to bottom, shifted by `seed`.
 private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> Picture {
     var pixels: [UInt8] = []
@@ -62,8 +71,9 @@ private actor FakeLibrary: PhotoLibrary {
 }
 
 private struct FakeEyes: PhotoEyes {
+    var horizon: Double?
     func glance(at image: CGImage) -> Glance { Glance(score: 0.5, isDocument: false) }
-    func scene(in image: CGImage) -> SceneFacts { SceneFacts(width: Double(image.width), height: Double(image.height)) }
+    func scene(in image: CGImage) -> SceneFacts { SceneFacts(width: Double(image.width), height: Double(image.height), horizon: horizon) }
     func depth(in image: CGImage) -> Depth? { nil }
 }
 
@@ -116,7 +126,7 @@ struct DarkroomTests {
         let darkroom = try Darkroom(folder: folder, library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
         await darkroom.work()
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isExcludedFromBackupKey])
-        let backedUp = try files.filter { try $0.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup != true }
+        let backedUp = try files.filter { try !isLeftOutOfBackup($0) }
         #expect(Set(files.map(\.lastPathComponent)) == ["notes.json", "previews", "suggestions", "survey.jsonl"])
         #expect(Set(backedUp.map(\.lastPathComponent)) == ["notes.json", "suggestions"])
     }
@@ -162,6 +172,31 @@ struct DarkroomTests {
         #expect(await library.saved.count == 2, "never saved twice")
     }
 
+    @Test func aCropCanBeUndoneAndPutBack() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(horizon: 4), seed: 1, now: { noon })
+        await darkroom.work()
+        let made = try #require(await darkroom.suggestions.first)
+        let photo = try #require(made.photos.first), recipe = try #require(photo.recipe), crop = try #require(recipe.crop)
+        func width() async throws -> Int { try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: made))).width }
+        let cropped = try await width()
+        #expect(cropped < 400)
+
+        try await darkroom.show(made.id)
+        try await darkroom.crop(photo.photo, in: made.id, to: nil)
+        let whole = try #require(await darkroom.suggestions.first?.photos.first?.recipe)
+        #expect(whole.crop == nil && whole.style == recipe.style && whole.balance == recipe.balance)
+        #expect(try await width() == 400)
+
+        try await darkroom.crop(photo.photo, in: made.id, to: crop)
+        #expect(try await width() == cropped)
+
+        try await darkroom.crop(photo.photo, in: made.id, to: nil)
+        try await darkroom.decide(made.id, keep: [photo.photo])
+        await darkroom.work()
+        #expect(try Picture(file: try #require(await library.saved.first).copy).width == 800, "saved in the original's full shape")
+    }
+
     @Test func aCopyThatFailsIsTriedAgain() async throws {
         let library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
@@ -191,6 +226,8 @@ struct DarkroomTests {
         #expect(photo.recipe?.touch?.kind == .bokeh)
         try await darkroom.show(trip.id)
         let preview = try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: trip)))
+        try await darkroom.crop(photo.photo, in: trip.id, to: .whole)
+        let cropped = try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: trip)))
         try await darkroom.decide(trip.id, keep: [photo.photo])
         await darkroom.work()
 
@@ -201,7 +238,7 @@ struct DarkroomTests {
                 .reduce(0) { $0 + abs(Int(picture.rgba[(start + $1) * 4]) - Int(picture.rgba[(start + $1 + 1) * 4])) }
         }
         let copy = try Picture(file: try #require(await library.saved.first).copy)
-        for picture in [preview, copy] {
+        for picture in [preview, cropped, copy] {
             let pet = unrest(picture, 0.4..<0.6, row: 0.6), garden = unrest(picture, 0.4..<0.6, row: 0.1)
             #expect(garden * 3 < pet, "\(garden) and \(pet)")
         }

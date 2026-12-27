@@ -2,6 +2,24 @@ import CoreGraphics
 import Foundation
 import Rules
 
+/// How Dodge tells about a suggestion: a headline and a line below it.
+struct Found: Equatable, Sendable {
+    var title: String
+    var line: String
+
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?) {
+        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count) }
+        if !kind.isSeries {
+            title = text ?? "Found one."
+            line = recipe.map(Caption.done) ?? ""
+        } else {
+            title = text.flatMap { $0.range(of: ". ", options: .backwards).map { end in text![..<end.lowerBound] + "." } }.map(String.init)
+                ?? "Found a few that belong together."
+            line = "\(Caption.number(count)) of them."
+        }
+    }
+}
+
 /// Goes from the photo library to finished suggestions in small steps. It can be stopped after any of them,
 /// so it doesn't matter how much time iOS gives the app, or in how many pieces.
 actor Darkroom {
@@ -20,7 +38,7 @@ actor Darkroom {
     )
 
     private static let glanceSide = 512
-    private static let previewSide = 2_048
+    static let previewSide = 2_048
     private static let glancesPerStep = 10
     /// Enough of the library to tell a good photo from the rest of it.
     private static let looksBeforePlanning = 300
@@ -63,9 +81,21 @@ actor Darkroom {
     func preview(of photo: String, in suggestion: Suggestion) -> URL { store.preview(photo, in: suggestion.id) }
 
     /// The photo as it was, for before and after.
-    func before(_ photo: String) async throws -> CGImage {
+    func before(_ photo: String, side: Int = Darkroom.previewSide) async throws -> CGImage {
         guard let id = await localID(photo) else { throw PhotoLibraryError.missing }
-        return try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: true)
+        return try await library.picture(of: id, longestSide: side, mayDownload: true)
+    }
+
+    /// The words for a suggestion, from what is known about its photos.
+    func found(_ suggestion: Suggestion) async -> Found {
+        if photos.isEmpty { photos = await library.photos() }
+        let developed = suggestion.photos.filter { $0.recipe != nil }
+        var taken: Date?
+        if let first = suggestion.photos.first, let id = await localID(first.photo) { taken = photos.first { $0.id == id }?.taken }
+        return Found(
+            kind: suggestion.kind, taken: taken.map(moment), now: moment(now()),
+            count: developed.isEmpty ? suggestion.photos.count : developed.count, recipe: developed.first?.recipe
+        )
     }
 
     // MARK: Work
@@ -210,6 +240,15 @@ actor Darkroom {
         }
     }
 
+    /// What a blurred background needs. Without it the photo would not look like its recipe, so then it fails.
+    /// It looks at a copy as large as when the recipe was made.
+    private func depth(of photo: String, for recipe: Recipe) async throws -> Depth? {
+        guard recipe.touch?.kind == .bokeh else { return nil }
+        let image = try await before(photo)
+        guard let found = await eyes.depth(in: image) else { throw PhotoLibraryError.unreadable }
+        return found
+    }
+
     /// A series is given its style once, from all its photos.
     private func style(for photo: String, measured: Measured, hasFaces: Bool, in suggestion: Suggestion) async throws -> Style {
         if let chosen = suggestion.photos.lazy.compactMap(\.recipe).first { return chosen.style }
@@ -227,6 +266,17 @@ actor Darkroom {
     func show(_ id: String) throws {
         guard let shown = store.suggestions[id]?.shown(now: seconds) else { return }
         try store.save(shown)
+    }
+
+    /// Undoes the crop of a photo that is being looked at, or puts it back. The rest of the recipe stays.
+    func crop(_ photo: String, in id: String, to crop: Crop?) async throws {
+        guard let recipe = store.suggestions[id]?.cropped(photo, to: crop, now: seconds)?.photos.first(where: { $0.photo == photo })?.recipe
+        else { return }
+        let preview = try await Renderer(Picture(before(photo)), recipe, depth: depth(of: photo, for: recipe)).picture().file(quality: 0.85)
+        // The user may have answered in the meantime.
+        guard let changed = store.suggestions[id]?.cropped(photo, to: crop, now: seconds) else { return }
+        try store.writePreview(preview, of: photo, in: id)
+        try store.save(changed)
     }
 
     /// Keeps all, some or none of the photos. The copies are made by the next steps.
@@ -267,12 +317,7 @@ actor Darkroom {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 let original = try await library.original(of: id)
-                var depth: Depth?
-                if recipe.touch?.kind == .bokeh {
-                    // Looked at the same way as when the recipe was made. Without it the copy would not look like the preview.
-                    depth = await eyes.depth(in: try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: true))
-                    if depth == nil { throw PhotoLibraryError.unreadable }
-                }
+                let depth = try await depth(of: photo.photo, for: recipe)
                 let copy = try Renderer(Picture(file: original), recipe, depth: depth).picture().file(detailsFrom: original, quality: 0.9)
                 try await library.save(copy, nextTo: id)
             } catch {

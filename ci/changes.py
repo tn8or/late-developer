@@ -8,9 +8,9 @@ Reads changed file paths, one per line, on stdin and prints "app=true" or
 "app=false" (the format of $GITHUB_OUTPUT), with the reason on stderr. With
 no paths at all it says true: when in doubt, test.
 
-Only files that can't change the app skip the job: the website and the
-Android app with their workflows, and the docs. Everything else runs it, including ci/ and any
-other workflow.
+Only files that can't change the app skip the job: the website, the Android
+app, the design files, the docs, and every workflow but ci.yml. Everything
+else runs it, including ci/ and shared-tests/.
 """
 
 import sys
@@ -18,15 +18,17 @@ import sys
 # Folders (ending in /) and files that never affect the app.
 NOT_APP = (
     "site/",
-    ".github/workflows/site.yml",
     "android/",
-    ".github/workflows/android.yml",
+    # Sources and tools. What the app uses is copied into its own folder.
+    "design/",
     "docs/",
     "README.md",
 )
 
 
 def affects_app(path: str) -> bool:
+    if path.startswith(".github/workflows/"):
+        return path == ".github/workflows/ci.yml"
     return not any(path.startswith(p) if p.endswith("/") else path == p for p in NOT_APP)
 
 
@@ -38,7 +40,7 @@ def main() -> None:
     elif app:
         print(f"iPhone job needed for: {', '.join(app[:10])}{' ...' if len(app) > 10 else ''}", file=sys.stderr)
     else:
-        print(f"All {len(paths)} changed files are website, Android or docs only: skipping the iPhone job.", file=sys.stderr)
+        print(f"All {len(paths)} changed files can't affect the iPhone app: skipping the iPhone job.", file=sys.stderr)
     print(f"app={'true' if app or not paths else 'false'}")
 
 

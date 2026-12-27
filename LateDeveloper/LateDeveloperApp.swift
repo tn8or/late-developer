@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 
 @main
@@ -7,7 +8,7 @@ struct LateDeveloperApp: App {
 
     var body: some Scene {
         WindowGroup {
-            LogView(log: .forDisplay, scheduler: .shared)
+            RootView.forDisplay
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
@@ -25,3 +26,4 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 }
+#endif
