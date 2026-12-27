@@ -696,7 +696,7 @@ struct ApplePhotosTests {
             request.rating = .four
             request.caption = "The lighthouse"
             request.addKeyword("Skagen")
-            request.timeZone = TimeZone(identifier: "Asia/Tokyo")
+            if #available(iOS 27.3, macOS 27.3, *) { request.timeZone = TimeZone(identifier: "Asia/Tokyo") }
             created = request.placeholderForCreatedAsset?.localIdentifier
             let album = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: "Holiday")
             album.addAssets([request.placeholderForCreatedAsset!] as NSArray)
@@ -725,7 +725,7 @@ struct ApplePhotosTests {
         #expect(copy.isFavorite && copy.rating == .four)
         #expect(copy.extendedMetadata.caption == "The lighthouse")
         #expect(copy.extendedMetadata.keywords == ["Skagen"])
-        #expect(copy.extendedMetadata.timeZone?.identifier == "Asia/Tokyo")
+        if #available(iOS 27.3, macOS 27.3, *) { #expect(copy.extendedMetadata.timeZone?.identifier == "Asia/Tokyo") }
         let albums = PHAssetCollection.fetchAssetCollectionsContaining(copy, with: .album, options: nil)
         #expect(Set(albums.objects(at: IndexSet(integersIn: 0..<albums.count)).map(\.localizedTitle)) == ["Holiday", ApplePhotos.albumName])
 
