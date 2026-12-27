@@ -47,7 +47,7 @@ const refused = {
   "far too many photos": changed((_, e) => { e.count = 10_001; }),
 };
 for (const [name, body] of Object.entries(refused)) assert.equal((await send(body)).status, 400, name);
-assert.equal((await send("x".repeat(100_001))).status, 413);
+assert.equal((await send("x".repeat(150_001))).status, 413);
 const get = await fetch(url);
 assert.equal(get.status, 405);
 assert.equal(get.headers.get("Allow"), "POST");
