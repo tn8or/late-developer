@@ -17,7 +17,7 @@ struct QuestionScreen: View {
                     Text(Here.whatIsSent)
                     Text(neverSent)
                     PolicyLink().underline()
-                    Dodge(mood: .idle).frame(height: 150).frame(maxWidth: .infinity)
+                    Dodge(mood: .idle).frame(height: 125).frame(maxWidth: .infinity)
                 }
                 .font(.reading)
                 .padding(.horizontal, 24)
