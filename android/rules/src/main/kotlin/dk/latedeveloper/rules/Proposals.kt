@@ -4,7 +4,7 @@ package dk.latedeveloper.rules
 object Proposals {
     /** How alike two have to look to be the same one. The numbers belong to the models. */
     const val PERSON_ALIKE = 0.38
-    const val ANIMAL_ALIKE = 0.75
+    const val ANIMAL_ALIKE = 0.7
     const val ALIKE_MARGIN = 0.05
     const val ASK_AFTER_PHOTOS = 5
     const val ASK_AGAIN_DAYS = 30
