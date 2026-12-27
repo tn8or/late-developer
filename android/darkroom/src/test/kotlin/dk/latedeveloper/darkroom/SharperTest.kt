@@ -1,11 +1,14 @@
 package dk.latedeveloper.darkroom
 
+import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.SeededRandom
 import dk.latedeveloper.rules.Shaken
+import dk.latedeveloper.rules.Touch
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -24,7 +27,8 @@ class SharperTest {
     private var freedom = Freedom.STEADY
     @AfterTest fun clean() { folder.deleteRecursively() }
 
-    private fun darkroom() = Darkroom(library, FakeEyes(), FakeAlbum(), previews, folder, { Moment(NOW, 0) }, { 7uL }, { freedom })
+    private val eyes = FakeEyes()
+    private fun darkroom() = Darkroom(library, eyes, FakeAlbum(), previews, folder, { Moment(NOW, 0) }, { 7uL }, { freedom })
     private fun buffer() = Shelf(File(folder, "buffer")).all.value
 
     private val shaken = blocks(smear = 24)
@@ -90,6 +94,24 @@ class SharperTest {
         assertTrue(Shaken.chance(whole) < 0.1)
         room.crop(item.id, key, on = true)
         assertEquals(item.photos.single().recipe, buffer().single().photos.single().recipe)
+    }
+
+    @Test fun `the background is blurred by the depth of the moment`() = runBlocking {
+        val untidy = drawn(sharp.width, sharp.height) { x, y ->
+            grey(((sharp.argb[y * sharp.width + x] and 255) + if ((x / 6 + y / 6) % 2 == 0) 20 else -20).coerceIn(0, 255))
+        }
+        add(shaken, listOf(VideoFrame(1.25, -0.25, untidy)))
+        eyes.things = listOf(Thing(15, Box(0.3, 0.35, 0.4, 0.5), 0.9))
+        eyes.depth = Depth(80, 60, FloatArray(80 * 60) { i -> if (i % 80 in 24..55 && i / 80 in 21..50) 1f else i / 80 * 0.4f / 60 })
+        val room = darkroom().apply { run() }
+        val item = room.show(buffer().single().id)!!
+        val recipe = item.photos.single().recipe!!
+        assertEquals(1.25 to Touch.BOKEH, recipe.moment to recipe.touch?.kind)
+        room.crop(item.id, item.photos.single().photo, on = false)
+        room.decide(item.id, setOf(item.photos.single().photo))
+        room.saveKept()
+        assertEquals(4, eyes.measured.size, "chosen, developed, without the crop and saved")
+        assertTrue(eyes.measured.all { it.argb.contentEquals(untidy.argb) })
     }
 
     /** Overlapping blocks with clear edges. [smear] is how many pixels the camera moved sideways. */
