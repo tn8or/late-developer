@@ -10,7 +10,8 @@ sealed interface Page {
     /** [wasRefused] when Android no longer asks, and it has to be changed in the settings. */
     data class Access(val wasRefused: Boolean) : Page
     data class Working(val inBin: Int = 0) : Page
-    data class Nothing(val inBin: Int = 0) : Page
+    /** [hasStarted] when at least one photo in the library has been looked at. */
+    data class Nothing(val inBin: Int = 0, val hasStarted: Boolean = true) : Page
     data class Ready(val words: Words, val pictures: List<ImageBitmap>, val inBin: Int = 0) : Page
     data class Look(
         val review: Review,

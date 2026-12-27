@@ -149,6 +149,9 @@ class Darkroom(
     /** When a photo in the buffer was taken. */
     fun taken(key: String): Moment? = looked.withKey(key)?.moment
 
+    /** Whether it has looked in the library yet. What was shared to the app doesn't count. */
+    val hasStarted: Boolean get() = looked.all.any { it.mediaId >= 0 }
+
     /** What the user meets first, if anything is ready. */
     fun next(): Suggestion? = Front.next(shelf.all.value, now)
 

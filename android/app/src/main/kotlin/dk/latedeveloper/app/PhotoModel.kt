@@ -86,7 +86,7 @@ class PhotoModel(
                 Page.Ready(words, next.photos.mapNotNull { photo -> photo.recipe?.let { developed(photo.photo, it, 900) } }, inBin)
             !hasAccess -> Page.Access(wasRefused = now.access == Access.REFUSED)
             now.isWorking -> Page.Working(inBin)
-            else -> Page.Nothing(inBin)
+            else -> Page.Nothing(inBin, room.hasStarted)
         }
     }
 
