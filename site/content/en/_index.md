@@ -15,7 +15,7 @@ scene_alt = "Dodge, a small film canister in an apron, develops a photo under a 
 
 [compare]
 heading = "Straightened it up. Lifted the shadows. Stopped there."
-text = "Dodge works with light, colour and crop. Nothing is redrawn."
+text = "Dodge works with light, colour and crop."
 more = "Keep it or bin it. He never touches the original."
 note = "Drag the handle to compare, on a photo from the developer’s own phone."
 alt = "An orange lop-eared rabbit lying on a wooden hutch in its run"

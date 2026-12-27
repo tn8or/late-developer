@@ -2,7 +2,7 @@
 
 *Your photos, developed while you were busy.*
 
-Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No redrawn faces. No cloud. Your originals stay exactly as they were.
+Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No cloud. Your originals stay exactly as they were.
 
 ## Where it is now
 

@@ -15,7 +15,7 @@ scene_alt = "Dodge, en lille filmrulle i forklæde, fremkalder et billede under 
 
 [compare]
 heading = "Rettede det op. Løftede skyggerne. Lige tilpas."
-text = "Dodge arbejder med lys, farve og beskæring. Intet bliver tegnet om."
+text = "Dodge arbejder med lys, farve og beskæring."
 more = "Gem det, eller kassér det. Originalen rører han ikke."
 note = "Træk i håndtaget for at sammenligne på et foto fra udviklerens egen telefon."
 alt = "En orange kanin med hængeører ligger på et træhus i sin løbegård"
