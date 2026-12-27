@@ -6,6 +6,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | --- | --- |
 | `proposals.json` | Every number the design marks as a proposal. Change one here, then in `Proposals.swift` and `Proposals.kt` |
 | `basics.json` | The random generator, calendar days, ranks and near-duplicates |
+| `shaken.json` | How likely it is that a picture is shaken. The pictures are grey squares, smeared the way a moving camera does |
 | `picking.json` | Which single photo is picked, and why |
 | `series.json` | Finding trips, events and earlier years, and choosing the photos worth keeping |
 | `freedom.json` | How far the app may go with a photo, which steps are ready, what a stored choice means, and when a photo comes back after a change |
