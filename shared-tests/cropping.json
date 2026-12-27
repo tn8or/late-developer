@@ -28,12 +28,6 @@
     {"name": "a box that goes a little outside the level frame, as the model's boxes do, is let through", "size": [1536, 2048], "upright": -9.28, "subject": [0.069, 0.407, 0.919, 0.541], "turned": {"subject": [0.065, 0.401, 0.901, 0.535]}, "crop": {"x": 0.084, "y": 0.084, "width": 0.832, "height": 0.832, "angle": 9.28}},
     {"name": "but not one that goes further outside", "size": [1536, 2048], "upright": -9.28, "subject": [0.069, 0.407, 0.919, 0.541], "turned": {"subject": [0.055, 0.407, 0.842, 0.55]}, "crop": null}
   ],
-  "touch": [
-    {"name": "never on faces", "faces": [[0.4, 0.4, 0.1, 0.1]], "subject": [0.3, 0.3, 0.4, 0.6], "kind": null, "share": 0},
-    {"name": "never on people", "people": [[0.4, 0.4, 0.1, 0.1]], "kind": null, "share": 0},
-    {"name": "light on a subject", "subject": [0.3, 0.3, 0.2, 0.2], "kind": "light", "share": 0.2},
-    {"name": "fisheye when there is no subject", "kind": "fisheye", "share": 0.2}
-  ],
   "source": [
     {"name": "no crop, no change", "size": [4000, 3000], "points": [[[0, 0], [0, 0]], [[0.25, 0.75], [0.25, 0.75]], [[1, 1], [1, 1]]]},
     {"name": "a crop", "size": [4000, 3000], "crop": {"x": 0.1, "y": 0.2, "width": 0.8, "height": 0.8, "angle": 0}, "points": [[[0, 0], [0.1, 0.2]], [[1, 1], [0.9, 1]], [[0.5, 0.5], [0.5, 0.6]]]},

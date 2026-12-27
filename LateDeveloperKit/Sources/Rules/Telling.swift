@@ -59,6 +59,7 @@ public enum Caption {
         if let touch = recipe.touch {
             switch touch.kind {
             case .fisheye: return ("Gave it a slight bulge.", "Gav det en lille bule.")
+            case .bokeh: return ("Softened the background.", "Gjorde baggrunden blød.")
             case .light: return ("Put a little light on the subject.", "Satte lidt lys på motivet.")
             }
         }

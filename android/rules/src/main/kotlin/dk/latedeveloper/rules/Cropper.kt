@@ -52,6 +52,8 @@ data class Scene(
     val things: List<Box> = emptyList(),
     /** Whatever else stands out. A photo may cut it to be turned level, but not just to come closer. */
     val clutter: List<Box> = emptyList(),
+    /** About how long the subject is in real life, if it is something big. */
+    val metres: Double? = null,
 )
 
 object Cropper {
