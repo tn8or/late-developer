@@ -26,7 +26,8 @@ extension ApplePhotos {
             }
             request.creationDate = original.creationDate
             request.location = original.location
-            request.timeZone = details.timeZone
+            // Before that, Photos goes by what the camera noted in the file.
+            if #available(iOS 27.3, macOS 27.3, *) { request.timeZone = details.timeZone }
             request.isFavorite = original.isFavorite
             request.rating = original.rating
             request.caption = details.caption
