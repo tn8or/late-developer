@@ -59,7 +59,9 @@ private func library() -> [LibraryPhoto] {
     return home + trip
 }
 
-@Suite(.timeLimit(.minutes(3)))
+/// One at a time: the simulator's HEIC codec waits for itself forever when several pictures are written at once.
+/// In the app there is only one darkroom.
+@Suite(.serialized, .timeLimit(.minutes(3)))
 struct DarkroomTests {
     @Test func fillsTheBufferAndStops() async throws {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })

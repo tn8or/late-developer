@@ -54,7 +54,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,21 +76,15 @@ jobs:
           udid=$(xcrun simctl list devices available -j | jq -r '
             [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
-      - name: Build the tests
-        run: |
-          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -destination "id=$UDID" -derivedDataPath build -quiet
+      # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
+      # and widgets first, which on 3 cores leaves no room for the tests.
+      - name: Test
+        timeout-minutes: 18
+        run: ci/run-tests.sh 720
       - name: Check that every text has Danish
         run: ci/check-danish.sh
-      - name: Boot the simulator
-        timeout-minutes: 18
-        run: ci/boot-simulator.sh
-      # All in one go, because each start of xcodebuild costs minutes on a machine this busy.
-      - name: Test
-        timeout-minutes: 15
-        run: ci/run-tests.sh 600
       - name: Screenshots
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
@@ -166,7 +160,10 @@ jobs:
         run: ci/check-danish.sh
       - name: Test
         timeout-minutes: 12
-        run: ci/run-tests.sh 600
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "$DESTINATION" -derivedDataPath build 2>&1 | grep -E "Test run|✔|✘|↳|error:|\*\* TEST"
       - name: Screenshots
         if: success() || failure()
         timeout-minutes: 14
@@ -178,7 +175,7 @@ jobs:
             open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args "$@"
             sleep "$wait"
             screencapture -x "screenshots/$name.png" || true
-            grep -E "^(Closed|Reopened|Vision)" app.log || true
+            grep -E "^(Closed|Reopened)" app.log || true
             pkill -x LateDeveloper || echo "$name: the app was gone"
             sleep 1
             # A small copy in the log, for readers who can't reach the artifact.
