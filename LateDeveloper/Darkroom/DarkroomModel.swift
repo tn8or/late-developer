@@ -50,7 +50,7 @@ final class DarkroomModel {
         guard isAllowed else { return wasAsked ? .refused : .welcome }
         if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
         if let next = suggestions.next(at: .now) { return .found(next) }
-        return isWorking ? .working : .nothing
+        return isWorking || round?.isOver == false ? .working : .nothing
     }
 
     /// Turned down lately enough to take back, newest first.
@@ -167,6 +167,21 @@ final class DarkroomModel {
         await refresh()
         Task { await work() }
     }
+
+    // MARK: One more round, only in test builds (LATE-72)
+
+    /// The one that was asked for, and then how it ended.
+    private(set) var round: Darkroom.Round?
+
+    func oneMoreRound() async {
+        guard isAllowed, let darkroom, round?.isOver != false else { return }
+        round = .looking
+        let ended = await darkroom.oneMoreRound { _ in await self.refresh() }
+        await refresh()
+        round = ended
+    }
+
+    func forgetRound() { if round?.isOver == true { round = nil } }
 
     // MARK: Pictures and words
 

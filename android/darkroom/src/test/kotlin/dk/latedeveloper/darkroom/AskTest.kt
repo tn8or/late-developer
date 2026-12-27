@@ -2,6 +2,7 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.runBlocking
@@ -35,7 +36,7 @@ class AskTest {
         assertNotNull(item.photos.single().recipe)
         assertTrue(previews.has(item.photos.single().photo))
         assertEquals(item, room.next())
-        assertEquals("This one was your idea.", room.words(item)!!.title)
+        assertEquals("This one was your idea.", room.words(item, Language.ENGLISH)!!.title)
         assertNotNull(room.before(item.id, item.photos.single().photo))
     }
 
@@ -128,7 +129,7 @@ class AskTest {
     @Test fun `it is never notified about, and the app doesn't pick it by itself`() = runBlocking {
         val item = room.ask(library.hand(1, now))!!.item
         room.shelf.change(item.id) { it.copy(state = State.WAITING, shownAt = null) }
-        assertNull(room.tell())
+        assertNull(room.tell(Language.ENGLISH))
         library.add(2, taken)
         room.run()
         assertEquals(1, room.shelf.all.value.count { it.kind != Kind.ASKED })

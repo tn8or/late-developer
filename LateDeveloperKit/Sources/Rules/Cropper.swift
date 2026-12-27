@@ -123,7 +123,8 @@ public enum Cropper {
         )
         // Someone already cut by the edge may be left out, but not cut further.
         func isWhole(_ box: Box) -> Bool { box.x > edge && box.y > edge && box.right < 1 - edge && box.bottom < 1 - edge }
-        let everyone = scene.people + scene.faces
+        let bodies = scene.faces.filter { face in !scene.people.contains { $0.overlaps(face) } }.map(body)
+        let everyone = scene.people + scene.faces + bodies
         let subject = found.map(\.subject) ?? scene.subject.map(geometry.turned)
         let isLevel = angle == 0
         // A box around a box that is turned is larger than what's in it.
@@ -187,6 +188,11 @@ public enum Cropper {
             x: chosen.x.toFourDecimals, y: chosen.y.toFourDecimals,
             width: chosen.width.toFourDecimals, height: chosen.height.toFourDecimals, angle: angle
         )
+    }
+
+    /// About where the rest of someone is when only the face was found.
+    private static func body(_ face: Box) -> Box {
+        Box(x: face.x - face.width, y: face.y - face.height / 2, width: 3 * face.width, height: 8 * face.height).within(whole)
     }
 
     private static func hundredths(_ value: Double) -> Double { (value * 100 + 0.5).rounded(.down) / 100 }

@@ -2,12 +2,14 @@ package dk.latedeveloper.app
 
 import android.app.Activity
 import android.app.Application
+import android.content.res.Configuration
 import android.os.Bundle
 import dk.latedeveloper.darkroom.Darkroom
 import dk.latedeveloper.darkroom.Mail
 import dk.latedeveloper.log.WakeLog
 import dk.latedeveloper.log.WakeRun
 import dk.latedeveloper.photos.PhoneDarkroom
+import dk.latedeveloper.rules.Language
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -36,11 +38,13 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
     private val workers = MutableStateFlow(0)
     private val isWorking = workers.map { it > 0 }.stateIn(scope, SharingStarted.Eagerly, false)
     val access = MutableStateFlow(Access.ALLOWED)
+    /** Can change while the app runs. */
+    private val language = MutableStateFlow(Language.ENGLISH)
 
     /** Reads everything that was ever looked at, so never ask for it on the main thread. */
     val darkroom by lazy { PhoneDarkroom(this) }
     /** Not loaded until something needs it. */
-    val photos: Deferred<PhotoModel> = scope.async(Dispatchers.IO, CoroutineStart.LAZY) { PhotoModel(darkroom, scope, isWorking, access) }
+    val photos: Deferred<PhotoModel> = scope.async(Dispatchers.IO, CoroutineStart.LAZY) { PhotoModel(darkroom, scope, isWorking, access, language) }
     private val moreToDo = Channel<Unit>(Channel.CONFLATED)
 
     /** Whether the app is on screen. A run that you watch says nothing about the background. */
@@ -50,11 +54,17 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
 
     override fun onCreate() {
         super.onCreate()
+        language.value = language()
         phone = PhoneProbe(this)
         val exits = ExitReasons(this)
         log = WakeLog(File(filesDir, "wake-log"), exits::explain)
         registerActivityLifecycleCallbacks(this)
         Jobs.scheduleMissing(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        language.value = language()
     }
 
     /** Works in the darkroom until it is cancelled, which can happen at any moment. What it did goes in the log. */
@@ -90,7 +100,10 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
 
     /** Notifies the user if something is ready and it is a good time. */
     fun tell() {
-        if (!isVisible && Telling.isAllowed(this)) darkroom.room.tell()?.let { Telling.show(this, it) }
+        if (isVisible || !Telling.isAllowed(this)) return
+        darkroom.room.tell(language())?.let { Telling.show(this, it) }
+        // The app may have been opened while the picture was loaded, after it cleared what was there.
+        if (isVisible) Telling.clear(this)
     }
 
     /** The anonymous statistics, if the user said yes and a week has passed. */

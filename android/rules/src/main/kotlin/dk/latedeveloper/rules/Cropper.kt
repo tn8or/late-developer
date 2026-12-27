@@ -80,7 +80,7 @@ object Cropper {
 
     private fun best(scene: Scene, angle: Double, found: Scene?): Crop? {
         val geometry = Geometry(scene.width, scene.height, Crop(0.0, 0.0, 1.0, 1.0, angle), null)
-        val everyone = scene.people + scene.faces
+        val everyone = scene.people + scene.faces + scene.faces.filter { face -> scene.people.none { it.overlaps(face) } }.map(::body)
         // Someone already cut by the edge may be left out, but not cut further.
         val (whole, cut) = everyone.partition { it.x > EDGE && it.y > EDGE && it.right < 1 - EDGE && it.bottom < 1 - EDGE }
         val subject = if (found != null) found.subject else scene.subject?.let { geometry.turned(it) }
@@ -137,6 +137,9 @@ object Cropper {
         if (angle == 0.0 && isWholeFrame(chosen)) return null
         return Crop(chosen.x.rounded(), chosen.y.rounded(), chosen.width.rounded(), chosen.height.rounded(), angle)
     }
+
+    /** About where the rest of someone is when only the face was found. */
+    private fun body(face: Box) = Box(face.x - face.width, face.y - face.height / 2, 3 * face.width, 8 * face.height).within(WHOLE)
 
     private fun hundredths(value: Double) = Math.floor(value * 100 + 0.5) / 100
 
