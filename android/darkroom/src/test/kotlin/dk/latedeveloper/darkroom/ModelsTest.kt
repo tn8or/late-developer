@@ -113,12 +113,18 @@ class ModelsTest {
         val statue = Thing(Thing.PERSON, Box(0.1, 0.05, 0.2, 0.3), 0.12)
         val photo = drawn(300, 400) { _, _ -> 0 }
         val things = Seeing.things(photo) { if (it.width == photo.width) listOf(rabbit, double, statue) else emptyList() }
-        assertEquals(listOf(rabbit.box, statue.box), things.map { it.box })
+        assertEquals(setOf(rabbit.box, statue.box), things.map { it.box }.toSet())
         val torn = Seeing.things(photo) {
             if (it.width == photo.width) listOf(rabbit.copy(sureness = 0.3), double.copy(sureness = 0.2)) else emptyList()
         }
         assertEquals(rabbit.box, torn.single().box)
         assertTrue(torn.single().isSure, "a little like two animals is one animal")
+        // The second is a double of the first, and overlaps the third too.
+        val chain = Seeing.things(photo) {
+            if (it.width != photo.width) emptyList()
+            else listOf(0.9 to 16, 0.3 to 15, 0.2 to 16).mapIndexed { i, (sureness, kind) -> Thing(kind, Box(0.1 + 0.1 * i, 0.4, 0.4, 0.2), sureness) }
+        }
+        assertEquals(Box(0.1, 0.4, 0.4, 0.2), chain.single { it.isSure }.box)
     }
 
     @Test fun `faces alone and people far away are kept whole, but not cropped to`() {

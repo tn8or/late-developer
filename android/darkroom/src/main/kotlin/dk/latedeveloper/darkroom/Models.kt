@@ -195,13 +195,15 @@ object Seeing {
      */
     private fun withoutDoubles(found: List<Thing>): List<Thing> {
         val (alive, others) = found.partition { it.kind in animals }
-        val kept = mutableListOf<Thing>()
+        // Each one goes with the surest it covers, so it only counts once.
+        val groups = mutableListOf<MutableList<Thing>>()
         for (thing in alive.sortedByDescending { it.sureness }) {
-            if (kept.any { sharedPart(it.box, thing.box) > 0.5 }) continue
-            val alike = alive.filter { sharedPart(it.box, thing.box) > 0.5 }.groupBy { it.kind }.values
-            kept += thing.copy(sureness = min(1.0, alike.sumOf { kind -> kind.maxOf { it.sureness } }))
+            val group = groups.firstOrNull { sharedPart(it.first().box, thing.box) > 0.5 }
+            if (group == null) groups += mutableListOf(thing) else group += thing
         }
-        kept += others
+        val kept = others + groups.map { group ->
+            group.first().copy(sureness = min(1.0, group.groupBy { it.kind }.values.sumOf { kind -> kind.maxOf { it.sureness } }))
+        }
         return kept.filter { thing -> thing.isSure || kept.none { it.isSure && sharedPart(it.box, thing.box) > 0.5 } }
     }
 
