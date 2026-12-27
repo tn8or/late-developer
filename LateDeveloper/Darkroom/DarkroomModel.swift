@@ -96,9 +96,9 @@ final class DarkroomModel {
             hasMoreWork = false
             await refresh()
             await darkroom.work { _ in await self.refresh() }
+            await refresh()
         }
-        await refresh()
-        isWorking = false
+        isWorking = false   // with nothing to wait for since the last check, so no work is missed
     }
 
     private func refresh() async {
