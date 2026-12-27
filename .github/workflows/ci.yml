@@ -54,7 +54,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7
         with:
@@ -86,7 +86,7 @@ jobs:
       - name: Screenshots
         # Pictures for people to look at, not a check. The machine sometimes stands still for minutes in the middle of them.
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 28
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
@@ -110,16 +110,14 @@ jobs:
           danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
           shoot log-danish 6 "${danish[@]}" -sampleLog
           for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
-            shoot "$screen-danish" 6 "${danish[@]}" -sample "$screen"
+            case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
+            shoot "$screen-danish" $wait "${danish[@]}" -sample "$screen"
           done
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
-<<<<<<< HEAD
-          for screen in welcome found look lookSeries; do shoot "$screen-large-text" 6 -sample "$screen"; done
-          for screen in welcome lookSeries; do shoot "$screen-large-text-danish" 6 "${danish[@]}" -sample "$screen"; done
-=======
           for screen in welcome found look; do shoot "$screen-large-text" 6 -sample "$screen"; done
           shoot lookSeries-large-text 15 -sample lookSeries
->>>>>>> origin/LATE-15-iphone-screens
+          shoot welcome-large-text-danish 6 "${danish[@]}" -sample welcome
+          shoot lookSeries-large-text-danish 15 "${danish[@]}" -sample lookSeries
           xcrun simctl ui "$UDID" content_size large
       - uses: actions/upload-artifact@v7
         with:
