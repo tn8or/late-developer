@@ -61,7 +61,7 @@ func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])], count: Int?
     let now = Moment(seconds: Int64(Date.now.timeIntervalSince1970), offset: TimeZone.current.secondsFromGMT())
     let today = SeriesFinder.find(photos, now: now).filter { $0.kind != .earlierYear }
         .map { Series(kind: $0.kind, photos: $0.photos) }
-    let proposed = Proposed.find(photos)
+    let proposed = Proposed.find(photos, cameras: cameras(seen))
 
     // The summary may be passed on, so it says nothing about where.
     var summary = [
@@ -150,11 +150,15 @@ func facts(_ seen: [Seen]) -> [PhotoFacts] {
     }
 }
 
+func cameras(_ seen: [Seen]) -> [String: String] {
+    Dictionary(uniqueKeysWithValues: seen.compactMap { photo in photo.camera.map { (String(photo.number), $0) } })
+}
+
 func period(_ series: Series) -> ClosedRange<Int64> { series.photos.first!.taken.seconds...series.photos.last!.taken.seconds }
 
 func periods(in work: URL) throws -> [ClosedRange<Int64>] {
     let seen = try JSONDecoder().decode([Seen].self, from: Data(contentsOf: work.appending(path: "seen.json")))
-    return Proposed.find(facts(seen)).map(period)
+    return Proposed.find(facts(seen), cameras: cameras(seen)).map(period)
 }
 
 func title(_ series: Series) -> String { "\(days(series)), \(series.photos.count) billeder" }

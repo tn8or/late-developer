@@ -19,6 +19,8 @@ struct Seen: Codable {
     var print: Data?
     /// How well each face came out, from 0 to 1. Not who it is, or where.
     var faces: [Double]?
+    /// The camera's model.
+    var camera: String?
 }
 
 struct Failure: Error, CustomStringConvertible { var description: String }
@@ -78,7 +80,8 @@ private func see(_ file: URL, number: Int, small: URL) async throws -> Seen? {
         isDocument: result?.isUtility ?? false, isScreenshot: comment == "Screenshot",
         hasZone: exif[kCGImagePropertyExifOffsetTimeOriginal] != nil,
         print: print?.elementType == .float ? print?.data : nil,
-        faces: faces(in: source)
+        faces: faces(in: source),
+        camera: (all[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[kCGImagePropertyTIFFModel] as? String
     )
 }
 

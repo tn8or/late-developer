@@ -12,9 +12,9 @@ enum Proposed {
     // First guesses. Tommy's own series decide what they should be.
     static let awayKilometres = 50.0
     /// A trip goes on after this long without photos, and longer if the next one is taken near the last.
-    static let gapHours: Int64 = 36
+    static let gapHours: Int64 = 24
     static let quietDays: Int64 = 3
-    static let quietKilometres = 100.0
+    static let quietKilometres = 25.0
     static let halfYear: Int64 = 182 * 86_400
     static let eventGap: Int64 = 3 * 3_600
     static let eventKilometres = 5.0
@@ -29,8 +29,9 @@ enum Proposed {
     static let sameSeries = 0.08
     static let sameMoment = 0.35
     static let sameThing = 0.35
+    /// One shot, when nothing tells how alike the pictures are.
     static let sameShotSeconds: Int64 = 15
-    /// Up to this long apart, pictures that are nearly the same count as one shot too.
+    /// One shot, when the pictures are nearly the same.
     static let nearSeconds: Int64 = 60
     static let nearlySame = 0.7
     static let aroundSeconds: Int64 = 3_600
@@ -43,9 +44,9 @@ enum Proposed {
 
     struct Place: Hashable { var latitude: Double, longitude: Double }
 
-    static func find(_ photos: [PhotoFacts]) -> [Series] {
+    static func find(_ photos: [PhotoFacts], cameras: [String: String] = [:]) -> [Series] {
         let sorted = photos.filter { !$0.isScreenshot && !$0.isDocument }.sorted { ($0.taken.seconds, $0.id) < ($1.taken.seconds, $1.id) }
-        let placed = withPlaces(sorted)
+        let placed = withPlaces(sorted, cameras)
         let trips = trips(placed, usualFrom: sorted)
         let away = Set(trips.joined().map(\.id))
         let found = trips.map { Series(kind: .trip, photos: $0) }
@@ -54,29 +55,29 @@ enum Proposed {
     }
 
     /// Big cameras rarely know where they are. A photo without a place gets the one of the photo nearest in time, within a day.
-    private static func withPlaces(_ sorted: [PhotoFacts]) -> [PhotoFacts] {
-        var before: [PhotoFacts?] = [], after: [PhotoFacts?] = []
-        var last: PhotoFacts?
-        for photo in sorted {
-            if place(photo) != nil { last = photo }
-            before.append(last)
-        }
-        last = nil
-        for photo in sorted.reversed() {
-            if place(photo) != nil { last = photo }
-            after.append(last)
-        }
-        after.reverse()
-        return sorted.indices.map { index in
-            var photo = sorted[index]
-            func distance(_ other: PhotoFacts) -> Int64 { abs(other.taken.seconds - photo.taken.seconds) }
-            let nearest = [before[index], after[index]].compactMap(\.self).min { distance($0) < distance($1) }
-            if place(photo) == nil, let nearest, distance(nearest) <= 86_400 {
-                photo.latitude = nearest.latitude
-                photo.longitude = nearest.longitude
-            }
+    /// A phone that usually knows only borrows from itself, as two people's phones can be in different places.
+    private static func withPlaces(_ sorted: [PhotoFacts], _ cameras: [String: String]) -> [PhotoFacts] {
+        let placed = sorted.filter { place($0) != nil }
+        let byCamera = Dictionary(grouping: placed) { cameras[$0.id] ?? "" }
+        return sorted.map { photo in
+            guard place(photo) == nil else { return photo }
+            let own = cameras[photo.id].flatMap { byCamera[$0] }
+            guard let nearest = nearest(to: photo.taken.seconds, in: own ?? placed),
+                  abs(nearest.taken.seconds - photo.taken.seconds) <= 86_400 else { return photo }
+            var photo = photo
+            photo.latitude = nearest.latitude
+            photo.longitude = nearest.longitude
             return photo
         }
+    }
+
+    private static func nearest(to time: Int64, in sorted: [PhotoFacts]) -> PhotoFacts? {
+        var low = 0, high = sorted.count
+        while low < high {
+            let middle = (low + high) / 2
+            if sorted[middle].taken.seconds < time { low = middle + 1 } else { high = middle }
+        }
+        return sorted[max(low - 1, 0)..<min(low + 1, sorted.count)].min { abs($0.taken.seconds - time) < abs($1.taken.seconds - time) }
     }
 
     // MARK: Where you usually are
@@ -288,7 +289,8 @@ enum Proposed {
     private static func isSameShot(_ a: PhotoFacts, _ b: PhotoFacts, _ likeness: Likeness?) -> Bool {
         if likeness?.between(a.id, b.id) == 1 { return true }
         let apart = abs(a.taken.seconds - b.taken.seconds)
-        if apart <= sameShotSeconds || apart <= nearSeconds && (likeness?.between(a.id, b.id) ?? 0) >= nearlySame { return true }
+        if let likeness, likeness.distance(a.id, b.id) != nil { return apart <= nearSeconds && likeness.between(a.id, b.id) >= nearlySame }
+        if apart <= sameShotSeconds { return true }
         guard apart <= 120, let look = a.look, let other = b.look else { return false }
         return (look ^ other).nonzeroBitCount <= 10
     }
