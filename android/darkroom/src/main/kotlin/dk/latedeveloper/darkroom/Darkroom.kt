@@ -21,6 +21,7 @@ import dk.latedeveloper.rules.Renderer
 import dk.latedeveloper.rules.Report
 import dk.latedeveloper.rules.SeededRandom
 import dk.latedeveloper.rules.SeriesFinder
+import dk.latedeveloper.rules.Shaken
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Style
 import dk.latedeveloper.rules.StyleName
@@ -181,7 +182,7 @@ class Darkroom(
         tidy(photos)
         val seed = seed()
         // In a mixed order, so the first ranks say something about the whole library.
-        val unseen = ArrayDeque(photos.filter { looked[it.mediaId]?.isCurrent(it) != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
+        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null } != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
         val random = SeededRandom(seed)
         while (true) {
             repeat(minOf(BATCH, unseen.size)) {
@@ -414,9 +415,10 @@ class Darkroom(
 
     private suspend fun lookAt(photo: LibraryPhoto): LookedAt {
         val known = looked[photo.mediaId]
-        val sighting = library.look(photo) ?: return LookedAt(
+        // A photo that was fine before and hasn't changed is not broken, only out of reach right now.
+        val sighting = library.look(photo) ?: return known?.takeIf { it.isCurrent(photo) } ?: LookedAt(
             photo.mediaId, photo.modified, photo.size, known?.key ?: "broken-${photo.mediaId}", photo.addedAt, 0,
-            score = 0.0, look = "0", measured = List(8) { 0.0 }, isBroken = true,
+            score = 0.0, shaken = 0.0, look = "0", measured = List(8) { 0.0 }, isBroken = true,
         )
         val look = Look.of(sighting.picture)
         val takenLocal = sighting.takenLocal
@@ -429,6 +431,7 @@ class Darkroom(
             taken = if (takenLocal != null) takenLocal - sighting.offset else photo.addedAt, offset = sighting.offset,
             latitude = sighting.latitude, longitude = sighting.longitude,
             score = if (photo.isScreenshot || photo.isHanded) 0.0 else eyes.score(sighting.picture),
+            shaken = if (photo.isScreenshot || photo.isHanded) 0.0 else Shaken.chance(sighting.picture),
             look = look.toString(16), measured = measure(sighting.picture).values, isScreenshot = photo.isScreenshot,
         )
     }
@@ -493,7 +496,7 @@ class Darkroom(
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && it.mediaId >= 0 }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
-        val ranks = ranks(photos.map { it.score })
+        val ranks = ranks(photos.map { it.score }, photos.map { it.shaken ?: 0.0 })
         return photos.mapIndexed { i, photo ->
             PhotoFacts(
                 photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16),
