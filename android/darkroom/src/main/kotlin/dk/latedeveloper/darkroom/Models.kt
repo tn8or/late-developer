@@ -239,12 +239,16 @@ object Seeing {
 
     /** Televisions, laptops and phones. */
     private val screens = setOf(62, 63, 67)
-    private const val MOST_OF_THE_PHOTO = 0.5
+    /** A smaller screen may just be in the room. Chosen on few photos, see LATE-66. */
+    private const val SMALLEST_SCREEN = 0.2
 
-    /** A photo of what is on a screen, taken to remember something. Better to miss one than to leave out a photo of someone. */
+    /**
+     * A photo of what is on a screen, taken to remember something. Better to miss one than to leave out a photo of someone,
+     * so even a guess at a person or an animal outside the screen is enough to keep it.
+     */
     fun isOfScreen(things: List<Thing>): Boolean {
-        val screen = things.filter { it.kind in screens && it.isSure && it.box.area >= MOST_OF_THE_PHOTO }.maxByOrNull { it.box.area }?.box ?: return false
-        return things.none { it.kind == Thing.PERSON && !(it.box in screen) }
+        val screen = things.filter { it.kind in screens && it.isSure && it.box.area >= SMALLEST_SCREEN }.maxByOrNull { it.box.area }?.box ?: return false
+        return things.none { it.kind in figures && !(it.box in screen) }
     }
 
     private operator fun Box.contains(other: Box) =
