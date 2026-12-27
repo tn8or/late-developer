@@ -1,0 +1,65 @@
+name: iPhone screenshots
+
+# Pictures of every iPhone screen, for people to look at. Started by hand, on any branch:
+# Actions > iPhone screenshots > Run workflow. Not part of CI, because the simulator sometimes
+# stands still in the middle of them and then holds a Mac until the job is stopped.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select newest stable Xcode
+        uses: ./.github/actions/select-xcode
+      - name: Pick a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - name: Build for the simulator
+        run: |
+          xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -configuration Debug -destination "id=$UDID" -derivedDataPath build -quiet
+      - name: Screenshots
+        timeout-minutes: 20
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
+          mkdir screenshots
+          trap 'xcrun simctl ui "$UDID" content_size large' EXIT
+          shoot() {  # name, seconds to wait, launch arguments
+            local name=$1 wait=$2; shift 2
+            xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app "$@"
+            sleep "$wait"
+            xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
+            # A small copy in the log, for readers who can't reach the artifact.
+            sips -s format jpeg -s formatOptions 45 -Z 900 "screenshots/$name.png" --out small.jpg >/dev/null
+            echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
+          }
+          # The first launch after an install is slow.
+          shoot log 10 -sampleLog
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
+            # Five photos take longer to develop than one.
+            case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
+            shoot "$screen" $wait -sample "$screen"
+          done
+          xcrun simctl ui "$UDID" content_size accessibility-extra-large
+          for screen in welcome found look; do shoot "$screen-large-text" 6 -sample "$screen"; done
+          shoot lookSeries-large-text 15 -sample lookSeries
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
