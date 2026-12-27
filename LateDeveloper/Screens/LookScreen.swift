@@ -84,25 +84,44 @@ struct LookScreen: View {
         }
     }
 
+    /// A short series fills the width. A long one runs off the edge, and follows the photo on screen.
     private var film: some View {
-        HStack(spacing: 7) {
-            ForEach(Array(verdicts.photos.enumerated()), id: \.element) { index, photo in
-                Button { model.show(index) } label: {
-                    FrameView(photo: photo, suggestion: suggestion, model: model)
-                        .opacity(verdicts.isKept(photo) == false ? 0.35 : 1)
-                        .overlay(alignment: .bottomTrailing) { mark(verdicts.isKept(photo)).padding(3) }
-                        .overlay {
-                            if index == verdicts.current { RoundedRectangle(cornerRadius: 6).stroke(Color.sunny, lineWidth: 4) }
-                        }
+        Group {
+            if verdicts.photos.count <= 7 {
+                HStack(spacing: 7) { frames }
+            } else {
+                ScrollViewReader { reader in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 7) { frames }
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollClipDisabled()
+                    .onChange(of: verdicts.current, initial: true) { _, current in
+                        withAnimation { reader.scrollTo(verdicts.photos[current], anchor: .center) }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(label(index + 1, verdicts.isKept(photo)))
-                .accessibilityAddTraits(index == verdicts.current ? .isSelected : [])
             }
         }
         .frame(height: 58)
         .padding(.vertical, 20)
         .background { FilmBase().padding(.horizontal, -60) }
+    }
+
+    private var frames: some View {
+        ForEach(Array(verdicts.photos.enumerated()), id: \.element) { index, photo in
+            Button { model.show(index) } label: {
+                FrameView(photo: photo, suggestion: suggestion, model: model)
+                    .opacity(verdicts.isKept(photo) == false ? 0.35 : 1)
+                    .overlay(alignment: .bottomTrailing) { mark(verdicts.isKept(photo)).padding(3) }
+                    .overlay {
+                        if index == verdicts.current { RoundedRectangle(cornerRadius: 6).stroke(Color.sunny, lineWidth: 4) }
+                    }
+            }
+            .buttonStyle(.plain)
+            .frame(width: verdicts.photos.count <= 7 ? nil : 48)
+            .accessibilityLabel(label(index + 1, verdicts.isKept(photo)))
+            .accessibilityAddTraits(index == verdicts.current ? .isSelected : [])
+        }
     }
 
     private func label(_ number: Int, _ isKept: Bool?) -> Text {

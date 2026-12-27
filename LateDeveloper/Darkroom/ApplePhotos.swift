@@ -1,4 +1,3 @@
-import CoreLocation
 import Photos
 import SwiftUI
 
@@ -74,34 +73,22 @@ struct ApplePhotos: PhotoLibrary {
         return data
     }
 
-    func save(_ copy: Data, nextTo id: String) async throws {
-        let original = try Self.asset(id)
-        try await add(copy, taken: original.creationDate, location: original.location)
-    }
-
     func add(_ copy: Data, taken: Date) async throws {
         if !isAllowed, await PHPhotoLibrary.requestAuthorization(for: .addOnly) != .authorized { throw PhotoLibraryError.notSaved }
-        try await add(copy, taken: taken, location: nil)
-    }
-
-    /// In the app's own album, if the app may see it. Without a location, Photos reads it from the file.
-    private func add(_ copy: Data, taken: Date?, location: CLLocation?) async throws {
         let isAllowed = isAllowed
-        let albumID = isAllowed ? Self.album()?.localIdentifier : nil
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             request.addResource(with: .photo, data: copy, options: nil)
-            request.creationDate = taken
-            if let location { request.location = location }
-            guard isAllowed else { return }
-            let album = albumID
-                .flatMap { PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject }
-                .flatMap { PHAssetCollectionChangeRequest(for: $0) }
-                ?? PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: Self.albumName)
-            if let placeholder = request.placeholderForCreatedAsset {
-                album.addAssets([placeholder] as NSArray)
-            }
+            request.creationDate = taken   // Photos reads the place from the file
+            if isAllowed, let placeholder = request.placeholderForCreatedAsset { Self.addToOwnAlbum(placeholder) }
         }
+    }
+
+    /// Only inside a change to the library.
+    static func addToOwnAlbum(_ photo: PHObjectPlaceholder) {
+        let album = album().flatMap { PHAssetCollectionChangeRequest(for: $0) }
+            ?? PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: albumName)
+        album.addAssets([photo] as NSArray)
     }
 
     func stableIDs(for ids: [String]) async -> [String: String] {

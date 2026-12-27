@@ -452,7 +452,7 @@ class Darkroom(
             latitude = sighting.latitude, longitude = sighting.longitude,
             score = if (photo.isScreenshot || photo.isHanded) 0.0 else eyes.score(sighting.picture),
             shaken = shaken,
-            look = look.toString(16), measured = measure(sighting.picture).values, isScreenshot = photo.isScreenshot,
+            look = look.toString(16), measured = measure(sighting.picture).values, isScreenshot = photo.isScreenshot, camera = sighting.camera,
             isSought = maySeek, sharper = if (maySeek) seek(photo, sighting.picture, shaken) else null,
         )
     }
@@ -556,7 +556,7 @@ class Darkroom(
         val ranks = ranks(photos.zip(better) { photo, moment -> moment?.score ?: photo.score }, photos.zip(better) { photo, moment -> moment?.shaken ?: photo.shaken ?: 0.0 })
         return photos.mapIndexed { i, photo ->
             PhotoFacts(
-                photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16),
+                photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16), photo.camera,
                 isUnavailable = photo.key in taken, wasInSeries = photo.key in inSeries,
             )
         }

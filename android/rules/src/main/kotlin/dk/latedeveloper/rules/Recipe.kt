@@ -49,7 +49,12 @@ data class Style(
     val saturation: Double,
     /** Above 0 is warmer, below is cooler. */
     val warmth: Double,
-)
+) {
+    companion object {
+        /** Leaves every colour as it is, for drawing only the crop and the bend of a recipe. */
+        val none = Style("none", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)
+    }
+}
 
 /** The part to keep, from 0 to 1 of the photo after turning it [angle] degrees clockwise about its middle. */
 @Serializable

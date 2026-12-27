@@ -2,6 +2,11 @@ package dk.latedeveloper.photos
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorSpace
+import android.graphics.Gainmap
+import android.graphics.ImageDecoder
 import android.provider.MediaStore.Images.Media
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
@@ -13,10 +18,12 @@ import dk.latedeveloper.darkroom.Thing
 import dk.latedeveloper.darkroom.VideoFrame
 import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
 import dk.latedeveloper.rules.Balance
+import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.Renderer
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Style
 import dk.latedeveloper.rules.StyleName
 import dk.latedeveloper.rules.Touch
 import kotlinx.coroutines.Dispatchers
@@ -140,6 +147,39 @@ class PhoneDarkroomTest {
         val still = library.photo(drawn.shoot("late-developer-test-still", landscape(4), "2025:04:02 12:00:00"))!!
         library.frames(still, 160) { throw AssertionError("an ordinary photo has no video") }
         assertNull(library.frame(still, 1.0))
+    }
+
+    /** Strong red in Display P3, bright in the left half, and a favourite. */
+    @Test fun theCopyKeepsColoursHdrAndFavourite() = runBlocking {
+        val wide = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888, false, ColorSpace.get(ColorSpace.Named.DISPLAY_P3))
+        wide.eraseColor(Color.pack(0.9f, 0.1f, 0.1f, 1f, wide.colorSpace!!))
+        val glow = Bitmap.createBitmap(200, 150, Bitmap.Config.ARGB_8888)
+        Canvas(glow).apply { drawColor(Color.BLACK); clipRect(0, 0, 100, 150); drawColor(Color.WHITE) }
+        wide.gainmap = Gainmap(glow).apply { setRatioMax(4f, 4f, 4f); displayRatioForFullHdr = 4f }
+        val id = drawn.shoot("late-developer-test-wide", wide, "2025:07:02 12:00:00")
+        drawn.like(id)
+        val library = PhoneLibrary(context)
+        assertTrue("the original is a favourite", library.isFavourite(id))
+
+        // The right three quarters, so the glow ends a third of the way in.
+        val recipe = Recipe(balance = Balance.none, style = Style.none, crop = Crop(0.25, 0.0, 0.75, 1.0, 0.0))
+        PhoneAlbum(context, library).save(library.photo(id)!!, recipe, "wide", depth = null)
+        val copy = copies().single().id
+        assertTrue("the copy is a favourite", library.isFavourite(copy))
+        val saved = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, PhoneLibrary.uri(copy))) { decoder, _, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        assertEquals(600 to 600, saved.width to saved.height)
+        assertTrue("${saved.colorSpace}", saved.colorSpace!!.isWideGamut)
+        val red = saved.getColor(300, 300).convert(ColorSpace.get(ColorSpace.Named.DISPLAY_P3))
+        assertEquals("$red", 0.9f, red.red(), 0.03f)
+        assertEquals("$red", 0.1f, red.green(), 0.03f)
+
+        val layer = saved.gainmap!!
+        assertEquals(4f, layer.ratioMax[0], 0.05f)
+        fun glow(x: Double) = layer.gainmapContents.let { it.getPixel((it.width * x).toInt(), it.height / 2) }
+            .let { if (layer.gainmapContents.config == Bitmap.Config.ALPHA_8) Color.alpha(it) else Color.red(it) }
+        assertTrue("${glow(0.2)} ${glow(0.5)}", glow(0.2) > 230 && glow(0.5) < 25)
     }
 
     /** The astronaut sits in front of a flag and a model of the shuttle. */

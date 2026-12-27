@@ -19,6 +19,8 @@ public struct Pick: Equatable, Sendable {
 public struct Plan: Equatable, Sendable {
     public var kind: Suggestion.Kind
     public var photos: [String]
+    /// The whole series. A platform that can look closer at it may choose again, with `SeriesFinder.choose`.
+    public var from: [PhotoFacts] = []
 }
 
 public enum Picker {
@@ -33,7 +35,7 @@ public enum Picker {
         let choices = SeriesFinder.find(photos, now: now).compactMap { found in
             SeriesFinder.choose(found.photos).map { chosen in
                 let rank = chosen.map(\.rank).reduce(0, +) / Double(chosen.count) + (found.kind == .trip ? 0.2 : 0)
-                return (rank: rank, plan: Plan(kind: found.kind, photos: chosen.map(\.id)))
+                return (rank: rank, plan: Plan(kind: found.kind, photos: chosen.map(\.id), from: found.photos))
             }
         }
         let best = choices.sorted { $0.rank > $1.rank }.prefix(3)
@@ -48,7 +50,7 @@ public enum Picker {
 
     /// Picks one photo, or nil if nothing is left.
     public static func single(_ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom) -> Pick? {
-        let candidates = photos.filter { $0.isPhotograph && !$0.isUnavailable }.sorted(by: PhotoFacts.byRank)
+        let candidates = photos.filter { $0.isPhotograph && !$0.isUnavailable && $0.isSeen }.sorted(by: PhotoFacts.byRank)
         if candidates.isEmpty { return nil }
         let fair = candidates.filter { $0.rank >= 0.3 }
 

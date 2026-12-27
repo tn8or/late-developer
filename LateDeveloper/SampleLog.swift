@@ -27,9 +27,8 @@ extension WakeLog {
             log.save(entry)
         }
         add(.processing, hoursAgo: 49, minutes: 12, desk, .expired)
-        add(.shortcut, hoursAgo: 26, minutes: 30, car, .finished)
-        add(.unplugged, hoursAgo: 25, minutes: 0, desk, .marker)
-        add(.shortcut, hoursAgo: 3, minutes: 0.5, desk, .killed)
+        add(.processing, hoursAgo: 26, minutes: 5, car, .expired)
+        add(.refresh, hoursAgo: 3, minutes: 0.3, desk, .killed)
         return log
     }()
     #endif

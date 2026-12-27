@@ -11,7 +11,7 @@ It is the release build, so nothing that is only for testing is in the pictures.
 
 The Danish pictures show the app in Danish. The test looks its texts up in the app, so a new wording needs no change here.
 
-The rabbit is the app maker's own photo. Its file has no date, so the date in the test is made up.
+The rabbit is the app maker's own photo. It is from July 2026. Its file has no date, so the test gives it one in that month.
 
 ## Change something
 

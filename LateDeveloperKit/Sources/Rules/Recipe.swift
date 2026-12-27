@@ -69,6 +69,14 @@ public struct Crop: Codable, Equatable, Sendable {
     public var height: Double
     public var angle: Double
 
+    public init(x: Double, y: Double, width: Double, height: Double, angle: Double) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.angle = angle
+    }
+
     /// The whole photo, as it is.
     public static let whole = Crop(x: 0, y: 0, width: 1, height: 1, angle: 0)
 }
