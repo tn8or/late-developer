@@ -186,11 +186,14 @@ object Seeing {
     fun scene(picture: Picture, faces: List<Box>, things: List<Thing>): Scene {
         val people = things.filter { it.kind == Thing.PERSON }.map { it.box }
         val others = things.filter { it.kind in subjects }
-        val group = if (people.isNotEmpty() || faces.isNotEmpty()) emptyList() else group(others)
+        // A face without a person is often a painting or a statue. It is never cut, but it isn't what to crop to. It may
+        // also be someone whose body wasn't found, so then nothing is.
+        val lone = faces.any { face -> people.none { it.overlaps(face) } }
+        // People far away may only be passing a tower or an animal. They aren't what to crop to either.
+        val near = people.any { it.area >= SMALLEST_PERSON }
+        val group = if (near || lone) emptyList() else group(others)
         val subject = when {
-            // A face without a person is often a painting or a statue. It is never cut, but it isn't what to crop to.
-            // Nor are people far away, who may only be passing a tower.
-            people.any { it.area >= SMALLEST_PERSON } -> around(people + faces)
+            near -> around(people + faces)
             group.isNotEmpty() -> around(group.map { it.box })
             else -> null
         }

@@ -116,6 +116,10 @@ class ModelsTest {
         val street = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(passer))
         assertEquals(listOf(passer.box), street.people)
         assertNull(street.subject)
+        val walk = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(passer, dog))
+        assertEquals(listOf(passer.box), walk.people)
+        assertBox(dog.box, walk.subject!!)
+        assertNull(Seeing.scene(drawn(4, 3) { _, _ -> 0 }, listOf(face), listOf(dog)).subject, "the face may be someone whose body wasn't found")
     }
 
     // A tall red dog and a small blue cat, as they are in the photo once it is level. The photo leans 9 degrees clockwise.
