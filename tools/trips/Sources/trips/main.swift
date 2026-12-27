@@ -3,6 +3,8 @@ import Rules
 
 // trips look <photos> <work>    looks at the photos and writes work/seen.json and work/small
 // trips choose <work>           writes work/index.html, work/key.txt and work/summary.txt
+// trips choose <work> <count>   compares only that many series, a fair mix. The rest are only asked about
+// trips choose <work> <count> <old work>   the same, without series from the same time as one found in an old work folder
 // trips choose <work> <old index.html> <letters>   compares with the choices preferred on an earlier page, such as BBA
 // trips alike <work> <a> <b> ...                   how alike pairs of photos are, by number
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -16,6 +18,11 @@ do {
         print("Looked at \(seen.count) photos.")
     case ("choose", 2):
         try choose(in: URL(filePath: arguments[1]), earlier: [])
+    case ("choose", 3):
+        guard let count = Int(arguments[2]) else { throw Failure(description: "Not a number: \(arguments[2])") }
+        try choose(in: URL(filePath: arguments[1]), earlier: [], count: count)
+    case ("choose", 4) where Int(arguments[2]) != nil:
+        try choose(in: URL(filePath: arguments[1]), earlier: [], count: Int(arguments[2]), judged: periods(in: URL(filePath: arguments[3])))
     case ("choose", 4):
         try choose(in: URL(filePath: arguments[1]), earlier: preferred(on: URL(filePath: arguments[2]), letters: arguments[3]))
     case ("alike", 4...):
@@ -46,19 +53,11 @@ func preferred(on page: URL, letters: String) throws -> [(all: Set<Int>, chosen:
     return zip(series, letters).map { (Set($0.all), $1 == "A" ? $0.a : $0.b) }
 }
 
-func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])]) throws {
+func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])], count: Int? = nil, judged known: [ClosedRange<Int64>] = []) throws {
     let seen = try JSONDecoder().decode([Seen].self, from: Data(contentsOf: work.appending(path: "seen.json")))
-    let dated = withZones(seen).filter { $0.seconds != nil }
+    let photos = facts(seen)
     let likeness = Likeness(seen)
     let faces = Dictionary(uniqueKeysWithValues: seen.compactMap { photo in photo.faces.map { (String(photo.number), $0) } })
-    let places = ranks(dated.map { $0.score ?? 0 })
-    let photos = zip(dated, places).map { photo, rank in
-        PhotoFacts(
-            id: String(photo.number), taken: Moment(seconds: photo.seconds!, offset: photo.offset),
-            latitude: photo.latitude, longitude: photo.longitude, rank: rank, look: photo.look,
-            isScreenshot: photo.isScreenshot, isDocument: photo.isDocument
-        )
-    }
     let now = Moment(seconds: Int64(Date.now.timeIntervalSince1970), offset: TimeZone.current.secondsFromGMT())
     let today = SeriesFinder.find(photos, now: now).filter { $0.kind != .earlierYear }
         .map { Series(kind: $0.kind, photos: $0.photos) }
@@ -66,7 +65,7 @@ func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])]) throws {
 
     // The summary may be passed on, so it says nothing about where.
     var summary = [
-        "Photos: \(seen.count), with a time \(dated.count), with a place \(dated.count { $0.latitude != nil }), "
+        "Photos: \(seen.count), with a time \(photos.count), with a place \(photos.count { $0.latitude != nil }), "
             + "scored \(seen.count { $0.score != nil }), screenshots and documents \(seen.count { $0.isScreenshot || $0.isDocument }), with faces \(faces.values.count { !$0.isEmpty })",
         "", "Photos each month:",
     ]
@@ -81,19 +80,28 @@ func choose(in work: URL, earlier: [(all: Set<Int>, chosen: [Int])]) throws {
     // Both choose from the series the proposed rules found, so only the choosing differs.
     let oldName = earlier.isEmpty ? "today" : "preferred before"
     var judged: [Judged] = [], key: [String] = []
-    for series in proposed {
+    let isNew = proposed.map { series in !known.contains { $0.overlaps(period(series)) } }
+    let candidates = proposed.indices.filter { isNew[$0] }
+    if !known.isEmpty { summary += ["", "Left out, judged before: \(proposed.count - candidates.count)"] }
+    let compared = count.map { fairMix(proposed, among: candidates, count: $0) } ?? Set(candidates)
+    var rest: [Judged] = []
+    for (index, series) in proposed.enumerated() where isNew[index] {
         let all = Set(numbers(series.photos)), new = numbers(Proposed.choose(series.photos, likeness: likeness, faces: faces))
         let before = earlier.max { $0.all.intersection(all).count < $1.all.intersection(all).count }
         let old = before?.chosen ?? numbers(SeriesFinder.choose(series.photos) ?? [])
         if new.count < 3 && old.isEmpty || !earlier.isEmpty && (Set(old) == Set(new) || before!.all.isDisjoint(with: all)) { continue }
         // The same order every time, so answers still fit after a new run.
         var random = SeededRandom(seed: UInt64(series.photos[0].taken.seconds.magnitude))
+        if !compared.contains(index) {
+            rest.append(Judged(title: title(series), all: numbers(series.photos), a: [], b: []))
+            continue
+        }
         let isOldFirst = random.nextIndex(2) == 0
-        let title = "\(days(series)), \(series.photos.count) billeder"
-        judged.append(Judged(title: title, all: numbers(series.photos), a: isOldFirst ? old : new, b: isOldFirst ? new : old))
+        judged.append(Judged(title: title(series), all: numbers(series.photos), a: isOldFirst ? old : new, b: isOldFirst ? new : old))
         key.append("\(judged.count): A=\(isOldFirst ? oldName : "proposed") B=\(isOldFirst ? "proposed" : oldName) \(series.kind)")
     }
-    summary += ["", "On the page: \(judged.count) series"]
+    summary += ["", "On the page: \(judged.count) series to compare, \(rest.count) only to ask about"]
+    judged += rest
     try page(judged).write(to: work.appending(path: "index.html"), atomically: true, encoding: .utf8)
     try (key.joined(separator: "\n") + "\n").write(to: work.appending(path: "key.txt"), atomically: true, encoding: .utf8)
     let text = summary.joined(separator: "\n") + "\n"
@@ -114,6 +122,42 @@ func withZones(_ seen: [Seen]) -> [Seen] {
         return photo
     }
 }
+
+/// Which series to compare: trips and events of each size in turn, by chance within each, without looking at the choices.
+func fairMix(_ series: [Series], among candidates: [Int], count: Int) -> Set<Int> {
+    func size(_ one: Series) -> Int { one.photos.count < 20 ? 0 : one.photos.count < 60 ? 1 : 2 }
+    var random = SeededRandom(seed: 81)
+    let order = candidates.map { ($0, random.nextDouble()) }.sorted { $0.1 < $1.1 }.map(\.0)
+    var groups = Dictionary(grouping: order.filter { series[$0].photos.count >= 8 }) { "\(size(series[$0])) \(series[$0].kind)" }
+        .sorted { $0.key > $1.key }.map(\.value)
+    var picked: Set<Int> = []
+    while picked.count < count, groups.contains(where: { !$0.isEmpty }) {
+        for index in groups.indices where picked.count < count && !groups[index].isEmpty { picked.insert(groups[index].removeFirst()) }
+    }
+    return picked
+}
+
+/// What the rules know about each photo that has a time.
+func facts(_ seen: [Seen]) -> [PhotoFacts] {
+    let dated = withZones(seen).filter { $0.seconds != nil }
+    let places = ranks(dated.map { $0.score ?? 0 })
+    return zip(dated, places).map { photo, rank in
+        PhotoFacts(
+            id: String(photo.number), taken: Moment(seconds: photo.seconds!, offset: photo.offset),
+            latitude: photo.latitude, longitude: photo.longitude, rank: rank, look: photo.look,
+            isScreenshot: photo.isScreenshot, isDocument: photo.isDocument
+        )
+    }
+}
+
+func period(_ series: Series) -> ClosedRange<Int64> { series.photos.first!.taken.seconds...series.photos.last!.taken.seconds }
+
+func periods(in work: URL) throws -> [ClosedRange<Int64>] {
+    let seen = try JSONDecoder().decode([Seen].self, from: Data(contentsOf: work.appending(path: "seen.json")))
+    return Proposed.find(facts(seen)).map(period)
+}
+
+func title(_ series: Series) -> String { "\(days(series)), \(series.photos.count) billeder" }
 
 func numbers(_ photos: [PhotoFacts]) -> [Int] { photos.map { Int($0.id)! } }
 

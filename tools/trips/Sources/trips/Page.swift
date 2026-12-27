@@ -31,7 +31,8 @@ func page(_ series: [Judged]) throws -> String {
     </style>
     <h1>Hvilke billeder skal blive?</h1>
     <p>For hver serie er der to udvalg. Det ene er lavet med de nyeste regler. Rækkefølgen skifter.<br>
-    Klik på et billede i et udvalg, hvis det ikke skulle have været med. Åbn alle billederne, og klik på dem, der mangler.</p>
+    Klik på et billede i et udvalg, hvis det ikke skulle have været med. Åbn alle billederne, og klik på dem, der mangler.<br>
+    Nogle serier har ingen udvalg. Dér skal du kun svare på, om billederne hører sammen.</p>
     <main></main>
     <section><h2>Dine svar</h2>
     <h3><label for="missed">Var der en tur eller en fest, som slet ikke er på siden?</label></h3><textarea id="missed" rows="2"></textarea>
@@ -65,10 +66,10 @@ func page(_ series: [Judged]) throws -> String {
     series.forEach((s, i) => main.append(make("section", {},
       make("h2", { textContent: `${i + 1}. ${s.title}` }),
       ask(i, "real", "Hører de sammen?", [["ja", "Ja, en tur eller en begivenhed"], ["nej", "Nej, det er bare hverdag"], ["delvis", "Kun nogle af dem"]]),
-      make("h3", { textContent: `Udvalg A, ${s.a.length} billeder` }), photos(i, s.a, "out", "Skal ud"),
+      ...(!s.a.length && !s.b.length ? [] : [make("h3", { textContent: `Udvalg A, ${s.a.length} billeder` }), photos(i, s.a, "out", "Skal ud"),
       make("h3", { textContent: `Udvalg B, ${s.b.length} billeder` }), photos(i, s.b, "out", "Skal ud"),
-      ask(i, "best", "Hvilket er bedst?", [["A", "A"], ["B", "B"], ["lige", "Lige gode"], ["ingen", "Ingen af dem"]]),
-      make("details", {}, make("summary", { textContent: `Alle ${s.all.length} billeder i serien` }), photos(i, s.all, "in", "Mangler")))))
+      ask(i, "best", "Hvilket er bedst?", [["A", "A"], ["B", "B"], ["lige", "Lige gode"], ["ingen", "Ingen af dem"]])]),
+      make("details", {}, make("summary", { textContent: `Alle ${s.all.length} billeder i serien` }), !s.a.length && !s.b.length ? photos(i, s.all, "other", "") : photos(i, s.all, "in", "Mangler")))))
     const missed = document.querySelector("#missed"); missed.value = saved.missed || ""; missed.oninput = () => { saved.missed = missed.value; save() }
     document.querySelector(".copy").onclick = () => { const a = document.querySelector("#answers"); a.select(); navigator.clipboard?.writeText(a.value).catch(() => document.execCommand("copy")) }
     save()

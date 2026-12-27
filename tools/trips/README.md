@@ -8,6 +8,8 @@ swift run -c release trips choose <work folder>
 open <work folder>/index.html
 ```
 
+With many series, `trips choose <work folder> 12` compares a fair mix of 12, and only asks about the rest whether they are real. Add an old work folder at the end to leave out series from the same time as one found there.
+
 To judge a new version against what was preferred last time, add the earlier page and the letter preferred for each series. Only the series where the choice changed are shown:
 
 ```
