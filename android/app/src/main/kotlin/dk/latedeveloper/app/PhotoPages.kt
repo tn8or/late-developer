@@ -452,7 +452,7 @@ internal fun BackArrow(colour: Color, onClick: () -> Unit) {
                 moveTo(size.width * 0.85f, size.height / 2); lineTo(size.width * 0.15f, size.height / 2)
                 moveTo(size.width * 0.45f, size.height * 0.2f); lineTo(size.width * 0.15f, size.height / 2); lineTo(size.width * 0.45f, size.height * 0.8f)
             }
-            drawPath(arrow, colour, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Rounded))
+            drawPath(arrow, colour, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
         }
     }
 }
@@ -566,7 +566,7 @@ private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, na
             moveTo(w * 0.4f, w * 0.36f); lineTo(w * 0.26f, w * 0.5f); lineTo(w * 0.4f, w * 0.64f)
             moveTo(w * 0.6f, w * 0.36f); lineTo(w * 0.74f, w * 0.5f); lineTo(w * 0.6f, w * 0.64f)
         }
-        drawPath(arrows, Ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Rounded))
+        drawPath(arrows, Ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
     }
     if (maxWidth >= 220.dp) {
         Tag(stringResource(R.string.before), Ink, Color.White, Modifier.align(Alignment.TopStart))
