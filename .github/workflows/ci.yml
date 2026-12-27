@@ -158,7 +158,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -destination "$DESTINATION" -derivedDataPath build 2>&1 | grep -E "Test run|✔|✘|↳|error:|\*\* TEST"
+            -destination "$DESTINATION" -derivedDataPath build 2>&1 | grep -E "Test run|✔|✘|↳|➜|error:|\*\* TEST"
       - name: Screenshots
         if: success() || failure()
         timeout-minutes: 8
