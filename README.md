@@ -2,7 +2,7 @@
 
 *Your photos, developed while you were busy.*
 
-Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No redrawn faces. No cloud. Your originals stay exactly as they were.
+Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No cloud. Your originals stay exactly as they were.
 
 ## Where it is now
 
@@ -12,7 +12,7 @@ It asks for time in three ways and records each one:
 
 | Source | How it starts | Stops after |
 | --- | --- | --- |
-| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | Every other run after 4 minutes. The rest go on until iOS stops them, about 5 minutes |
+| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | The photos are done, or iOS stops it after about 5 minutes |
 | Charger automation | An automation in Shortcuts (`LongRunningIntent`) | 30 minutes |
 | Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
 
@@ -41,6 +41,17 @@ Dodge sits in the menu bar and carries on when the window is closed. He looks in
 
 What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Screens/Here.swift`. Code that only works on the iPhone needs `#if os(iOS)`, because CI builds and tests both.
 
+## Languages
+
+The app is in Danish when the iPhone or Mac is, or when Danish is chosen for the app in Settings. Otherwise it is in English.
+
+- Texts on the screens are in `LateDeveloper/Localizable.xcstrings`, with the English in the code as the key. CI fails if one has no Danish (`ci/check-danish.sh`).
+- The question about photos is in `InfoPlist.xcstrings`, and what you can say to Siri in `AppShortcuts.xcstrings`.
+- Sentences about the photos come from `Caption` in `LateDeveloperKit`, with their cases in `shared-tests/telling.json`.
+- The shared log is always in English, so logs from different phones can be compared.
+
+To see a debug build in Danish, launch it with `-AppleLanguages "(da)" -AppleLocale da_DK`.
+
 ## Send it to TestFlight
 
 Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md). Once the app is installed from TestFlight, set up the automations from steps 3 and 4 above.
@@ -49,7 +60,7 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 
 - **Days with 10+ minutes** is the number that matters. Most days means that the idea holds.
 - **On CarPlay** only covers CarPlay. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
-- **Ran to our own limit** and **stopped by iOS** take turns for the background task. Compare the time until the next one to see whether stopping early gives a new run sooner.
+- **Background task:** expect about 5 minutes every half hour on power. Stopping earlier does not bring the next run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
 
