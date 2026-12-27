@@ -234,6 +234,11 @@
       "includes": ["p-1", "p-12"], "count": 12
     },
     {
+      "name": "a very big trip is still something to look through",
+      "photos": [{"id": "p", "at": "2026-07-10T08:00:00+02:00", "rank": 0.8, "repeat": {"count": 200, "every": 7200}}],
+      "includes": ["p-1", "p-200"], "count": 35
+    },
+    {
       "name": "one shot of a burst, when nothing tells how alike the pictures are",
       "photos": [
         {"id": "burst", "at": "2026-07-10T12:00:00+02:00", "rank": 0.9, "repeat": {"count": 4, "every": 5}},

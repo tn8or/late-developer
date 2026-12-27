@@ -4,6 +4,9 @@ import Foundation
 struct SeriesChooser {
     /// How much the bar rises as the choice grows.
     private static let rise = 0.08
+    /// From this many on it rises faster, so a trip with a thousand photos is still something to look through.
+    private static let plenty = 30
+    private static let steepRise = 0.01
     /// What a photo loses if it was taken at the same time as one already chosen, or shows the same thing.
     private static let sameMoment = 0.35
     private static let sameThing = 0.35
@@ -59,10 +62,11 @@ struct SeriesChooser {
         var far = [Double](repeating: .infinity, count: photos.count)
         while !left.isEmpty {
             let needsPeople = !chosen.isEmpty && share(chosen) < people
+            let bar = Self.rise * log(1 + Double(chosen.count)) + Self.steepRise * Double(max(chosen.count - Self.plenty, 0))
             let values = left.map { index in
                 if chosen.isEmpty { return worths[index] }
                 return worths[index] - seen[index] + Self.newPart * min(far[index] / part, 1)
-                    + (needsPeople && photos[index].hasFaces ? Self.morePeople : 0) - Self.rise * log(1 + Double(chosen.count))
+                    + (needsPeople && photos[index].hasFaces ? Self.morePeople : 0) - bar
             }
             let most = values.max()!
             let at = values.firstIndex(of: most)!

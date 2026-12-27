@@ -34,10 +34,11 @@ internal class SeriesChooser(photos: List<PhotoFacts>, private val likeness: Lik
         val far = DoubleArray(photos.size) { Double.POSITIVE_INFINITY }
         while (left.isNotEmpty()) {
             val needsPeople = chosen.isNotEmpty() && share(chosen) < people
+            val bar = RISE * ln(1.0 + chosen.size) + STEEP_RISE * (chosen.size - PLENTY).coerceAtLeast(0)
             val values = left.map { index ->
                 if (chosen.isEmpty()) return@map worths[index]
                 worths[index] - seen[index] + NEW_PART * (far[index] / part).coerceAtMost(1.0) +
-                    (if (needsPeople && photos[index].hasFaces) MORE_PEOPLE else 0.0) - RISE * ln(1.0 + chosen.size)
+                    (if (needsPeople && photos[index].hasFaces) MORE_PEOPLE else 0.0) - bar
             }
             val most = values.max()
             val at = values.indexOf(most)
@@ -112,6 +113,9 @@ internal class SeriesChooser(photos: List<PhotoFacts>, private val likeness: Lik
     private companion object {
         /** How much the bar rises as the choice grows. */
         const val RISE = 0.08
+        /** From this many on it rises faster, so a trip with a thousand photos is still something to look through. */
+        const val PLENTY = 30
+        const val STEEP_RISE = 0.01
         /** What a photo loses if it was taken at the same time as one already chosen, or shows the same thing. */
         const val SAME_MOMENT = 0.35
         const val SAME_THING = 0.35
