@@ -543,6 +543,8 @@ struct VisionTests {
         let both = VisionEyes.subject(animals: [dog], foreground: [other], salient: [car, wall])
         #expect(both.subject.map { abs($0.x - 0.6) + abs($0.y - 0.5) + abs($0.width - 0.3) + abs($0.height - 0.3) < 1e-9 } == true)
         #expect(both.clutter == [car])
+        let nearlyTheDog = Box(x: 0.58, y: 0.58, width: 0.13, height: 0.23)
+        #expect(VisionEyes.subject(animals: [dog], foreground: [], salient: [nearlyTheDog, car]).clutter == [car], "the dog isn't clutter too")
         let close = VisionEyes.subject(animals: [], foreground: [wall], salient: [wall])
         #expect(close.subject == nil)
         #expect(close.clutter == [wall])

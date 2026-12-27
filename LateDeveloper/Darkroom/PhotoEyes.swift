@@ -116,7 +116,8 @@ struct VisionEyes: PhotoEyes {
                 height: max(one.y + one.height, other.y + other.height) - y
             )
         }
-        return isPart(all) ? (all, others) : (nil, foreground + others)
+        // What is salient is often the subject itself once more, with a slightly different box.
+        return isPart(all) ? (all, others.filter { box in !([all] + standing).contains { sharedPart($0, box) > 0.5 } }) : (nil, foreground + others)
     }
 
     /// The box around each thing in the foreground.
