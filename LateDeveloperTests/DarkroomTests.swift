@@ -1170,6 +1170,17 @@ struct VisionTests {
     }
 }
 
+struct LooseCopiesTests {
+    @Test func areRememberedAfterARestart() {
+        let key = UUID().uuidString
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        #expect(LooseCopies(key: key).ids.isEmpty)
+        LooseCopies(key: key).ids.insert("a")
+        LooseCopies(key: key).ids.insert("b")
+        #expect(LooseCopies(key: key).ids == ["a", "b"])
+    }
+}
+
 /// Against the simulator's own library, where CI has said yes to photos.
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
 struct ApplePhotosTests {
@@ -1230,5 +1241,23 @@ struct ApplePhotosTests {
         try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: copy).revertAssetContentToOriginal() }
         let reverted = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [copy.localIdentifier], options: nil).firstObject)
         #expect(reverted.pixelWidth == 1_600, "and can be brought back")
+    }
+
+    @Test func aCopySavedBeforeTheAppCouldSeeTheLibraryIsItsOwn() async throws {
+        let file = try testPicture(seed: 7).file(quality: 0.9)
+        nonisolated(unsafe) var created: String?
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, data: file, options: nil)
+            created = request.placeholderForCreatedAsset?.localIdentifier
+        }
+        let id = try #require(created)
+        let library = ApplePhotos(looseCopies: LooseCopies(key: UUID().uuidString))
+        #expect(await library.photos().contains { $0.id == id })
+
+        library.looseCopies.ids = [id]
+        #expect(await !library.photos().contains { $0.id == id })
+        #expect(library.looseCopies.ids.isEmpty, "it is in the album now")
+        #expect(await !library.photos().contains { $0.id == id })
     }
 }
