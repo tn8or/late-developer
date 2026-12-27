@@ -17,6 +17,9 @@ import kotlin.math.sqrt
 
 /** Something a model found, with its place from 0 to 1 of the photo. [kind] is a number in the COCO list. */
 data class Thing(val kind: Int, val box: Box, val sureness: Double) {
+    /** The others are only good for knowing where not to cut: a statue or a mascot is a little like a person. */
+    val isSure: Boolean get() = sureness >= 0.4
+
     companion object {
         const val PERSON = 0
     }
@@ -101,12 +104,12 @@ object YuNet {
     }
 }
 
-/** Reads people, animals and things out of YOLOX's answer. */
+/** Reads people, animals and things out of YOLOX's answer, also those that are barely there. See [Thing.isSure]. */
 object Yolox {
     const val SIZE = 416
     const val PADDING = 114
     private const val VALUES = 85
-    private const val SURE_ENOUGH = 0.4
+    private const val SURE_ENOUGH = 0.15
     val outputSize = listOf(8, 16, 32).sumOf { (SIZE / it) * (SIZE / it) } * VALUES
 
     fun things(output: FloatArray, photo: Letterbox): List<Thing> {
@@ -151,9 +154,12 @@ private fun sharedPart(a: Box, b: Box): Double {
 /** Puts what the models found together for the rules. */
 object Seeing {
     /** Animals and what people travel in. The rest of the COCO list is mostly furniture and lunch. */
-    private val subjects = (1..8).toSet() + (14..23)
+    private val animals = (14..23).toSet()
+    private val subjects = (1..8).toSet() + animals
+    /** What must never be cut through, even when it's only barely there. 77 is a teddy bear. */
+    private val figures = animals + Thing.PERSON + 77
     /** Worth looking for when they are small: planes, boats and animals, but not every parked car. */
-    private val rare = setOf(4, 8) + (14..23)
+    private val rare = setOf(4, 8) + animals
     private const val SMALLEST_SUBJECT = 0.05
     private const val SMALLEST_RARE = 0.003
     private const val SMALLEST_PERSON = 0.02
@@ -177,49 +183,54 @@ object Seeing {
                     (left + box.x * width) / picture.width, (top + box.y * height) / picture.height,
                     box.width * width / picture.width, box.height * height / picture.height,
                 )
-                if (found.none { it.kind in rare && sharedPart(it.box, placed) > 0.3 }) found += thing.copy(box = placed)
+                if (found.none { it.isSure && it.kind in rare && sharedPart(it.box, placed) > 0.3 }) found += thing.copy(box = placed)
             }
         }
         return found
     }
 
     fun scene(picture: Picture, faces: List<Box>, things: List<Thing>): Scene {
-        val people = things.filter { it.kind == Thing.PERSON }.map { it.box }
-        val others = things.filter { it.kind in subjects }
+        val people = things.filter { it.isSure && it.kind == Thing.PERSON }.map { it.box }
         // A face without a person is often a painting or a statue. It is never cut, but it isn't what to crop to. It may
         // also be someone whose body wasn't found, so then nothing is.
         val lone = faces.any { face -> people.none { it.overlaps(face) } }
         // People far away may only be passing a tower or an animal. They aren't what to crop to either.
         val near = people.any { it.area >= SMALLEST_PERSON }
-        val group = if (near || lone) emptyList() else group(others)
-        val subject = when {
-            near -> around(people + faces)
-            group.isNotEmpty() -> around(group.map { it.box })
-            else -> null
+        val group = when {
+            near -> things.filter { it.isSure && (it.kind == Thing.PERSON || it.kind in animals) }
+            lone -> emptyList()
+            else -> group(things)
         }
+        val subject = if (group.isEmpty()) null else around(group.map { it.box } + if (near) faces else emptyList())
         return Scene(
             picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject, people, faces,
-            upright = Level.of(picture), things = (others - group.toSet()).map { it.box },
+            upright = Level.of(picture), things = besides(group, things),
         )
     }
+
+    /** What is not to be cut through, besides the subject. */
+    private fun besides(group: List<Thing>, things: List<Thing>): List<Box> =
+        (things - group.toSet()).filter { if (it.isSure) it.kind in subjects || it.kind in figures else it.kind in figures }.map { it.box }
 
     /** The subject and the things in a photo that leans, once it is turned level. Null if the subject isn't found again. */
     fun turned(picture: Picture, scene: Scene, look: (Picture) -> List<Thing>): Scene? {
         val lean = Cropper.lean(scene)
         if (lean == 0.0 || scene.subject == null || scene.people.isNotEmpty() || scene.faces.isNotEmpty()) return null
         val level = Renderer(picture, Recipe(balance = Balance.none, style = asItIs, crop = Crop(0.0, 0.0, 1.0, 1.0, -lean))).picture()
-        val others = things(level, look).filter { it.kind in subjects }
-        val group = group(others)
+        val things = things(level, look)
+        val group = group(things)
         val subject = if (group.isEmpty()) return null else around(group.map { it.box })
         if (subject.area < scene.subject!!.area / 2) return null
-        return scene.copy(subject = subject, things = (others - group.toSet()).map { it.box })
+        return scene.copy(subject = subject, things = besides(group, things))
     }
 
-    /** The largest, with others of its kind that are nearly as large. */
-    private fun group(others: List<Thing>): List<Thing> {
-        val largest = others.filter { it.box.area >= SMALLEST_SUBJECT || it.kind in rare && it.sureness >= SURE && it.box.area >= SMALLEST_RARE }
-            .maxByOrNull { it.box.area } ?: return emptyList()
-        return others.filter { it.kind == largest.kind && it.box.area >= largest.box.area / 3 }
+    /** Every animal, if one of them is large enough. Otherwise the largest vehicle, with others of its kind nearly as large. */
+    private fun group(things: List<Thing>): List<Thing> {
+        val sure = things.filter { it.isSure && it.kind in subjects }
+        val worthy = sure.filter { it.box.area >= SMALLEST_SUBJECT || it.kind in rare && it.sureness >= SURE && it.box.area >= SMALLEST_RARE }
+        if (worthy.any { it.kind in animals }) return sure.filter { it.kind in animals }
+        val largest = worthy.maxByOrNull { it.box.area } ?: return emptyList()
+        return sure.filter { it.kind == largest.kind && it.box.area >= largest.box.area / 3 }
     }
 
     private val asItIs = Style("", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)

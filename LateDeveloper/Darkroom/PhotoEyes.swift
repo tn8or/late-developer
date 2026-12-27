@@ -38,14 +38,42 @@ struct VisionEyes: PhotoEyes {
         // A horizon or a subject is nice to have.
         let horizon: HorizonObservation? = try? await DetectHorizonRequest().runnable.perform(on: image)
         let salient: SaliencyImageObservation? = try? await GenerateObjectnessBasedSaliencyImageRequest().runnable.perform(on: image)
-        let subject = salient?.salientObjects.max { $0.confidence < $1.confidence }.map { Self.box($0.boundingBox) }
+        // Only finds cats and dogs.
+        let animals = (try? await RecognizeAnimalsRequest().runnable.perform(on: image)) ?? []
+        let found = Self.subject(
+            animals: animals.map { Self.box($0.boundingBox) },
+            salient: (salient?.salientObjects ?? []).sorted { $0.confidence > $1.confidence }.map { Self.box($0.boundingBox) }
+        )
 
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.map { Self.lean($0) },
-            subject: subject.flatMap { $0.width * $0.height < 0.7 ? $0 : nil },
-            people: people, faces: faces
+            subject: found.subject, people: people, faces: faces, things: found.things
         )
+    }
+
+    /// All the animals if there are any, and otherwise what stands out the most, which comes first in `salient`.
+    /// The rest are things that must not be cut through.
+    static func subject(animals: [Box], salient: [Box]) -> (subject: Box?, things: [Box]) {
+        // What nearly fills the photo is the photo itself.
+        func isPart(_ box: Box) -> Bool { box.width * box.height < 0.7 }
+        // Something else that reaches the edge is mostly background, such as a wall or the sea.
+        func isWhole(_ box: Box) -> Bool {
+            box.x > 0.005 && box.y > 0.005 && box.x + box.width < 0.995 && box.y + box.height < 0.995
+        }
+        let others = salient.filter { isPart($0) && isWhole($0) }
+        guard let first = animals.first else {
+            let subject = salient.first.flatMap { isPart($0) ? $0 : nil }
+            return (subject, others.filter { $0 != subject })
+        }
+        let all = animals.dropFirst().reduce(first) { one, other in
+            let x = min(one.x, other.x), y = min(one.y, other.y)
+            return Box(
+                x: x, y: y, width: max(one.x + one.width, other.x + other.width) - x,
+                height: max(one.y + one.height, other.y + other.height) - y
+            )
+        }
+        return isPart(all) ? (all, others) : (nil, animals + others)
     }
 
     /// Degrees clockwise, which is also how Vision counts here, although its boxes have their origin at the bottom left.

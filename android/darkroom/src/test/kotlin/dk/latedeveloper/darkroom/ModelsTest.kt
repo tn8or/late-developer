@@ -73,11 +73,11 @@ class ModelsTest {
     private val dog = Thing(16, Box(0.5, 0.5, 0.2, 0.2), 0.8)
     private val person = Thing(Thing.PERSON, Box(0.2, 0.2, 0.2, 0.6), 0.8)
 
-    @Test fun `people are the subject when there are any`() {
+    @Test fun `people and their animals are the subject when there are any`() {
         val other = Thing(Thing.PERSON, Box(0.5, 0.3, 0.1, 0.5), 0.8)
         val scene = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, faces = emptyList(), things = listOf(dog, person, other))
         assertEquals(listOf(person.box, other.box), scene.people)
-        assertBox(Box(0.2, 0.2, 0.4, 0.6), scene.subject!!)
+        assertBox(Box(0.2, 0.2, 0.5, 0.6), scene.subject!!)
     }
 
     @Test fun `without people it is the largest animal or vehicle, but not a chair`() {
@@ -122,9 +122,26 @@ class ModelsTest {
         assertNull(Seeing.scene(drawn(4, 3) { _, _ -> 0 }, listOf(face), listOf(dog)).subject, "the face may be someone whose body wasn't found")
     }
 
-    // A tall red dog and a small blue cat, as they are in the photo once it is level. The photo leans 9 degrees clockwise.
+    @Test fun `a dog comes before a larger car, with every other animal`() {
+        val car = Thing(2, Box(0.0, 0.1, 0.6, 0.4), 0.9)
+        val bird = Thing(14, Box(0.8, 0.4, 0.05, 0.05), 0.5)
+        val scene = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(car, dog, bird))
+        assertBox(Box(0.5, 0.4, 0.35, 0.3), scene.subject!!)
+        assertEquals(listOf(car.box), scene.things)
+    }
+
+    @Test fun `what is only a little like a person is not cut through, but it isn't a person`() {
+        val statue = Thing(Thing.PERSON, Box(0.7, 0.1, 0.2, 0.8), 0.2)
+        val chair = Thing(56, Box(0.1, 0.1, 0.2, 0.2), 0.9)
+        val scene = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(dog, statue, chair))
+        assertEquals(emptyList(), scene.people)
+        assertBox(dog.box, scene.subject!!)
+        assertEquals(listOf(statue.box), scene.things)
+    }
+
+    // A tall red dog and a small blue car, as they are in the photo once it is level. The photo leans 9 degrees clockwise.
     private val levelDog = Box(40 / 300.0, 60 / 300.0, 60 / 300.0, 180 / 300.0)
-    private val levelCat = Box(200 / 300.0, 100 / 300.0, 30 / 300.0, 30 / 300.0)
+    private val levelCar = Box(200 / 300.0, 100 / 300.0, 30 / 300.0, 30 / 300.0)
     private val leaning = drawn(300, 300) { x, y ->
         val turn = Math.toRadians(9.0)
         val dx = x + 0.5 - 150
@@ -132,11 +149,11 @@ class ModelsTest {
         val levelX = (150 + dx * cos(turn) + dy * sin(turn)) / 300
         val levelY = (150 - dx * sin(turn) + dy * cos(turn)) / 300
         fun Box.holds() = levelX >= this.x && levelX < right && levelY >= this.y && levelY < bottom
-        if (levelDog.holds()) 0xFF0000 else if (levelCat.holds()) 0x0000FF else 0
+        if (levelDog.holds()) 0xFF0000 else if (levelCar.holds()) 0x0000FF else 0
     }
 
     /** The box around each colour. */
-    private fun colours(picture: Picture): List<Thing> = listOf(16 to 16, 15 to 0).mapNotNull { (kind, shift) ->
+    private fun colours(picture: Picture): List<Thing> = listOf(16 to 16, 2 to 0).mapNotNull { (kind, shift) ->
         val lit = picture.argb.indices.filter { picture.argb[it] shr shift and 255 > 128 }
         if (lit.isEmpty()) return@mapNotNull null
         val left = lit.minOf { it % picture.width }
@@ -157,7 +174,7 @@ class ModelsTest {
                 assertEquals(e, a, 0.008)
         }
         assertNear(levelDog, turned.subject!!)
-        assertNear(levelCat, turned.things.single())
+        assertNear(levelCar, turned.things.single())
         assertTrue(turned.subject!!.area < 0.8 * leaningScene.subject!!.area, "the box is closer than in the photo that leans")
     }
 
@@ -171,6 +188,6 @@ class ModelsTest {
 
     @Test fun `an animal that isn't found again, or only a small part of it, is not used`() {
         assertNull(Seeing.turned(leaning, leaningScene) { emptyList() })
-        assertNull(Seeing.turned(leaning, leaningScene) { colours(it).filter { thing -> thing.kind == 15 } })
+        assertNull(Seeing.turned(leaning, leaningScene) { colours(it).filter { thing -> thing.kind == 2 } })
     }
 }

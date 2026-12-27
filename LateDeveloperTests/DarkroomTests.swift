@@ -202,6 +202,21 @@ struct PictureTests {
 
 @Suite(.timeLimit(.minutes(3)))
 struct VisionTests {
+    @Test func aDogComesBeforeTheCarBehindIt() {
+        let car = Box(x: 0.1, y: 0.1, width: 0.6, height: 0.4), wall = Box(x: 0, y: 0, width: 0.3, height: 1)
+        let dog = Box(x: 0.6, y: 0.6, width: 0.1, height: 0.2), other = Box(x: 0.8, y: 0.5, width: 0.1, height: 0.2)
+        let alone = VisionEyes.subject(animals: [], salient: [car, dog, wall])
+        #expect(alone.subject == car)
+        #expect(alone.things == [dog])
+        let found = VisionEyes.subject(animals: [dog, other], salient: [car, wall])
+        #expect(found.subject.map { abs($0.x - 0.6) + abs($0.y - 0.5) + abs($0.width - 0.3) + abs($0.height - 0.3) < 1e-9 } == true)
+        #expect(found.things == [car])
+        let large = Box(x: 0, y: 0, width: 0.9, height: 0.9)
+        let close = VisionEyes.subject(animals: [large], salient: [large])
+        #expect(close.subject == nil)
+        #expect(close.things == [large])
+    }
+
     /// Light sky over a dark sea that leans clockwise by 4 degrees.
     @Test func aLeaningHorizonIsReadTheRightWay() async throws {
         let width = 1_200, height = 900, slope = tan(4 * Double.pi / 180)
