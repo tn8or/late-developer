@@ -1,4 +1,5 @@
 #if os(macOS)
+import CoreServices
 import Foundation
 import Testing
 
