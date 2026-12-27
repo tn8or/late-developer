@@ -12,6 +12,7 @@ import android.provider.MediaStore.Images.Media
 import androidx.exifinterface.media.ExifInterface
 import dk.latedeveloper.darkroom.Album
 import dk.latedeveloper.darkroom.LibraryPhoto
+import dk.latedeveloper.darkroom.MotionPhoto
 import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.Renderer
@@ -32,7 +33,9 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
 
     override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String, depth: Depth?) {
         val fileName = "Late Developer $name.jpg"
-        val (finished, halfDone) = copies(fileName)
+        // Some gallery apps only look for a video if the name ends like this.
+        val movingName = "Late Developer $name MP.jpg"
+        val (finished, halfDone) = copies(fileName, movingName)
         halfDone.forEach { resolver.delete(it, null, null) }
         if (finished) return
 
@@ -41,7 +44,8 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         try {
             draw(photo, recipe, depth, file)
             describe(photo, file)
-            publish(file, fileName, library.isFavourite(photo.mediaId))
+            val isMoving = addVideo(photo, recipe, file)
+            publish(file, if (isMoving) movingName else fileName, library.isFavourite(photo.mediaId))
         } catch (e: SecurityException) {
             throw IOException(e)
         } finally {
@@ -50,12 +54,12 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
     }
 
     /** If a finished copy exists, and what an interrupted run left behind. */
-    private fun copies(fileName: String): Pair<Boolean, List<Uri>> {
+    private fun copies(vararg fileNames: String): Pair<Boolean, List<Uri>> {
         var finished = false
         val halfDone = mutableListOf<Uri>()
         val query = Bundle().apply {
-            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${Media.RELATIVE_PATH} = ? AND ${Media.DISPLAY_NAME} = ?")
-            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(FOLDER, fileName))
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${Media.RELATIVE_PATH} = ? AND ${Media.DISPLAY_NAME} IN (${fileNames.joinToString { "?" }})")
+            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(FOLDER, *fileNames))
             putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
         }
         resolver.query(PhoneLibrary.COLLECTION, arrayOf(Media._ID, Media.IS_PENDING), query, null)?.use { rows ->
@@ -114,6 +118,21 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         to.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
         to.setAttribute(ExifInterface.TAG_SOFTWARE, "Late Developer")
         to.saveAttributes()
+    }
+
+    /** The copy of a Motion Photo is one too. If its video can't be developed the copy isn't saved, so the video never goes missing unnoticed. */
+    private suspend fun addVideo(photo: LibraryPhoto, recipe: Recipe, file: File): Boolean = withContext(Dispatchers.IO) {
+        val original = File(file.parentFile, "original.mp4")
+        val developed = File(file.parentFile, "developed.mp4")
+        try {
+            val found = library.copyVideo(photo.mediaId, original) ?: return@withContext false
+            MotionVideo.develop(original, recipe, developed)
+            file.writeBytes(MotionPhoto.join(file.readBytes(), developed.readBytes(), recipe.moment ?: found.photoAt))
+            true
+        } finally {
+            original.delete()
+            developed.delete()
+        }
     }
 
     private suspend fun publish(file: File, fileName: String, isFavourite: Boolean) = withContext(Dispatchers.IO) {

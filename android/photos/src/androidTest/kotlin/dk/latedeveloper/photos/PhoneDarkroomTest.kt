@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.ColorSpace
 import android.graphics.Gainmap
 import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.provider.MediaStore.Images.Media
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
@@ -14,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import dk.latedeveloper.darkroom.LibraryPhoto
+import dk.latedeveloper.darkroom.MotionPhoto
 import dk.latedeveloper.darkroom.Thing
 import dk.latedeveloper.darkroom.VideoFrame
 import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
@@ -38,7 +40,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 import kotlin.system.measureTimeMillis
 
@@ -149,6 +153,44 @@ class PhoneDarkroomTest {
         assertNull(library.frame(still, 1.0))
     }
 
+    /** The video is stored on its side. Upright it is 240 by 320, red in the upper half and blue in the lower, with sound. */
+    @Test fun theCopyOfAMotionPhotoIsOneToo() = runBlocking {
+        val video = InstrumentationRegistry.getInstrumentation().context.assets.open("upright.mp4").use { it.readBytes() }
+        val library = PhoneLibrary(context)
+        val photo = library.photo(drawn.shoot("late-developer-test-moving", landscape(4, 600, 800), "2025:04:03 12:00:00", video = video))!!
+        val before = sha(photo.mediaId)
+        // The upper three quarters.
+        val recipe = Recipe(balance = Balance.none, style = Style.none, crop = Crop(0.0, 0.0, 1.0, 0.75, 0.0))
+        val album = PhoneAlbum(context, library)
+        Log.i(TAG, "TIME saving a second of video: ${measureTimeMillis { album.save(photo, recipe, "moving", depth = null) }} ms")
+        album.save(photo, recipe, "moving", depth = null)
+        val copy = copies().single().id
+        assertEquals("the original is untouched", before, sha(photo.mediaId))
+        assertEquals("with the ending that gallery apps look for", copy, drawn.find("${Media.DISPLAY_NAME} = 'Late Developer moving MP.jpg'").single().id)
+
+        val file = File(context.cacheDir, "copy.mp4")
+        try {
+            assertEquals("the photo's place in the video", 1.25, library.copyVideo(copy, file)!!.photoAt)
+            MediaMetadataRetriever().use { moving ->
+                moving.setDataSource(file.path)
+                fun note(key: Int) = moving.extractMetadata(key)
+                assertEquals("240 240 0", listOf(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH, MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT, MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION).joinToString(" ") { note(it) ?: "0" })
+                assertEquals("30", note(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT))
+                assertEquals("yes", note(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+                assertEquals(1000.0, note(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toDouble(), 100.0)
+                val frame = moving.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST)!!
+                val upper = frame.getPixel(120, 80)
+                val lower = frame.getPixel(120, 220)
+                assertTrue("red above: ${Integer.toHexString(upper)}", Color.red(upper) > 220 && Color.green(upper) < 40 && Color.blue(upper) < 40)
+                assertTrue("blue below: ${Integer.toHexString(lower)}", Color.blue(lower) > 220 && Color.green(lower) < 40 && Color.red(lower) < 40)
+            }
+            album.save(photo, recipe.copy(moment = 0.5), "moment", depth = null)
+            assertEquals("the moment that was used", 0.5, library.copyVideo(copies().single { it.id != copy }.id, file)!!.photoAt)
+        } finally {
+            file.delete()
+        }
+    }
+
     /** Strong red in Display P3, bright in the left half, and a favourite. */
     @Test fun theCopyKeepsColoursHdrAndFavourite() = runBlocking {
         val wide = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888, false, ColorSpace.get(ColorSpace.Named.DISPLAY_P3))
@@ -180,6 +222,14 @@ class PhoneDarkroomTest {
         fun glow(x: Double) = layer.gainmapContents.let { it.getPixel((it.width * x).toInt(), it.height / 2) }
             .let { if (layer.gainmapContents.config == Bitmap.Config.ALPHA_8) Color.alpha(it) else Color.red(it) }
         assertTrue("${glow(0.2)} ${glow(0.5)}", glow(0.2) > 230 && glow(0.5) < 25)
+
+        // A video behind it doesn't get in the way of the glow.
+        val file = context.contentResolver.openInputStream(PhoneLibrary.uri(copy))!!.use { it.readBytes() }
+        val video = InstrumentationRegistry.getInstrumentation().context.assets.open("upright.mp4").use { it.readBytes() }
+        val moving = MotionPhoto.join(file, video, photoAt = 0.5)
+        val xmp = ExifInterface(ByteArrayInputStream(moving)).getAttributeBytes(ExifInterface.TAG_XMP)!!.decodeToString()
+        assertEquals(xmp, moving.size - video.size, MotionPhoto.find(moving, xmp)!!.start)
+        assertTrue(ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(moving))).hasGainmap())
     }
 
     /** The astronaut sits in front of a flag and a model of the shuttle. */
