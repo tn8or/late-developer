@@ -8,7 +8,7 @@ The five from the trip are from Wikimedia Commons, under [CC0 1.0](https://creat
 
 | File in `originals/` | Source | Used for |
 | --- | --- | --- |
-| `rabbit.jpg` | The app maker's own | Before and after, and the store screenshots |
+| `rabbit.jpg` | The app maker's own | Before and after |
 | `beacon.jpg` | [Light beacon at Nørre Vorupør 1](https://commons.wikimedia.org/wiki/File:Light_beacon_at_N%C3%B8rre_Vorup%C3%B8r_1.jpg), 2017-04-14 | The trip, and the print in the darkroom |
 | `beach.jpg` | [Looking down on Nørre Vorupør Strand](https://commons.wikimedia.org/wiki/File:Looking_down_on_N%C3%B8rre_Vorup%C3%B8r_Strand.jpg), 2017-04-14 | The trip |
 | `truck.jpg` | [Plastic toy truck and pail in sand](https://commons.wikimedia.org/wiki/File:Plastic_toy_truck_and_pail_in_sand.jpg), 2017-04-14 | The trip |
