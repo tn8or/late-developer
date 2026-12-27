@@ -9,6 +9,9 @@
     <string name="open_log">Log</string>
     <string name="nothing_title">Ikke noget at vække dig for.</string>
     <string name="nothing_line">Han prøver igen, næste gang du lader.</string>
+    <!-- Before the first time on the charger -->
+    <string name="not_started_title">Han er ikke gået i gang endnu.</string>
+    <string name="not_started_line">Sæt laderen til, så kigger han dine billeder igennem.</string>
     <string name="access_title">Han skal kunne se dine billeder.</string>
     <string name="access_line">Så han kan finde dem, du har glemt. De bliver på telefonen, og originalerne bliver, som de var.</string>
     <string name="access_allow">Luk ham ind</string>

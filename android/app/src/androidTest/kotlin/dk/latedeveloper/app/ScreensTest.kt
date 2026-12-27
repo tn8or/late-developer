@@ -451,7 +451,7 @@ class ScreensTest {
         val far = many.take(15).fold(Review(many)) { review, _ -> review.keep() }
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val pages = mapOf(
-            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2),
+            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "not-started" to Page.Nothing(hasStarted = false),
             "ready" to Page.Ready(Words(say("Found one from last July."), say("Put a little light on the subject.")), photos.take(1), 1),
             "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Straightened it up.")), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),

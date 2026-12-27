@@ -9,6 +9,9 @@
     <string name="open_log">Log</string>
     <string name="nothing_title">Nothing worth waking you for.</string>
     <string name="nothing_line">He’ll have another go next time you charge.</string>
+    <!-- Before the first time on the charger -->
+    <string name="not_started_title">He hasn’t started yet.</string>
+    <string name="not_started_line">Put the phone on its charger, and he’ll go through your photos.</string>
     <string name="access_title">He needs to see your photos.</string>
     <string name="access_line">To find the ones you forgot. They stay on this phone, and your originals stay as they were.</string>
     <string name="access_allow">Let him in</string>

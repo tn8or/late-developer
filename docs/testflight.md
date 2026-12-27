@@ -2,7 +2,7 @@
 
 Started by hand: *Actions → TestFlight → Run workflow* on `main`. The run:
 
-1. waits until CI has finished for the same commit, and stops if it did not pass. CI skips the iPhone job for commits that only touch the website, the Android app or the docs, and such a commit counts as passed;
+1. waits until CI has finished for the same commit, and stops if it did not pass. CI skips the iPhone job for commits that only touch the website, the Android app or the docs, and such a commit counts as passed. CI builds both apps and runs the tests on the Mac. The same tests in the iPhone simulator are a check of their own, *iPhone tests*, which TestFlight doesn't wait for, so have a look at it before a release;
 2. works out the version from the `v*` tags. The build number is 100 plus the run number, so every upload is higher than the last;
 3. builds the iPhone app and the Mac app, or the one you chose, signs them with an App Store Connect API key, and checks the signed apps;
 4. uploads them. Apple then needs 10-30 minutes before it shows up in TestFlight.

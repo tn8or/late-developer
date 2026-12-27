@@ -157,13 +157,8 @@ class PhoneLibrary(private val context: Context) : Library {
 
     /** Null if the photo has no video, or it can't be read. [use] gets the video, and when in it the photo was taken, if known. */
     private suspend fun <T> video(mediaId: Long, use: suspend (MediaMetadataRetriever, Double?) -> T): T? = try {
-        val handed = if (mediaId < 0) handedFile(mediaId) else null
-        val open = { handed?.let { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) } ?: resolver.openFileDescriptor(uri(mediaId), "r") }
-        open()?.use { file ->
-            if (file.statSize !in 1..LARGEST) return@use null
-            val bytes = open()?.let { ParcelFileDescriptor.AutoCloseInputStream(it).use { stream -> stream.readBytes() } } ?: return@use null
-            val xmp = ExifInterface(ByteArrayInputStream(bytes)).getAttributeBytes(ExifInterface.TAG_XMP)?.decodeToString()
-            val found = MotionPhoto.find(bytes, xmp) ?: return@use null
+        open(mediaId)?.use { file ->
+            val (_, found) = motionPhoto(mediaId) ?: return@use null
             val video = MediaMetadataRetriever()
             try {
                 video.setDataSource(file.fileDescriptor, found.start.toLong(), found.length.toLong())
@@ -180,6 +175,24 @@ class PhoneLibrary(private val context: Context) : Library {
         // What the retriever throws at a video it can't read.
         null
     }
+
+    /** Copies the video in a Motion Photo to [file]. Null if the photo has none. */
+    internal fun copyVideo(mediaId: Long, file: File): MotionPhoto? {
+        val (bytes, found) = motionPhoto(mediaId) ?: return null
+        file.outputStream().use { it.write(bytes, found.start, found.length) }
+        return found
+    }
+
+    private fun motionPhoto(mediaId: Long): Pair<ByteArray, MotionPhoto>? {
+        val bytes = open(mediaId)?.use { file ->
+            if (file.statSize in 1..LARGEST) ParcelFileDescriptor.AutoCloseInputStream(file).readBytes() else null
+        } ?: return null
+        val xmp = ExifInterface(ByteArrayInputStream(bytes)).getAttributeBytes(ExifInterface.TAG_XMP)?.decodeToString()
+        return MotionPhoto.find(bytes, xmp)?.let { bytes to it }
+    }
+
+    private fun open(mediaId: Long): ParcelFileDescriptor? =
+        if (mediaId < 0) ParcelFileDescriptor.open(handedFile(mediaId), ParcelFileDescriptor.MODE_READ_ONLY) else resolver.openFileDescriptor(uri(mediaId), "r")
 
     /** The whole photo, or as much of it as [mostPixels] allows. */
     internal fun fullPicture(mediaId: Long, mostPixels: Long): FullPicture? {
