@@ -34,7 +34,8 @@ internal class Judge(private val scene: Scene, picture: Picture, private val dep
         val pixel = small.argb[it]
         brightness((pixel shr 16 and 255).toDouble(), (pixel shr 8 and 255).toDouble(), (pixel and 255).toDouble())
     }
-    private val body = scene.subject?.let { Body(depth, it) }
+    /** Null too for something endlessly far away, like a bird in the sky. */
+    private val body = scene.subject?.let { Body(depth, it) }?.takeIf { it.near > 0 }
 
     /** Something clear and close, with an untidy background far behind it. */
     fun bokeh(): Double {

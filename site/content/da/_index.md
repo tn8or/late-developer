@@ -30,11 +30,12 @@ alt = "En filmstrimmel med fem billeder fra samme dag i Nørre Vorupør: et rød
 
 [privacy]
 heading = "Dine billeder kommer ikke på nettet. Ikke via os."
-text = "Alt bliver fremkaldt på din egen telefon. Vi har ingen server, så vi har ikke noget sted at gøre af dine billeder, selv hvis vi ville have dem."
+text = "Alt bliver fremkaldt på din egen telefon. Vi har ikke noget sted at gøre af dine billeder, selv hvis vi ville have dem."
 link = "Læs privatlivspolitikken"
 points = [
   "Originalen bliver aldrig ændret.",
   "Ingen konto, ingen reklamer og ingen sporing.",
+  "Du kan hjælpe Dodge med anonym statistik om hans rettelser. Den er slået fra, til du siger ja.",
   "Senere kan han lære, hvem der er hvem, og dine enheder kan dele det, du har valgt. Begge dele er slået fra, til du selv slår dem til, og ansigter forlader aldrig telefonen.",
 ]
 +++

@@ -10,6 +10,7 @@
     {"name": "something flat isn't bent", "subject": [0.2, 0.15, 0.6, 0.7], "stripes": 3, "ground": [0.3, 0.5], "thing": {"box": [0.2, 0.15, 0.6, 0.7], "near": [0.95, 1]}, "touch": null},
     {"name": "a face is never bent", "subject": [0.2, 0.15, 0.6, 0.7], "faces": [[0.4, 0.3, 0.2, 0.3]], "stripes": 3, "ground": [0.3, 0.5], "thing": {"box": [0.2, 0.15, 0.6, 0.7], "near": [0.6, 1]}, "touch": null},
     {"name": "a face stays sharp, and where it is isn't stored", "subject": [0.3, 0.2, 0.4, 0.8], "faces": [[0.32, 0.45, 0.1, 0.2]], "people": [[0.3, 0.2, 0.4, 0.8]], "stripes": 3, "ground": [0, 0.3], "thing": {"box": [0.3, 0.2, 0.4, 0.8], "near": [0.8, 1]}, "touch": {"kind": "bokeh", "strength": 0.0141, "focus": 0.8571}},
+    {"name": "a bird as far away as the sky", "subject": [0.3, 0.35, 0.4, 0.5], "stripes": 3, "ground": [0, 0.5], "thing": {"box": [0.3, 0.35, 0.4, 0.5], "near": [0, 0]}, "touch": null},
     {"name": "no subject", "stripes": 3, "ground": [0, 0.5], "touch": null},
     {"name": "no depth", "subject": [0.3, 0.35, 0.4, 0.5], "stripes": 3, "touch": null}
   ]
