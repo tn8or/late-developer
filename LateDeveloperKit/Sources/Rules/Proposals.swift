@@ -13,7 +13,6 @@ public enum Proposals {
     public static let eventMinPhotos = 8
     /// A trip or an event is left alone this long after it ends.
     public static let restDays = 7
-    public static let touchShare = 0.2
     public static let cropMinArea = 0.6
     public static let cropMinGain = 0.08
     /// Degrees. Less isn't noticed, more is probably on purpose.
@@ -34,7 +33,7 @@ public enum Proposals {
         "seriesWaitDays": Double(seriesWaitDays), "awayKilometres": awayKilometres, "tripGapHours": Double(tripGapHours),
         "tripMaxDays": Double(tripMaxDays), "eventGapHours": Double(eventGapHours), "eventMaxHours": Double(eventMaxHours),
         "eventKilometres": eventKilometres, "eventMinPhotos": Double(eventMinPhotos), "restDays": Double(restDays),
-        "touchShare": touchShare, "cropMinArea": cropMinArea, "cropMinGain": cropMinGain,
+        "cropMinArea": cropMinArea, "cropMinGain": cropMinGain,
         "straightenMin": straightenMin, "straightenMax": straightenMax, "maxWaiting": Double(maxWaiting),
         "expireDays": Double(expireDays), "undoDays": Double(undoDays), "returnDays": Double(returnDays),
         "quietFromHour": Double(quietFromHour), "quietToHour": Double(quietToHour),
