@@ -1,0 +1,104 @@
+import Photos
+import UIKit
+
+struct ApplePhotos: PhotoLibrary {
+    static let albumName = "Late Developer"
+
+    static var isAllowed: Bool {
+        [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
+    }
+
+    func photos() async -> [LibraryPhoto] {
+        let ownCopies = Set(Self.album().map { Self.list(PHAsset.fetchAssets(in: $0, options: nil)).map(\.localIdentifier) } ?? [])
+        return Self.list(PHAsset.fetchAssets(with: .image, options: nil)).compactMap { asset in
+            guard let taken = asset.creationDate, !ownCopies.contains(asset.localIdentifier) else { return nil }
+            return LibraryPhoto(
+                id: asset.localIdentifier, taken: taken,
+                latitude: asset.location?.coordinate.latitude, longitude: asset.location?.coordinate.longitude,
+                isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot)
+            )
+        }
+    }
+
+    func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage {
+        let asset = try Self.asset(id)
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat   // calls back exactly once
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = mayDownload
+        let size = CGSize(width: longestSide, height: longestSide)
+        let image: UIImage? = await withCheckedContinuation { continuation in
+            PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { image, _ in
+                continuation.resume(returning: image)
+            }
+        }
+        guard let image else { throw PhotoLibraryError.unreadable }
+        if image.imageOrientation == .up, let upright = image.cgImage { return upright }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in image.draw(at: .zero) }
+        guard let result = upright.cgImage else { throw PhotoLibraryError.unreadable }
+        return result
+    }
+
+    func original(of id: String) async throws -> Data {
+        let asset = try Self.asset(id)
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .highQualityFormat
+        options.version = .current
+        options.isNetworkAccessAllowed = true
+        let data: Data? = await withCheckedContinuation { continuation in
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in
+                continuation.resume(returning: data)
+            }
+        }
+        guard let data else { throw PhotoLibraryError.unreadable }
+        return data
+    }
+
+    func save(_ copy: Data, nextTo id: String) async throws {
+        let original = try Self.asset(id)
+        let taken = original.creationDate, location = original.location
+        let albumID = Self.album()?.localIdentifier
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, data: copy, options: nil)
+            request.creationDate = taken
+            request.location = location
+            let album = albumID
+                .flatMap { PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject }
+                .flatMap { PHAssetCollectionChangeRequest(for: $0) }
+                ?? PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: Self.albumName)
+            if let placeholder = request.placeholderForCreatedAsset {
+                album.addAssets([placeholder] as NSArray)
+            }
+        }
+    }
+
+    func stableIDs(for ids: [String]) async -> [String: String] {
+        PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: ids)
+            .compactMapValues { try? $0.get().archivalStringValue }
+    }
+
+    func ids(forStable stableIDs: [String]) async -> [String: String] {
+        let clouds = stableIDs.compactMap { stable in PHCloudIdentifier(archivalStringValue: stable).map { (stable, $0) } }
+        let found = PHPhotoLibrary.shared().localIdentifierMappings(for: clouds.map(\.1))
+        return Dictionary(uniqueKeysWithValues: clouds.compactMap { stable, cloud in
+            (try? found[cloud]?.get()).map { (stable, $0) }
+        })
+    }
+
+    private static func asset(_ id: String) throws -> PHAsset {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw PhotoLibraryError.missing }
+        return asset
+    }
+
+    private static func album() -> PHAssetCollection? {
+        let albums = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: nil)
+        return albums.objects(at: IndexSet(integersIn: 0..<albums.count)).first { $0.localizedTitle == albumName }
+    }
+
+    private static func list(_ result: PHFetchResult<PHAsset>) -> [PHAsset] {
+        result.objects(at: IndexSet(integersIn: 0..<result.count))
+    }
+}
