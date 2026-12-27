@@ -109,16 +109,28 @@ struct FittingTests {
     @Test(arguments: [CGSize(width: 375, height: 647), CGSize(width: 375, height: 728), CGSize(width: 393, height: 759)], ["en-GB", "da"])
     func theScreensWithDodgeFitWithoutScrolling(size: CGSize, language: String) async throws {
         let model = DarkroomModel(darkroom: nil, access: { .notDetermined })
-        let suggestion = try #require(Suggestion.binned("a"))
+        let suggestion = try #require(Suggestion.binned("a")), series = try ready(["a", "b", "c", "d", "e"])
+        let long = language == "da"
+            ? Found(title: "Fandt et billede fra september 2022.", line: "Lysnede skyggerne, gjorde det lidt varmere og rettede det op.")
+            : Found(title: "Found one from September 2022.", line: "Lifted the shadows, warmed it a touch and straightened it up.")
         let screens: [(String, AnyView)] = [
             ("welcome", AnyView(WelcomeScreen(model: model))), ("refused", AnyView(RefusedScreen())),
             ("working", AnyView(WorkingScreen(model: model))), ("nothing", AnyView(NothingScreen(model: model))),
             ("done", AnyView(DoneScreen(suggestion: suggestion, model: model))),
+            ("found", AnyView(FoundScreen(suggestion: suggestion, model: model, words: long))),
+            ("found a series", AnyView(FoundScreen(suggestion: series, model: model, words: long))),
         ]
         for (name, screen) in screens {
             let scroll = try await shown(screen.environment(\.locale, Locale(identifier: language)), size: size)
             #expect(scroll.contentSize.height > size.height - 1, "\(name) fills the screen")
             #expect(scroll.contentSize.height < size.height + 1, "\(name) in \(language)")
+        }
+    }
+
+    private func ready(_ photos: [String]) throws -> Suggestion {
+        let recipe = Recipe(balance: .none, style: StyleName.muted.style)
+        return try photos.reduce(Suggestion(id: "series", kind: .trip, photos: photos, now: 0, device: "test")) { suggestion, photo in
+            try #require(suggestion.developed(photo, recipe: recipe, now: 0))
         }
     }
 

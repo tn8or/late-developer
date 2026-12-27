@@ -90,13 +90,17 @@ struct Stage<Art: View, Actions: View>: View {
                 #endif
                 .frame(maxWidth: .infinity)
                 .background(alignment: .bottom) {
-                    // It goes on below the edge of the screen.
-                    room.floor.frame(height: space.size.height * 0.28 + 200).padding(.bottom, -200)
+                    // High enough for Dodge's feet on the tallest phone. It goes on below the edge of the screen.
+                    room.floor.frame(height: space.size.height * 0.3 + 200).padding(.bottom, -200)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
             .environment(\.stageHeight, space.size.height)
+            .overlay(alignment: .top) {
+                // What scrolls up goes behind this, and not in between the clock and the buttons in the corners.
+                if !isWide { room.wall.frame(height: 48).ignoresSafeArea(edges: .top).accessibilityHidden(true) }
+            }
         }
         .foregroundStyle(room.text)
         .background(room.wall.ignoresSafeArea())

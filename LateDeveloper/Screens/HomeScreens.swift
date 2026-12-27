@@ -103,7 +103,7 @@ private struct Tray: View {
 struct FoundScreen: View {
     let suggestion: Suggestion
     let model: DarkroomModel
-    @State private var words: Found?
+    @State var words: Found?
 
     private var photos: [String] { suggestion.photos.filter { $0.recipe != nil }.map(\.photo) }
 
@@ -113,7 +113,7 @@ struct FoundScreen: View {
         } actions: {
             Button("Have a look") { Task { await model.open(suggestion) } }.buttonStyle(BigButton(text: .sunny))
         }
-        .task { words = await model.found(suggestion) }
+        .task { if let found = await model.found(suggestion) { words = found } }
     }
 
     private var print: some View {
