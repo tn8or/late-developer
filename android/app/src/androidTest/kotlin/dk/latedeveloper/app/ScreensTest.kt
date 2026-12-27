@@ -203,6 +203,23 @@ class ScreensTest {
         }
     }
 
+    @Test fun oneMoreRoundFindsWhatIsLeftAndThenSaysSo() {
+        shoot(1)
+        drawn.shoot("late-developer-screen-4", landscape(4), "2025:04:12 18:30:00", 59.0 to 9.0)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("One more round")
+            note("round", picture())
+            tap("One more round")
+            waitFor("Keep it")
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitFor("One more round")
+            tap("One more round")
+            waitFor("Found nothing new")
+            note("round-nothing", picture())
+            assertEquals(2, app.darkroom.room.shelf.all.value.size)
+        }
+    }
+
     @Test fun theLicencesAreInTheApp() {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitFor("Log")

@@ -26,8 +26,11 @@ import dk.latedeveloper.rules.Touch
 import dk.latedeveloper.rules.choose
 import dk.latedeveloper.rules.of
 import dk.latedeveloper.rules.ranks
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -87,6 +90,14 @@ interface Album {
 /** A suggestion, and the photo in it that the user asked for. */
 class Asked(val item: Suggestion, val photo: String)
 
+/** How a round that a tester asked for ended. */
+sealed interface Round {
+    data class Found(val id: String) : Round
+    data object Nothing : Round
+    /** Without access, or something went wrong. */
+    data object Stopped : Round
+}
+
 /**
  * From photo library to buffer to saved copy, in steps so small that a run can be stopped at any time
  * and the next one carries on.
@@ -114,7 +125,44 @@ class Darkroom(
     /** Works until there is nothing left to do. One run at a time. */
     suspend fun run(onStep: (Step) -> Unit = {}) = running.withLock { work(onStep) }
 
-    private suspend fun work(onStep: (Step) -> Unit) {
+    // For test builds only, and goes away with the button (LATE-72).
+    private val rounds = Mutex()
+    @Volatile private var askedRound: CompletableDeferred<Round>? = null
+    internal val isRoundWanted get() = askedRound != null
+
+    /** Makes one new suggestion right away, however many are waiting. A run that is going on makes it on the way. */
+    suspend fun oneMoreRound(): Round = rounds.withLock {
+        val round = CompletableDeferred<Round>()
+        askedRound = round
+        try {
+            coroutineScope {
+                val own = launch { running.withLock { if (round.isActive) work(onStep = {}, onlyRound = true) }; round.complete(Round.Stopped) }
+                round.await().also { own.cancel() }
+            }
+        } finally {
+            askedRound = null
+        }
+    }
+
+    /** False if it has to see more photos first. */
+    private suspend fun workOnRound(random: SeededRandom, hasSeenAll: Boolean, onStep: (Step) -> Unit): Boolean {
+        val round = askedRound?.takeIf { it.isActive } ?: return true
+        if (!hasSeenAll && looked.all.size < ENOUGH) return false
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val next = pick(random, hasSeenAll)
+            if (next == null) {
+                if (hasSeenAll) round.complete(Round.Nothing)
+                return hasSeenAll
+            }
+            shelf.add(next)
+            for (photo in next.photos) if (develop(shelf[next.id] ?: break, photo.photo)) onStep(Step.DEVELOPED)
+            // Without any photo that could be developed it is gone, and there may be another.
+            if (shelf[next.id]?.isReady(now) == true) { round.complete(Round.Found(next.id)); return true }
+        }
+    }
+
+    private suspend fun work(onStep: (Step) -> Unit, onlyRound: Boolean = false) {
         val photos = library.photos()
         // What was shared to the app needs no access to the library.
         saveKept()
@@ -122,7 +170,7 @@ class Darkroom(
         letGo()
         if (photos == null) return
         // An empty library is more likely one that can't be seen right now. Nothing is thrown away because of it.
-        if (photos.isEmpty()) return
+        if (photos.isEmpty()) { askedRound?.complete(Round.Nothing); return }
         tidy(photos)
         val seed = seed()
         // In a mixed order, so the first ranks say something about the whole library.
@@ -135,6 +183,8 @@ class Darkroom(
                 onStep(Step.LOOKED)
             }
             currentCoroutineContext().ensureActive()
+            if (workOnRound(random, hasSeenAll = unseen.isEmpty(), onStep) && onlyRound) return
+            if (onlyRound) continue
             val developed = developNext(random, hasSeenAll = unseen.isEmpty(), onStep)
             if (!developed && unseen.isEmpty()) return
         }

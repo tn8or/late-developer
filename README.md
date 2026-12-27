@@ -87,6 +87,10 @@ You need Android 12 or later.
 
 An APK from *Actions* is signed with a new key every time. To replace it with a newer one you have to uninstall it first, and that deletes the log, so share it before you do.
 
+### One more round
+
+Debug builds have a button in the top corner that makes one new suggestion right away, also on battery and when 14 are waiting. Release builds don't have it, and it goes away when testing is over (LATE-72).
+
 ### Reading the log
 
 - **Days with 10+ minutes** is still the number that matters.
