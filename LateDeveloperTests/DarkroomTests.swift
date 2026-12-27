@@ -101,7 +101,10 @@ private actor FakeLibrary: PhotoLibrary {
     var unreadable: Set<String> = []
     /// Only a small version of these is on the phone.
     var inCloud: Set<String> = []
+    /// Not even a small version of these is on the phone.
+    var onlyInCloud: Set<String> = []
     var downloads = 0
+    var fetched: Set<String> = []
     var saved: [(copy: Data, id: String)] = []
     /// Photos that show the same as another one. All the others are then different.
     let twins: [String: String]?
@@ -128,12 +131,13 @@ private actor FakeLibrary: PhotoLibrary {
 
     func set(unreadable: Set<String>) { self.unreadable = unreadable }
     func set(inCloud: Set<String>) { self.inCloud = inCloud }
+    func set(onlyInCloud: Set<String>) { self.onlyInCloud = onlyInCloud }
     func set(duringLookup: @escaping @Sendable () async -> Void) { self.duringLookup = duringLookup }
     func delete(_ ids: Set<String>) { all.removeAll { ids.contains($0.id) } }
 
     func photos() -> [LibraryPhoto] { all }
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
-        if longestSide > 512 { try fetch(id, mayDownload) }
+        if longestSide > 512 || onlyInCloud.contains(id) { try fetch(id, mayDownload) }
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         looks += 1
         if let shown { return try shown.image() }
@@ -141,9 +145,10 @@ private actor FakeLibrary: PhotoLibrary {
         return try (isUntidy ? untidyPicture() : testPicture(seed: Int(fingerprint(id) % 50))).image()
     }
     private func fetch(_ id: String, _ mayDownload: Bool) throws {
-        guard inCloud.contains(id) else { return }
-        if !mayDownload { throw PhotoLibraryError.unreadable }
+        guard inCloud.contains(id) || onlyInCloud.contains(id) else { return }
+        if !mayDownload { throw PhotoLibraryError.inCloud }
         downloads += 1
+        fetched.insert(id)
     }
     func original(of id: String, mayDownload: Bool) throws -> Data {
         try fetch(id, mayDownload)
@@ -755,6 +760,42 @@ struct DarkroomTests {
         #expect(await library.saved.count == 1)
     }
 
+    @Test func aTripThatIsMostlyInICloudWaitsAndIsThenOfferedWhole() async throws {
+        let library = FakeLibrary(library()), connection = FakeConnection()
+        let trip = Set((1..<6).map { "trip-\($0)" })
+        await library.set(onlyInCloud: trip.union(["home-3"]))
+        let folder = tempFolder()
+        let darkroom = try Darkroom(
+            folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon }, mayDownload: { await connection.isFree }
+        )
+        await darkroom.work()
+        #expect(await library.downloads == 0)
+        #expect(await darkroom.progress.looked == 20)
+        #expect(await darkroom.suggestions.contains { $0.kind == .single }, "the rest doesn't wait")
+        #expect(await !darkroom.suggestions.contains { $0.kind == .trip })
+
+        // Room for the trip.
+        for suggestion in await darkroom.suggestions {
+            try await darkroom.show(suggestion.id)
+            try await darkroom.decide(suggestion.id, keep: [])
+        }
+        await connection.set(isFree: true)
+        await darkroom.work()
+        #expect(await darkroom.suggestions.first { $0.kind == .trip }?.photos.count == 6)
+        #expect(await library.fetched == trip, "only what the trip needs")
+        #expect(await darkroom.progress.looked == 25)
+    }
+
+    @Test func aTripThatCannotBeFetchedDoesNotStopTheRest() async throws {
+        let library = FakeLibrary(library())
+        await library.set(onlyInCloud: ["trip-1", "trip-2"])
+        await library.set(unreadable: ["trip-1"])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        #expect(await !darkroom.suggestions.contains { $0.kind == .trip })
+        #expect(await darkroom.suggestions.contains { $0.kind == .single })
+    }
+
     @Test func aDeletedPhotoIsNoLongerSuggested() async throws {
         let library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
@@ -1134,6 +1175,38 @@ struct VisionTests {
         #expect(found.count == 3)
         #expect(abs(found[1].x - (1.0 / 3 + 0.4)) < 1e-9 && abs(found[1].height - 0.2) < 1e-9)
         VisionEyes.add([small], from: corner, to: &found)
+        #expect(found.count == 3)
+    }
+
+    @Test func someoneAtTheEdgeOfThePhotoIsTold() {
+        #expect(!VisionEyes.isAtTheEdge(Box(x: 0.01, y: 0.01, width: 0.98, height: 0.98)))
+        #expect(VisionEyes.isAtTheEdge(Box(x: 0, y: 0.4, width: 0.1, height: 0.2)))
+        #expect(VisionEyes.isAtTheEdge(Box(x: 0.4, y: 0, width: 0.1, height: 0.2)))
+        #expect(VisionEyes.isAtTheEdge(Box(x: 0.9, y: 0.4, width: 0.1, height: 0.2)))
+        #expect(VisionEyes.isAtTheEdge(Box(x: 0.4, y: 0.8, width: 0.1, height: 0.2)))
+    }
+
+    /// The crop may leave out someone the edge already cuts, but only a person is a reason to crop.
+    @Test func aSliverAtTheEdgeIsNoReasonToCrop() {
+        let sliver = Box(x: 0.94, y: 0.4, width: 0.06, height: 0.2), subject = Box(x: 0.2, y: 0.2, width: 0.55, height: 0.6)
+        let asPerson = SceneFacts(width: 4000, height: 3000, subject: subject, people: [subject, sliver])
+        let asClutter = SceneFacts(width: 4000, height: 3000, subject: subject, people: [subject], clutter: [sliver])
+        #expect(Cropper.choose(asPerson) != nil)
+        #expect(Cropper.choose(asClutter) == nil)
+    }
+
+    @Test func someoneCutOffByAPartOfThePhotoIsNotAdded() {
+        #expect(VisionEyes.tiles.count == 9)
+        let middle = VisionEyes.tiles[4]
+        #expect(middle == Box(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
+        let left = Box(x: 0, y: 0.4, width: 0.2, height: 0.2), right = Box(x: 0.8, y: 0.4, width: 0.2, height: 0.2)
+        let above = Box(x: 0.4, y: 0, width: 0.2, height: 0.2), below = Box(x: 0.4, y: 0.8, width: 0.2, height: 0.2)
+        var found: [Box] = []
+        VisionEyes.add([left, right, above, below, Box(x: 0.4, y: 0.4, width: 0.2, height: 0.2)], from: middle, to: &found)
+        #expect(found.count == 1)
+        // At the edge of the photo itself they are as whole as they get.
+        VisionEyes.add([left], from: VisionEyes.tiles[3], to: &found)
+        VisionEyes.add([right], from: VisionEyes.tiles[5], to: &found)
         #expect(found.count == 3)
     }
 
