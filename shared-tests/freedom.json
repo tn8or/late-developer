@@ -1,14 +1,14 @@
 {
   "steps": [
     {"name": "classic", "ready": true, "mayRepair": false},
-    {"name": "steady", "ready": false, "mayRepair": true},
+    {"name": "steady", "ready": true, "mayRepair": true},
     {"name": "wild", "ready": false, "mayRepair": true}
   ],
-  "isChoice": false,
+  "isChoice": true,
   "chosen": [
     {"stored": null, "freedom": "classic"},
     {"stored": "classic", "freedom": "classic"},
-    {"stored": "steady", "freedom": "classic"},
+    {"stored": "steady", "freedom": "steady"},
     {"stored": "wild", "freedom": "classic"},
     {"stored": "from a later version", "freedom": "classic"}
   ],

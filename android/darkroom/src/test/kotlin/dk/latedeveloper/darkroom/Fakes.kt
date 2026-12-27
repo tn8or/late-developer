@@ -9,7 +9,7 @@ import java.io.IOException
 internal const val NOW = 1_798_300_000L   // 26 December 2026
 
 internal class FakeLibrary : Library {
-    class Entry(var photo: LibraryPhoto, var sighting: Sighting?, val opens: Boolean = true)
+    class Entry(var photo: LibraryPhoto, var sighting: Sighting?, val opens: Boolean = true, val video: List<VideoFrame> = emptyList())
     val entries = mutableMapOf<Long, Entry>()
     /** Private copies of what was shared to the app. */
     val handed = mutableMapOf<Long, Entry>()
@@ -17,10 +17,10 @@ internal class FakeLibrary : Library {
     var access = true
     var looks = 0
 
-    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true) {
+    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true, camera: String = "Pixel") {
         entries[id] = Entry(
             LibraryPhoto(id, modified = 1, size = 1, addedAt = taken, isScreenshot = screenshot),
-            Sighting(taken, 0, "Pixel", place?.first, place?.second, scene(id, shade)), opens,
+            Sighting(taken, 0, camera, place?.first, place?.second, scene(id, shade)), opens,
         )
     }
 
@@ -46,6 +46,8 @@ internal class FakeLibrary : Library {
     override suspend fun look(photo: LibraryPhoto): Sighting? { looks++; return entry(photo).sighting }
     override suspend fun picture(photo: LibraryPhoto, longest: Int): Picture? =
         entry(photo).takeIf { it.opens }?.sighting?.picture
+    override suspend fun frames(photo: LibraryPhoto, longest: Int, see: (VideoFrame) -> Unit) = entry(photo).video.forEach(see)
+    override suspend fun frame(photo: LibraryPhoto, seconds: Double) = entry(photo).video.find { it.seconds == seconds }?.picture
 }
 
 internal class FakeEyes : Eyes {
@@ -53,12 +55,13 @@ internal class FakeEyes : Eyes {
     var faces = emptyList<Box>()
     var things = emptyList<Thing>()
     var depth: Depth? = null
+    val measured = mutableListOf<Picture>()
     override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
     override fun faces(picture: Picture) = faces
     /** Where the photo itself decides. */
     var thingsIn: (Picture) -> List<Thing> = { emptyList() }
     override fun things(picture: Picture) = things + thingsIn(picture) + faces.map { Thing(Thing.PERSON, it, 0.9) }
-    override fun depth(picture: Picture) = depth
+    override fun depth(picture: Picture): Depth? { measured += picture; return depth }
 }
 
 internal class FakeAlbum : Album {

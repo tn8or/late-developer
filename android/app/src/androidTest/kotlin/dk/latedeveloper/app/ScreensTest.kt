@@ -28,9 +28,13 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -39,6 +43,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.then
@@ -60,6 +65,7 @@ import dk.latedeveloper.photos.PhoneAlbum
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
+import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Statistics
@@ -100,6 +106,7 @@ class ScreensTest {
             photos.back()
             withTimeout(60_000) { photos.page.first { it != null && it !is Page.Look && it !is Page.Fetching && it !is Page.Developing } }
             for (item in app.darkroom.room.shelf.all.value) app.darkroom.room.shelf.remove(item.id)
+            app.darkroom.choice.choose(Freedom.CLASSIC)
         }
     }
 
@@ -394,6 +401,22 @@ class ScreensTest {
         }
     }
 
+    @Test fun howFarHeMayGoIsChosenUnderTheLogAndRemembered() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLog()
+            tap("How far may he go?")
+            waitFor("Hold the camera still")
+            compose.onNodeWithText("Classic developing").assertIsSelected()
+            compose.onNodeWithText("AI Balalaika").performScrollTo().assert(!hasClickAction())
+            compose.onNodeWithText("Hold the camera still").performScrollTo().performClick()
+            compose.waitUntil("the new choice", 10_000) { app.darkroom.choice.current == Freedom.STEADY }
+            compose.waitForIdle()
+            compose.onNodeWithText("Hold the camera still").assertIsSelected()
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitFor("Share log")
+        }
+    }
+
     @Test fun thePolicyOpensFromTheQuestionAndFromTheStatistics() {
         val opened = mutableListOf<String>()
         val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
@@ -424,6 +447,8 @@ class ScreensTest {
         val five = Review(listOf("a", "b", "c", "d", "e"))
         val strip = five.photos.zip(photos).toMap()
         val some = five.keep().bin()
+        val many = (1..24).map { "$it" }
+        val far = many.take(15).fold(Review(many)) { review, _ -> review.keep() }
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2),
@@ -433,10 +458,12 @@ class ScreensTest {
             "look" to Page.Look(Review(listOf("a")), false, say("Straightened it up."), photos[0], photos[2], Cropped(photos[0], crop)),
             "look-tall" to Page.Look(Review(listOf("a")), false, say("Took the colour out."), photos[1], photos[1]),
             "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), strip),
+            "look-long-series" to Page.Look(far, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), many.associateWith { photos[it.toInt() % 5] }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", say("Found one from September 2024."), it) }),
+            "how-far" to Page.HowFar(Freedom.STEADY),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             for ((name, page) in pages) for (small in listOf(false, true)) {
@@ -452,8 +479,13 @@ class ScreensTest {
                 compose.waitForIdle()
                 note(listOfNotNull(name, "small".takeIf { small }, language.takeIf { it != "en" }).joinToString("-"), picture())
                 if (page == Page.Kept) compose.onNodeWithText(if (language == "da") "Gemt." else "Saved.").assertIsDisplayed()
-                if (page !is Page.Bin) {
-                    val buttons = compose.onAllNodes(hasClickAction())
+                if (page !is Page.Bin && page !is Page.HowFar) {
+                    // A long strip runs off the edge, but the photo being looked at has to be in view.
+                    val buttons = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasScrollToIndexAction()).not())
+                    if (page is Page.Look && page.review.photos.size > 7) {
+                        val at = page.review.photos.indexOf(page.review.current) + 1
+                        compose.onNodeWithContentDescription("${if (language == "da") "Billede" else "Photo"} $at").assertIsDisplayed()
+                    }
                     for (i in buttons.fetchSemanticsNodes().indices) buttons[i].assertIsDisplayed()
                 }
             }

@@ -12,11 +12,23 @@ struct Glance: Equatable, Sendable {
     var isDocument: Bool
 }
 
+/// What it takes to choose between the photos of a series. Only kept while choosing.
+struct CloserLook: Equatable, Sendable {
+    /// Apple's description of the picture. Alike pictures have nearly the same numbers.
+    var description: [Float]?
+    /// How well each face came out, from 0 to 1. Not whose it is.
+    var faces: [Double] = []
+}
+
 protocol PhotoEyes: Sendable {
     /// A quick look, once for every photo in the library.
     func glance(at image: CGImage) async -> Glance
+    /// For the photos in a series that has been found.
+    func closerLook(at image: CGImage) async -> CloserLook
     /// A closer look at a photo that is about to be developed. Where the faces are is used there and then, and never stored.
     func scene(in image: CGImage) async throws -> SceneFacts
+    /// How near everything is. Nil if it can't be told.
+    func depth(in image: CGImage) async -> Depth?
 }
 
 struct VisionEyes: PhotoEyes {
@@ -25,6 +37,16 @@ struct VisionEyes: PhotoEyes {
             return Glance(score: nil, isDocument: false)
         }
         return Glance(score: Double(result.overallScore), isDocument: result.isUtility)
+    }
+
+    func closerLook(at image: CGImage) async -> CloserLook {
+        let print: FeaturePrintObservation? = try? await GenerateImageFeaturePrintRequest().runnable.perform(on: image)
+        let faces: [FaceObservation]? = try? await DetectFaceCaptureQualityRequest().runnable.perform(on: image)
+        return CloserLook(
+            description: print.flatMap { $0.elementType == .float ? $0.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) } : nil },
+            // Very small ones are strangers in the background.
+            faces: (faces ?? []).filter { $0.boundingBox.height >= 0.05 }.map { Double($0.captureQuality?.score ?? 0) }
+        )
     }
 
     /// Fails if faces or people can't be looked for, because the rules must know about them.
@@ -55,10 +77,12 @@ struct VisionEyes: PhotoEyes {
             salient: (salient?.salientObjects ?? []).sorted { $0.confidence > $1.confidence }.map { Self.box($0.boundingBox) }
         )
 
+        let upright = (try? Picture(image)).flatMap(Level.of)
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
-            horizon: horizon.map { Self.lean($0) },
-            subject: found.subject, people: people, faces: faces, things: animals, clutter: found.clutter
+            horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright) },
+            subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter,
+            metres: await Self.metres(of: found.subject, people: people, others: animals + (foreground.map(Self.boxes) ?? []), in: image)
         )
     }
 
@@ -115,7 +139,8 @@ struct VisionEyes: PhotoEyes {
                 height: max(one.y + one.height, other.y + other.height) - y
             )
         }
-        return isPart(all) ? (all, others) : (nil, foreground + others)
+        // What is salient is often the subject itself once more, with a slightly different box.
+        return isPart(all) ? (all, others.filter { box in !([all] + standing).contains { sharedPart($0, box) > 0.5 } }) : (nil, foreground + others)
     }
 
     /// The box around each thing in the foreground.
@@ -154,6 +179,28 @@ struct VisionEyes: PhotoEyes {
         )
     }
 
+    /// Vision sees a horizon in a bed or a drawing too, and is just as sure of it. The ones that leaned more than 5 degrees
+    /// were wrong in every photo we tried, so those need posts or walls to back them up. `Cropper` checks that they agree.
+    static func trusted(horizon: Double, upright: Double?) -> Double? {
+        abs(horizon) <= 5 || upright != nil ? horizon : nil
+    }
+
+    func depth(in image: CGImage) async -> Depth? { seenDepth(in: image) }
+
+    /// About how long the subject is, going by the largest in it.
+    private static func metres(of subject: Box?, people: [Box], others: [Box], in image: CGImage) async -> Double? {
+        guard let subject else { return nil }
+        let largest = (people.isEmpty ? others : people).max { $0.width * $0.height < $1.width * $1.height } ?? subject
+        var known: Double? = BigThings.person
+        if people.isEmpty {
+            var request = ClassifyImageRequest()
+            request.regionOfInterest = NormalizedRect(x: largest.x, y: 1 - largest.y - largest.height, width: largest.width, height: largest.height)
+            let names = try? await request.runnable.perform(on: image)
+            known = BigThings.metres((names ?? []).map { ($0.identifier, $0.confidence) })
+        }
+        return BigThings.metres(across: subject, largest: largest, metres: known, shape: Double(image.width) / Double(image.height))
+    }
+
     /// Degrees clockwise, which is also how Vision counts here, although its boxes have their origin at the bottom left.
     private static func lean(_ horizon: HorizonObservation) -> Double {
         horizon.angle.converted(to: .degrees).value
@@ -168,7 +215,7 @@ struct VisionEyes: PhotoEyes {
 
 /// Every iPhone the app runs on has one, and so does every Mac with Apple silicon.
 /// A virtual Mac doesn't, and neither does a simulator on one.
-private let hasNeuralEngine = MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
+let hasNeuralEngine = MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
 
 private extension VisionRequest {
     /// Without a Neural Engine some requests ask for it anyway and fail or never answer. They get the processor instead.

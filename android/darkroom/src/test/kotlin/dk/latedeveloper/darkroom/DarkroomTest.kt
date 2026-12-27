@@ -140,9 +140,26 @@ class DarkroomTest {
         for (i in 0L until 12) library.add(100 + i, NOW - 60 * DAY + i * 7_200, place = 38.72 to -9.14, shade = 60)
         darkroom().run()
         val trip = buffer().single { it.kind == Kind.TRIP }
-        assertTrue(trip.photos.size in 3..7)
+        assertTrue(trip.photos.size >= 3)
         assertEquals(1, trip.photos.map { it.recipe!!.style.name }.distinct().size)
         assertTrue(trip.photos.count { it.recipe!!.touch != null } <= 1)
+    }
+
+    @Test fun `a long trip gives more than a handful`() = runBlocking {
+        for (i in 0L until 30) library.add(1 + i, NOW - (100 + i * 5) * DAY, place = 55.68 to 12.57)
+        for (i in 0L until 48) library.add(100 + i, NOW - 60 * DAY + i * 10_800, place = 38.72 to -9.14, shade = 60)
+        darkroom().run()
+        assertTrue(buffer().single { it.kind == Kind.TRIP }.photos.size > 7)
+    }
+
+    @Test fun `another phone's photos from home stay out of the trip`() = runBlocking {
+        for (i in 0L until 30) library.add(1 + i, NOW - (100 + i * 5) * DAY, place = 55.68 to 12.57, camera = if (i % 2 == 0L) "Pixel" else "Galaxy")
+        for (i in 0L until 12) library.add(100 + i, NOW - 60 * DAY + i * 7_200, place = 38.72 to -9.14, shade = 40)
+        // Taken in between, and the better photos. They don't say where.
+        for (i in 0L until 12) library.add(200 + i, NOW - 60 * DAY + 3_600 + i * 7_200, shade = 80, camera = "Galaxy")
+        val room = darkroom().apply { run() }
+        val trip = buffer().single { it.kind == Kind.TRIP }
+        assertTrue(trip.photos.all { room.original(it.photo)!!.mediaId in 100L until 200 })
     }
 
     /** A cat in the middle, with a garden far behind it. */

@@ -23,12 +23,14 @@ if kill -0 $tests 2>/dev/null; then
   # Busy or waiting? The processor time used so far tells, also when there is no answer from sample.
   ps -Ao pcpu,time,comm -r | head -15
   ps -Ao pid,pcpu,time,comm | grep -E "LateDeveloper$"
-  sample LateDeveloper 1 -mayDie -file "$log.stuck" >/dev/null 2>&1 </dev/null &
+  # Only the app in this simulator. On a Mac someone uses, their own copy may be open too.
+  app="Devices/$UDID/.*/LateDeveloper.app/LateDeveloper"
+  sample "$(pgrep -f "$app" | head -1)" 1 -mayDie -file "$log.stuck" >/dev/null 2>&1 </dev/null &
   sampler=$!
   SECONDS=0
   while kill -0 $sampler 2>/dev/null && [ $SECONDS -lt 150 ]; do sleep 2; done
   kill -9 $sampler $tests 2>/dev/null
-  pkill -9 -x LateDeveloper
+  pkill -9 -f "$app"
   # A simulator that lost its test run this way answers nothing more until it is restarted.
   ( xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID" ) >/dev/null 2>&1 </dev/null &
 else

@@ -16,6 +16,7 @@ extension Font {
     static let headline1 = custom("BagelFatOne-Regular", size: 40, relativeTo: .largeTitle)
     static let reading = custom("Figtree-Medium", size: 18, relativeTo: .body)
     static let small = custom("Figtree-Medium", size: 16, relativeTo: .callout)
+    static let smallBold = custom("Figtree-Bold", size: 16, relativeTo: .callout)
     static let label = custom("Figtree-Bold", size: 18, relativeTo: .body)
     static let tag = custom("Figtree-Bold", size: 14, relativeTo: .footnote)
 }

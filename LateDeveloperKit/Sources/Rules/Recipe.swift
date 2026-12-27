@@ -5,12 +5,15 @@ public struct Recipe: Codable, Equatable, Sendable {
     public var style: Style
     public var crop: Crop?
     public var touch: Touch?
+    /// Seconds into the photo's own video, when a frame from there is used instead of the photo. See `Sharper`.
+    public var moment: Double?
 
-    public init(balance: Balance, style: Style, crop: Crop? = nil, touch: Touch? = nil) {
+    public init(balance: Balance, style: Style, crop: Crop? = nil, touch: Touch? = nil, moment: Double? = nil) {
         self.balance = balance
         self.style = style
         self.crop = crop
         self.touch = touch
+        self.moment = moment
     }
 }
 
@@ -65,6 +68,14 @@ public struct Crop: Codable, Equatable, Sendable {
     public var width: Double
     public var height: Double
     public var angle: Double
+
+    public init(x: Double, y: Double, width: Double, height: Double, angle: Double) {
+        self.x = x
+        self.y = y
+        self.width = width
+        self.height = height
+        self.angle = angle
+    }
 
     /// The whole photo, as it is.
     public static let whole = Crop(x: 0, y: 0, width: 1, height: 1, angle: 0)

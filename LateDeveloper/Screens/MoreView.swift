@@ -6,6 +6,7 @@ struct MoreView: View {
     let model: DarkroomModel
     @State private var showsLog = false
     @State private var showsStatistics = false
+    @State private var showsHowFar = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -23,6 +24,7 @@ struct MoreView: View {
                 Section { OpenAtLoginToggle() } footer: { Text("Otherwise he only works after you’ve opened the app yourself.") }
                 #endif
                 Section {
+                    if Freedom.isChoice { Button("How far may he go?") { showsHowFar = true } }
                     Button("Statistics") { showsStatistics = true }
                     Button("When he got to work") { showsLog = true }
                 }
@@ -33,6 +35,7 @@ struct MoreView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { Button("Done") { dismiss() } }
+            .sheet(isPresented: $showsHowFar) { HowFarView(model: model) }
             .sheet(isPresented: $showsStatistics) { StatisticsView(model: model) }
             .sheet(isPresented: $showsLog) { LogView(log: .forDisplay, scheduler: .shared) }
         }
