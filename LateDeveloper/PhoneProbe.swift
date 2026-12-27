@@ -1,3 +1,5 @@
+import Foundation
+#if os(iOS)
 import AVFAudio
 import UIKit
 
@@ -18,8 +20,9 @@ extension PhoneState {
             system: device.systemVersion)
     }
 }
+#endif
 
-private extension ProcessInfo.ThermalState {
+extension ProcessInfo.ThermalState {
     var name: String {
         switch self {
         case .nominal: "nominal"
