@@ -3,6 +3,7 @@ package dk.latedeveloper.darkroom
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.RecipeJson
+import dk.latedeveloper.rules.Shaken
 import dk.latedeveloper.rules.Suggestion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,11 +72,15 @@ data class LookedAt(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val score: Double,
+    /** See [Shaken]. Null if the photo was looked at before this was measured. */
+    val shaken: Double? = null,
     val look: String,
     val measured: List<Double>,
     val isScreenshot: Boolean = false,
     /** It could not be opened, so it is never suggested. */
     val isBroken: Boolean = false,
+    /** The model that took it. Not known for photos looked at before the app asked. */
+    val camera: String? = null,
 ) {
     val moment: Moment get() = Moment(taken, offset)
     val light: Measured get() = measured.let { Measured(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7]) }

@@ -1,6 +1,7 @@
 package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Recipe
 import java.io.IOException
@@ -16,10 +17,10 @@ internal class FakeLibrary : Library {
     var access = true
     var looks = 0
 
-    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true) {
+    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true, camera: String = "Pixel") {
         entries[id] = Entry(
             LibraryPhoto(id, modified = 1, size = 1, addedAt = taken, isScreenshot = screenshot),
-            Sighting(taken, 0, "Pixel", place?.first, place?.second, scene(id, shade)), opens,
+            Sighting(taken, 0, camera, place?.first, place?.second, scene(id, shade)), opens,
         )
     }
 
@@ -50,17 +51,22 @@ internal class FakeLibrary : Library {
 internal class FakeEyes : Eyes {
     /** Each belongs to a person of the same size. */
     var faces = emptyList<Box>()
+    var things = emptyList<Thing>()
+    var depth: Depth? = null
     override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
     override fun faces(picture: Picture) = faces
-    override fun things(picture: Picture) = faces.map { Thing(Thing.PERSON, it, 0.9) }
+    override fun things(picture: Picture) = things + faces.map { Thing(Thing.PERSON, it, 0.9) }
+    override fun depth(picture: Picture) = depth
 }
 
 internal class FakeAlbum : Album {
     val saved = mutableListOf<Pair<Long, String>>()
+    val depths = mutableListOf<Depth?>()
     var works = true
-    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String) {
+    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String, depth: Depth?) {
         if (!works) throw IOException("no room")
         saved += photo.mediaId to name
+        depths += depth
     }
 }
 

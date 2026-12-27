@@ -20,6 +20,7 @@ import dk.latedeveloper.darkroom.Library
 import dk.latedeveloper.darkroom.LibraryPhoto
 import dk.latedeveloper.darkroom.Sighting
 import dk.latedeveloper.rules.Picture
+import dk.latedeveloper.rules.Shaken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -121,27 +122,46 @@ class PhoneLibrary(private val context: Context) : Library {
     }
 
     /** The whole photo, or as much of it as [mostPixels] allows. */
-    internal fun fullPicture(mediaId: Long, mostPixels: Long): Picture? =
-        open(mediaId) { width, height -> Math.sqrt(mostPixels / (width.toDouble() * height)) }
+    internal fun fullPicture(mediaId: Long, mostPixels: Long): FullPicture? {
+        val bitmap = decode(mediaId, keepWide = true) { width, height -> Math.sqrt(mostPixels / (width.toDouble() * height)) } ?: return null
+        try {
+            val isWide = bitmap.colorSpace == ColorSpace.get(ColorSpace.Named.DISPLAY_P3)
+            // Pixels are always handed out as ordinary colours. Calling them that keeps the numbers as they are.
+            if (isWide) bitmap.setColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+            return FullPicture(bitmap.toPicture(), isWide, if (Build.VERSION.SDK_INT >= 34) HdrLayer.of(bitmap) else null)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** If the user has marked it as a favourite, as far as Android knows. Some gallery apps keep that to themselves. */
+    internal fun isFavourite(mediaId: Long): Boolean = mediaId >= 0 && try {
+        resolver.query(uri(mediaId), arrayOf(Media.IS_FAVORITE), null, null, null)?.use { it.moveToFirst() && it.getInt(0) == 1 } == true
+    } catch (_: SecurityException) {
+        false
+    }
 
     /** Turned the right way up and in ordinary colours. [scale] is never used to enlarge. */
-    private fun open(mediaId: Long, scale: (width: Int, height: Int) -> Double): Picture? {
-        val bitmap = try {
+    private fun open(mediaId: Long, scale: (width: Int, height: Int) -> Double): Picture? =
+        decode(mediaId, keepWide = false, scale)?.let { bitmap -> bitmap.toPicture().also { bitmap.recycle() } }
+
+    /** With [keepWide] a photo with more colours than ordinary keeps them. */
+    private fun decode(mediaId: Long, keepWide: Boolean, scale: (width: Int, height: Int) -> Double): Bitmap? =
+        try {
             val source = if (mediaId < 0) ImageDecoder.createSource(handedFile(mediaId)) else ImageDecoder.createSource(resolver, uri(mediaId))
             ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+                val isWide = keepWide && info.colorSpace?.isWideGamut == true
+                decoder.setTargetColorSpace(ColorSpace.get(if (isWide) ColorSpace.Named.DISPLAY_P3 else ColorSpace.Named.SRGB))
                 val share = scale(info.size.width, info.size.height)
                 if (share < 1) decoder.setTargetSize(
                     (info.size.width * share).roundToInt().coerceAtLeast(1), (info.size.height * share).roundToInt().coerceAtLeast(1))
             }
         } catch (_: IOException) {
-            return null
+            null
         } catch (_: SecurityException) {
-            return null
+            null
         }
-        return bitmap.toPicture().also { bitmap.recycle() }
-    }
 
     /** Null if the file has nothing to say, or can't be opened. */
     internal fun exif(mediaId: Long): ExifInterface? = try {
@@ -160,7 +180,7 @@ class PhoneLibrary(private val context: Context) : Library {
 
     companion object {
         internal val COLLECTION: Uri = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        private const val LOOK_AT = 256
+        private const val LOOK_AT = Shaken.READ_AT
 
         fun uri(mediaId: Long): Uri = ContentUris.withAppendedId(COLLECTION, mediaId)
 
@@ -176,6 +196,9 @@ class PhoneLibrary(private val context: Context) : Library {
             permissions.any { it != ACCESS_MEDIA_LOCATION && context.checkSelfPermission(it) == PERMISSION_GRANTED }
     }
 }
+
+/** An original at full size. [isWide] says that its numbers are Display P3 colours. */
+internal class FullPicture(val picture: Picture, val isWide: Boolean, val hdr: HdrLayer?)
 
 private val EXIF_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
 

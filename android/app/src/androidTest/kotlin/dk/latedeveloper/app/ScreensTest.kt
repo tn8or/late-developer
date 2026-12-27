@@ -31,6 +31,8 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -106,10 +108,11 @@ class ScreensTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(drawn).around(compose).around(emptyBuffer)
 
     private fun waitFor(text: String, millis: Long = 60_000) = try {
-        compose.waitUntil("\"$text\"", millis) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil("\"$text\"", millis) { shows(text) }
     } catch (e: ComposeTimeoutException) {
         throw AssertionError("${e.message}. On the screen: ${compose.onAllNodes(isRoot()).printToString()}", e)
     }
+    private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
     /**
      * When the app opens, the page it had last is there for a moment before the current one. A tap in that moment is lost,
@@ -254,11 +257,14 @@ class ScreensTest {
             waitFor("One more round")
             note("round", picture())
             tap("One more round")
-            waitFor("Keep it")
-            compose.onNodeWithContentDescription("Back").performClick()
-            waitFor("One more round")
-            tap("One more round")
-            waitFor("Found nothing new")
+            // The emulator is charging, so the app may have found both by itself already.
+            compose.waitUntil("a photo, or nothing new", 60_000) { shows("Keep it") || shows("Found nothing new") }
+            if (shows("Keep it")) {
+                compose.onNodeWithContentDescription("Back").performClick()
+                waitFor("One more round")
+                tap("One more round")
+                waitFor("Found nothing new")
+            }
             note("round-nothing", picture())
             assertEquals(2, app.darkroom.room.shelf.all.value.size)
         }
@@ -420,6 +426,8 @@ class ScreensTest {
         val five = Review(listOf("a", "b", "c", "d", "e"))
         val strip = five.photos.zip(photos).toMap()
         val some = five.keep().bin()
+        val many = (1..24).map { "$it" }
+        val far = many.take(15).fold(Review(many)) { review, _ -> review.keep() }
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2),
@@ -429,6 +437,7 @@ class ScreensTest {
             "look" to Page.Look(Review(listOf("a")), false, say("Straightened it up."), photos[0], photos[2], Cropped(photos[0], crop)),
             "look-tall" to Page.Look(Review(listOf("a")), false, say("Took the colour out."), photos[1], photos[1]),
             "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), strip),
+            "look-long-series" to Page.Look(far, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), many.associateWith { photos[it.toInt() % 5] }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,
@@ -449,7 +458,12 @@ class ScreensTest {
                 note(listOfNotNull(name, "small".takeIf { small }, language.takeIf { it != "en" }).joinToString("-"), picture())
                 if (page == Page.Kept) compose.onNodeWithText(if (language == "da") "Gemt." else "Saved.").assertIsDisplayed()
                 if (page !is Page.Bin) {
-                    val buttons = compose.onAllNodes(hasClickAction())
+                    // A long strip runs off the edge, but the photo being looked at has to be in view.
+                    val buttons = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasScrollToIndexAction()).not())
+                    if (page is Page.Look && page.review.photos.size > 7) {
+                        val at = page.review.photos.indexOf(page.review.current) + 1
+                        compose.onNodeWithContentDescription("${if (language == "da") "Billede" else "Photo"} $at").assertIsDisplayed()
+                    }
                     for (i in buttons.fetchSemanticsNodes().indices) buttons[i].assertIsDisplayed()
                 }
             }
