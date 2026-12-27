@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dk.latedeveloper.darkroom.Licences
 
@@ -35,16 +36,17 @@ fun LicencesScreen(onBack: () -> Unit) {
     fun read(file: String) = context.assets.open("licences/$file").bufferedReader().use { it.readText() }
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
         Scaffold(topBar = {
-            TopAppBar(title = { Text("Licences") }, navigationIcon = { TextButton(onClick = onBack) { Text("Back") } })
+            TopAppBar(title = { Text(stringResource(R.string.licences)) }, navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.back)) } })
         }) { insets ->
-            val licences = remember { Licences.read(read(Licences.LIST)) }
+            val language = languageOf(stringResource(R.string.language))
+            val licences = remember(language) { Licences.read(read(Licences.LIST), language) }
             LazyColumn(
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp, top = insets.calculateTopPadding(),
                     bottom = insets.calculateBottomPadding() + 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { Text("Late Developer is built with the work of others. This is what they made, and the terms they share it on.") }
+                item { Text(stringResource(R.string.licences_intro)) }
                 items(licences, key = { it.file }) { LicenceCard(it, ::read) }
             }
         }
@@ -61,7 +63,7 @@ private fun LicenceCard(licence: Licences.Licence, read: (String) -> String) = C
         }
         // The name of the licence is the button, so a screen reader says which text it opens.
         TextButton(onClick = { isOpen = !isOpen }, contentPadding = PaddingValues(0.dp)) {
-            Text(if (isOpen) "Hide ${licence.name}" else licence.name)
+            Text(if (isOpen) stringResource(R.string.licence_hide, licence.name) else licence.name)
         }
         if (isOpen) Text(remember { read(licence.file) }, Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall)
     }

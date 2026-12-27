@@ -7,6 +7,7 @@ import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Edit
 import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Notifier
@@ -205,7 +206,7 @@ class Darkroom(
     fun next(): Suggestion? = Front.next(shelf.all.value, now)
 
     /** The title and line for a suggestion. */
-    fun words(item: Suggestion): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock()) }
+    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language) }
 
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
@@ -299,7 +300,7 @@ class Darkroom(
     }
 
     /** What to notify the user of now, or null. Asking counts as telling. */
-    fun tell(): Words? {
+    fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
         val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, now) ?: return null
         val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
@@ -307,7 +308,7 @@ class Darkroom(
         if (time == null || time > now) return null
         val taken = taken(next.photos.first().photo) ?: return null
         notes.change { it.copy(lastNotified = now, lastTold = next.id) }
-        return Front.words(next, taken, clock())
+        return Front.words(next, taken, clock(), language)
     }
 
     /** Saves the full version of everything that was kept. What fails is tried again next time. */
