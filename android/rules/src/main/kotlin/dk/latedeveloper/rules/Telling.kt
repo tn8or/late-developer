@@ -54,16 +54,16 @@ object Caption {
         }
     }
 
-    /** The one thing that changed the photo most. */
+    /** The one thing that changed the photo most. If it was straightened, that is always said too. */
     fun done(recipe: Recipe, language: Language = Language.ENGLISH): String {
         val crop = recipe.crop
-        val (english, danish) = when {
+        val change = when {
             recipe.moment != null -> "Found a sharper moment, with fewer pixels." to "Fandt et skarpere øjeblik med færre pixels."
             recipe.touch?.kind == Touch.FISHEYE -> "Gave it a slight bulge." to "Gav det en lille bule."
             recipe.touch?.kind == Touch.LIGHT -> "Put a little light on the subject." to "Satte lidt lys på motivet."
             recipe.touch?.kind == Touch.BOKEH -> "Softened the background." to "Gjorde baggrunden blød."
             recipe.style.saturation == 0.0 -> "Took the colour out." to "Tog farven ud."
-            crop != null && crop.angle != 0.0 -> "Straightened it up." to "Rettede det op."
+            crop != null && crop.angle != 0.0 -> STRAIGHTENED
             crop != null -> "Cropped it a little." to "Beskar det lidt."
             recipe.balance.haze >= 0.05 -> "Gave it a little more contrast." to "Gav det lidt mere kontrast."
             recipe.balance.shadows >= 0.2 -> "Lifted the shadows a bit." to "Løftede skyggerne lidt."
@@ -73,7 +73,8 @@ object Caption {
             recipe.balance.clarity >= 0.4 -> "Gave it a little more contrast." to "Gav det lidt mere kontrast."
             else -> "Calmed the colours a bit." to "Dæmpede farverne lidt."
         }
-        return if (language == Language.DANISH) danish else english
+        val changes = if (crop != null && crop.angle != 0.0) setOf(STRAIGHTENED, change) else setOf(change)
+        return changes.joinToString(" ") { (english, danish) -> if (language == Language.DANISH) danish else english }
     }
 
     fun ready(count: Int, language: Language = Language.ENGLISH): String = number(count, language) + when (language) {
@@ -97,6 +98,8 @@ object Caption {
             else -> "$month ${then.year}"
         }
     }
+
+    private val STRAIGHTENED = "Straightened it up." to "Rettede det op."
 
     private val NUMBERS = mapOf(
         Language.ENGLISH to listOf("One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"),
