@@ -43,6 +43,11 @@ class Visit(private val room: Darkroom) {
         open(room.show(next.id) ?: next)
     }
 
+    /** Opens this one, if the user hasn't gone somewhere else. */
+    fun look(id: String) {
+        if (now.value == Place.Front) room.show(id)?.let { open(it) }
+    }
+
     private fun open(item: Suggestion, photo: String = item.photos.first().photo) {
         now.value = Place.Look(item.id, Review(item.photos.map { it.photo }, current = photo), room.uncropped(item.id))
     }

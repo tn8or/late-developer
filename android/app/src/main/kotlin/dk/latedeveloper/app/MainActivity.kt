@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
                 is Page.Statistics -> StatisticsScreen(now.statistics, actions)
                 else -> PhotoPage(now, actions)
             }
+            OneMoreRoundButton(now)
         }
     }
 

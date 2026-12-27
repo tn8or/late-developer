@@ -70,6 +70,8 @@ jobs:
         with:
           name: late-developer-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Compile the release version
+        run: ./gradlew :app:compileReleaseKotlin
 
   emulator:
     needs: build
