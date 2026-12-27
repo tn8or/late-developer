@@ -156,7 +156,8 @@ class ScreensTest {
 
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.LOOK, true)).use {
             waitFor("Keep it")
-            assertEquals("it is gone once the app is open", 0, manager.activeNotifications.size)
+            // Android takes it away a moment after it is told to.
+            compose.waitUntil("it to go once the app is open", 10_000) { manager.activeNotifications.isEmpty() }
         }
     }
 
