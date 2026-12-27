@@ -1,6 +1,7 @@
 import Photos
 import Rules
 import SwiftUI
+import Synchronization
 import Testing
 @testable import LateDeveloper
 
@@ -209,6 +210,87 @@ struct ZoomTests {
         #endif
     }
 }
+
+#if os(macOS)
+/// Two pictures of 50 MB are in memory while a photo is on the whole screen, so nothing may hold on to them afterwards.
+@MainActor
+struct ClosedPhotoTests {
+    @Observable final class Shown { var photo: CloseUp.Photo? }
+
+    private struct Room: View {
+        @Bindable var shown: Shown
+        let model: DarkroomModel
+        var body: some View { Color.blue.closeUp(of: $shown.photo, model: model) }
+    }
+
+    private struct Seen { weak var view: ZoomScrollView? }
+
+    @Test func aClosedPhotoIsGoneFromMemory() async throws {
+        let shown = Shown(), pixels = Pixels()
+        let suggestion = Suggestion(id: "a", kind: .single, photos: ["a"], now: 0, device: "test")
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 600, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Room(shown: shown, model: DarkroomModel(darkroom: nil, access: { .denied })))
+        window.orderFront(nil)
+        defer { window.close() }
+
+        var seen: [Seen] = [], left: [Int] = [], megabytes: [Int] = []
+        for _ in 0..<6 {
+            shown.photo = CloseUp.Photo(id: "a", suggestion: suggestion, before: try pixels.image(), after: try pixels.image(), crop: .whole)
+            try await Task.sleep(for: .milliseconds(500))
+            let view = try #require(window.contentView.flatMap(zoomView))
+            view.magnification = 4
+            seen.append(Seen(view: view))
+            try await Task.sleep(for: .milliseconds(300))
+            shown.photo = nil
+            try await Task.sleep(for: .milliseconds(700))
+            left.append(pixels.count)
+            megabytes.append(footprint())
+        }
+        let views = seen.count { $0.view != nil }
+        #expect(views <= 1, "views \(views), pictures \(left), MB \(megabytes)")
+        #expect(left.last! <= 2, "views \(views), pictures \(left), MB \(megabytes)")
+    }
+
+    private func zoomView(in view: NSView) -> ZoomScrollView? {
+        view as? ZoomScrollView ?? view.subviews.lazy.compactMap(zoomView).first
+    }
+
+    private func footprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let isRead = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return isRead == KERN_SUCCESS ? Int(info.phys_footprint >> 20) : -1
+    }
+}
+
+/// Makes large pictures, and knows how many of them are still in memory.
+private final class Pixels: Sendable {
+    private let living = Mutex(0)
+    var count: Int { living.withLock { $0 } }
+
+    func image() throws -> CGImage {
+        let width = 4_096, height = 3_072, size = width * height * 4
+        let bytes = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
+        memset(bytes, 200, size)
+        living.withLock { $0 += 1 }
+        let provider = try #require(CGDataProvider(
+            dataInfo: Unmanaged.passRetained(self).toOpaque(), data: bytes, size: size,
+            releaseData: { owner, data, _ in
+                UnsafeMutableRawPointer(mutating: data).deallocate()
+                Unmanaged<Pixels>.fromOpaque(owner!).takeRetainedValue().living.withLock { $0 -= 1 }
+            }
+        ))
+        return try #require(CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        ))
+    }
+}
+#endif
 
 #if os(iOS)
 /// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16.
