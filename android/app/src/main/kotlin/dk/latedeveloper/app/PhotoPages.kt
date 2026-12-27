@@ -115,7 +115,12 @@ fun PhotoPage(page: Page, actions: Actions) {
     when (page) {
         is Page.Access -> AccessPage(page, actions)
         is Page.Working -> WorkingPage(page, actions)
-        is Page.Nothing -> Scene(Mint, Color(0xFF6FC4BA), stringResource(R.string.nothing_title), stringResource(R.string.nothing_line), Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) }) {}
+        is Page.Nothing -> Scene(
+            Mint, Color(0xFF6FC4BA),
+            stringResource(if (page.hasStarted) R.string.nothing_title else R.string.not_started_title),
+            stringResource(if (page.hasStarted) R.string.nothing_line else R.string.not_started_line),
+            Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) },
+        ) {}
         is Page.Ready -> ReadyPage(page, actions)
         is Page.Look -> LookPage(page, actions)
         is Page.Done -> DonePage(page, actions)
