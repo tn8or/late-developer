@@ -23,6 +23,8 @@ public struct Renderer: Sendable {
     private let geometry: Geometry
     private let developer: Developer
     private let table: ColourTable
+    private let clarity: Double
+    private let surroundings: Surroundings?
 
     public init(_ original: Picture, _ recipe: Recipe) {
         self.original = original
@@ -31,6 +33,8 @@ public struct Renderer: Sendable {
         geometry = Geometry(width: Double(original.width), height: Double(original.height), crop: recipe.crop, touch: recipe.touch)
         developer = Developer(balance: recipe.balance, style: recipe.style)
         table = ColourTable(developer)
+        clarity = recipe.balance.clarity
+        surroundings = clarity > 0 ? Surroundings(original) : nil
     }
 
     public func picture() -> Picture { Picture(width: width, height: height, rgba: rows(0..<height)) }
@@ -61,7 +65,17 @@ public struct Renderer: Sendable {
                             let lower = bottomLeft + (Float(pixels[d + channel]) - bottomLeft) * across
                             return upper + (lower - upper) * down
                         }
-                        let red = mix(0), green = mix(1), blue = mix(2)
+                        var red = mix(0), green = mix(1), blue = mix(2)
+
+                        if let surroundings {
+                            let light = brightness(Double(red), Double(green), Double(blue))
+                            let clearer = light + clarity * (light - surroundings.at(source, light: light))
+                            // The same for all three, and never past the top of any, so the colour stays the same.
+                            let scale = light < 1 ? 1 : Float(min(max(clearer / light, 0), 255 / Double(max(red, green, blue))))
+                            red = min(red * scale, 255)
+                            green = min(green * scale, 255)
+                            blue = min(blue * scale, 255)
+                        }
 
                         let stops = geometry.extraStops(at: source)
                         if stops > 0 {
