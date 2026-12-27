@@ -300,7 +300,7 @@ class Darkroom(
     private fun newSince(): Long? = DarkroomTime.newSince(shelf.all.value, ::takenAt)
 
     /** The title and line for a suggestion. */
-    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language) }
+    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language, shelf.all.value) }
 
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
@@ -411,7 +411,7 @@ class Darkroom(
         if (time == null || time > now) return null
         val taken = taken(next.photos.first().photo) ?: return null
         notes.change { it.copy(lastNotified = now, lastTold = next.id) }
-        return Front.words(next, taken, clock(), language)
+        return Front.words(next, taken, clock(), language, shelf.all.value)
     }
 
     /** Saves the full version of everything that was kept. What fails is tried again next time. */

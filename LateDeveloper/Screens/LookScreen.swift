@@ -37,7 +37,7 @@ struct LookScreen: View {
                             .alignmentGuide(.top) { $0[.bottom] - 6 }
                         }
                         .frame(maxWidth: .infinity)
-                    Text(Caption.done(recipe, in: .current)).font(.reading)
+                    Text(Caption.done(recipe, turn: Caption.turn(of: photo.photo, in: suggestion, among: model.suggestions), in: .current)).font(.reading)
                 }
                 .padding(.top, 24)
             }
