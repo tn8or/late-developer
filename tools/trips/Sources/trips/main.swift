@@ -59,7 +59,7 @@ func choose(in work: URL) throws {
         if new.count < 3 && old.isEmpty { continue }
         // The same order every time, so answers still fit after a new run.
         var random = SeededRandom(seed: UInt64(series.photos[0].taken.seconds.magnitude))
-        let isOldFirst = random.nextBits() >> 63 == 0
+        let isOldFirst = random.nextIndex(2) == 0
         let title = "\(days(series)), \(series.photos.count) billeder"
         judged.append(Judged(title: title, all: numbers(series.photos), a: isOldFirst ? old : new, b: isOldFirst ? new : old))
         key.append("\(judged.count): A=\(isOldFirst ? "today" : "proposed") B=\(isOldFirst ? "proposed" : "today") \(series.kind)")
