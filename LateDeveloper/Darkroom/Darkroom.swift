@@ -313,6 +313,17 @@ actor Darkroom {
         try store.save(shown)
     }
 
+    /// Undoes the crop of a photo that is being looked at, or puts it back. The rest of the recipe stays.
+    func crop(_ photo: String, in id: String, to crop: Crop?) async throws {
+        guard let recipe = store.suggestions[id]?.cropped(photo, to: crop, now: seconds)?.photos.first(where: { $0.photo == photo })?.recipe
+        else { return }
+        let preview = try await Renderer(Picture(before(photo)), recipe).picture().file(quality: 0.85)
+        // The user may have answered in the meantime.
+        guard let changed = store.suggestions[id]?.cropped(photo, to: crop, now: seconds) else { return }
+        try store.writePreview(preview, of: photo, in: id)
+        try store.save(changed)
+    }
+
     /// Keeps all, some or none of the photos. The copies are made by the next steps.
     func decide(_ id: String, keep: Set<String>) throws {
         guard let suggestion = store.suggestions[id], let decided = suggestion.decided(keep: keep, now: seconds) else { return }

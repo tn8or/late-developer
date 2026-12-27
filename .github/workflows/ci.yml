@@ -71,6 +71,8 @@ jobs:
           plist=build/Build/Products/Release-iphoneos/LateDeveloper.app/Info.plist
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist"
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" = false
+          # Needed next to CFBundleDocumentTypes. Only for the iPhone, because macOS doesn't take it.
+          test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$plist")" = false
       - name: Pick a simulator
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '
@@ -108,7 +110,7 @@ jobs:
           }
           # The first launch after an install is slow.
           shoot log 10 -sampleLog
-          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
+          for screen in welcome refused working nothing found look lookCropped kept binned foundSeries lookSeries doneSeries more; do
             # Five photos take longer to develop than one.
             case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
             shoot "$screen" $wait -sample "$screen"
