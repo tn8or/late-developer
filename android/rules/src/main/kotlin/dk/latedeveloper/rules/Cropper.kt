@@ -56,10 +56,14 @@ object Cropper {
     /** Degrees the photo leans clockwise and should be turned back, or 0. */
     fun lean(scene: Scene): Double {
         val horizon = scene.horizon?.takeIf { abs(it) <= Proposals.STRAIGHTEN_MAX }
-        val upright = scene.upright ?: return if (horizon != null && abs(horizon) >= Proposals.STRAIGHTEN_MIN) hundredths(horizon) else 0.0
-        // When the two disagree, one of them is a slope or a leaning wall.
-        if (horizon != null && abs(horizon - upright) > Proposals.UPRIGHT_MIN) return 0.0
-        return if (abs(upright) in Proposals.UPRIGHT_MIN..Proposals.UPRIGHT_MAX) hundredths(horizon ?: upright) else 0.0
+        val upright = scene.upright
+        if (upright != null) {
+            if (abs(upright) !in Proposals.UPRIGHT_MIN..Proposals.UPRIGHT_MAX) return 0.0
+            if (horizon == null) return hundredths(upright)
+            // When the two disagree, one of them is a slope or a leaning wall.
+            if (abs(horizon - upright) > Proposals.UPRIGHT_MIN) return 0.0
+        }
+        return if (horizon != null && abs(horizon) >= Proposals.STRAIGHTEN_MIN) hundredths(horizon) else 0.0
     }
 
     /**

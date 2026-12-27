@@ -16,6 +16,7 @@
     {"name": "posts are read less exactly than a horizon", "size": [3000, 4000], "upright": 1.2, "crop": null},
     {"name": "posts that lean a lot are meant to", "size": [3000, 4000], "upright": 12, "crop": null},
     {"name": "a level horizon behind leaning posts", "size": [4000, 3000], "horizon": 0.2, "upright": 6, "crop": null},
+    {"name": "a level horizon and posts that hardly lean", "size": [4000, 3000], "horizon": 0.2, "upright": 1.6, "crop": null},
     {"name": "a horizon that agrees with the posts is the more exact", "size": [4000, 3000], "horizon": 3, "upright": 4, "crop": {"x": 0.032, "y": 0.032, "width": 0.936, "height": 0.936, "angle": -3.0}},
     {"name": "a face is never cut to straighten the posts", "size": [3000, 4000], "upright": 7, "faces": [[0, 0.4, 0.33, 0.37], [0.6, 0.5, 0.4, 0.4]], "crop": null},
     {"name": "a tall animal keeps its head rather than being turned a little", "size": [1500, 2000], "upright": 2, "subject": [0.4, 0.02, 0.25, 0.94], "crop": null},

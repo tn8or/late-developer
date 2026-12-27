@@ -2,11 +2,14 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Picture
+import kotlin.math.cos
 import kotlin.math.ln
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ModelsTest {
     private fun assertBox(expected: Box, actual: Box) {
@@ -113,5 +116,57 @@ class ModelsTest {
         val street = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(passer))
         assertEquals(listOf(passer.box), street.people)
         assertNull(street.subject)
+    }
+
+    // A tall red dog and a small blue cat, as they are in the photo once it is level. The photo leans 9 degrees clockwise.
+    private val levelDog = Box(40 / 300.0, 60 / 300.0, 60 / 300.0, 180 / 300.0)
+    private val levelCat = Box(200 / 300.0, 100 / 300.0, 30 / 300.0, 30 / 300.0)
+    private val leaning = drawn(300, 300) { x, y ->
+        val turn = Math.toRadians(9.0)
+        val dx = x + 0.5 - 150
+        val dy = y + 0.5 - 150
+        val levelX = (150 + dx * cos(turn) + dy * sin(turn)) / 300
+        val levelY = (150 - dx * sin(turn) + dy * cos(turn)) / 300
+        fun Box.holds() = levelX >= this.x && levelX < right && levelY >= this.y && levelY < bottom
+        if (levelDog.holds()) 0xFF0000 else if (levelCat.holds()) 0x0000FF else 0
+    }
+
+    /** The box around each colour. */
+    private fun colours(picture: Picture): List<Thing> = listOf(16 to 16, 15 to 0).mapNotNull { (kind, shift) ->
+        val lit = picture.argb.indices.filter { picture.argb[it] shr shift and 255 > 128 }
+        if (lit.isEmpty()) return@mapNotNull null
+        val left = lit.minOf { it % picture.width }
+        val top = lit.minOf { it / picture.width }
+        val width = lit.maxOf { it % picture.width } + 1 - left
+        val height = lit.maxOf { it / picture.width } + 1 - top
+        val across = picture.width.toDouble()
+        val down = picture.height.toDouble()
+        Thing(kind, Box(left / across, top / down, width / across, height / down), 0.9)
+    }
+
+    private val leaningScene = Seeing.scene(leaning, emptyList(), colours(leaning)).copy(horizon = null, upright = 9.0)
+
+    @Test fun `an animal in a photo that leans is found again once the photo is level`() {
+        val turned = Seeing.turned(leaning, leaningScene, ::colours)!!
+        fun assertNear(expected: Box, actual: Box) {
+            for ((e, a) in listOf(expected.x to actual.x, expected.y to actual.y, expected.right to actual.right, expected.bottom to actual.bottom))
+                assertEquals(e, a, 0.008)
+        }
+        assertNear(levelDog, turned.subject!!)
+        assertNear(levelCat, turned.things.single())
+        assertTrue(turned.subject!!.area < 0.8 * leaningScene.subject!!.area, "the box is closer than in the photo that leans")
+    }
+
+    @Test fun `a photo is only looked at again when it is to be turned, and has an animal and no people`() {
+        fun neverLook(picture: Picture): List<Thing> = error("looked at a picture ${picture.width} wide")
+        assertNull(Seeing.turned(leaning, leaningScene.copy(upright = null), ::neverLook))
+        assertNull(Seeing.turned(leaning, leaningScene.copy(subject = null), ::neverLook))
+        assertNull(Seeing.turned(leaning, leaningScene.copy(people = listOf(person.box)), ::neverLook))
+        assertNull(Seeing.turned(leaning, leaningScene.copy(faces = listOf(person.box)), ::neverLook))
+    }
+
+    @Test fun `an animal that isn't found again, or only a small part of it, is not used`() {
+        assertNull(Seeing.turned(leaning, leaningScene) { emptyList() })
+        assertNull(Seeing.turned(leaning, leaningScene) { colours(it).filter { thing -> thing.kind == 15 } })
     }
 }

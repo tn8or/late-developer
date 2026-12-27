@@ -96,12 +96,13 @@ public enum Cropper {
     /// Degrees the photo leans clockwise and should be turned back, or 0.
     public static func lean(_ scene: SceneFacts) -> Double {
         let horizon = scene.horizon.flatMap { abs($0) <= Proposals.straightenMax ? $0 : nil }
-        guard let upright = scene.upright else {
-            return horizon.map { abs($0) >= Proposals.straightenMin ? hundredths($0) : 0 } ?? 0
+        if let upright = scene.upright {
+            guard (Proposals.uprightMin...Proposals.uprightMax).contains(abs(upright)) else { return 0 }
+            guard let horizon else { return hundredths(upright) }
+            // When the two disagree, one of them is a slope or a leaning wall.
+            if abs(horizon - upright) > Proposals.uprightMin { return 0 }
         }
-        // When the two disagree, one of them is a slope or a leaning wall.
-        if let horizon, abs(horizon - upright) > Proposals.uprightMin { return 0 }
-        return (Proposals.uprightMin...Proposals.uprightMax).contains(abs(upright)) ? hundredths(horizon ?? upright) : 0
+        return horizon.map { abs($0) >= Proposals.straightenMin ? hundredths($0) : 0 } ?? 0
     }
 
     /// Nil leaves the photo as it is. The shape is always kept. `turned` is the subject and the things as they were found
