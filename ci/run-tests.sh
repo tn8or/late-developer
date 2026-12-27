@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs one or more test suites that are already built, and shows where the app is stuck if they don't finish.
 # Usage: DESTINATION=... ci/run-tests.sh <seconds> [suite ...]     No suites means all of them.
-# With UDID set, the destination is that simulator.
+# With UDID set, the destination is that simulator, which is stopped afterwards.
 set -u
 limit=$1; shift
 destination=${DESTINATION:-id=$UDID}
@@ -12,38 +12,51 @@ echo "Testing ${*:-everything}"
 xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
   -destination "$destination" -destination-timeout 120 -derivedDataPath build ${only[@]+"${only[@]}"} >"$log" 2>&1 </dev/null &
 tests=$!
-# As it happens, so that the times in the log are right, and there is something to read if the machine freezes.
-tail -n +1 -f "$log" > >(grep --line-buffered -E "Test run|✔|✘|↳|➜|^[^[]*error:|\*\* TEST") &
+# As it happens, so that the times in the log are right.
+tail -n +1 -f "$log" > >(grep --line-buffered -E "Test run|✔|✘|↳|➜|^[^[]*error:|\*\* TEST") 2>/dev/null &
 follower=$!
+disown -a   # or bash reports each one that is killed below
 
-# xcodebuild doesn't stop when it is asked nicely, so it is killed when the time is up.
+# When every test has been run, the last line says so: "Test run with 94 tests in 18 suites passed after 71 seconds."
+verdict() { grep -oE "Test run with [0-9]+ tests?.* (passed|failed) after" "$log" | tail -1; }
+
 # Measured by the clock: on a busy machine a sleep of 2 seconds can take much longer.
-SECONDS=0
-while kill -0 $tests 2>/dev/null && [ $SECONDS -lt "$limit" ]; do sleep 2; done
+SECONDS=0; done_at=
+while kill -0 $tests 2>/dev/null && [ $SECONDS -lt "$limit" ]; do
+  sleep 2
+  [ -z "$done_at" ] && [ -n "$(verdict)" ] && done_at=$SECONDS
+  # The simulator can keep the Mac so busy that xcodebuild never gets to clean up after the tests. The answer
+  # is known by then, so don't wait for it.
+  [ -n "$done_at" ] && [ $((SECONDS - done_at)) -ge 20 ] && break
+done
 echo "Stopped waiting after $SECONDS seconds, load $(uptime | sed 's/.*averages*: //')"
 
-status=0
-if kill -0 $tests 2>/dev/null; then
+# xcodebuild says "SUCCEEDED" at the end, and until then only the tests' own verdict is there.
+if grep -q "^\*\* TEST EXECUTE SUCCEEDED" "$log"; then status=0
+elif grep -q "^\*\* TEST EXECUTE FAILED" "$log"; then status=1
+elif [[ "$(verdict)" == *" passed after" ]]; then status=0; echo "Every test had passed. xcodebuild wasn't done."
+elif [ -n "$(verdict)" ] || ! kill -0 $tests 2>/dev/null; then status=1
+else
   status=124
   # Busy or waiting? The processor time used so far tells, also when there is no answer from sample.
-  ps -Ao pcpu,time,comm -r | head -15
+  ps -Ao pcpu,time,comm -r 2>/dev/null | head -15
   ps -Ao pid,pcpu,time,comm | grep -E "LateDeveloper$"
   sample LateDeveloper 1 -mayDie -file "$log.stuck" >/dev/null 2>&1 </dev/null &
   sampler=$!
   SECONDS=0
   while kill -0 $sampler 2>/dev/null && [ $SECONDS -lt 150 ]; do sleep 2; done
-  kill -9 $sampler $tests 2>/dev/null
-  pkill -9 -x LateDeveloper
-  # A simulator that lost its test run this way answers nothing more until it is restarted.
-  [ -n "${UDID:-}" ] && ( xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID" ) >/dev/null 2>&1 </dev/null &
-else
-  wait $tests || status=$?
+  kill -9 $sampler 2>/dev/null
 fi
-sleep 1; kill $follower 2>/dev/null
+# xcodebuild doesn't stop when it is asked nicely. Without its launchd the whole simulator is gone at once,
+# which leaves the Mac free for the next step.
+kill -9 $tests 2>/dev/null
+pkill -9 -x LateDeveloper
+[ -n "${UDID:-}" ] && pkill -9 -x launchd_sim
+kill $follower 2>/dev/null
 
 if [ $status -ne 0 ]; then
   echo "Failed with $status (124: not done after $limit seconds). Started but not finished:"
-  sed -nE 's/.*◇ (Test [^ ]+) started.*/\1/p' "$log" | sort -u | while read -r name; do
+  sed -nE 's/.*◇ (Test [^ ]+\)) started.*/\1/p' "$log" | sort -u | while read -r name; do
     grep -qF -e "✔ $name" -e "✘ $name" -e "➜ $name" "$log" || echo "  $name"
   done
   echo "The last lines:"; tail -40 "$log"
