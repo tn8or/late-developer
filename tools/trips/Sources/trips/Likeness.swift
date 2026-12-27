@@ -31,7 +31,10 @@ struct Likeness {
         return Self.distance(a, b)
     }
 
-    func isAlike(_ a: String, _ b: String) -> Bool { distance(a, b).map { $0 < limit } ?? false }
+    /// From 0 for different things to 1 for the same: 1 up to half the limit, and 0 from the limit on.
+    func between(_ a: String, _ b: String) -> Double {
+        distance(a, b).map { min(max(2 * (1 - $0 / limit), 0), 1) } ?? 0
+    }
 
     private static func distance(_ a: [Float], _ b: [Float]) -> Double {
         var sum: Float = 0

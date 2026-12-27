@@ -25,7 +25,7 @@ enum Proposed {
     static let aroundMinMoments = 3
     static let aroundTimesUsual = 2.0
     static let momentSeconds: Int64 = 600
-    static let bar = 0.45
+    static let bar = 0.3
     static let sameSeries = 0.12
     static let sameMoment = 0.35
     static let sameThing = 0.35
@@ -207,7 +207,7 @@ enum Proposed {
             return one.worth - seen - sameSeries * log(1 + Double(chosen.count))
         }
         while true {
-            left.removeAll { one in chosen.contains { isSameShot($0, one.photo) } }
+            left.removeAll { one in chosen.contains { isSameShot($0, one.photo, likeness) } }
             if left.isEmpty { break }
             let values = left.map(value)
             let best = values.indices.max { values[$0] < values[$1] }!
@@ -233,8 +233,9 @@ enum Proposed {
         }
     }
 
-    /// Posed again, one of a burst, or an edited copy.
-    private static func isSameShot(_ a: PhotoFacts, _ b: PhotoFacts) -> Bool {
+    /// Posed again, one of a burst, an edited copy, or the same thing from the same angle at another time.
+    private static func isSameShot(_ a: PhotoFacts, _ b: PhotoFacts, _ likeness: Likeness?) -> Bool {
+        if likeness?.between(a.id, b.id) == 1 { return true }
         let apart = abs(a.taken.seconds - b.taken.seconds)
         if apart <= sameShotSeconds { return true }
         guard apart <= 120, let look = a.look, let other = b.look else { return false }
@@ -244,7 +245,7 @@ enum Proposed {
     /// How much a photo loses because of one already chosen: more the closer in time, or if it shows the same thing.
     private static func sameness(_ a: PhotoFacts, _ b: PhotoFacts, _ likeness: Likeness?) -> Double {
         let apart = Double(abs(a.taken.seconds - b.taken.seconds)) / Double(momentSeconds)
-        return max(sameMoment * max(0, 1 - apart), likeness?.isAlike(a.id, b.id) == true ? sameThing : 0)
+        return max(sameMoment * max(0, 1 - apart), sameThing * (likeness?.between(a.id, b.id) ?? 0))
     }
 
     static func place(_ photo: PhotoFacts) -> Place? {
