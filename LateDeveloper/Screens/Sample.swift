@@ -85,7 +85,7 @@ private struct SampleLibrary: PhotoLibrary {
                 id: "sample", kind: ids.count == 1 ? .single : .trip, photos: ids, now: Int64(Date.now.timeIntervalSince1970), device: "sample"
             ))
         }
-        return try Darkroom(folder: folder, library: self, eyes: VisionEyes(), seed: 1)
+        return try Darkroom(folder: folder, library: self, eyes: VisionEyes(), seed: 1, qos: .userInitiated)
     }
 
     func photos() -> [LibraryPhoto] {
