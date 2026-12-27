@@ -80,11 +80,16 @@ jobs:
           udid=$(xcrun simctl list devices available -j | jq -r '
             [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
+      # Before the simulator starts, so the two don't fight over the machine.
+      - name: Build the tests
+        run: |
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build -quiet
       # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
       # and widgets first, which on 3 cores leaves no room for the tests.
       - name: Test
-        timeout-minutes: 18
-        run: ci/run-tests.sh 720
+        timeout-minutes: 15
+        run: ci/run-tests.sh 600
       - name: Check that every text has Danish
         run: ci/check-danish.sh
 
