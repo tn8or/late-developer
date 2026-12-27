@@ -3,14 +3,43 @@ import Foundation
 func toLight(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
 func fromLight(_ light: Double) -> Double { light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055 }
 
+/// Takes about `haze` off everything but white, and less near black, so nothing dark disappears.
+private func withoutHaze(_ value: Double, _ haze: Double) -> Double { value <= 0 ? 0 : (1 + haze) * value * value / (value + haze) }
+
+/// Brightens by `gain`, but light parts slow down before white, so white fur and clouds keep their detail.
+private func brightened(_ light: Double, _ gain: Double) -> Double {
+    let given = light * gain
+    if gain <= 1 || given <= 0.5 { return given }
+    let steep = (gain - 0.5) / 0.5
+    let way = min((given - 0.5) / (gain - 0.5), 1)
+    return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
+}
+
 extension Balance {
-    /// Gentle, and only part of the way: a dark evening should still be an evening.
+    /// As much as the photo needs, and only part of the way: a good photo is left almost alone,
+    /// a dark evening should still be an evening, and a white beach stays white.
     public init(for m: Measured) {
-        var stops = 0.5 * log2(toLight(0.46) / toLight(max(m.p50, 0.02)))
-        // Never brighten so much that light parts burn out.
-        if stops > 0 { stops = min(stops, max(log2(0.95 / toLight(max(m.p95, 0.02))), 0)) }
-        exposure = min(max(stops, -0.5), 0.7).toFourDecimals
-        shadows = min(max(0.35 - m.p25, 0), 0.3).toFourDecimals
+        // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
+        let flat = min(max((0.85 - (m.p95 - m.p5)) / 0.5, 0), 1)
+        let haze = min(max(0.6 * flat * (m.p5 - 0.15), 0), 0.08)
+        func cleared(_ value: Double) -> Double { max(withoutHaze(value, haze), 0.02) }
+
+        // Between 0.46 and 0.7 the middle is left as it is.
+        let middle = cleared(m.p50), bright = cleared(m.p95)
+        var stops = 0.7 * log2(toLight(min(max(middle, 0.46), 0.7)) / toLight(middle))
+        // The lightest parts should be nearly white, unless they are dark because they are full of colour, like a deep blue sky.
+        let pale = min(max((0.55 - m.saturation) / 0.25, 0), 1)
+        if bright < 0.92 { stops = max(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright))) }
+        // Light parts slow down before white, see `brightened`, but too much would still wash them out.
+        if stops > 0 { stops = min(stops, max(log2(1 / toLight(bright)), 0)) }
+        // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
+        let mood = 0.65 * min(max((m.saturation - 0.4) / 0.1, 0), 1) * min(max((0.85 - m.p95) / 0.15, 0), 1)
+        if stops > 0 { stops *= 1 - mood }
+        exposure = min(max(stops, -0.25), 1).toFourDecimals
+        // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
+        shadows = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), 1.5).toFourDecimals
+        self.haze = haze.toFourDecimals
+        colour = (1 + 0.35 * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
 
         // A cast is removed only in part, and strong colours are taken to be meant.
         func gain(_ channel: Double) -> Double {
@@ -29,11 +58,13 @@ public struct Developer: Sendable {
     private let balance: Balance
     private let style: Style
     private let curve: Curve
+    private let saturation: Double
 
     public init(balance: Balance, style: Style) {
         self.balance = balance
         self.style = style
         curve = Curve(style.curve)
+        saturation = style.saturation * balance.colour
     }
 
     /// `extraStops` is the light of a touch at this place, see `Geometry.extraStops`.
@@ -41,30 +72,38 @@ public struct Developer: Sendable {
         let (red, green, blue) = develop(
             red: Double(colour.red) / 255, green: Double(colour.green) / 255, blue: Double(colour.blue) / 255, extraStops: extraStops
         )
-        return Colour(red: Int(red * 255 + 0.5), green: Int(green * 255 + 0.5), blue: Int(blue * 255 + 0.5))
+        return Colour(red: Int(toByte(red)), green: Int(toByte(green)), blue: Int(toByte(blue)))
     }
 
-    /// The same from 0 to 1.
+    /// The same from 0 to 1. Strong colours can land outside. `toByte` cuts them off, after `ColourTable` has read in between.
     func develop(red redIn: Double, green greenIn: Double, blue blueIn: Double, extraStops: Double) -> (Double, Double, Double) {
         let gain = pow(2, balance.exposure + extraStops)
-        let red = toLight(redIn) * gain * balance.red
-        let green = toLight(greenIn) * gain * balance.green
-        let blue = toLight(blueIn) * gain * balance.blue
+        let red = toLight(redIn) * balance.red
+        let green = toLight(greenIn) * balance.green
+        let blue = toLight(blueIn) * balance.blue
 
-        // Brightness goes through the shadows and the curve, and the colours follow in proportion.
+        // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
         let light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-        let before = min(fromLight(light), 1)
+        let clear = withoutHaze(fromLight(light), balance.haze)
+        let before = min(fromLight(brightened(toLight(clear), gain)), 1)
         let dark = 1 - before
-        let after = curve.at(before + balance.shadows * before * dark * dark * dark)
+        // What is nearly black gets the least, so black stays black and its noise stays hidden.
+        let after = curve.at(before + balance.shadows * before * before / (before + 0.03) * dark * dark * dark)
         let scale = light > 1e-6 ? toLight(after) / light : 0
 
-        func finish(_ channel: Double, _ warmth: Double) -> Double {
-            let value = scale > 0 ? fromLight(channel * scale) : after
-            return min(max((after + (value - after) * style.saturation) * warmth, 0), 1)
-        }
-        return (finish(red, 1 + style.warmth), finish(green, 1), finish(blue, 1 - style.warmth))
+        let r = scale > 0 ? fromLight(red * scale) : after
+        let g = scale > 0 ? fromLight(green * scale) : after
+        let b = scale > 0 ? fromLight(blue * scale) : after
+
+        // Pale colours gain the most, and what is already strong much less, so yellow wood and green grass don't glow.
+        let most = max(r, g, b)
+        let strong = most > 0 ? (most - min(r, g, b)) / most : 0
+        let more = saturation > 1 ? 1 + (saturation - 1) * (1 - 0.8 * strong) : saturation
+        return ((after + (r - after) * more) * (1 + style.warmth), after + (g - after) * more, (after + (b - after) * more) * (1 - style.warmth))
     }
 }
+
+func toByte(_ value: Double) -> UInt8 { UInt8(min(max(value, 0), 1) * 255 + 0.5) }
 
 /// A smooth curve through evenly spaced points that never turns back between them (Fritsch and Butland).
 struct Curve: Sendable {

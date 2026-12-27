@@ -12,8 +12,9 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `cropping.json` | Straightening, cropping, extra touches, and where each point in the result comes from |
 | `pictures.json` | Whole pictures, from recipe to result |
 | `recipes.json` | The stored format |
-| `buffer.json` | What may happen to a suggestion, and when |
-| `telling.json` | When to notify, and the line of text |
+| `buffer.json` | What may happen to a suggestion, and when, and what a decision teaches the app |
+| `telling.json` | When to notify, and the line of text in English (`text`) and Danish (`danish`) |
+| `statistics.json` | What the anonymous statistics count, when to ask and send, and the exact report. The website checks what it accepts against the same reports |
 
 ## Writing cases
 

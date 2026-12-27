@@ -12,7 +12,7 @@ It asks for time in three ways and records each one:
 
 | Source | How it starts | Stops after |
 | --- | --- | --- |
-| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | Every other run after 4 minutes. The rest go on until iOS stops them, about 5 minutes |
+| Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | The photos are done, or iOS stops it after about 5 minutes |
 | Charger automation | An automation in Shortcuts (`LongRunningIntent`) | 30 minutes |
 | Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
 
@@ -33,6 +33,25 @@ The automations in steps 3 and 4 are optional. Without them you measure only wha
 
 To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. Two phones of the same model look alike, so rename the files yourself. In iOS 27, automations sync between phones on the same Apple Account but can arrive switched off, so check them in Shortcuts on both.
 
+## Put it on your Mac
+
+The Mac app is built from the same target as the iPhone app, so a new screen or rule is in both. You need macOS 27. In Xcode, choose *My Mac* and run it.
+
+Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power, and takes it easy: at most one new suggestion a day, never more than three waiting, and five minutes at a time with a big library (`Darkroom/Pace.swift`). Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
+
+What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Screens/Here.swift`. Code that only works on the iPhone needs `#if os(iOS)`, because CI builds and tests both.
+
+## Languages
+
+The app is in Danish when the iPhone or Mac is, or when Danish is chosen for the app in Settings. Otherwise it is in English.
+
+- Texts on the screens are in `LateDeveloper/Localizable.xcstrings`, with the English in the code as the key. CI fails if one has no Danish (`ci/check-danish.sh`).
+- The question about photos is in `InfoPlist.xcstrings`, and what you can say to Siri in `AppShortcuts.xcstrings`.
+- Sentences about the photos come from `Caption` in `LateDeveloperKit`, with their cases in `shared-tests/telling.json`.
+- The shared log is always in English, so logs from different phones can be compared.
+
+To see a debug build in Danish, launch it with `-AppleLanguages "(da)" -AppleLocale da_DK`.
+
 ## Send it to TestFlight
 
 Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/testflight.md](docs/testflight.md). Once the app is installed from TestFlight, set up the automations from steps 3 and 4 above.
@@ -41,9 +60,13 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 
 - **Days with 10+ minutes** is the number that matters. Most days means that the idea holds.
 - **On CarPlay** only covers CarPlay. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
-- **Ran to our own limit** and **stopped by iOS** take turns for the background task. Compare the time until the next one to see whether stopping early gives a new run sooner.
+- **Background task:** expect about 5 minutes every half hour on power. Stopping earlier does not bring the next run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
+
+## One more round
+
+Builds from Xcode and TestFlight have a button in the top corner that makes one new suggestion right away, also on battery and when enough is waiting. A version from the App Store doesn't show it: the app checks at launch how it was installed. It goes away when the app leaves TestFlight (LATE-72).
 
 ## Try the background task without waiting
 
@@ -62,9 +85,11 @@ The Android app in `android/` asks the same question as the iPhone app, and one 
 | Charging job | Android starts it on power, at a desk or in the car (`JobScheduler`). The next one is queued when it ends | 30 minutes |
 | Check | About every 15 minutes, also on battery | At once. It only notes the state of the phone and what the next run is waiting for |
 
-Once a minute during a run, unless the app is on screen, it draws a 12-megapixel picture on the graphics chip and checks the result. The app has no internet permission.
+Once a minute during a run, unless the app is on screen, it draws a 12-megapixel picture on the graphics chip and checks the result. The app uses the internet for one thing: anonymous statistics on the edits, sent to latedeveloper.dk at most once a week. They are off until you say yes, and *Statistics* under *Log* shows what is waiting. A debug build never sends anything.
 
 While it runs, the app also works in the darkroom, and that is what you see when you open it. The log is under *Log*. How many photos a run looked at and developed is in the CSV.
+
+You can also share a photo to Late Developer from any app, and it is developed at once, on battery too. If the app recognises it, it works from the original in your library. If not, it keeps a private copy until you have saved it, or can no longer change your mind.
 
 ### Put it on your phone
 
@@ -77,6 +102,10 @@ You need Android 12 or later.
 
 An APK from *Actions* is signed with a new key every time. To replace it with a newer one you have to uninstall it first, and that deletes the log, so share it before you do.
 
+### One more round
+
+Debug builds have a button in the top corner that makes one new suggestion right away, also on battery and when 14 are waiting. Release builds don't have it, and it goes away when testing is over (LATE-72).
+
 ### Reading the log
 
 - **Days with 10+ minutes** is still the number that matters.
@@ -84,6 +113,14 @@ An APK from *Actions* is signed with a new key every time. To replace it with a 
 - **Checks on power without a run** counts the times the phone had power that Android didn't let the app use. The checks are only in the CSV, with the reason on Android 16 and later.
 - **Waits for: charging,** while the phone is on power, is normal at first. Below 90% Android doesn't count the phone as charging until it has seen the level rise for a while, so a short drive can end before a run starts.
 - **Ended without warning** comes with Android's own reason, if it gave one. Android keeps the job, but the next run can take a few minutes to start on a phone nobody touches.
+
+### Languages
+
+The app is in Danish when the phone, or the app under *App languages* in Android's settings, is set to Danish. Otherwise it is in English.
+
+- Texts on the screens are in `app/src/main/res/values/strings.xml` and `values-da/strings.xml`. Add every new one to both.
+- Sentences about the photos come from `Caption`, in Swift and Kotlin, with their cases in `shared-tests/telling.json`.
+- The shared log is always in English, so logs from different phones can be compared.
 
 ### Test it
 

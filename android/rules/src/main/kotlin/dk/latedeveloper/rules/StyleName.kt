@@ -1,19 +1,26 @@
 package dk.latedeveloper.rules
 
-/** Muted comes first: it wins when nothing else is clearly better. */
+/**
+ * Muted comes first: it wins when nothing else is clearly better. Vivid is for photos that have colour to bring out.
+ * Every curve starts in black: one that starts above it gives strong colours to what is nearly black.
+ * White stays white or very nearly, so skies and snow don't turn grey, and dark skin isn't made darker.
+ */
 enum class StyleName(val key: String, curve: List<Double>, saturation: Double, warmth: Double) {
-    MUTED("muted", listOf(0.02, 0.25, 0.5, 0.74, 0.97), 0.85, 0.0),
-    WARM("warm", listOf(0.03, 0.26, 0.51, 0.75, 0.97), 0.9, 0.03),
-    COOL("cool", listOf(0.02, 0.24, 0.49, 0.74, 0.97), 0.85, -0.025),
-    MONO("mono", listOf(0.01, 0.22, 0.5, 0.78, 0.98), 0.0, 0.0);
+    MUTED("muted", listOf(0.0, 0.225, 0.52, 0.8, 1.0), 0.95, 0.0),
+    VIVID("vivid", listOf(0.0, 0.205, 0.525, 0.825, 1.0), 1.42, 0.0),
+    WARM("warm", listOf(0.0, 0.225, 0.53, 0.81, 1.0), 1.25, 0.02),
+    COOL("cool", listOf(0.0, 0.22, 0.515, 0.805, 1.0), 1.25, -0.02),
+    MONO("mono", listOf(0.0, 0.19, 0.5, 0.81, 1.0), 0.0, 0.0);
 
     val style = Style(key, curve, saturation, warmth)
 
     private fun score(m: Measured, hasFaces: Boolean): Double = when (this) {
         MUTED -> 0.5
+        // Strong colours are strong enough. Gentler on skin: with faces, only if you have kept enough vivid photos.
+        VIVID -> 0.3 + 0.8 * m.saturation.coerceAtMost(0.33) - (m.saturation - 0.6).coerceAtLeast(0.0) - if (hasFaces) 0.1 else 0.0
         WARM -> 0.33 + (m.red - m.blue).coerceIn(0.0, 0.3)
         COOL -> 0.33 + (m.blue - m.red).coerceIn(0.0, 0.3) - if (hasFaces) 0.2 else 0.0
-        MONO -> 0.35 + (if (m.saturation < 0.12) 0.3 else 0.0) + if (m.p95 - m.p5 > 0.6) 0.1 else 0.0
+        MONO -> 0.35 + (if (m.saturation < 0.03) 0.3 else 0.0) + if (m.p95 - m.p5 > 0.6) 0.1 else 0.0
     }
 
     companion object {

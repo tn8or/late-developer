@@ -4,13 +4,16 @@ import SwiftUI
 struct LogView: View {
     let log: WakeLog
     let scheduler: BackgroundScheduler
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             List {
                 warnings
                 summary
+                #if os(iOS)
                 setup
+                #endif
                 runs
             }
             .navigationTitle("Late Developer")
@@ -19,19 +22,29 @@ struct LogView: View {
                 let file = LogFile(phone: phone, csv: CSV.export(log.entries, from: phone))
                 ShareLink(item: file, preview: SharePreview(file.name))
                     .disabled(log.entries.isEmpty)
+                #if os(macOS)
+                Button("Done") { dismiss() }
+                #endif
             }
         }
+        #if os(macOS)
+        .frame(width: 480, height: 560)
+        #endif
     }
 
     @ViewBuilder private var warnings: some View {
-        let problems = [
+        #if os(iOS)
+        let system = [
             UIApplication.shared.backgroundRefreshStatus == .available
-                ? nil : "Background App Refresh is off, so iOS will never wake the app. Turn it on in Settings.",
+                ? nil : String(localized: "Background App Refresh is off, so iOS will never wake the app. Turn it on in Settings."),
             ProcessInfo.processInfo.isLowPowerModeEnabled
-                ? "Low Power Mode is on, which holds back background work." : nil,
-            scheduler.submitError.map { "iOS refused the request for background time: \($0)" },
-            log.writeError.map { "The log could not be saved: \($0)" },
-        ].compactMap { $0 }
+                ? String(localized: "Low Power Mode is on, which holds back background work.") : nil,
+            scheduler.submitError.map { String(localized: "iOS refused the request for background time: \($0)") },
+        ]
+        #else
+        let system: [String?] = []
+        #endif
+        let problems = (system + [log.writeError.map { String(localized: "The log could not be saved: \($0)") }]).compactMap { $0 }
         if !problems.isEmpty {
             Section {
                 ForEach(problems, id: \.self) { Label($0, systemImage: "exclamationmark.triangle") }
@@ -42,23 +55,32 @@ struct LogView: View {
     private var summary: some View {
         let summary = Summary(log.entries, now: .now)
         return Section {
-            LabeledContent("Days with 10+ minutes", value: "\(summary.goodDays) of \(summary.days)")
+            LabeledContent("Days with 10+ minutes", value: String(localized: "\(summary.goodDays) of \(summary.days)"))
             LabeledContent("Longest run", value: summary.longest.short)
+            #if os(iOS)
             LabeledContent("On CarPlay", value: summary.secondsInCar.short)
             LabeledContent("Everywhere else", value: summary.secondsElsewhere.short)
             ForEach([WakeSource.processing, .shortcut, .refresh], id: \.self) { source in
                 LabeledContent("Via \(source.label.lowercased())",
                                value: (summary.secondsBySource[source] ?? 0).short)
             }
+            #else
+            LabeledContent("In all", value: summary.secondsElsewhere.short)
+            #endif
         } header: {
             Text("So far")
         } footer: {
+            #if os(iOS)
             Text(scheduler.pending.contains(BackgroundScheduler.processingID)
                  ? "Waiting for iOS to find a quiet moment on the charger."
                  : "No background request is waiting.")
+            #else
+            Text(scheduler.isRunning ? "He’s at it now." : "He looks in about every half hour, when the Mac is on power.")
+            #endif
         }
     }
 
+    #if os(iOS)
     private var setup: some View {
         Section {
             DisclosureGroup("Set up the charger automations") {
@@ -71,11 +93,12 @@ struct LogView: View {
             Text("Don't swipe the app away in the app switcher. iOS stops waking it if you do.")
         }
     }
+    #endif
 
     private var runs: some View {
         Section("Log") {
             if log.entries.isEmpty {
-                Text("Nothing yet. Plug in and go and do something else.").foregroundStyle(.secondary)
+                Text("Nothing yet. Leave it on power and go and do something else.").foregroundStyle(.secondary)
             }
             ForEach(log.entries) { WakeRow(entry: $0) }
         }
@@ -108,22 +131,35 @@ private struct WakeRow: View {
         return [
             entry.outcome.label,
             entry.wasInCar ? "CarPlay" : nil,
-            state.locked ? "locked" : "unlocked",
+            state.locked ? String(localized: "locked") : String(localized: "unlocked"),
             state.batteryLevel.map { "\(Int(($0 * 100).rounded()))%" },
-            state.onPower ? "on power" : "on battery",
-            entry.endState.thermal == "nominal" ? nil : "heat: \(entry.endState.thermal)",
-            entry.longestFreeze > 0 ? "frozen up to \(entry.longestFreeze.short)" : nil,
+            state.onPower ? String(localized: "on power") : String(localized: "on battery"),
+            heat(entry.endState.thermal),
+            entry.work.map { String(localized: "looked at \($0.looked), developed \($0.developed)") },
+            entry.longestFreeze > 0 ? String(localized: "frozen up to \(entry.longestFreeze.short)") : nil,
         ].compactMap { $0 }
+    }
+
+    /// The log itself keeps the names in English, so that logs can be compared.
+    private func heat(_ name: String) -> String? {
+        switch name {
+        case "nominal": nil
+        case "fair": String(localized: "heat: fair")
+        case "serious": String(localized: "heat: serious")
+        case "critical": String(localized: "heat: critical")
+        default: String(localized: "heat: unknown")
+        }
     }
 }
 
 private extension WakeSource {
     var label: String {
         switch self {
-        case .processing: "Background task"
-        case .refresh: "Background refresh"
-        case .shortcut: "Charger automation"
-        case .unplugged: "Unplugged"
+        case .processing: String(localized: "Background task")
+        case .refresh: String(localized: "Background refresh")
+        case .shortcut: String(localized: "Charger automation")
+        case .mac: String(localized: "On the Mac")
+        case .unplugged: String(localized: "Unplugged")
         }
     }
 
@@ -132,6 +168,7 @@ private extension WakeSource {
         case .processing: "moon.zzz"
         case .refresh: "arrow.clockwise"
         case .shortcut: "bolt.fill"
+        case .mac: "desktopcomputer"
         case .unplugged: "bolt.slash"
         }
     }
@@ -140,12 +177,12 @@ private extension WakeSource {
 private extension WakeOutcome {
     var label: String? {
         switch self {
-        case .running: "running now"
-        case .finished: "ran to our own limit"
-        case .unplugged: "stopped when unplugged"
-        case .expired: "stopped by iOS"
-        case .killed: "ended without warning"
-        case .failed: "never started"
+        case .running: String(localized: "running now")
+        case .finished: String(localized: "finished")
+        case .unplugged: String(localized: "stopped when unplugged")
+        case .expired: String(localized: "stopped by the system")
+        case .killed: String(localized: "ended without warning")
+        case .failed: String(localized: "never started")
         case .marker: nil
         }
     }

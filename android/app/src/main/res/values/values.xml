@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Late Developer</string>
+    <string name="app_name" translatable="false">Late Developer</string>
     <color name="icon_background">#FF5A43</color>
 
     <!-- The screen draws its own title. -->

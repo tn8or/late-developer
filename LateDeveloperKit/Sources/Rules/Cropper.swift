@@ -42,7 +42,7 @@ public struct Box: Equatable, Sendable {
 }
 
 /// What each platform found in a photo.
-public struct Scene: Equatable, Sendable {
+public struct SceneFacts: Equatable, Sendable {
     public var width: Double
     public var height: Double
     /// Degrees the horizon leans clockwise, if there is one.
@@ -67,7 +67,7 @@ public enum Cropper {
     private static let places = 16
 
     /// Nil leaves the photo as it is. The shape is always kept.
-    public static func choose(_ scene: Scene) -> Crop? {
+    public static func choose(_ scene: SceneFacts) -> Crop? {
         let horizon = scene.horizon ?? 0
         if (Proposals.straightenMin...Proposals.straightenMax).contains(abs(horizon)) {
             let lean = (horizon * 100 + 0.5).rounded(.down) / 100
@@ -77,7 +77,7 @@ public enum Cropper {
         return best(scene, angle: 0)
     }
 
-    private static func best(_ scene: Scene, angle: Double) -> Crop? {
+    private static func best(_ scene: SceneFacts, angle: Double) -> Crop? {
         let geometry = Geometry(
             width: scene.width, height: scene.height, crop: Crop(x: 0, y: 0, width: 1, height: 1, angle: angle), touch: nil
         )
@@ -140,7 +140,7 @@ public enum Cropper {
     private static func isWholeFrame(_ frame: Box) -> Bool { frame.width >= 1 - 1e-9 }
 
     /// How large a frame of the same shape fits inside the photo once it is turned.
-    private static func largestScale(_ scene: Scene, angle: Double) -> Double {
+    private static func largestScale(_ scene: SceneFacts, angle: Double) -> Double {
         let a = abs(angle) * .pi / 180
         return 1 / (cos(a) + max(scene.width / scene.height, scene.height / scene.width) * sin(a))
     }

@@ -29,11 +29,18 @@ sealed interface Page {
     data class Binned(val id: String) : Page
     /** Something from the bin is being developed again. */
     data object Fetching : Page
+    /** A photo that was shared to the app is being developed. */
+    data object Developing : Page
+    /** What was shared can't be read as a photo. */
+    data object Unreadable : Page
     data class Bin(val items: List<Item>) : Page {
         data class Item(val id: String, val words: String, val picture: ImageBitmap?)
     }
     data object Log : Page
     data object Licences : Page
+    /** Whether the app may send anonymous statistics. */
+    data object Question : Page
+    data class Statistics(val statistics: dk.latedeveloper.rules.Statistics) : Page
 }
 
 /** The whole photo, small, and the part that was kept. No [crop] once the user has undone it. */
@@ -44,6 +51,8 @@ interface Actions {
     fun askForAccess() = Unit
     fun openLog() = Unit
     fun openLicences() = Unit
+    fun openStatistics() = Unit
+    fun allowStatistics(yes: Boolean) = Unit
     fun openBin() = Unit
     fun look() = Unit
     fun back() = Unit
