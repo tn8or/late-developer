@@ -97,15 +97,8 @@ val fetchModels = tasks.register<FetchFiles>("fetchModels") {
     // "models/who.tflite" is in src/main/assets, because we made it smaller ourselves.
 }
 
-// A portrait from NASA, in the public domain, and a cat, given to the public domain (CC0), to see that the models find them. Only in the test.
-val fetchPortrait = tasks.register<FetchFiles>("fetchPortrait") {
-    files.put("portrait.png", "https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.0/skimage/data/astronaut.png 88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5")
-    files.put("cat.png", "https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.0/skimage/data/chelsea.png 596aa1e7cb875eb79f437e310381d26b338a81c2da23439704a73c4651e8c4bb")
-}
-
 androidComponents {
     onVariants {
         it.sources.assets?.addGeneratedSourceDirectory(fetchModels, FetchFiles::folder)
-        it.androidTest?.sources?.assets?.addGeneratedSourceDirectory(fetchPortrait, FetchFiles::folder)
     }
 }
