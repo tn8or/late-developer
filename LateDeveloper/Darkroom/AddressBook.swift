@@ -59,6 +59,9 @@ actor AddressBook {
     /// Photos with someone in them since the names were written. The whole file is written each time, so not for every photo.
     private var unsaved = 0
     private static let saveEvery = 25
+    /// Photos that Apple's tool is looking for faces in. One that is here at the start stopped the app last time,
+    /// or was cut off, and is never given to the tool again. Otherwise the same photo could stop the app every night.
+    private var risky: Set<String> = []
 
     var people: Acquaintances { book.people }
 
@@ -71,6 +74,7 @@ actor AddressBook {
             return
         }
         book = stored
+        risky = (try? JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: Self.risks(in: folder)))) ?? []
         // The names are written last. Without them a photo has to be looked at again.
         let known = Set(stored.people.sightings.map(\.id))
         for line in ((try? Data(contentsOf: Self.pages(in: folder))) ?? Data()).split(separator: UInt8(ascii: "\n")) {
@@ -96,6 +100,7 @@ actor AddressBook {
         book = Book()
         seen = [:]
         looks = [:]
+        risky = []
         unsaved = 0
         try deleteFolder()
         let now = volume
@@ -130,12 +135,16 @@ actor AddressBook {
         let found = try await recogniser.animals(in: image)
         guard volume == before else { return false }
         try FileManager.default.createDirectory(at: faceFolder, withIntermediateDirectories: true)
-        let faces: [SeenFace]
-        do {
-            faces = try await recogniser.faces(in: image, photo: photo, folder: faceFolder)
-        } catch {
-            if volume != before { try? FileManager.default.removeItem(at: faceFolder) }
-            throw error
+        var faces: [SeenFace] = []
+        if !risky.contains(photo) {
+            try write(risky: risky.union([photo]))
+            do {
+                faces = try await recogniser.faces(in: image, photo: photo, folder: faceFolder)
+            } catch {
+                if volume == before { try write(risky: risky.subtracting([photo])) } else { try? FileManager.default.removeItem(at: faceFolder) }
+                throw error
+            }
+            if volume == before { try write(risky: risky.subtracting([photo])) }
         }
         guard volume == before else {
             try? FileManager.default.removeItem(at: faceFolder)
@@ -189,6 +198,7 @@ actor AddressBook {
             seen[photo] = nil
             book.people.remove(photo: photo)
         }
+        try write(risky: risky.intersection(photos))
         try write(Data(), to: Self.pages(in: folder))
         for page in seen.values { try append(page) }
         try write(book)
@@ -228,6 +238,7 @@ actor AddressBook {
 
     private static func names(in folder: URL) -> URL { folder.appending(path: "names.json") }
     private static func pages(in folder: URL) -> URL { folder.appending(path: "seen.jsonl") }
+    private static func risks(in folder: URL) -> URL { folder.appending(path: "risky.json") }
     private var faceFolder: URL { folder.appending(path: "faces-\(book.faces)") }
 
     private func deleteFolder() throws {
@@ -238,6 +249,11 @@ actor AddressBook {
         try write(JSONEncoder().encode(next), to: Self.names(in: folder))
         book = next
         unsaved = 0
+    }
+
+    private func write(risky next: Set<String>) throws {
+        try write(JSONEncoder().encode(next), to: Self.risks(in: folder))
+        risky = next
     }
 
     private func append(_ page: Page) throws {

@@ -132,6 +132,25 @@ struct AddressBookTests {
         #expect(await !book.hasSeen("a"))
     }
 
+    @Test func aPhotoThatStoppedTheAppIsNotSearchedForFacesAgain() async throws {
+        let folder = tempFolder(), stopped = tempFolder()
+        var fake = Fake()
+        // What is on disk if the app stops in the middle of looking for faces.
+        fake.whileFinding = { try? FileManager.default.copyItem(at: folder, to: stopped) }
+        fake.shows(animals: [animal(1)], faces: [SeenFace(id: "face", box: Box(x: 0.7, y: 0.7, width: 0.1, height: 0.1))])
+        let first = AddressBook(folder: folder, recogniser: fake)
+        try await first.turnOn()
+        try await first.look(at: "a") { dot }
+        #expect(await first.people.sightings.count == 2)
+
+        fake.whileFinding = {}
+        let book = AddressBook(folder: stopped, recogniser: fake)
+        #expect(try await book.look(at: "a") { dot })
+        #expect(await book.people.sightings.map(\.kind) == [.animal])
+        #expect(try await book.look(at: "b") { dot })
+        #expect(await book.people.sightings.filter { $0.photo == "b" }.count == 2)
+    }
+
     @Test func aDogsFaceIsNotAPersons() {
         let face = Box(x: 0.4, y: 0.4, width: 0.1, height: 0.1), dog = Box(x: 0.3, y: 0.3, width: 0.4, height: 0.4)
         #expect(AddressBook.isAnimals(face, animals: [dog], people: []))

@@ -3,6 +3,7 @@ import CoreML
 import Foundation
 import MediaIntelligence
 import Rules
+import Vision
 
 enum RecogniserError: Error { case noModel, unreadable }
 
@@ -28,6 +29,9 @@ actor AppleRecogniser: Recogniser {
     }
 
     func faces(in image: CGImage, photo: String, folder: URL) async throws -> [SeenFace] {
+        // If Vision can't look for faces just now, the tool answers twice, and that stops the whole app.
+        // So the same question is asked here first, where a failure is only an error, and the photo is tried again later.
+        try VNImageRequestHandler(cgImage: image).perform([VNDetectFaceRectanglesRequest()])
         // The tool only takes files. This one is gone again as soon as it has been read.
         let file = folder.appending(path: "\(UUID().uuidString).jpg")
         guard let data = jpeg(image, quality: 0.95) else { throw RecogniserError.unreadable }
