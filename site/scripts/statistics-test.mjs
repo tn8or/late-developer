@@ -36,7 +36,7 @@ const refused = {
   "another platform": changed((r) => { r.platform = "windows"; }),
   "text as the app's version": changed((r) => { r.app = "Tuesday"; }),
   "no edits": changed((r) => { r.edits = []; }),
-  "too many edits": changed((r, e) => { r.edits = Array(769).fill(e); }),
+  "too many edits": changed((r, e) => { r.edits = Array(961).fill(e); }),
   "an extra field in an edit": changed((_, e) => { e.taken = "2026-12-26"; }),
   "a missing field in an edit": changed((_, e) => { delete e.crop; }),
   "an unknown style": changed((_, e) => { e.style = "neon"; }),
