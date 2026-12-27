@@ -7,7 +7,9 @@ let package = Package(
     platforms: [.iOS("27.0"), .macOS("27.0")],
     products: [.library(name: "Rules", targets: ["Rules"])],
     targets: [
-        .target(name: "Rules"),
+        // Optimised in debug builds too. Without it, drawing a photo is about eight times slower,
+        // and the app's own tests don't finish in time on a busy machine.
+        .target(name: "Rules", swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
         .testTarget(name: "RulesTests", dependencies: ["Rules"]),
     ]
 )

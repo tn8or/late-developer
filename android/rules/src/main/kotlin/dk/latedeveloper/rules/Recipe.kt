@@ -30,6 +30,8 @@ data class Balance(
     val haze: Double = 0.0,
     /** Above 1 brings out the colours of a photo that is flat and grey. */
     val colour: Double = 1.0,
+    /** How much small differences in brightness stand out, from 0 to 1. Always 0 for a photo with faces. */
+    val clarity: Double = 0.0,
 ) {
     companion object {
         val none = Balance(0.0, 0.0, 1.0, 1.0, 1.0)
