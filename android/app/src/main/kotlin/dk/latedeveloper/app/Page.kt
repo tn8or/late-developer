@@ -5,6 +5,8 @@ import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.Freedom
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** What is on screen. Plain values, so every page can be drawn in a test. */
 sealed interface Page {
@@ -67,6 +69,8 @@ interface Actions {
     fun bin() = Unit
     fun keepRest() = Unit
     fun toggleCrop() = Unit
+    /** Sharper pictures of the photo being looked at, for as long as they are collected. */
+    fun closeUp(photo: String): Flow<CloseUp> = emptyFlow()
     fun putBack(id: String) = Unit
     fun putOneBack() = Unit
     fun moveOn() = Unit

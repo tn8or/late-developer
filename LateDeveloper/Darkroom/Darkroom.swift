@@ -48,6 +48,8 @@ actor Darkroom {
 
     private static let glanceSide = 512
     static let previewSide = 2_048
+    /// For a photo that is zoomed in on. Most phone photos are no larger.
+    static let closeUpSide = 4_096
     private static let glancesPerStep = 10
     /// Faces in a group are small.
     private static let closerSide = 1_440
@@ -114,6 +116,24 @@ actor Darkroom {
     func before(_ photo: String, side: Int = Darkroom.previewSide) async throws -> CGImage {
         guard let id = await localID(photo) else { throw PhotoLibraryError.missing }
         return try await library.picture(of: id, longestSide: side, mayDownload: true)
+    }
+
+    /// The developed photo, drawn from the original so there is something to see when zooming in.
+    func closeUp(of photo: String, in id: String) async throws -> CGImage {
+        guard let recipe = store.suggestions[id]?.photos.first(where: { $0.photo == photo })?.recipe, let local = await localID(photo)
+        else { throw PhotoLibraryError.missing }
+        var depth: Depth?
+        if recipe.touch?.kind == .bokeh {
+            depth = try await self.depth(in: picture(of: local, moment: recipe.moment, mayDownload: true), for: recipe)
+        }
+        let image = try await picture(of: local, moment: recipe.moment, longestSide: Self.closeUpSide, mayDownload: true)
+        try Task.checkCancellation()
+        return try await Self.draw(image, recipe, depth)
+    }
+
+    /// Away from the darkroom's own thread, which is slow on purpose, because the user is waiting for this one.
+    @concurrent private static func draw(_ image: CGImage, _ recipe: Recipe, _ depth: Depth?) async throws -> CGImage {
+        try Renderer(Picture(image), recipe, depth: depth).picture().image()
     }
 
     /// The words for a suggestion, from what is known about its photos.
@@ -282,9 +302,9 @@ actor Darkroom {
     }
 
     /// The photo itself, or the frame its recipe was made for.
-    private func picture(of id: String, moment: Double?, mayDownload: Bool) async throws -> CGImage {
+    private func picture(of id: String, moment: Double?, longestSide: Int = Darkroom.previewSide, mayDownload: Bool) async throws -> CGImage {
         if let moment { return try await library.frame(of: id, at: moment, mayDownload: mayDownload) }
-        return try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: mayDownload)
+        return try await library.picture(of: id, longestSide: longestSide, mayDownload: mayDownload)
     }
 
     private func next(of unseen: [LibraryPhoto]) -> [LibraryPhoto] {

@@ -47,9 +47,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +88,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -223,8 +227,19 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
 }
 
 @Composable
-private fun LookPage(page: Page.Look, actions: Actions) = Box(Modifier.fillMaxSize().background(Blue)) {
-    var position by remember(page.review.current) { mutableFloatStateOf(0.5f) }
+private fun LookPage(page: Page.Look, actions: Actions) {
+    val position = remember(page.review.current) { mutableFloatStateOf(0.5f) }
+    var isLarge by rememberSaveable(page.review.current) { mutableStateOf(false) }
+    if (isLarge && page.before != null && page.after != null) {
+        CloseUpPage(page.review.current, page.before, page.after, actions) { isLarge = false }
+    } else {
+        SideBySide(page, position, actions) { isLarge = true }
+    }
+}
+
+@Composable
+private fun SideBySide(page: Page.Look, at: MutableFloatState, actions: Actions, onOpen: () -> Unit) = Box(Modifier.fillMaxSize().background(Blue)) {
+    var position by at
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(end = 20.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
@@ -241,7 +256,7 @@ private fun LookPage(page: Page.Look, actions: Actions) = Box(Modifier.fillMaxSi
             val shape = if (after == null) 0.8f else after.width.toFloat() / after.height
             val width = minOf(maxWidth, maxHeight * shape)
             Box(Modifier.size(width, width / shape).background(Ink, RoundedCornerShape(18.dp)).padding(4.dp).clip(RoundedCornerShape(14.dp))) {
-                if (after != null && page.before != null) Compare(page.before, after, position) { position = it }
+                if (after != null && page.before != null) Compare(page.before, after, position, onOpen = onOpen) { position = it }
                 page.crop?.let { CropMap(it, Modifier.align(Alignment.BottomStart).padding(10.dp), actions::toggleCrop) }
             }
         }
@@ -425,7 +440,7 @@ private fun Title(text: String, colour: Color, size: TextUnit, modifier: Modifie
 private fun Note(text: String, colour: Color) =
     Text(text, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), colour, textAlign = TextAlign.Center, style = body(16.sp))
 
-private fun body(size: TextUnit, weight: FontWeight = FontWeight.Medium) =
+internal fun body(size: TextUnit, weight: FontWeight = FontWeight.Medium) =
     TextStyle(fontFamily = Plain, fontWeight = weight, fontSize = size, lineHeight = size * 1.4f)
 
 @Composable
@@ -443,7 +458,7 @@ private fun Push(label: String, fill: Color, text: Color, modifier: Modifier = M
 ) { Text(label, color = text, textAlign = TextAlign.Center, style = body(18.sp, FontWeight.Bold)) }
 
 @Composable
-private fun BackArrow(colour: Color, onClick: () -> Unit) {
+internal fun BackArrow(colour: Color, onClick: () -> Unit) {
     val name = stringResource(R.string.back)
     Box(Modifier.padding(start = 12.dp).size(48.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = name }, Alignment.Center) {
         Canvas(Modifier.size(26.dp)) {
@@ -544,16 +559,17 @@ private fun Mark(kept: Boolean, modifier: Modifier) = Canvas(modifier.size(22.dp
     drawPath(sign, Ink, style = Stroke(3.dp.toPx()))
 }
 
-/** Before on the left of the handle, after on the right. */
+/** Before on the left of the handle, after on the right. A tap opens the photo on the whole screen. */
 @Composable
-private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, name: String = stringResource(R.string.compare), onMove: (Float) -> Unit) = BoxWithConstraints(
+private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, name: String = stringResource(R.string.compare), open: String = stringResource(R.string.full_screen), onOpen: () -> Unit, onMove: (Float) -> Unit) = BoxWithConstraints(
     Modifier.fillMaxSize()
-        .pointerInput(Unit) { detectTapGestures { onMove((it.x / size.width).coerceIn(0f, 1f)) } }
+        .pointerInput(Unit) { detectTapGestures { onOpen() } }
         .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume(); onMove((change.position.x / size.width).coerceIn(0f, 1f)) } }
         .semantics {
             contentDescription = name
             progressBarRangeInfo = ProgressBarRangeInfo(position, 0f..1f)
             setProgress { onMove(it.coerceIn(0f, 1f)); true }
+            onClick(open) { onOpen(); true }
         },
 ) {
     Image(after, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

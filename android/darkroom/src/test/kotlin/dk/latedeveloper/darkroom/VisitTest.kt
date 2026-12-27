@@ -25,7 +25,8 @@ class VisitTest {
     private val eyes = FakeEyes()
     private val album = FakeAlbum()
     private var now = NOW
-    private val room = Darkroom(library, eyes, album, FakePreviews(), folder, clock = { Moment(now, 0) }, seed = { 7uL })
+    private val previews = FakePreviews()
+    private val room = Darkroom(library, eyes, album, previews, folder, clock = { Moment(now, 0) }, seed = { 7uL })
     private val visit = Visit(room)
     @AfterTest fun clean() { folder.deleteRecursively() }
 
@@ -190,5 +191,16 @@ class VisitTest {
         val whole = library.entries.getValue(1).sighting!!.picture
         assertEquals(whole.width to whole.height, before.width to before.height)
         assertContentEquals(whole.argb, before.argb)
+    }
+
+    @Test fun `up close it is the developed photo that is on screen`() = runBlocking {
+        eyes.faces = listOf(Box(0.76, 0.72, 0.2, 0.25))
+        val id = single()
+        val key = room.shelf[id]!!.photos.single().photo
+        val close = assertNotNull(room.closeUp(id, key)).picture()
+        val preview = previews.kept.getValue(key)
+        assertEquals(preview.width to preview.height, close.width to close.height)
+        assertContentEquals(preview.argb, close.argb)
+        assertNull(room.closeUp("nothing", key))
     }
 }

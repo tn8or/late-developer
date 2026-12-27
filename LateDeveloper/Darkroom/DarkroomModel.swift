@@ -263,6 +263,10 @@ final class DarkroomModel {
         guard let file = await darkroom?.preview(of: photo, in: suggestion) else { return nil }
         return await reader.picture(in: file, longestSide: side)
     }
+    /// The developed photo, sharp enough to zoom in on.
+    func closeUp(_ photo: String, in suggestion: Suggestion) async -> CGImage? {
+        try? await darkroom?.closeUp(of: photo, in: suggestion.id)
+    }
     func before(_ photo: String, side: Int = 2_048) async -> CGImage? { try? await darkroom?.before(photo, side: side) }
 }
 

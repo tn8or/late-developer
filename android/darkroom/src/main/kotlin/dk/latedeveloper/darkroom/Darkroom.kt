@@ -236,11 +236,18 @@ class Darkroom(
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
 
     /** The part of the photo that the recipe keeps, as the camera took it. All of it if it was turned, so it can be seen that it leaned. */
-    suspend fun before(id: String, key: String): Picture? {
+    suspend fun before(id: String, key: String, longest: Int = PREVIEW_AT): Picture? {
         val crop = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe?.crop
-        val picture = library.picture(original(key) ?: return null, PREVIEW_AT) ?: return null
+        val picture = library.picture(original(key) ?: return null, longest) ?: return null
         if (crop != null && crop.angle != 0.0) return picture
         return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
+    }
+
+    /** Draws the developed photo from the original, large enough to zoom in on. Null if the original can't be opened. */
+    suspend fun closeUp(id: String, key: String): Renderer? {
+        val recipe = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe ?: return null
+        val original = original(key) ?: return null
+        return Renderer(picture(original, CLOSE_UP_AT, recipe.moment) ?: return null, recipe, depth(recipe, original))
     }
 
     /** The photos whose crop the user has undone. */
@@ -624,6 +631,8 @@ class Darkroom(
     companion object {
         /** The longer side in pixels of a preview, and of the copy the models see. */
         const val PREVIEW_AT = 1600
+        /** The same for a photo that is zoomed in on. Most phone photos are no larger. */
+        const val CLOSE_UP_AT = 4096
         const val SEE_AT = 640
         private val UNTOUCHED = Style("none", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)
         private const val MEASURE_AT = 128
