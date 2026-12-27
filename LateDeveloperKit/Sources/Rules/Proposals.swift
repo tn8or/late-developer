@@ -2,7 +2,7 @@
 public enum Proposals {
     /// How alike two have to look to be the same one. The numbers belong to the models.
     public static let personAlike = 0.38
-    public static let animalAlike = 0.75
+    public static let animalAlike = 0.7
     public static let alikeMargin = 0.05
     public static let askAfterPhotos = 5
     public static let askAgainDays = 30
