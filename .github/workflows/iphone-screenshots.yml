@@ -27,7 +27,7 @@ concurrency:
 jobs:
   screenshots:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,7 +58,7 @@ jobs:
           xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -configuration Debug -destination "id=$UDID" -derivedDataPath build -quiet
       - name: Screenshots
-        timeout-minutes: 20
+        timeout-minutes: 40
         env:
           APP_LANGUAGE: ${{ inputs.language }}
           APP_LOCALE: ${{ inputs.language == 'da' && 'da_DK' || 'en_US' }}
