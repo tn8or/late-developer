@@ -268,10 +268,13 @@ actor Darkroom {
                 crop: Cropper.choose(scene)
             )
             // Only one photo in a series may get a touch.
-            if suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
-                recipe.touch = Touch.choose(for: scene, picture: picture, depth: nil)
+            var depth: Depth?
+            if scene.subject != nil, suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
+                depth = await eyes.depth(in: image)
+                recipe.touch = Touch.choose(for: scene, picture: picture, depth: depth)
+                if recipe.touch?.kind == .fisheye { recipe.crop = nil }   // the bend is made to fit the whole photo
             }
-            let preview = try Renderer(picture, recipe).picture().file(quality: 0.85)
+            let preview = try Renderer(picture, recipe, depth: depth).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.
             guard let developed = store.suggestions[suggestion.id]?.developed(photo, recipe: recipe, now: seconds) else { return }
             try store.writePreview(preview, of: photo, in: suggestion.id)
@@ -281,6 +284,15 @@ actor Darkroom {
         } catch let error where !(error is CocoaError) {
             failed.insert(photo)   // Vision could not look at it
         }
+    }
+
+    /// What a blurred background needs. Without it the photo would not look like its recipe, so then it fails.
+    /// It looks at a copy as large as when the recipe was made.
+    private func depth(of photo: String, for recipe: Recipe) async throws -> Depth? {
+        guard recipe.touch?.kind == .bokeh else { return nil }
+        let image = try await before(photo)
+        guard let found = await eyes.depth(in: image) else { throw PhotoLibraryError.unreadable }
+        return found
     }
 
     /// A series is given its style once, from all its photos.
@@ -349,7 +361,7 @@ actor Darkroom {
     func crop(_ photo: String, in id: String, to crop: Crop?) async throws {
         guard let recipe = store.suggestions[id]?.cropped(photo, to: crop, now: seconds)?.photos.first(where: { $0.photo == photo })?.recipe
         else { return }
-        let preview = try await Renderer(Picture(before(photo)), recipe).picture().file(quality: 0.85)
+        let preview = try await Renderer(Picture(before(photo)), recipe, depth: depth(of: photo, for: recipe)).picture().file(quality: 0.85)
         // The user may have answered in the meantime.
         guard let changed = store.suggestions[id]?.cropped(photo, to: crop, now: seconds) else { return }
         let hadCrop = store.suggestions[id]?.photos.first { $0.photo == photo }?.recipe?.crop != nil
@@ -442,8 +454,9 @@ actor Darkroom {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 let mayDownload = await mayDownload()
                 let original = try await library.original(of: id, mayDownload: mayDownload)
-                let copy = try Renderer(Picture(file: original), recipe).picture().file(detailsFrom: original, quality: 0.9)
-                try await library.save(copy, nextTo: id, mayDownload: mayDownload)
+                let depth = try await depth(of: photo.photo, for: recipe)
+                let picture = try Renderer(Picture(file: original), recipe, depth: depth).picture()
+                try await library.save(try picture.file(detailsFrom: original, quality: 0.9), nextTo: id, mayDownload: mayDownload)
             } catch {
                 failed.insert(photo.photo)   // stays kept, and is tried again next time
                 return

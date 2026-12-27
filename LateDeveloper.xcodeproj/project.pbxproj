@@ -87,6 +87,7 @@
 				1D0000000000000000000022 /* Sources */,
 				1D0000000000000000000020 /* Frameworks */,
 				1D0000000000000000000024 /* Resources */,
+				1D0000000000000000000027 /* Depth model */,
 			);
 			buildRules = (
 			);
@@ -179,6 +180,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		1D0000000000000000000027 /* Depth model */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/ci/depth-model.sh",
+			);
+			name = "Depth model";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Depth.mlmodelc",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/ci/depth-model.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		1D0000000000000000000022 /* Sources */ = {
