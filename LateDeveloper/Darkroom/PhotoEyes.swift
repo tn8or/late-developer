@@ -86,7 +86,7 @@ struct VisionEyes: PhotoEyes {
         let upright = (try? Picture(image)).flatMap(Level.of)
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
-            horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright) },
+            horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright, hasFaces: !faces.isEmpty) },
             subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter + slivers,
             metres: await Self.metres(of: found.subject, people: people, others: animals + standing, in: image),
             isExact: !standing.isEmpty
@@ -202,8 +202,10 @@ struct VisionEyes: PhotoEyes {
 
     /// Vision sees a horizon in a bed or a drawing too, and is just as sure of it. The ones that leaned more than 5 degrees
     /// were wrong in every photo we tried, so those need posts or walls to back them up. `Cropper` checks that they agree.
-    static func trusted(horizon: Double, upright: Double?) -> Double? {
-        abs(horizon) <= 5 || upright != nil ? horizon : nil
+    /// With faces it always needs them. It may just be a table or a painting that runs away from the camera, and people who
+    /// sit up straight would end up crooked. Their heads can't settle it, because people tilt them about as much.
+    static func trusted(horizon: Double, upright: Double?, hasFaces: Bool) -> Double? {
+        upright != nil || (!hasFaces && abs(horizon) <= 5) ? horizon : nil
     }
 
     func depth(in image: CGImage) async -> Depth? { seenDepth(in: image) }
