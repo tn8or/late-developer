@@ -5,8 +5,8 @@ struct WelcomeScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .hello, title: "Your photos, developed while you were busy.",
-              line: "This is Dodge. He looks for photos you’d forgotten about and develops a copy.") {
+        Stage(room: .hello, title: Text("Your photos, developed while you were busy."),
+              line: Text("This is Dodge. He looks for photos you’d forgotten about and develops a copy.")) {
             Dodge(mood: .idle).frame(maxHeight: 320)
         } actions: {
             Text(Here.itAllHappens).font(.small)
@@ -19,7 +19,7 @@ struct RefusedScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Stage(room: .hello, title: "He can’t see your photos.", line: Here.letHimIn) {
+        Stage(room: .hello, title: Text("He can’t see your photos."), line: Text(Here.letHimIn)) {
             Dodge(mood: .shrug).frame(maxHeight: 320)
         } actions: {
             Button("Open Settings") {
@@ -34,7 +34,7 @@ struct WorkingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .darkroom, title: "Don’t open the door.", line: line) {
+        Stage(room: .darkroom, title: Text("Don’t open the door."), line: line) {
             Tray()
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
@@ -45,18 +45,18 @@ struct WorkingScreen: View {
         }
     }
 
-    private var line: String {
+    private var line: Text {
         let progress = model.progress
         return progress.looked < progress.photos
-            ? "He’s been through \(progress.looked.formatted()) of \(progress.photos.formatted()) photos."
-            : "Ready when it’s ready."
+            ? Text("He’s been through \(progress.looked.formatted()) of \(progress.photos.formatted()) photos.")
+            : Text("Ready when it’s ready.")
     }
 }
 
 /// A photo that was shared to the app is on its way.
 struct TakingScreen: View {
     var body: some View {
-        Stage(room: .darkroom, title: "In the tray.", line: "Yours jumped the queue.") { Tray() } actions: {}
+        Stage(room: .darkroom, title: Text("In the tray."), line: Text("Yours jumped the queue.")) { Tray() } actions: {}
     }
 }
 
@@ -64,7 +64,7 @@ struct UnreadableScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .hello, title: "He can’t make that out.", line: "It doesn’t open as a photo. Try another one.") {
+        Stage(room: .hello, title: Text("He can’t make that out."), line: Text("It doesn’t open as a photo. Try another one.")) {
             Dodge(mood: .shrug).frame(maxHeight: 320)
         } actions: {
             Button("Never mind") { model.dismissUnreadable() }.buttonStyle(BigButton())
@@ -76,7 +76,7 @@ struct NothingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .quiet, title: "Nothing worth waking you for.", line: Here.anotherGo) {
+        Stage(room: .quiet, title: Text("Nothing worth waking you for."), line: Text(Here.anotherGo)) {
             Dodge(mood: .asleep).frame(maxHeight: 360)
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
@@ -127,7 +127,7 @@ struct FoundScreen: View {
     private var photos: [String] { suggestion.photos.filter { $0.recipe != nil }.map(\.photo) }
 
     var body: some View {
-        Stage(room: .found, title: words?.title ?? " ", line: words?.line ?? " ") {
+        Stage(room: .found, title: Text(words?.title ?? " "), line: Text(words?.line ?? " ")) {
             if photos.count == 1 { print } else { strips }
         } actions: {
             Button("Have a look") { Task { await model.open(suggestion) } }.buttonStyle(BigButton(text: .sunny))

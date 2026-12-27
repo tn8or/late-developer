@@ -14,7 +14,7 @@ struct DodgeMenu: View {
         Button("Quit Late Developer") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 
-    private var status: String {
+    private var status: LocalizedStringResource {
         switch model.screen {
         case .welcome, .refused: "He hasn’t seen your photos yet"
         case .found, .look, .done, .unreadable: "There’s something to look at"
