@@ -241,16 +241,29 @@ struct VisionTests {
     @Test func whatStandsInFrontIsTheSubject() {
         let car = Box(x: 0.1, y: 0.1, width: 0.6, height: 0.4), wall = Box(x: 0, y: 0, width: 0.9, height: 0.9)
         let dog = Box(x: 0.6, y: 0.6, width: 0.1, height: 0.2), other = Box(x: 0.8, y: 0.5, width: 0.1, height: 0.2)
-        let salient = VisionEyes.subject(standing: [], salient: [car, dog, wall])
+        let salient = VisionEyes.subject(animals: [], foreground: [], salient: [car, dog, wall])
         #expect(salient.subject == car)
         #expect(salient.clutter == [dog])
-        let both = VisionEyes.subject(standing: [dog, other], salient: [car, wall])
+        let both = VisionEyes.subject(animals: [dog], foreground: [other], salient: [car, wall])
         #expect(both.subject.map { abs($0.x - 0.6) + abs($0.y - 0.5) + abs($0.width - 0.3) + abs($0.height - 0.3) < 1e-9 } == true)
         #expect(both.clutter == [car])
-        let close = VisionEyes.subject(standing: [wall], salient: [wall])
+        let close = VisionEyes.subject(animals: [], foreground: [wall], salient: [wall])
         #expect(close.subject == nil)
-        #expect(close.things == [wall])
-        #expect(close.clutter.isEmpty)
+        #expect(close.clutter == [wall])
+    }
+
+    @Test func someoneSmallIsFoundInACorner() {
+        let near = Box(x: 0.1, y: 0.1, width: 0.3, height: 0.8)
+        var found = [near]
+        let corner = VisionEyes.corners[3]   // the bottom right
+        #expect(corner.x > 0.3 && corner.y > 0.3)
+        let small = Box(x: 0.6, y: 0.3, width: 0.15, height: 0.3)
+        let cut = Box(x: 0, y: 0.3, width: 0.1, height: 0.3), atTheEdge = Box(x: 0.9, y: 0.3, width: 0.1, height: 0.3)
+        VisionEyes.add([small, cut, atTheEdge], from: corner, to: &found)
+        #expect(found.count == 3)
+        #expect(abs(found[1].x - (1.0 / 3 + 0.4)) < 1e-9 && abs(found[1].height - 0.2) < 1e-9)
+        VisionEyes.add([small], from: corner, to: &found)
+        #expect(found.count == 3)
     }
 
     @Test func aMaskHasABoxAroundWhatIsLit() throws {

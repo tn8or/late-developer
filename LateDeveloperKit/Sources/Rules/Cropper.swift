@@ -62,7 +62,7 @@ public struct SceneFacts: Equatable, Sendable {
     public var faces: [Box]
     /// Degrees the photo leans clockwise by its posts and walls, if that can be told. See `Level`.
     public var upright: Double?
-    /// Animals and the like besides the subject. Never cut, but may be left out.
+    /// Animals and the like besides the subject. Never cut, but may be left out. With people around, also those in the subject.
     public var things: [Box]
     /// Whatever else stands out. A photo may cut it to be turned level, but not just to come closer.
     public var clutter: [Box]
@@ -130,7 +130,9 @@ public enum Cropper {
         let things = isLevel ? scene.things + scene.clutter
             : (found?.things ?? scene.things.map(geometry.turned)).map { $0.grown(-rough) }
         // Some air around everyone, unless that is how the photo was taken.
-        let keep = (everyone.filter(isWhole).map(geometry.turned) + [subject].compactMap { $0 })
+        // With people around, one box around them all is too large once it is turned, so each of them is kept instead.
+        let group = isLevel || everyone.isEmpty ? [subject].compactMap { $0 } : []
+        let keep = (everyone.filter(isWhole).map(geometry.turned) + group)
             .map { isLevel ? $0.grown(air).within(whole) : $0 }
         let cut = everyone.filter { !isWhole($0) }.map(geometry.turned)
         let strangers = cut.filter { subject?.overlaps($0) != true }
