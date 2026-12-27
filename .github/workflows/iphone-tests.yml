@@ -1,0 +1,60 @@
+name: iPhone tests
+
+# The app's tests in the iPhone simulator. A warning only: TestFlight doesn't wait for it, because the simulator
+# sends the load on GitHub's 3-core Macs to 400 or more, and now and then the whole Mac freezes. The same tests
+# also run on the Mac in ci.yml, and there they must pass. So when this is red, look at why:
+# - A test failed (✘ in the log): the iPhone does something else than the Mac. Fix it.
+# - No answer, or the job was cut off: the Mac froze. Re-run the job, or let it be.
+# These made no difference to the load: a smaller iPhone, a newer iOS, updating the simulator's shared cache, fewer
+# background programs, no logging, and a simulator that had been started before (LATE-108).
+on:
+  push:
+    branches: [main]
+    paths: &app
+      # The same as in ci/changes.py.
+      - "**"
+      - "!site/**"
+      - "!android/**"
+      - "!design/**"
+      - "!docs/**"
+      - "!README.md"
+      - "!.github/workflows/**"
+      - .github/workflows/iphone-tests.yml
+  pull_request:
+    paths: *app
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Nothing waits for an older run, so it never holds up a newer one, also when it is frozen.
+  group: iphone-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select newest stable Xcode
+        uses: ./.github/actions/select-xcode
+      - name: Pick a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      # Before the simulator starts, so the two don't fight over the machine.
+      - name: Build the tests
+        run: |
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build -quiet
+      # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
+      # and widgets first, which leaves no room for the tests. Usually 7 minutes, most of it starting up.
+      # Last, because the simulator can leave the Mac too busy to do anything afterwards.
+      - name: Test
+        timeout-minutes: 18
+        run: ci/run-tests.sh 780
