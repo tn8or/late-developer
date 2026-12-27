@@ -1,4 +1,9 @@
 {
+  "personAlike": 0.38,
+  "animalAlike": 0.7,
+  "alikeMargin": 0.05,
+  "askAfterPhotos": 5,
+  "askAgainDays": 30,
   "seriesMin": 3,
   "seriesBar": 0.3,
   "seriesFair": 0.2,

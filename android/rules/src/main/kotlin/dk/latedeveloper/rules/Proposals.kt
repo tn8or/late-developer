@@ -2,6 +2,12 @@ package dk.latedeveloper.rules
 
 /** The starting values from the design. shared-tests/proposals.json must say the same. */
 object Proposals {
+    /** How alike two have to look to be the same one. The numbers belong to the models. */
+    const val PERSON_ALIKE = 0.38
+    const val ANIMAL_ALIKE = 0.7
+    const val ALIKE_MARGIN = 0.05
+    const val ASK_AFTER_PHOTOS = 5
+    const val ASK_AGAIN_DAYS = 30
     const val SERIES_MIN = 3
     /** What a photo must be worth to join a series, and how good it must be if the series has fewer than [SERIES_MIN]. */
     const val SERIES_BAR = 0.3
@@ -42,6 +48,8 @@ object Proposals {
     const val STATISTICS_DAYS = 7
 
     val all: Map<String, Double> = mapOf(
+        "personAlike" to PERSON_ALIKE, "animalAlike" to ANIMAL_ALIKE, "alikeMargin" to ALIKE_MARGIN,
+        "askAfterPhotos" to ASK_AFTER_PHOTOS, "askAgainDays" to ASK_AGAIN_DAYS,
         "seriesMin" to SERIES_MIN, "seriesBar" to SERIES_BAR, "seriesFair" to SERIES_FAIR,
         "seriesWaitDays" to SERIES_WAIT_DAYS, "awayKilometres" to AWAY_KILOMETRES, "tripGapHours" to TRIP_GAP_HOURS,
         "tripQuietDays" to TRIP_QUIET_DAYS, "tripQuietKilometres" to TRIP_QUIET_KILOMETRES, "eventGapHours" to EVENT_GAP_HOURS,
