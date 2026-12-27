@@ -10,11 +10,11 @@ concurrency:
 jobs:
   boot:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        how: [warm, warm-newer, quiet, quiet-newer]
+        how: [warm]
     env:
       HOW: ${{ matrix.how }}
     steps:
@@ -34,16 +34,17 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build -quiet
       - name: Warm
         if: startsWith(matrix.how, 'warm')
-        timeout-minutes: 16
+        timeout-minutes: 24
         run: |
           SECONDS=0
           xcrun simctl bootstatus "$UDID" -b | tail -2; echo "== booted after $SECONDS"
-          while [ $SECONDS -lt 780 ]; do
-            sleep 20; l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); echo "warm $SECONDS load $l"; [ $l -lt 12 ] && break
+          while [ $SECONDS -lt 1080 ]; do
+            sleep 20; l=$(sysctl -n vm.loadavg | awk '{print int($2)}'); echo "warm $SECONDS load $l"; [ $l -lt 8 ] && break
           done
           ps -Ao time,comm | sed 's/ \/.*\// /' | sort -rn | awk 'NR<16'
           time xcrun simctl shutdown "$UDID"; sleep 30; uptime
           du -sh ~/Library/Developer/CoreSimulator/Devices/$UDID
+          time tar -C ~/Library/Developer/CoreSimulator/Devices -cf - $UDID | zstd -T0 -3 > /tmp/device.zst; ls -lh /tmp/device.zst
       - name: Quiet
         if: startsWith(matrix.how, 'quiet')
         run: |
