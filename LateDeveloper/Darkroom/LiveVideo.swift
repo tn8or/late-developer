@@ -3,7 +3,7 @@ import Rules
 import Synchronization
 
 /// Develops the short video of a Live Photo with the same recipe as the photo. The sound follows along untouched,
-/// and so do the marks that tie the video to its photo.
+/// and so do the marks that tie the video to its photo. If the photo is now another moment of the video, that moment is marked.
 enum LiveVideo {
     private static let stillTime = "mdta/com.apple.quicktime.still-image-time"
 
@@ -40,19 +40,31 @@ enum LiveVideo {
         writer.add(framesIn)
 
         // Sound, and the mark of when the photo was taken
-        var untouched: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
+        var untouched: [(input: AVAssetWriterInput, next: () -> Bool?)] = []
         for type in [AVMediaType.audio, .metadata] {
             for track in try await video.loadTracks(withMediaType: type) {
                 guard let format = try await track.load(.formatDescriptions).first else { continue }
                 // The other notes the iPhone makes are about the pictures as they were.
-                if type == .metadata, !marksThePhoto(format) { continue }
+                if type == .metadata, recipe.moment != nil || !marksThePhoto(format) { continue }
                 let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
                 let input = AVAssetWriterInput(mediaType: type, outputSettings: nil, sourceFormatHint: format)
                 guard reader.canAdd(output), writer.canAdd(input) else { throw PhotoLibraryError.notSaved }
                 reader.add(output)
                 writer.add(input)
-                untouched.append((output, input))
+                untouched.append((input, { output.copyNextSampleBuffer().map(input.append) }))
             }
+        }
+        if let moment = recipe.moment {
+            let (input, group) = try mark(at: moment)
+            guard writer.canAdd(input) else { throw PhotoLibraryError.notSaved }
+            let marks = AVAssetWriterInputMetadataAdaptor(assetWriterInput: input)
+            writer.add(input)
+            var isMarked = false
+            untouched.append((input, {
+                if isMarked { return nil }
+                isMarked = true
+                return marks.append(group)
+            }))
         }
 
         guard reader.startReading(), writer.startWriting() else { throw reader.error ?? writer.error ?? PhotoLibraryError.unreadable }
@@ -61,8 +73,8 @@ enum LiveVideo {
         nonisolated(unsafe) let target = writer, inputs = untouched
         let progress = Progress()
         async let others: Void = withTaskGroup { group in
-            for (output, input) in inputs {
-                group.addTask { await feed(input, of: target, progress) { output.copyNextSampleBuffer().map(input.append) } }
+            for number in inputs.indices {
+                group.addTask { await feed(inputs[number].input, of: target, progress, next: inputs[number].next) }
             }
         }
         await feed(framesIn, of: writer, progress) {
@@ -138,6 +150,27 @@ enum LiveVideo {
     /// How many quarter turns clockwise bring the stored pictures upright.
     private static func quarterTurns(_ transform: CGAffineTransform) -> Int {
         (Int((atan2(transform.b, transform.a) / (.pi / 2)).rounded()) + 4) % 4
+    }
+
+    /// The mark that the camera makes, at another time.
+    private static func mark(at seconds: Double) throws -> (AVAssetWriterInput, AVTimedMetadataGroup) {
+        let type = kCMMetadataBaseDataType_SInt8 as String
+        let item = AVMutableMetadataItem()
+        item.identifier = AVMetadataIdentifier(stillTime)
+        item.dataType = type
+        item.value = 0 as NSNumber
+        var format: CMFormatDescription?
+        CMMetadataFormatDescriptionCreateWithMetadataSpecifications(
+            allocator: nil, metadataType: kCMMetadataFormatType_Boxed, metadataSpecifications: [[
+                kCMMetadataFormatDescriptionMetadataSpecificationKey_Identifier: stillTime,
+                kCMMetadataFormatDescriptionMetadataSpecificationKey_DataType: type,
+            ] as [CFString: Any]] as CFArray, formatDescriptionOut: &format)
+        guard let format else { throw PhotoLibraryError.notSaved }
+        let start = CMTime(seconds: seconds, preferredTimescale: 600)
+        return (
+            AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: format),
+            AVTimedMetadataGroup(items: [item], timeRange: CMTimeRange(start: start, duration: CMTime(value: 1, timescale: 600)))
+        )
     }
 
     private static func marksThePhoto(_ format: CMFormatDescription) -> Bool {
