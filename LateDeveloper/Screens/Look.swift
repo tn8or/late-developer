@@ -47,8 +47,8 @@ extension EnvironmentValues {
 /// It scrolls if large text needs the space.
 struct Stage<Art: View, Actions: View>: View {
     var room: Room
-    var title: String
-    var line: String?
+    var title: Text
+    var line: Text?
     /// Lets the middle use a wide window. The buttons stay as they are.
     var isWide = false
     @ViewBuilder var art: Art
@@ -60,8 +60,8 @@ struct Stage<Art: View, Actions: View>: View {
         GeometryReader { space in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(title).font(.headline1).lineSpacing(-4).accessibilityAddTraits(.isHeader)
-                    if let line { Text(line).font(.reading) }
+                    title.font(.headline1).lineSpacing(-4).accessibilityAddTraits(.isHeader)
+                    if let line { line.font(.reading) }
                     art.frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
                     #if os(macOS)
                     VStack(spacing: 12) { actions }.frame(maxWidth: Self.column).frame(maxWidth: .infinity)
@@ -124,9 +124,23 @@ struct TextButton: ButtonStyle {
     }
 }
 
+/// A small label on a photo that can be tapped.
+struct TagButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.tag)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(.white, in: .capsule)
+            .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 3) }
+            .foregroundStyle(Color.ink)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+    }
+}
+
 /// A round button in a top corner, on every kind of room.
 struct CornerButton: View {
-    var title: String
+    var title: LocalizedStringResource
     var symbol: String
     var action: () -> Void
 

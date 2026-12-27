@@ -30,17 +30,17 @@ public struct Edit: Codable, Hashable, Sendable {
 extension Edit.Light {
     init(_ balance: Balance) {
         self = if balance.exposure <= -0.2 { .darker }
-        else if balance.exposure >= 0.45 || balance.shadows >= 0.2 { .much }
-        else if balance.exposure >= 0.2 || balance.shadows >= 0.1 { .some }
+        else if balance.exposure >= 0.65 || balance.shadows >= 1 { .much }
+        else if balance.exposure >= 0.3 || balance.shadows >= 0.4 { .some }
         else { .little }
     }
 }
 
 extension Edit.Colour {
-    /// How much of a colour cast was removed.
+    /// How much of a colour cast was removed or how much the colours were brought out, whichever is more.
     init(_ balance: Balance) {
-        let change = max(abs(balance.red - 1), abs(balance.blue - 1))
-        self = change >= 0.05 ? .much : change >= 0.02 ? .some : .little
+        let cast = max(abs(balance.red - 1), abs(balance.blue - 1))
+        self = cast >= 0.05 || balance.colour >= 1.2 ? .much : cast >= 0.02 || balance.colour >= 1.08 ? .some : .little
     }
 }
 

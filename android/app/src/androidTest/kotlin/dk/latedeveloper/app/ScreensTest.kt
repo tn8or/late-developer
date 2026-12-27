@@ -10,16 +10,26 @@ import android.os.Build
 import android.os.LocaleList
 import android.os.SystemClock
 import android.provider.MediaStore.Images.Media
+import android.security.NetworkSecurityPolicy
 import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.Locales
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -30,6 +40,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList as ComposeLocales
 import androidx.compose.ui.unit.DpSize
@@ -49,10 +60,12 @@ import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Statistics
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -62,6 +75,9 @@ import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.io.File
+import java.security.KeyStore
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -87,8 +103,27 @@ class ScreensTest {
 
     @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(drawn).around(compose).around(emptyBuffer)
 
-    private fun waitFor(text: String) = compose.waitUntil("\"$text\"", 60_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(text: String, millis: Long = 60_000) = try {
+        compose.waitUntil("\"$text\"", millis) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("${e.message}. On the screen: ${compose.onAllNodes(isRoot()).printToString()}", e)
+    }
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+    /**
+     * When the app opens, the page it had last is there for a moment before the current one. A tap in that moment is lost,
+     * so this taps again. [inside] is only on the log's own page.
+     */
+    private fun openLog(inside: String = "Share log") {
+        for (triesLeft in 5 downTo 0) {
+            waitFor("Log")
+            tap("Log")
+            try {
+                return waitFor(inside, 10_000)
+            } catch (e: AssertionError) {
+                if (triesLeft == 0) throw e
+            }
+        }
+    }
     /** The words can be there before Android has drawn the window, and then there is nothing to take a picture of yet. */
     private fun picture(): Bitmap {
         val end = SystemClock.uptimeMillis() + 20_000
@@ -149,7 +184,8 @@ class ScreensTest {
 
         ActivityScenario.launch<MainActivity>(Intent(app, MainActivity::class.java).putExtra(MainActivity.LOOK, true)).use {
             waitFor("Keep it")
-            assertEquals("it is gone once the app is open", 0, manager.activeNotifications.size)
+            // Android takes it away a moment after it is told to.
+            compose.waitUntil("it to go once the app is open", 10_000) { manager.activeNotifications.isEmpty() }
         }
     }
 
@@ -209,10 +245,26 @@ class ScreensTest {
         }
     }
 
+    @Test fun oneMoreRoundFindsWhatIsLeftAndThenSaysSo() {
+        shoot(1)
+        drawn.shoot("late-developer-screen-4", landscape(4), "2025:04:12 18:30:00", 59.0 to 9.0)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitFor("One more round")
+            note("round", picture())
+            tap("One more round")
+            waitFor("Keep it")
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitFor("One more round")
+            tap("One more round")
+            waitFor("Found nothing new")
+            note("round-nothing", picture())
+            assertEquals(2, app.darkroom.room.shelf.all.value.size)
+        }
+    }
+
     @Test fun theLicencesAreInTheApp() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("Log")
-            tap("Log")
+            openLog()
             waitFor("Licences")
             note("real-log", picture())
             tap("Licences")
@@ -256,10 +308,13 @@ class ScreensTest {
                 tap("Kassér det")
                 waitFor("Fair nok.")
                 tap("Tilbage til mørkekammeret")
-                waitFor("Log")
-                tap("Log")
-                waitFor("Del log")
+                openLog(inside = "Del log")
                 note("real-log-da", picture())
+                tap("Statistik")
+                waitFor("Send anonym statistik")
+                note("statistics-da", picture())
+                compose.onNodeWithText("Tilbage").performClick()
+                waitFor("Del log")
                 tap("Licenser")
                 waitFor("De store overskrifter")
                 compose.onNodeWithText("Tilbage").performClick()
@@ -286,6 +341,60 @@ class ScreensTest {
         "Lifted the shadows a bit." to "Løftede skyggerne lidt.",
     ))
 
+    @Test fun theStatisticsAreOffUntilTurnedOnAndShowWhatIsWaiting() {
+        val tally = app.darkroom.room.tally
+        tally.choose(false)
+        shoot(6)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLog()
+            waitFor("Statistics")
+            tap("Statistics")
+            waitFor("Nothing is waiting to be sent.")
+            compose.onNode(isToggleable()).assertIsOff().performClick()
+            compose.waitUntil("a yes", 10_000) { tally.current.choice == true }
+            compose.onNodeWithText("Back").performClick()
+            waitFor("Share log")
+            compose.onNodeWithText("Back").performClick()
+            waitFor("Have a look")
+            tap("Have a look")
+            waitFor("After")
+            tap("Keep it")
+            waitFor("Saved.")
+            tap("Back to the darkroom")
+            openLog()
+            waitFor("Statistics")
+            tap("Statistics")
+            waitFor("1 photo")
+            note("statistics", picture())
+            compose.onNode(isToggleable()).assertIsOn().performClick()
+            waitFor("Nothing is waiting to be sent.")
+            assertEquals(false, tally.current.choice)
+        }
+    }
+
+    @Test fun thePolicyOpensFromTheQuestionAndFromTheStatistics() {
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            val screens = listOf<@Composable () -> Unit>({ PhotoPage(Page.Question, Actions) }, { StatisticsScreen(Statistics(), Actions) })
+            for (screen in screens) {
+                scenario.onActivity { it.setContent { CompositionLocalProvider(LocalUriHandler provides browser) { screen() } } }
+                compose.waitForIdle()
+                compose.onNodeWithText("Privacy policy").performClick()
+                compose.waitForIdle()
+            }
+        }
+        assertEquals(List(2) { "https://latedeveloper.dk/privacy/" }, opened)
+    }
+
+    @Test fun nothingIsSentFromATestAndNoOtherServerIsTrusted() {
+        assertEquals("", BuildConfig.STATISTICS_ADDRESS)
+        assertFalse(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted)
+        // Who vouches for a server that isn't named in res/xml/network.xml: nobody.
+        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(null as KeyStore?) }
+        assertEquals(0, trust.trustManagers.filterIsInstance<X509TrustManager>().single().acceptedIssuers.size)
+    }
+
     /** Every page on an ordinary phone, and on a small one with large text. All the buttons have to be there. */
     private fun everyPageFits(language: String, translated: Map<String, String>) {
         fun say(english: String) = if (language == "en") english else translated.getValue(english)
@@ -304,7 +413,7 @@ class ScreensTest {
             "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), strip),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
-            "developing" to Page.Developing, "unreadable" to Page.Unreadable,
+            "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", say("Found one from September 2024."), it) }),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

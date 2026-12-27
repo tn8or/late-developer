@@ -34,8 +34,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -120,7 +122,8 @@ fun PhotoPage(page: Page, actions: Actions) {
             Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn)
         }
         is Page.Bin -> BinPage(page, actions)
-        Page.Log, Page.Licences -> Unit   // drawn by LogScreen and LicencesScreen
+        Page.Question -> QuestionPage(actions)
+        Page.Log, Page.Licences, is Page.Statistics -> Unit   // drawn by their own screens
     }
 }
 
@@ -275,6 +278,21 @@ private fun BinPage(page: Page.Bin, actions: Actions) = Column(Modifier.fillMaxS
                 }
             }
         }
+    }
+}
+
+/** Everything that is sent is in the text, so it scrolls if it has to. The policy and the answers are always in view. They look the same on purpose. */
+@Composable
+private fun QuestionPage(actions: Actions) = Ground(Mint, Color(0xFF6FC4BA)) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Heading(stringResource(R.string.statistics_title), stringResource(R.string.statistics_what), Ink)
+        Text(stringResource(R.string.statistics_never), Modifier.padding(horizontal = 24.dp, vertical = 16.dp), Ink, style = body(18.sp))
+        Dodge(Mood.IDLE, Modifier.width(120.dp).align(Alignment.CenterHorizontally))
+    }
+    Box(Modifier.padding(horizontal = 10.dp)) { Quiet(stringResource(R.string.policy), Ink, policy()) }
+    Buttons {
+        Secondary(stringResource(R.string.statistics_no)) { actions.allowStatistics(false) }
+        Secondary(stringResource(R.string.statistics_yes)) { actions.allowStatistics(true) }
     }
 }
 

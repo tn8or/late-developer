@@ -25,6 +25,9 @@ final class DarkroomModel {
     private(set) var verdicts = Verdicts(photos: [])
     /// Whether the answers on screen are final. Until then a binned photo can simply be put back.
     private(set) var isFinal = false
+    /// The crops the user has undone since the suggestion was opened, by photo.
+    private(set) var undoneCrops: [String: Crop] = [:]
+    private(set) var isCropping = false
     private(set) var mayAskToNotify = false
 
     private var isAllowed: Bool
@@ -47,7 +50,7 @@ final class DarkroomModel {
         guard isAllowed else { return wasAsked ? .refused : .welcome }
         if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
         if let next = suggestions.next(at: .now) { return .found(next) }
-        return isWorking ? .working : .nothing
+        return isWorking || round?.isOver == false ? .working : .nothing
     }
 
     /// Turned down lately enough to take back, newest first.
@@ -110,12 +113,24 @@ final class DarkroomModel {
         await refresh()
         guard let shown = suggestions.first(where: { $0.id == suggestion.id }), shown.state == .shown else { return }
         verdicts = Verdicts(photos: shown.photos.map(\.photo))
+        undoneCrops = [:]
         isFinal = false
         openID = shown.id
     }
 
     func show(_ index: Int) { verdicts.show(index) }
     func putOneBack() { verdicts.putOneBack() }
+
+    /// Undoes the crop of a photo, or puts it back.
+    func toggleCrop(of photo: SuggestedPhoto) async {
+        guard let openID, !isCropping else { return }
+        isCropping = true
+        defer { isCropping = false }
+        let crop = photo.recipe?.crop
+        guard (try? await darkroom?.crop(photo.photo, in: openID, to: crop == nil ? undoneCrops[photo.photo] : nil)) != nil else { return }
+        undoneCrops[photo.photo] = crop
+        await refresh()
+    }
 
     func judge(keep: Bool) async {
         verdicts.judge(keep: keep)
@@ -152,6 +167,21 @@ final class DarkroomModel {
         await refresh()
         Task { await work() }
     }
+
+    // MARK: One more round, only in test builds (LATE-72)
+
+    /// The one that was asked for, and then how it ended.
+    private(set) var round: Darkroom.Round?
+
+    func oneMoreRound() async {
+        guard isAllowed, let darkroom, round?.isOver != false else { return }
+        round = .looking
+        let ended = await darkroom.oneMoreRound { _ in await self.refresh() }
+        await refresh()
+        round = ended
+    }
+
+    func forgetRound() { if round?.isOver == true { round = nil } }
 
     // MARK: Pictures and words
 
