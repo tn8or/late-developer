@@ -32,6 +32,7 @@
     {"name": "brighter", "recipe": {"exposure": 0.3}, "text": "Brightened it a touch.", "danish": "Gjorde det en anelse lysere."},
     {"name": "darker", "recipe": {"exposure": -0.3}, "text": "Toned it down a touch.", "danish": "Gjorde det en anelse mørkere."},
     {"name": "hardly anything", "recipe": {"exposure": 0.05}, "text": "Calmed the colours a bit.", "danish": "Dæmpede farverne lidt."},
+    {"name": "clarity", "recipe": {"exposure": 0.05, "clarity": 0.8}, "text": "Gave it a little more contrast.", "danish": "Gav det lidt mere kontrast."},
     {"name": "more colour", "recipe": {"style": "vivid", "exposure": 0.05}, "text": "Brought out the colours a bit.", "danish": "Fremhævede farverne lidt."}
   ],
   "ready": [[1, "One photo ready.", "Ét billede klar."], [2, "Two photos ready.", "To billeder klar."], [12, "Twelve photos ready.", "Tolv billeder klar."], [13, "13 photos ready.", "13 billeder klar."]]
