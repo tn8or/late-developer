@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Photos
 import Rules
 import Testing
 @testable import LateDeveloper
@@ -29,14 +30,16 @@ struct LibraryShapeTests {
     @Test func measuresTheWholeLibraryAlsoWhatHasNotBeenLookedAt() async throws {
         let photos = try await darkroom().libraryFacts()
         #expect(photos.count == 400)
-        #expect(photos.count { $0.isScreenshot } == 1)
+        #expect(photos.filter(\.isScreenshot).count == 1)
         let shape = LibraryShape(photos, platform: .mac, app: "1.0", clock: { 0 })
         #expect(shape[.photos] == "301-1000")
         #expect(shape[.usualPlaces] == "1")
     }
 
     @Test @MainActor func measuresNothingWithoutAccess() async throws {
-        #expect(await DarkroomModel(darkroom: try darkroom(), access: { .denied }).libraryFacts().isEmpty)
-        #expect(await DarkroomModel(darkroom: try darkroom(), access: { .authorized }).libraryFacts().count == 400)
+        let refused = DarkroomModel(darkroom: try darkroom(), access: { .denied })
+        #expect(await refused.libraryFacts().isEmpty)
+        let allowed = DarkroomModel(darkroom: try darkroom(), access: { .authorized })
+        #expect(await allowed.libraryFacts().count == 400)
     }
 }

@@ -38,20 +38,10 @@ struct LibraryShapeView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text("Help Dodge find your trips and busy days. For that we need to know what real photo libraries are like.", tableName: table)
-                    Text("Below is a summary of yours in round numbers. That is all there is, and nothing is sent unless you press the button at the bottom.", tableName: table)
-                    Text("Never photos, places, dates or names, and nothing that says who you are. But only a few people are testing, so we might guess that a summary is yours.", tableName: table)
-                    Text("It is kept at Cloudflare in the EU and deleted by 28 February 2027. Until then we can’t find and delete yours, because we don’t know which one it is. Write to t@latedeveloper.dk if you have questions.", tableName: table)
-                }
+                Introduction()
                 if let shape {
-                    Section { ForEach(LibraryShape.Fact.allCases, id: \.self) { FactRow(fact: $0, answer: shape[$0]) } }
-                        header: { Text("Your library", tableName: table) }
-                    ForEach(LibraryShape.Count.allCases.filter { !shape[$0].isEmpty }, id: \.self) { count in
-                        Section {
-                            ForEach(shape[count], id: \.step) { LabeledContent { Text(verbatim: "× \($0.count)") } label: { Text(verbatim: $0.step) } }
-                        } header: { count.title }
-                    }
+                    Facts(shape: shape)
+                    ForEach(LibraryShape.Count.allCases, id: \.self) { Counted(count: $0, steps: shape[$0]) }
                     Section { button(shape) } footer: {
                         Text("Sent along with it: \(Here.device), version \(shape.app).", tableName: table)
                     }
@@ -69,7 +59,7 @@ struct LibraryShapeView: View {
         }
         .task {
             let photos = await model.libraryFacts()
-            if photos.isEmpty { isEmpty = true } else { shape = await Self.measure(photos) }
+            if photos.isEmpty { isEmpty = true } else { shape = await measure(photos) }
         }
         #if os(macOS)
         .frame(width: 460, height: 560)
@@ -103,15 +93,61 @@ struct LibraryShapeView: View {
             sending = .failed
         }
     }
+}
 
-    @concurrent private static func measure(_ photos: [PhotoFacts]) async -> LibraryShape {
-        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        #if os(macOS)
-        let platform = Report.Platform.mac
-        #else
-        let platform = Report.Platform.iphone
-        #endif
-        return LibraryShape(photos, platform: platform, app: name.flatMap(StatisticsMail.version) ?? "0.0") { ProcessInfo.processInfo.systemUptime }
+/// Away from the main thread, because a large library takes a moment.
+@concurrent private func measure(_ photos: [PhotoFacts]) async -> LibraryShape {
+    let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    #if os(macOS)
+    let platform = Report.Platform.mac
+    #else
+    let platform = Report.Platform.iphone
+    #endif
+    return LibraryShape(photos, platform: platform, app: name.flatMap(StatisticsMail.version) ?? "0.0") { ProcessInfo.processInfo.systemUptime }
+}
+
+private struct Introduction: View {
+    var body: some View {
+        Section {
+            Text("Help Dodge find your trips and busy days. For that we need to know what real photo libraries are like.", tableName: table)
+            Text("Below is a summary of yours in round numbers. That is all there is, and nothing is sent unless you press the button at the bottom.", tableName: table)
+            Text("Never photos, places, dates or names, and nothing that says who you are. But only a few people are testing, so we might guess that a summary is yours.", tableName: table)
+            Text("It is kept at Cloudflare in the EU and deleted by 28 February 2027. Until then we can’t find and delete yours, because we don’t know which one it is. Write to t@latedeveloper.dk if you have questions.", tableName: table)
+        }
+    }
+}
+
+private struct Facts: View {
+    let shape: LibraryShape
+
+    var body: some View {
+        Section {
+            ForEach(LibraryShape.Fact.allCases, id: \.self) { FactRow(fact: $0, answer: shape[$0]) }
+        } header: {
+            Text("Your library", tableName: table)
+        }
+    }
+}
+
+/// Such as how many trips took 2-3 days. Nothing if there are none.
+private struct Counted: View {
+    let count: LibraryShape.Count
+    let steps: [LibraryShape.Step]
+
+    var body: some View {
+        if !steps.isEmpty {
+            Section {
+                ForEach(steps, id: \.step) { step in
+                    LabeledContent {
+                        Text(verbatim: "× \(step.count)")
+                    } label: {
+                        Text(verbatim: step.step)
+                    }
+                }
+            } header: {
+                count.title
+            }
+        }
     }
 }
 
