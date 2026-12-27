@@ -80,7 +80,7 @@ jobs:
       # and widgets first, which on 3 cores leaves no room for the tests.
       - name: Test
         timeout-minutes: 18
-        run: ci/run-tests.sh 900
+        run: ci/run-tests.sh 720
       - name: Screenshot
         timeout-minutes: 5
         run: |
