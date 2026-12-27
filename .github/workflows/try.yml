@@ -14,30 +14,38 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        quiet: [true, false]
-        try: [1, 2]
+        how: [cache, newer]
     steps:
       - uses: actions/checkout@v7
         with: {persist-credentials: false}
       - uses: ./.github/actions/select-xcode
       - name: Pick
+        env:
+          HOW: ${{ matrix.how }}
         run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          echo "UDID=$udid" >> "$GITHUB_ENV"
+          key=iOS-27-0; [ $HOW = newer ] && key=iOS-27-2
+          udid=$(xcrun simctl list devices available -j | jq -r --arg key $key '
+            [.devices | to_entries[] | select(.key | contains($key)) | .value[] | select(.name | startswith("iPhone 1"))][0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"; echo "$udid"
+          sysctl hw.memsize hw.ncpu; sw_vers
+          xcrun simctl runtime list -v | head -80
+          ls -laR /Library/Developer/CoreSimulator/Caches/dyld ~/Library/Developer/CoreSimulator/Caches/dyld 2>&1 | head -60
+          xcrun simctl help runtime | head -40
+          xcrun simctl runtime help dyld_shared_cache | head -40
       - name: Build the tests
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
+      - name: Cache
+        if: matrix.how == 'cache'
+        timeout-minutes: 8
+        run: |
+          time xcrun simctl runtime dyld_shared_cache update --all || true
+          ls -laR /Library/Developer/CoreSimulator/Caches/dyld ~/Library/Developer/CoreSimulator/Caches/dyld 2>&1 | head -60; uptime
       - name: Test
         timeout-minutes: 12
-        env:
-          QUIET: ${{ matrix.quiet }}
         run: |
-          if [ $QUIET = true ]; then
-            ( while sleep 2; do pkill -STOP -f 'simruntime/.*/(chronod|liveactivitiesd|siriactionsd|Siri AI)$'; pkill -9 -f 'simruntime/.*Extension\.appex/|simruntime/.*Widget.*\.appex/'; done ) >/dev/null 2>&1 &
-          fi
-          ( while sleep 30; do echo "-- $(uptime | sed 's/.*averages*: //') processes $(ps -A | wc -l) $(sysctl -n vm.swapusage) free $(memory_pressure -Q 2>/dev/null | tail -1)"; done ) &
+          ( while sleep 30; do echo "-- $(uptime | sed 's/.*averages*: //') processes $(ps -A | wc -l)"; ls /Library/Developer/CoreSimulator/Caches/dyld/* | tr '\n' ' '; ps -Aro pcpu,comm | sed 's/ \/.*\// /' | awk 'NR<8' | tr '\n' ' '; echo; done ) &
           ci/run-tests.sh 480; r=$?
           uptime; ps -Ao time,comm | sed 's/ \/.*\// /' | sort -rn | awk 'NR<20'
           exit $r
