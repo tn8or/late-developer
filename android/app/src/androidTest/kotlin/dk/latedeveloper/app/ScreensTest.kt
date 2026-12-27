@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
@@ -39,6 +41,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.then
@@ -60,6 +63,7 @@ import dk.latedeveloper.photos.PhoneAlbum
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Crop
+import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Statistics
@@ -100,6 +104,7 @@ class ScreensTest {
             photos.back()
             withTimeout(60_000) { photos.page.first { it != null && it !is Page.Look && it !is Page.Fetching && it !is Page.Developing } }
             for (item in app.darkroom.room.shelf.all.value) app.darkroom.room.shelf.remove(item.id)
+            app.darkroom.choice.choose(Freedom.CLASSIC)
         }
     }
 
@@ -394,6 +399,22 @@ class ScreensTest {
         }
     }
 
+    @Test fun howFarHeMayGoIsChosenUnderTheLogAndRemembered() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLog()
+            tap("How far may he go?")
+            waitFor("Hold the camera still")
+            compose.onNodeWithText("Classic developing").assertIsSelected()
+            compose.onNodeWithText("AI Balalaika").performScrollTo().assert(!hasClickAction())
+            compose.onNodeWithText("Hold the camera still").performScrollTo().performClick()
+            compose.waitUntil("the new choice", 10_000) { app.darkroom.choice.current == Freedom.STEADY }
+            compose.waitForIdle()
+            compose.onNodeWithText("Hold the camera still").assertIsSelected()
+            compose.onNodeWithContentDescription("Back").performClick()
+            waitFor("Share log")
+        }
+    }
+
     @Test fun thePolicyOpensFromTheQuestionAndFromTheStatistics() {
         val opened = mutableListOf<String>()
         val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
@@ -437,6 +458,7 @@ class ScreensTest {
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", say("Found one from September 2024."), it) }),
+            "how-far" to Page.HowFar(Freedom.STEADY),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             for ((name, page) in pages) for (small in listOf(false, true)) {
@@ -452,7 +474,7 @@ class ScreensTest {
                 compose.waitForIdle()
                 note(listOfNotNull(name, "small".takeIf { small }, language.takeIf { it != "en" }).joinToString("-"), picture())
                 if (page == Page.Kept) compose.onNodeWithText(if (language == "da") "Gemt." else "Saved.").assertIsDisplayed()
-                if (page !is Page.Bin) {
+                if (page !is Page.Bin && page !is Page.HowFar) {
                     val buttons = compose.onAllNodes(hasClickAction())
                     for (i in buttons.fetchSemanticsNodes().indices) buttons[i].assertIsDisplayed()
                 }

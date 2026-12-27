@@ -81,6 +81,16 @@
         }
       }
     },
+    "AI Balalaika" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI-Balalejka"
+          }
+        }
+      }
+    },
     "After" : {
       "localizations" : {
         "da" : {
@@ -97,6 +107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alle %@ er kasseret. Du har 30 dage til at fortryde."
+          }
+        }
+      }
+    },
+    "All of that. If a Live Photo is shaken, Dodge finds a sharper moment in its video. It has fewer pixels than the original, but nothing is guesswork." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det hele fra før. Er et Live Photo rystet, finder Dodge et skarpere øjeblik i videoen. Det får færre pixels end originalen, men intet er gættet."
           }
         }
       }
@@ -231,6 +251,16 @@
         }
       }
     },
+    "Classic developing" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klassisk fremkaldelse"
+          }
+        }
+      }
+    },
     "Compare before and after" : {
       "localizations" : {
         "da" : {
@@ -277,6 +307,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fremkalder billeder, når du sætter laderen til, og skriver i loggen, hvor længe det må køre."
+          }
+        }
+      }
+    },
+    "Dodge gets going with the cropping scissors, perks up the colours and keeps the focus on your subject." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dodge går til den med beskærersaksen, pifter farverne op og holder fokus på dit motiv."
           }
         }
       }
@@ -337,6 +377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fair nok."
+          }
+        }
+      }
+    },
+    "Full creativity. Santa hats, sunshine on a grey day, and whatever else we come up with." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fuld kreativitet. Nissehuer, solskin på en gråvejrsdag, og hvad vi ellers kan finde på."
           }
         }
       }
@@ -437,6 +487,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Han har kigget %1$@ af %2$@ billeder igennem."
+          }
+        }
+      }
+    },
+    "Hold the camera still" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold kameraet stille"
+          }
+        }
+      }
+    },
+    "How far may he go?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvor langt må han gå?"
           }
         }
       }
@@ -660,6 +730,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nej tak"
+          }
+        }
+      }
+    },
+    "Not developed yet." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke fremkaldt endnu."
           }
         }
       }
@@ -1030,6 +1110,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det her er Dodge. Han leder efter billeder, du har glemt, og fremkalder en kopi."
+          }
+        }
+      }
+    },
+    "This is for the next photos. He never touches the original." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gælder de næste billeder. Originalen rører han aldrig."
           }
         }
       }

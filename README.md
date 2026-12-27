@@ -68,6 +68,16 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
 
+## How far he may go
+
+Under *More* on iPhone and Mac, and under *Log* on Android, you choose between three steps. Each does what the one before it does, and more:
+
+- **Classic developing** is the default: crop, light, colours and touches, all worked out from the photo itself.
+- **Hold the camera still** also uses a sharper moment from the video of a shaken Live Photo or Motion Photo.
+- **AI Balalaika** can be seen, but not chosen, because it isn't built.
+
+The choice stays on the device and counts for the next photos. After a change, photos that would look clearly different can come back as new suggestions. The rules are in `Freedom`, in Swift and Kotlin, with their cases in `shared-tests/freedom.json`.
+
 ## One more round
 
 Builds from Xcode and TestFlight have a button in the top corner that makes one new suggestion right away, also on battery and when enough is waiting. A version from the App Store doesn't show it: the app checks at launch how it was installed. It goes away when the app leaves TestFlight (LATE-72).

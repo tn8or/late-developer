@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.rules.Crop
+import dk.latedeveloper.rules.Freedom
 
 /** What is on screen. Plain values, so every page can be drawn in a test. */
 sealed interface Page {
@@ -41,6 +42,8 @@ sealed interface Page {
     /** Whether the app may send anonymous statistics. */
     data object Question : Page
     data class Statistics(val statistics: dk.latedeveloper.rules.Statistics) : Page
+    /** How far the app may go with a photo. */
+    data class HowFar(val chosen: Freedom) : Page
 }
 
 /** The whole photo, small, and the part that was kept. No [crop] once the user has undone it. */
@@ -53,6 +56,8 @@ interface Actions {
     fun openLicences() = Unit
     fun openStatistics() = Unit
     fun allowStatistics(yes: Boolean) = Unit
+    fun openHowFar() = Unit
+    fun choose(freedom: Freedom) = Unit
     fun openBin() = Unit
     fun look() = Unit
     fun back() = Unit

@@ -44,6 +44,8 @@ private struct SampleView: View {
                 LibraryShapeView(model: model)
             } else if screen == "more", let model {
                 MoreView(model: model)
+            } else if screen == "howFar", let model {
+                HowFarView(model: model)
             } else if screen == "statistics", let model {
                 StatisticsView(model: model)
             } else if let model {
@@ -60,9 +62,9 @@ private struct SampleView: View {
             default: .authorized
             }
             guard let darkroom = try? await library.darkroom() else { return }
-            let model = DarkroomModel(darkroom: darkroom, access: { access })
+            let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, access: { access })
             self.model = model
-            if ["welcome", "refused", "working", "nothing", "found", "foundSeries", "libraryShape"].contains(screen) { return }
+            if ["welcome", "refused", "working", "nothing", "found", "foundSeries", "libraryShape", "howFar"].contains(screen) { return }
 
             if screen == "statistics" { await model.allowStatistics(true) }
             await model.start()

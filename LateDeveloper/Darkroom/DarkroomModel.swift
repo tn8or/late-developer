@@ -32,6 +32,8 @@ final class DarkroomModel {
     private(set) var isCropping = false
     private(set) var mayAskToNotify = false
     private(set) var statistics = Statistics()
+    /// How far the user lets him go.
+    private(set) var freedom: Freedom
 
     private var asksAboutStatistics = false
     private var isAllowed: Bool
@@ -41,11 +43,14 @@ final class DarkroomModel {
     private let darkroom: Darkroom?
     private let reader = PictureReader()
     private let access: () -> PHAuthorizationStatus
+    private let defaults: UserDefaults
 
-    init(darkroom: Darkroom? = .shared,
+    init(darkroom: Darkroom? = .shared, defaults: UserDefaults = .standard,
          access: @escaping () -> PHAuthorizationStatus = { PHPhotoLibrary.authorizationStatus(for: .readWrite) }) {
         self.darkroom = darkroom
+        self.defaults = defaults
         self.access = access
+        freedom = .chosen(in: defaults)
         isAllowed = [.authorized, .limited].contains(access())
         wasAsked = access() != .notDetermined
     }
@@ -177,6 +182,14 @@ final class DarkroomModel {
         asksAboutStatistics = false
     }
 
+    /// Counts from the next round, which starts now. Photos that would look clearly different may come back.
+    func choose(_ freedom: Freedom) {
+        guard freedom.isReady, freedom != self.freedom else { return }
+        freedom.choose(in: defaults)
+        self.freedom = freedom
+        Task { await work() }
+    }
+
     func undo(_ suggestion: Suggestion) async {
         try? await darkroom?.undo(suggestion.id)
         await refresh()
@@ -217,6 +230,14 @@ final class DarkroomModel {
 /// and the simulator's HEIC codec never finishes when it gets several.
 private actor PictureReader {
     func picture(in file: URL, longestSide: Int) -> CGImage? { thumbnail(of: file, longestSide: longestSide) }
+}
+
+/// Kept on this device.
+extension Freedom {
+    private static let key = "freedom"
+
+    static func chosen(in defaults: UserDefaults) -> Freedom { chosen(defaults.string(forKey: key)) }
+    func choose(in defaults: UserDefaults) { defaults.set(rawValue, forKey: Self.key) }
 }
 
 extension [Suggestion] {

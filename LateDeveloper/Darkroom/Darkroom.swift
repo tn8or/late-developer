@@ -40,7 +40,8 @@ actor Darkroom {
 
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
-        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here
+        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here,
+        freedom: { .chosen(in: .standard) }
     )
 
     private static let glanceSide = 512
