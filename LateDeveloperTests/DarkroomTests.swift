@@ -65,7 +65,7 @@ private actor FakeLibrary: PhotoLibrary {
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try testPicture(width: 800, height: 600).file(quality: 0.9)
     }
-    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) { saved.append((copy, id)) }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) { saved.append((copy, id)) }
     func add(_ copy: Data, taken: Date) { added.append((copy, taken)) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, "cloud:\($0)") }) }
     func ids(forStable stableIDs: [String]) async -> [String: String] {
@@ -618,7 +618,7 @@ private struct PlainLibrary: PhotoLibrary {
         try await library.picture(of: id, longestSide: longestSide, mayDownload: mayDownload)
     }
     func original(of id: String, mayDownload: Bool) async throws -> Data { try await library.original(of: id, mayDownload: mayDownload) }
-    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) async { await library.save(copy, nextTo: id, mayDownload: mayDownload) }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async { await library.save(copy, nextTo: id, recipe: recipe, mayDownload: mayDownload) }
     func add(_ copy: Data, taken: Date) async { await library.add(copy, taken: taken) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
     func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
@@ -731,7 +731,7 @@ struct VisionTests {
 }
 
 /// Against the simulator's own library, where CI has said yes to photos.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
 struct ApplePhotosTests {
     @Test func readsAPhotoAndSavesACopyNextToIt() async throws {
         let taken = Date(timeIntervalSince1970: 1_700_000_000)
@@ -764,7 +764,7 @@ struct ApplePhotosTests {
 
         let before = await library.photos().count
         let developed = try testPicture(width: 1_200, height: 900, seed: 30).file(quality: 0.9)
-        try await library.save(developed, nextTo: id, mayDownload: true)
+        try await library.save(developed, nextTo: id, recipe: Recipe(balance: .none, style: .none), mayDownload: true)
         #expect(await library.photos().count == before, "the app's own copies are left out")
         let copies = PHAsset.fetchAssets(with: .image, options: nil)
         let sameDate = copies.objects(at: IndexSet(integersIn: 0..<copies.count)).filter { $0.creationDate == taken }

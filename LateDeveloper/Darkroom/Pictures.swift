@@ -60,8 +60,10 @@ extension Picture {
                 details[key] = properties[key]
             }
             if let recipe { layers = HDRLayer.layers(of: source).map { $0.following(recipe) } }
-            // The iPhone notes here how bright its HDR may get.
-            if !layers.isEmpty { details[kCGImagePropertyMakerAppleDictionary] = properties[kCGImagePropertyMakerAppleDictionary] }
+            // The iPhone notes here how bright its HDR may get, and which video belongs to a Live Photo.
+            if let notes = properties[kCGImagePropertyMakerAppleDictionary] as? [String: Any] {
+                details[kCGImagePropertyMakerAppleDictionary] = layers.isEmpty ? notes.filter { $0.key == "17" } : notes
+            }
             // These describe the original's pixels, not ours.
             if var exif = details[kCGImagePropertyExifDictionary] as? [CFString: Any] {
                 exif[kCGImagePropertyExifPixelXDimension] = nil

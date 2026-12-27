@@ -56,9 +56,11 @@ enum LiveVideo {
 
         guard reader.startReading(), writer.startWriting() else { throw reader.error ?? writer.error ?? PhotoLibraryError.unreadable }
         writer.startSession(atSourceTime: .zero)
+        // Each is used by one task only, and the writer may be asked from anywhere how it is doing.
+        nonisolated(unsafe) let target = writer, inputs = untouched
         async let others: Void = withTaskGroup { group in
-            for (output, input) in untouched {
-                group.addTask { await feed(input, of: writer) { output.copyNextSampleBuffer().map(input.append) } }
+            for (output, input) in inputs {
+                group.addTask { await feed(input, of: target) { output.copyNextSampleBuffer().map(input.append) } }
             }
         }
         await feed(framesIn, of: writer) {

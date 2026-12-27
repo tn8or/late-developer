@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Rules
 
 struct LibraryPhoto: Equatable, Sendable {
     /// Only valid on this device.
@@ -25,7 +26,8 @@ protocol PhotoLibrary: Sendable {
     /// The file at full size.
     func original(of id: String, mayDownload: Bool) async throws -> Data
     /// Adds a new photo with all that the user and the camera have noted about the original.
-    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) async throws
+    /// If that is a Live Photo, so is the copy, with a video developed by the same recipe.
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws
     /// Adds a new photo that has no original in the library. Works without access to the user's photos.
     func add(_ copy: Data, taken: Date) async throws
     /// Identities that hold across the user's devices. A photo without one is left out.
