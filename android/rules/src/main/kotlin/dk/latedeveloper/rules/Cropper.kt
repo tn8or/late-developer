@@ -54,6 +54,8 @@ data class Scene(
     val clutter: List<Box> = emptyList(),
     /** About how long the subject is in real life, if it is something big. */
     val metres: Double? = null,
+    /** Whether the box around the subject comes from its outline, and so is exact. */
+    val isExact: Boolean = false,
 )
 
 object Cropper {
@@ -118,9 +120,11 @@ object Cropper {
         if (largest < sqrt(Proposals.CROP_MIN_AREA) + 0.0005) return null
         val smallest = sqrt(least) + 0.0005
         val start = Box((1 - largest) / 2, (1 - largest) / 2, largest, largest)
-        // The box around an animal is only roughly right, and that shouldn't stop a photo that clearly leans from being levelled.
+        // The box around an animal is often only roughly right, and that shouldn't stop a photo that clearly leans from being
+        // levelled. When it is exact, going into it would cut an ear or a tail.
+        val slack = if (found?.isExact == true) EXACT else ROUGH
         val isRough = subject != null && everyone.isEmpty() && abs(angle) >= CLEARLY
-        if (!allowed(start, if (isRough) listOf(subject.grown(-ROUGH)) else keep)) return null
+        if (!allowed(start, if (isRough) listOf(subject.grown(-slack)) else keep)) return null
 
         var chosen = start
         var chosenScore = score(start) + Proposals.CROP_MIN_GAIN
@@ -165,6 +169,7 @@ object Cropper {
     private val WHOLE = Box(0.0, 0.0, 1.0, 1.0)
     private const val EDGE = 0.005
     private const val ROUGH = 0.06      // of the box, on each side
+    private const val EXACT = 0.01
     private const val CLEARLY = 5.0     // degrees
     private const val AIR = 0.08        // of the box, on each side
     private const val FILLED = 0.35     // of the frame, when the subject takes up as much as it needs
