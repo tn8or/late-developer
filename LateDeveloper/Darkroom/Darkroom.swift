@@ -257,13 +257,18 @@ actor Darkroom {
             guard mayLook else { return .idle }
             return .looked(try await look(at: next.photos, mayFetch: next.mayFetch))
         }
-        if series == nil, hasRoom, try await plan() { return .planned }
+        // Before an older one takes the only place there is today.
+        if series == nil, let since = newSince, next.photos.contains(where: { isNew($0, since) && !inCloud.contains($0.id) }) {
+            guard mayLook else { return .idle }
+            return .looked(try await look(at: next.photos, mayFetch: next.mayFetch))
+        }
+        if series == nil, hasRoom(), try await plan() { return .planned }
         guard mayLook else { return .idle }
         return .looked(try await look(at: next.photos, mayFetch: next.mayFetch))
     }
 
-    private var hasRoom: Bool {
-        pace.hasRoom(in: Array(store.suggestions.values), today: moment(now()).day) {
+    private func hasRoom(forNew: Bool = false) -> Bool {
+        pace.hasRoom(in: Array(store.suggestions.values), forNew: forNew, today: moment(now()).day) {
             moment(Date(timeIntervalSince1970: TimeInterval($0))).day
         }
     }
@@ -421,7 +426,7 @@ actor Darkroom {
 
     /// Suggests the best photo taken since last time, once they have all been looked at.
     private func planNew(_ unseen: [LibraryPhoto]) async throws -> Bool {
-        guard mayHaveNew, unseen.isEmpty || store.surveyed.count >= Self.looksBeforePlanning,
+        guard mayHaveNew, hasRoom(forNew: true), unseen.isEmpty || store.surveyed.count >= Self.looksBeforePlanning,
               let since = newSince, !unseen.contains(where: { isNew($0, since) }) else { return false }
         guard let pick = Picker.new(facts(), since: since, now: moment(now())) else {
             mayHaveNew = false
