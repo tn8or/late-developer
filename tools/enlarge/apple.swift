@@ -51,7 +51,12 @@ for file in try FileManager.default.contentsOfDirectory(at: folders[0], includin
               submissionMode: .random, destinationFrame: made
           )
     else { fatalError("No parameters") }
-    try await processor.process(parameters: parameters)
+    // The version without a completion handler hands the frame back in a sequence and leaves the buffer black.
+    try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+        processor.process(parameters: parameters) { _, problem in
+            if let problem { done.resume(throwing: problem) } else { done.resume() }
+        }
+    }
     processor.endSession()
     try context.writePNGRepresentation(
         of: CIImage(cvPixelBuffer: result), to: folders[1].appendingPathComponent(file.lastPathComponent), format: .RGBA8, colorSpace: space

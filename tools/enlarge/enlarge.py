@@ -30,6 +30,7 @@ FACES = (
 WANTED = 2048  # A photo with fewer real pixels than this on the longer side has something to gain.
 MOST = 3  # Never more than this many times the real size.
 SMALLEST_FACE = 48  # Real pixels across. Below this the model starts to draw someone else.
+LOST = 2  # Above this wander the result isn't the photo at all. Step 3 would hide it.
 TILE, OVERLAP = 256, 16
 APPLE_TILE, APPLE_OVERLAP = 1024, 32
 
@@ -124,7 +125,7 @@ def wander(photo, enlarged):
 
 
 def fall(photo, times, side=512):
-    """How steeply detail falls off above what a photo with 1/times of the pixels could hold. Below -4 it holds no more than that."""
+    """How steeply detail falls off above what a photo with 1/times of the pixels could hold."""
     grey = np.asarray(Image.fromarray(photo).convert("L")).astype(np.float32)
     height, width = grey.shape
     side = min(side, height, width)
@@ -216,7 +217,11 @@ def main():
                 print(f"  {name} failed: {problem}")
                 continue
             took = time.time() - start
-            print(f"  {name} {took:.1f} s, wander {wander(photo, made):.2f}")
+            strayed = wander(photo, made)
+            print(f"  {name} {took:.1f} s, wander {strayed:.2f}")
+            if strayed > LOST:
+                print(f"  {name} didn't give the photo back, left out")
+                continue
             shown.append((f"{name}, true to the photo", left_alone(plain, resized(faithful(photo, made), size), boxes, times)))
             if name == "Apple":
                 shown.append(("Apple as it comes", resized(made, size)))

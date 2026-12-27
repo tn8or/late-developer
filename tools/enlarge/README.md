@@ -9,7 +9,13 @@ A trial for the level "Hold kameraet stille" (LATE-76). It isn't part of the app
 3. The result is made true to the photo: shrunk again it must be the same photo, and what differs is put back. The model may only add what the photo can't say.
 4. A face less than 48 real pixels across keeps the look it had, because the model starts to draw someone else.
 
-It also prints `detail`: how steeply detail falls off above what a photo with that much zoom could hold. On public photos nearly all sharp ones were above -4 and nearly all zoomed ones below. `wander` is how far the model went from the photo before step 3.
+It also prints `detail`, how steeply detail falls off above what a photo with that much zoom could hold, and `wander`, how far the model went from the photo before step 3.
+
+## What came out of it, 2026-12-27
+
+- Good photos made small on a computer get clearly better.
+- Phone photos that were zoomed or cropped hard hardly change, with this model, the 67 MB one or Apple's own. The phone has already smoothed the fine detail away. Doing the same to a good photo on a computer gives the same poor result.
+- `detail` can't tell zoomed photos from ordinary ones: at -4 it also picked 91 of 234 ordinary phone photos.
 
 | Model | Size | Licence |
 | --- | --- | --- |
