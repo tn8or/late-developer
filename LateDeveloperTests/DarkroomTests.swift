@@ -603,6 +603,8 @@ struct DarkroomTests {
         func width() async throws -> Int { try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: made))).width }
         let cropped = try await width()
         #expect(cropped < 400)
+        let closeUp = try await darkroom.closeUp(of: photo.photo, in: made.id)
+        #expect(closeUp.width == cropped, "the same part of the photo up close")
 
         try await darkroom.show(made.id)
         try await darkroom.crop(photo.photo, in: made.id, to: nil)

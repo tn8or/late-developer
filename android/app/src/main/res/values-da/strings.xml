@@ -37,6 +37,7 @@
     <string name="original_stays">Originalen bliver, som den var.</string>
     <string name="undo_crop">Vis hele</string>
     <string name="crop_again">Beskær igen</string>
+    <string name="full_screen">Vis i fuld skærm</string>
 
     <!-- After a decision -->
     <string name="saving_title">Laver en kopi.</string>

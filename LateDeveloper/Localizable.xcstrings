@@ -964,6 +964,16 @@
         }
       }
     },
+    "See it on the whole screen" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis i fuld skærm"
+          }
+        }
+      }
+    },
     "Send anonymous statistics" : {
       "localizations" : {
         "da" : {

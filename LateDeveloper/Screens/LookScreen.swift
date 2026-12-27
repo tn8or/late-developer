@@ -6,6 +6,7 @@ struct LookScreen: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     @State private var position = 0.5
+    @State private var closeUp: CloseUp.Photo?
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
 
@@ -23,7 +24,7 @@ struct LookScreen: View {
         Stage(room: .looking, title: title, isWide: true) {
             if let photo, let recipe = photo.recipe {
                 VStack(alignment: .leading, spacing: 12) {
-                    Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position)
+                    Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position) { closeUp = $0 }
                         .id(photo.photo)
                         .overlay(alignment: .bottomLeading) { cropButton(photo).padding(12) }
                         .overlay(alignment: .topTrailing) {
@@ -66,6 +67,7 @@ struct LookScreen: View {
                 .foregroundStyle(.white)
                 .padding(.leading, 8)
         }
+        .closeUp(of: $closeUp, model: model)
     }
 
     @ViewBuilder private func cropButton(_ photo: SuggestedPhoto) -> some View {
@@ -144,13 +146,14 @@ struct LookScreen: View {
     }
 }
 
-/// The original on the left of the handle and the developed photo on the right.
+/// The original on the left of the handle and the developed photo on the right. A tap opens the photo on the whole screen.
 private struct Compare: View {
     let photo: String
     let recipe: Recipe
     let suggestion: Suggestion
     let model: DarkroomModel
     @Binding var position: Double
+    let open: (CloseUp.Photo) -> Void
     @Environment(\.stageHeight) private var stageHeight
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var before: CGImage?
@@ -168,6 +171,7 @@ private struct Compare: View {
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
+            .onTapGesture(perform: openCloseUp)
         }
         .aspectRatio(shape, contentMode: .fit)
         .frame(maxWidth: maxWidth)
@@ -187,11 +191,17 @@ private struct Compare: View {
         .accessibilityRepresentation {
             Slider(value: $position, in: 0...1) { Text("Compare before and after") }
         }
+        .accessibilityAction(named: Text("See it on the whole screen"), openCloseUp)
         .task(id: recipe.crop) {
             after = await model.after(photo, in: suggestion, side: 2_048)
             crop = recipe.crop ?? .whole
             if before == nil { before = await model.before(photo) }
         }
+    }
+
+    private func openCloseUp() {
+        guard let after else { return }
+        open(CloseUp.Photo(id: photo, suggestion: suggestion, before: before, after: after, crop: crop))
     }
 
     /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway,

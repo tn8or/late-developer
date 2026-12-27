@@ -1,12 +1,15 @@
 package dk.latedeveloper.app
 
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import dk.latedeveloper.darkroom.Darkroom
 import dk.latedeveloper.darkroom.Place
 import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
+import dk.latedeveloper.photos.draw
 import dk.latedeveloper.photos.toBitmap
 import dk.latedeveloper.rules.Caption
 import dk.latedeveloper.rules.Freedom
@@ -18,10 +21,13 @@ import dk.latedeveloper.rules.Someone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -184,6 +190,22 @@ class PhotoModel(
 
     private inline fun picture(name: String, among: Recent = pictures, make: () -> ImageBitmap?): ImageBitmap? =
         synchronized(among) { among[name] } ?: make()?.also { synchronized(among) { among[name] = it } }
+
+    /** One at a time, because each takes a lot of memory. The user sees after first, so that comes first. */
+    override fun closeUp(photo: String): Flow<CloseUp> = flow {
+        val id = (visit.place.value as? Place.Look)?.id ?: return@flow
+        val after = large { room.closeUp(id, photo)?.draw() }
+        emit(CloseUp(null, after))
+        emit(CloseUp(large { room.before(id, photo, Darkroom.CLOSE_UP_AT)?.toBitmap() }, after))
+    }.flowOn(Dispatchers.Default)
+
+    /** Null if the phone has no room for it. Then the picture already on screen has to do. */
+    private inline fun large(make: () -> Bitmap?): ImageBitmap? = try {
+        // Smaller versions to draw from, so that fine detail doesn't flicker when it isn't zoomed in on.
+        make()?.apply { setHasMipMap(true) }?.asImageBitmap()
+    } catch (_: OutOfMemoryError) {
+        null
+    }
 
     // Taps
 

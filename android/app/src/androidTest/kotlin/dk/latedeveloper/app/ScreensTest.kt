@@ -13,6 +13,8 @@ import android.provider.MediaStore.Images.Media
 import android.security.NetworkSecurityPolicy
 import android.util.Log
 import androidx.activity.compose.setContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -33,6 +35,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
@@ -47,6 +51,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList as ComposeLocales
@@ -173,6 +178,16 @@ class ScreensTest {
             tap("Have a look")
             compose.waitUntil("both pictures", 60_000) { compose.onAllNodes(hasText("After")).fetchSemanticsNodes().isNotEmpty() }
             note("real-look", picture())
+            compose.onNodeWithContentDescription("Compare before and after").performTouchInput { click() }
+            compose.onNodeWithContentDescription("After").assertIsDisplayed()
+            val whole = picture()
+            compose.onNodeWithContentDescription("After").performTouchInput { doubleClick() }
+            compose.waitForIdle()
+            assertFalse("a double tap zooms in", whole.sameAs(picture()))
+            tap("Before")
+            compose.onNodeWithContentDescription("Before").assertIsDisplayed()
+            note("real-close-up", picture())
+            compose.onNodeWithContentDescription("Back").performClick()
             tap("Keep it")
             waitFor("Saved.")
             assertEquals(1, copies().size)
@@ -369,6 +384,20 @@ class ScreensTest {
         val shapes = listOf(1.33f, 0.75f, 1.33f, 1.78f, 0.56f)
         val height = frameHeight(shapes, 304.dp, 100.dp)
         assertEquals("a long row fills the width", 304f, height.value * shapes.sum() + 4 * 7, 0.01f)
+    }
+
+    @Test fun aPhotoStaysOnTheScreenHoweverItIsZoomed() {
+        val screen = Size(400f, 800f)
+        val photo = Zoom.fitted(4f / 3, screen)
+        assertEquals(Size(400f, 300f), photo)
+        val middle = Offset(200f, 400f)
+        fun Zoom.by(by: Float, around: Offset = middle, pan: Offset = Offset.Zero) = changed(by, around, pan, photo, screen)
+        assertEquals("can't be moved when all of it is there", Zoom(), Zoom().by(1f, pan = Offset(50f, 50f)))
+        assertEquals("never smaller", 1f, Zoom().by(0.5f).scale)
+        assertEquals("never closer than this", Zoom.MOST, Zoom().by(20f).scale)
+        assertEquals("what is under the finger stays there", Offset(200f, 0f), Zoom().by(3f, Offset(100f, 400f)).offset)
+        assertEquals("not past the left edge", Offset(400f, 50f), Zoom().by(3f).by(1f, pan = Offset(900f, 900f)).offset)
+        assertEquals("back in the middle when zoomed out", Zoom(), Zoom().by(3f, Offset.Zero).by(0.1f, Offset.Zero))
     }
 
     @Test fun everyPageFits() = everyPageFits("en", mapOf())

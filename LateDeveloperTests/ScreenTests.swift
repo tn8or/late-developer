@@ -191,6 +191,34 @@ struct BeforeAndAfterTests {
     }
 }
 
+@MainActor
+struct ZoomTests {
+    private let space = CGSize(width: 400, height: 800)
+
+    @Test func theWholePhotoIsInTheMiddleUntilItIsZoomed() {
+        #expect(Zoom.fitted(4 / 3, in: space) == CGSize(width: 400, height: 300))
+        #expect(Zoom.fitted(0.25, in: space) == CGSize(width: 200, height: 800))
+        #if os(macOS)
+        let photo = NSView(), view = ZoomScrollView(photo, shape: 4 / 3)
+        view.frame.size = space
+        view.layoutSubtreeIfNeeded()
+        #expect(photo.frame.size == CGSize(width: 400, height: 300))
+        #expect(view.contentView.bounds.origin.y == -250)
+        view.magnification = 4
+        #expect(view.contentView.bounds.size == CGSize(width: 100, height: 200))
+        #expect(photo.frame.contains(view.contentView.bounds), "nothing but photo on the screen")
+        #else
+        let photo = UIView(), view = ZoomScrollView(photo, shape: 4 / 3)
+        view.frame.size = space
+        view.layoutIfNeeded()
+        #expect(photo.frame == CGRect(x: 0, y: 250, width: 400, height: 300))
+        view.zoomScale = 4
+        view.layoutIfNeeded()
+        #expect(photo.frame == CGRect(x: 0, y: 0, width: 1_600, height: 1_200))
+        #endif
+    }
+}
+
 #if os(iOS)
 /// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16.
 @MainActor
