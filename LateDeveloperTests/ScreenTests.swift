@@ -104,12 +104,16 @@ struct DarkroomModelTests {
 
 @MainActor
 struct FilmRowTests {
-    @Test(arguments: [[4.0 / 3], [3.0 / 4, 3.0 / 4], [4.0 / 3, 3.0 / 4, 4.0 / 3], [4.0, 4.0 / 3, 1.0, 3.0 / 4]])
-    func wholePhotosFitBesideEachOther(shapes: [Double]) {
-        let shapes = shapes.map { CGFloat($0) }
-        for offered in [0, 80, 500] as [CGFloat] {
-            let height = FilmRow.height(shapes: shapes, width: 327, offered: offered)
-            let width = shapes.reduce(0) { $0 + $1 * height } + 8 * CGFloat(shapes.count - 1)
+    /// Width divided by height: wide, upright, both, and with a panorama.
+    nonisolated static let rows: [[CGFloat]] = [[1.33], [0.75, 0.75], [1.33, 0.75, 1.33], [4, 1.33, 1, 0.75]]
+
+    @Test(arguments: rows)
+    func wholePhotosFitBesideEachOther(shapes: [CGFloat]) {
+        let offers: [CGFloat] = [0, 80, 500]
+        let gaps: CGFloat = 8 * CGFloat(shapes.count - 1)
+        for offered in offers {
+            let height: CGFloat = FilmRow.height(shapes: shapes, width: 327, offered: offered)
+            let width: CGFloat = shapes.reduce(0, +) * height + gaps
             #expect(height > 40 && height <= 100)
             #expect(width <= 327.01)
         }
@@ -126,7 +130,11 @@ struct FilmRowTests {
 /// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16.
 @MainActor
 struct FittingTests {
-    @Test(arguments: [CGSize(width: 375, height: 647), CGSize(width: 375, height: 728), CGSize(width: 393, height: 759)], ["en-GB", "da"])
+    nonisolated static let sizes: [CGSize] = [
+        CGSize(width: 375, height: 647), CGSize(width: 375, height: 728), CGSize(width: 393, height: 759),
+    ]
+
+    @Test(arguments: sizes, ["en-GB", "da"])
     func theScreensWithDodgeFitWithoutScrolling(size: CGSize, language: String) async throws {
         let model = DarkroomModel(darkroom: nil, access: { .notDetermined })
         let suggestion = try #require(Suggestion.binned("a")), series = try ready(["a", "b", "c", "d", "e"])
@@ -143,7 +151,7 @@ struct FittingTests {
             ("welcome", AnyView(WelcomeScreen(model: model))), ("refused", AnyView(RefusedScreen())),
             ("working", AnyView(WorkingScreen(model: model))), ("nothing", AnyView(NothingScreen(model: model))),
             ("done", AnyView(DoneScreen(suggestion: suggestion, model: model))),
-            ("found", AnyView(FoundScreen(suggestion: suggestion, model: model, words: long))),
+            ("found", AnyView(FoundScreen(suggestion: try ready(["a"]), model: model, words: long))),
             ("found a series", AnyView(FoundScreen(suggestion: series, model: model, words: long))),
         ]
         for (name, screen) in screens {
