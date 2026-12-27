@@ -109,6 +109,7 @@ private struct SlowEyes: PhotoEyes {
         return FakeEyes().glance(at: image)
     }
     func scene(in image: CGImage) -> SceneFacts { FakeEyes().scene(in: image) }
+    func depth(in image: CGImage) -> Depth? { nil }
 }
 
 /// Twenty days at home and a trip with six photos.
