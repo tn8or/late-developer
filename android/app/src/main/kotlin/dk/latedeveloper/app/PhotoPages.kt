@@ -327,7 +327,8 @@ private fun Step(step: Freedom, isChosen: Boolean, onChoose: () -> Unit) {
     val frame = if (step.isReady) {
         Modifier.clip(Round).background(Color.White).border(3.dp, Ink, Round).selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
     } else {
-        Modifier.semantics(mergeDescendants = true) {}.drawBehind {
+        // Filled, so the edge of the floor doesn't show through.
+        Modifier.semantics(mergeDescendants = true) {}.background(Yellow, Round).drawBehind {
             val line = 3.dp.toPx()
             drawRoundRect(
                 Ink, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(16.dp.toPx() - line / 2),
