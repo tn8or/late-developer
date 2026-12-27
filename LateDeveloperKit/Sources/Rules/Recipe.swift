@@ -56,6 +56,9 @@ public struct Style: Codable, Equatable, Sendable {
     public var saturation: Double
     /// Above 0 is warmer, below is cooler.
     public var warmth: Double
+
+    /// Leaves the photo as it is.
+    public static let none = Style(name: "", curve: [0, 0.25, 0.5, 0.75, 1], saturation: 1, warmth: 0)
 }
 
 /// The part to keep, from 0 to 1 of the photo after turning it `angle` degrees clockwise about its middle.

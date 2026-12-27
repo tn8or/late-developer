@@ -3,7 +3,9 @@ package dk.latedeveloper.photos
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.ColorSpace
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
@@ -39,7 +41,7 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         try {
             draw(photo, recipe, depth, file)
             describe(photo, file)
-            publish(file, fileName)
+            publish(file, fileName, library.isFavourite(photo.mediaId))
         } catch (e: SecurityException) {
             throw IOException(e)
         } finally {
@@ -71,7 +73,7 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
             library.fullPicture(photo.mediaId, mostPixels / 3)
         } ?: throw IOException("The original can't be opened")
 
-        val renderer = Renderer(original, recipe, depth)
+        val renderer = Renderer(original.picture, recipe, depth)
         val result = Bitmap.createBitmap(renderer.width, renderer.height, Bitmap.Config.ARGB_8888)
         try {
             // Strips on every core. They touch different rows, so they can't get in each other's way.
@@ -88,13 +90,15 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
                     }
                 }
             }
+            if (original.isWide) result.setColorSpace(ColorSpace.get(ColorSpace.Named.DISPLAY_P3))
+            if (Build.VERSION.SDK_INT >= 34) original.hdr?.addTo(result, recipe)
             file.outputStream().use { if (!result.compress(Bitmap.CompressFormat.JPEG, 95, it)) throw IOException("The copy can't be written") }
         } finally {
             result.recycle()
         }
     }
 
-    /** The date, the place and the camera of the original. */
+    /** The date, the place, the camera and any text of the original. */
     private fun describe(photo: LibraryPhoto, file: File) {
         val from = library.exif(photo.mediaId)
         val to = ExifInterface(file)
@@ -107,12 +111,13 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         to.saveAttributes()
     }
 
-    private suspend fun publish(file: File, fileName: String) = withContext(Dispatchers.IO) {
+    private suspend fun publish(file: File, fileName: String, isFavourite: Boolean) = withContext(Dispatchers.IO) {
         val uri = resolver.insert(Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
             put(Media.DISPLAY_NAME, fileName)
             put(Media.MIME_TYPE, "image/jpeg")
             put(Media.RELATIVE_PATH, FOLDER)
             put(Media.IS_PENDING, 1)
+            if (isFavourite) put(Media.IS_FAVORITE, 1)
         }) ?: throw IOException("No room in the photo library")
         try {
             (resolver.openOutputStream(uri) ?: throw IOException("The copy can't be written")).use { out -> file.inputStream().use { it.copyTo(out) } }
@@ -129,14 +134,23 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         private const val STRIP = 64
 
         private val COPIED = listOf(
-            ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED,
-            ExifInterface.TAG_OFFSET_TIME, ExifInterface.TAG_OFFSET_TIME_ORIGINAL, ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
-            ExifInterface.TAG_SUBSEC_TIME, ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,
+            ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED, ExifInterface.TAG_OFFSET_TIME,
+            ExifInterface.TAG_OFFSET_TIME_ORIGINAL, ExifInterface.TAG_OFFSET_TIME_DIGITIZED, ExifInterface.TAG_SUBSEC_TIME, ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,
+            ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,
+            ExifInterface.TAG_IMAGE_DESCRIPTION, ExifInterface.TAG_USER_COMMENT, ExifInterface.TAG_ARTIST, ExifInterface.TAG_COPYRIGHT,
+            ExifInterface.TAG_IMAGE_UNIQUE_ID,
             ExifInterface.TAG_GPS_LATITUDE, ExifInterface.TAG_GPS_LATITUDE_REF, ExifInterface.TAG_GPS_LONGITUDE, ExifInterface.TAG_GPS_LONGITUDE_REF,
             ExifInterface.TAG_GPS_ALTITUDE, ExifInterface.TAG_GPS_ALTITUDE_REF, ExifInterface.TAG_GPS_DATESTAMP, ExifInterface.TAG_GPS_TIMESTAMP,
-            ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_LENS_MAKE, ExifInterface.TAG_LENS_MODEL,
-            ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY,
-            ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+            ExifInterface.TAG_GPS_IMG_DIRECTION, ExifInterface.TAG_GPS_IMG_DIRECTION_REF, ExifInterface.TAG_GPS_SPEED, ExifInterface.TAG_GPS_SPEED_REF,
+            ExifInterface.TAG_GPS_H_POSITIONING_ERROR,
+            ExifInterface.TAG_MAKE, ExifInterface.TAG_MODEL, ExifInterface.TAG_CAMERA_OWNER_NAME, ExifInterface.TAG_BODY_SERIAL_NUMBER,
+            ExifInterface.TAG_LENS_MAKE, ExifInterface.TAG_LENS_MODEL, ExifInterface.TAG_LENS_SPECIFICATION, ExifInterface.TAG_LENS_SERIAL_NUMBER,
+            ExifInterface.TAG_F_NUMBER, ExifInterface.TAG_EXPOSURE_TIME, ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, ExifInterface.TAG_SENSITIVITY_TYPE,
+            ExifInterface.TAG_FOCAL_LENGTH, ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, ExifInterface.TAG_APERTURE_VALUE, ExifInterface.TAG_MAX_APERTURE_VALUE,
+            ExifInterface.TAG_SHUTTER_SPEED_VALUE, ExifInterface.TAG_BRIGHTNESS_VALUE,
+            ExifInterface.TAG_EXPOSURE_BIAS_VALUE, ExifInterface.TAG_EXPOSURE_PROGRAM, ExifInterface.TAG_EXPOSURE_MODE, ExifInterface.TAG_METERING_MODE,
+            ExifInterface.TAG_LIGHT_SOURCE, ExifInterface.TAG_FLASH, ExifInterface.TAG_WHITE_BALANCE, ExifInterface.TAG_DIGITAL_ZOOM_RATIO,
+            ExifInterface.TAG_SUBJECT_DISTANCE, ExifInterface.TAG_SUBJECT_DISTANCE_RANGE, ExifInterface.TAG_SCENE_CAPTURE_TYPE,
         )
     }
 }

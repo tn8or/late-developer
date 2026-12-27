@@ -95,7 +95,7 @@ class StoreScreenshots {
             tap(R.string.look)
             waitFor(R.string.after)
             tap(R.string.keep_it)
-            waitFor(app.getString(R.string.one_of, 2, 3))
+            waitFor(app.getString(R.string.one_of, 2, trip.photos.size))
             take("04-one-by-one")
         }
     }
