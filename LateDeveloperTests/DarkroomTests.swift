@@ -122,6 +122,31 @@ private struct PetEyes: PhotoEyes {
     }
 }
 
+/// Sees something large in a photo that leans 4 degrees clockwise. Knows from the green, which rises from top to bottom,
+/// when the photo has been turned level, and then sees `again`.
+private struct LeaningEyes: PhotoEyes {
+    var again: Box?
+
+    func glance(at image: CGImage) -> Glance { FakeEyes().glance(at: image) }
+    func closerLook(at image: CGImage) -> CloserLook { FakeEyes().closerLook(at: image) }
+    func scene(in image: CGImage) throws -> SceneFacts {
+        let picture = try Picture(image)
+        func green(_ share: Double) -> Int {
+            Int(picture.rgba[(picture.height / 2 * picture.width + Int(share * Double(picture.width))) * 4 + 1])
+        }
+        let rise = green(0.9) - green(0.1)
+        var scene = SceneFacts(width: Double(picture.width), height: Double(picture.height))
+        if abs(rise) < 3 {
+            scene.subject = Box(x: 0.05, y: 0.1, width: 0.9, height: 0.8)
+            scene.upright = 4
+        } else if rise > 0 {
+            scene.subject = again
+        }
+        return scene
+    }
+    func depth(in image: CGImage) -> Depth? { nil }
+}
+
 private final class TestClock: Sendable {
     private let stored: Mutex<Date>
     init(_ time: Date) { stored = Mutex(time) }
@@ -387,6 +412,20 @@ struct DarkroomTests {
 
         await darkroom.work()
         #expect(await library.saved.count == 2, "never saved twice")
+    }
+
+    @Test func looksAgainAtAPhotoThatLeansOnceItIsLevel() async throws {
+        func angle(_ eyes: LeaningEyes) async throws -> Double {
+            let photos = [LibraryPhoto(id: "one", taken: noon - 100 * 86_400)]
+            let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(photos), eyes: eyes, seed: 1, now: { noon })
+            await darkroom.work()
+            let recipe = try #require(await darkroom.suggestions.first?.photos.first?.recipe)
+            return recipe.crop?.angle ?? 0
+        }
+        #expect(try await angle(LeaningEyes(again: Box(x: 0.1, y: 0.15, width: 0.8, height: 0.7))) == -4)
+        // The box from the photo that leans is too large to be kept whole, so then the photo isn't turned.
+        #expect(try await angle(LeaningEyes(again: nil)) == 0)
+        #expect(try await angle(LeaningEyes(again: Box(x: 0.4, y: 0.4, width: 0.2, height: 0.2))) == 0, "only a part of it")
     }
 
     @Test func aCropCanBeUndoneAndPutBack() async throws {
@@ -759,6 +798,8 @@ struct VisionTests {
         let both = VisionEyes.subject(animals: [dog], foreground: [other], salient: [car, wall])
         #expect(both.subject.map { abs($0.x - 0.6) + abs($0.y - 0.5) + abs($0.width - 0.3) + abs($0.height - 0.3) < 1e-9 } == true)
         #expect(both.clutter == [car])
+        let nearlyTheDog = Box(x: 0.58, y: 0.58, width: 0.13, height: 0.23)
+        #expect(VisionEyes.subject(animals: [dog], foreground: [], salient: [nearlyTheDog, car]).clutter == [car], "the dog isn't clutter too")
         let close = VisionEyes.subject(animals: [], foreground: [wall], salient: [wall])
         #expect(close.subject == nil)
         #expect(close.clutter == [wall])
@@ -776,6 +817,28 @@ struct VisionTests {
         #expect(abs(found[1].x - (1.0 / 3 + 0.4)) < 1e-9 && abs(found[1].height - 0.2) < 1e-9)
         VisionEyes.add([small], from: corner, to: &found)
         #expect(found.count == 3)
+    }
+
+    @Test func aSteepHorizonNeedsPostsThatLeanToo() {
+        #expect(VisionEyes.trusted(horizon: -4.9, upright: nil) == -4.9)
+        #expect(VisionEyes.trusted(horizon: 6.6, upright: nil) == nil)
+        #expect(VisionEyes.trusted(horizon: 6.6, upright: 6) == 6.6)
+    }
+
+    /// Light and dark posts with soft edges that lean clockwise by 6 degrees.
+    @Test func postsThatLeanAreSeen() async throws {
+        let width = 600, height = 800, turn = 6 * Double.pi / 180
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let across = Double(x - width / 2) * cos(turn) + Double(y - height / 2) * sin(turn)
+                let level = UInt8(135 + 75 * min(max(sin(across / 80 * .pi) * 27, -1), 1))
+                pixels += [level, level, level, 255]
+            }
+        }
+        let scene = try await VisionEyes().scene(in: Picture(width: width, height: height, rgba: pixels).image())
+        let upright = try #require(scene.upright)
+        #expect(abs(upright - 6) < 0.5)
     }
 
     @Test func aMaskHasABoxAroundWhatIsLit() throws {

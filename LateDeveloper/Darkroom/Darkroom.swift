@@ -321,7 +321,7 @@ actor Darkroom {
             var recipe = Recipe(
                 balance: Balance(for: measured, hasFaces: !scene.faces.isEmpty),
                 style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion, mayDownload: mayDownload),
-                crop: Cropper.choose(scene)
+                crop: Cropper.choose(scene, turned: await turned(picture, scene))
             )
             // Only one photo in a series may get a touch.
             var depth: Depth?
@@ -340,6 +340,20 @@ actor Darkroom {
         } catch let error where !(error is CocoaError) {
             failed.insert(photo)   // Vision could not look at it
         }
+    }
+
+    /// What is in a photo that leans, once it is turned level. Nil if the subject isn't found again.
+    /// A box around something that leans is too large, so this keeps more of the photo.
+    private func turned(_ picture: Picture, _ scene: SceneFacts) async -> SceneFacts? {
+        let lean = Cropper.lean(scene)
+        guard lean != 0, let subject = scene.subject, scene.people.isEmpty, scene.faces.isEmpty else { return nil }
+        var level = Crop.whole
+        level.angle = -lean
+        guard let image = try? Renderer(picture, Recipe(balance: .none, style: .none, crop: level)).picture().image(),
+              let found = try? await eyes.scene(in: image), let again = found.subject,
+              found.people.isEmpty, found.faces.isEmpty,
+              again.width * again.height >= subject.width * subject.height / 2 else { return nil }
+        return found
     }
 
     /// What a blurred background needs. Without it the photo would not look like its recipe, so then it fails.
