@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -38,6 +40,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList as ComposeLocales
 import androidx.compose.ui.unit.DpSize
@@ -100,8 +103,27 @@ class ScreensTest {
 
     @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(drawn).around(compose).around(emptyBuffer)
 
-    private fun waitFor(text: String) = compose.waitUntil("\"$text\"", 60_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(text: String, millis: Long = 60_000) = try {
+        compose.waitUntil("\"$text\"", millis) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("${e.message}. On the screen: ${compose.onAllNodes(isRoot()).printToString()}", e)
+    }
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
+    /**
+     * When the app opens, the page it had last is there for a moment before the current one. A tap in that moment is lost,
+     * so this taps again. [inside] is only on the log's own page.
+     */
+    private fun openLog(log: String = "Log", inside: String = "Share log") {
+        for (triesLeft in 5 downTo 0) {
+            waitFor(log)
+            tap(log)
+            try {
+                return waitFor(inside, 10_000)
+            } catch (e: AssertionError) {
+                if (triesLeft == 0) throw e
+            }
+        }
+    }
     /** The words can be there before Android has drawn the window, and then there is nothing to take a picture of yet. */
     private fun picture(): Bitmap {
         val end = SystemClock.uptimeMillis() + 20_000
@@ -242,8 +264,7 @@ class ScreensTest {
 
     @Test fun theLicencesAreInTheApp() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("Log")
-            tap("Log")
+            openLog()
             waitFor("Licences")
             note("real-log", picture())
             tap("Licences")
@@ -287,9 +308,7 @@ class ScreensTest {
                 tap("Kassér det")
                 waitFor("Fair nok.")
                 tap("Tilbage til mørkekammeret")
-                waitFor("Log")
-                tap("Log")
-                waitFor("Del log")
+                openLog(inside = "Del log")
                 note("real-log-da", picture())
                 tap("Statistik")
                 waitFor("Send anonym statistik")
@@ -327,8 +346,7 @@ class ScreensTest {
         tally.choose(false)
         shoot(6)
         ActivityScenario.launch(MainActivity::class.java).use {
-            waitFor("Log")
-            tap("Log")
+            openLog()
             waitFor("Statistics")
             tap("Statistics")
             waitFor("Nothing is waiting to be sent.")
@@ -343,8 +361,7 @@ class ScreensTest {
             tap("Keep it")
             waitFor("Saved.")
             tap("Back to the darkroom")
-            waitFor("Log")
-            tap("Log")
+            openLog()
             waitFor("Statistics")
             tap("Statistics")
             waitFor("1 photo")
