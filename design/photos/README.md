@@ -2,14 +2,13 @@
 
 Real photos for latedeveloper.dk (LATE-24), and later for the app's demo screens. They are the only photos that belong in this repo.
 
-The two rabbits are the app maker's own photos. They are here for this app and are not CC0. The copies are smaller than the originals, in sRGB, and hold no metadata. Otherwise they are as they were received.
+The rabbit is the app maker's own photo. It is here for this app and is not CC0. The copy is smaller than the original, in sRGB, and holds no metadata. Otherwise it is as it was received.
 
 The five from the trip are from Wikimedia Commons, under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): free to use and change, with no credit required. Checked on 2026-12-26.
 
 | File in `originals/` | Source | Used for |
 | --- | --- | --- |
 | `rabbit.jpg` | The app maker's own | Before and after |
-| `sleeping-rabbit.jpg` | The app maker's own | Store screenshots |
 | `beacon.jpg` | [Light beacon at Nørre Vorupør 1](https://commons.wikimedia.org/wiki/File:Light_beacon_at_N%C3%B8rre_Vorup%C3%B8r_1.jpg), 2017-04-14 | The trip, and the print in the darkroom |
 | `beach.jpg` | [Looking down on Nørre Vorupør Strand](https://commons.wikimedia.org/wiki/File:Looking_down_on_N%C3%B8rre_Vorup%C3%B8r_Strand.jpg), 2017-04-14 | The trip |
 | `truck.jpg` | [Plastic toy truck and pail in sand](https://commons.wikimedia.org/wiki/File:Plastic_toy_truck_and_pail_in_sand.jpg), 2017-04-14 | The trip |
