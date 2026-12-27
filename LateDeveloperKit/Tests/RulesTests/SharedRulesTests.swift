@@ -38,6 +38,12 @@ struct SharedRulesTests {
         }
     }
 
+    @Test func shakenPhotosSink() throws {
+        for item in try Shared.cases("basics.json", "shakenRanks") {
+            #expect(ranks(item["scores"].numbers, shaken: item["shaken"].numbers) == item["ranks"].numbers)
+        }
+    }
+
     @Test func nearDuplicates() throws {
         for item in try Shared.cases("basics.json", "duplicates") {
             func photo(_ key: String) throws -> PhotoFacts {

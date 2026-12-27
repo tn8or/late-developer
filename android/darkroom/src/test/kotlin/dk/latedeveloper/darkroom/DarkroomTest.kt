@@ -62,6 +62,32 @@ class DarkroomTest {
         assertEquals(setOf(1L, 2L, 3L), buffer().map { darkroom().original(it.photos.single().photo)!!.mediaId }.toSet())
     }
 
+    @Test fun `of two photos of the same thing the sharp one is suggested`() = runBlocking {
+        fun picture(steps: Int, shade: Int) = drawn(512, 384) { x, y ->
+            grey((0 until steps).sumOf { ((x + 2 * it) / 12 * 31 + (y + it) / 12 * 17) * 2654435 ushr 8 and 127 } / steps + shade)
+        }
+        // Without a look at how shaken they are, the brighter ones would win.
+        for (i in 0L until 30) {
+            library.add(1 + i, NOW - (100 + i * 9) * DAY)
+            library.entries[1 + i]!!.sighting = Sighting(NOW - (100 + i * 9) * DAY, 0, "Pixel", null, null, picture(if (i < 15) 16 else 1, if (i < 15) 90 else 20))
+        }
+        darkroom().run()
+        val suggested = buffer().map { darkroom().original(it.photos.single().photo)!!.mediaId }
+        assertEquals(14, suggested.size)
+        assertTrue(suggested.all { it > 15 }, "$suggested")
+    }
+
+    @Test fun `a photo looked at before shaken photos were told apart is looked at again, and its suggestion stays`() = runBlocking {
+        scattered(5)
+        darkroom().run()
+        val before = buffer()
+        val looked = File(folder, "looked.jsonl")
+        looked.writeText(looked.readText().replace(Regex(""","shaken":[^,}]+"""), ""))
+        darkroom().run()
+        assertEquals(10, library.looks)
+        assertEquals(before, buffer())
+    }
+
     @Test fun `without access to photos nothing is thrown away`() = runBlocking {
         scattered(5)
         darkroom().run()

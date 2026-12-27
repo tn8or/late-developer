@@ -6,7 +6,7 @@ public struct PhotoFacts: Equatable, Sendable {
     public var taken: Moment
     public var latitude: Double?
     public var longitude: Double?
-    /// Where its score sits in this library, from 0 (worst) to 1 (best). See `ranks`.
+    /// Where its score sits in this library, from 0 (worst) to 1 (best), less if it is shaken. See `ranks`.
     public var rank: Double
     /// A 64-bit difference hash of a tiny grey copy. Alike photos have nearly the same bits.
     public var look: UInt64?
@@ -71,3 +71,6 @@ public func ranks(_ scores: [Double]) -> [Double] {
     }
     return result
 }
+
+/// A photo that is probably shaken sinks. So of several alike the sharp one wins, and a soft but good one still has a chance.
+public func ranks(_ scores: [Double], shaken: [Double]) -> [Double] { zip(ranks(scores), shaken).map { $0 * (1 - $1) } }
