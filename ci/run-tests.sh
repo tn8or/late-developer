@@ -10,7 +10,7 @@ only=(); for suite in "$@"; do only+=("-only-testing:LateDeveloperTests/$suite")
 
 echo "Testing ${*:-everything}"
 xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-  -destination "$destination" -destination-timeout 120 -derivedDataPath build ${only[@]+"${only[@]}"} >"$log" 2>&1 </dev/null &
+  -destination "$destination" -destination-timeout 120 ${FLAGS:-} -derivedDataPath build ${only[@]+"${only[@]}"} >"$log" 2>&1 </dev/null &
 tests=$!
 # As it happens, so that the times in the log are right.
 tail -n +1 -f "$log" > >(grep --line-buffered -E "Test run|✔|✘|↳|➜|^[^[]*error:|\*\* TEST") 2>/dev/null &
