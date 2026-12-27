@@ -14,7 +14,8 @@ struct StatisticsTests {
             #expect(Edit.Light(balance).rawValue == item["light"].text, "\(item)")
         }
         for item in try cases("colour") {
-            let balance = Balance(exposure: 0, shadows: 0, red: item["red"].number!, green: 1, blue: item["blue"].number!)
+            var balance = Balance(exposure: 0, shadows: 0, red: item["red"].number!, green: 1, blue: item["blue"].number!)
+            balance.colour = item["broughtOut"].number!
             #expect(Edit.Colour(balance).rawValue == item["colour"].text, "\(item)")
         }
         for item in try cases("crop") {
@@ -78,5 +79,11 @@ struct StatisticsTests {
         for report in try cases("reports") { #expect(try JSON(encoding: report.decoded(Report.self)) == report) }
         let statistics = Statistics().choosing(true).counting([edit], now: 0)
         #expect(try JSON(encoding: Report(statistics, platform: .iphone, app: "1.0")) == cases("reports")[0])
+    }
+
+    /// The website is tested with these reports, and refuses a whole report with a style it doesn't know.
+    @Test func reportsHoldEveryStyle() throws {
+        let styles = try cases("reports").flatMap { try $0.decoded(Report.self).edits.map(\.edit.style) }
+        #expect(Set(styles) == Set(StyleName.allCases.map(\.rawValue)))
     }
 }
