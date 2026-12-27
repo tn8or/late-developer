@@ -58,7 +58,7 @@ private struct StepCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.label)
                 Text(line).font(.small)
-                if !step.isReady { Text("Not developed yet.").font(.small).bold() }
+                if !step.isReady { Text("Not developed yet.").font(.smallBold) }
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
