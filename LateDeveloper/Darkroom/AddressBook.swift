@@ -49,6 +49,28 @@ actor AddressBook {
         var faces = UUID().uuidString
     }
 
+    /// Apple's tool for faces can stop the whole app, see `AppleRecogniser`. This is on disk before the tool gets a photo,
+    /// so the app knows about it afterwards. Being cut off by the system looks the same.
+    private struct Risks: Codable {
+        /// A new version of the app or the system gets a new chance.
+        var version: String
+        /// Photos the tool has now.
+        var busy: Set<String> = []
+        /// Photos it had when the app stopped. It never gets them again.
+        var photos: Set<String> = []
+        var stops = 0
+        /// Photos since the last stop that went well.
+        var well = 0
+
+        var isTooRisky: Bool { stops >= 3 }
+
+        mutating func finished(_ photo: String, isWell: Bool) {
+            busy.remove(photo)
+            if isWell { well += 1 }
+            if well >= 100 { stops = 0 }
+        }
+    }
+
     private let folder: URL
     private let recogniser: any Recogniser
     private var book = Book()
@@ -59,22 +81,29 @@ actor AddressBook {
     /// Photos with someone in them since the names were written. The whole file is written each time, so not for every photo.
     private var unsaved = 0
     private static let saveEvery = 25
-    /// Photos that Apple's tool is looking for faces in. One that is here at the start stopped the app last time,
-    /// or was cut off, and is never given to the tool again. Otherwise the same photo could stop the app every night.
-    private var risky: Set<String> = []
+    private var risks: Risks
 
     var people: Acquaintances { book.people }
 
-    init(folder: URL, recogniser: any Recogniser) {
+    init(folder: URL, recogniser: any Recogniser, version: String = AddressBook.version) {
         self.folder = folder
         self.recogniser = recogniser
+        risks = Risks(version: version)
         guard let data = try? Data(contentsOf: Self.names(in: folder)), let stored = try? JSONDecoder().decode(Book.self, from: data),
               stored.people.isOn else {
             try? FileManager.default.removeItem(at: folder)
             return
         }
         book = stored
-        risky = (try? JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: Self.risks(in: folder)))) ?? []
+        if var old = try? JSONDecoder().decode(Risks.self, from: Data(contentsOf: Self.risks(in: folder))), old.version == version {
+            if !old.busy.isEmpty {
+                old.photos.formUnion(old.busy)
+                old.busy = []
+                old.stops += 1
+                old.well = 0
+            }
+            risks = old
+        }
         // The names are written last. Without them a photo has to be looked at again.
         let known = Set(stored.people.sightings.map(\.id))
         for line in ((try? Data(contentsOf: Self.pages(in: folder))) ?? Data()).split(separator: UInt8(ascii: "\n")) {
@@ -100,7 +129,7 @@ actor AddressBook {
         book = Book()
         seen = [:]
         looks = [:]
-        risky = []
+        risks = Risks(version: risks.version)
         unsaved = 0
         try deleteFolder()
         let now = volume
@@ -124,10 +153,11 @@ actor AddressBook {
     func hasSeen(_ photo: String) -> Bool { seen[photo] != nil }
 
     /// Finds out who is in a photo. False, without opening it, if the user hasn't said yes or it was looked at before.
+    /// Also when the tool for faces has stopped the app again and again. Then the photo waits for a new version.
     /// Follow a number of these with `regroup`.
     @discardableResult
     func look(at photo: String, open: @Sendable () async throws -> CGImage) async throws -> Bool {
-        guard book.people.isOn, seen[photo] == nil else { return false }
+        guard book.people.isOn, seen[photo] == nil, !risks.isTooRisky else { return false }
         let before = volume, faceFolder = self.faceFolder
         // The user may say no at any of the stops.
         let image = try await open()
@@ -136,15 +166,15 @@ actor AddressBook {
         guard volume == before else { return false }
         try FileManager.default.createDirectory(at: faceFolder, withIntermediateDirectories: true)
         var faces: [SeenFace] = []
-        if !risky.contains(photo) {
-            try write(risky: risky.union([photo]))
+        if !risks.photos.contains(photo) {
+            try note { $0.busy.insert(photo) }
             do {
                 faces = try await recogniser.faces(in: image, photo: photo, folder: faceFolder)
             } catch {
-                if volume == before { try write(risky: risky.subtracting([photo])) } else { try? FileManager.default.removeItem(at: faceFolder) }
+                if volume == before { try note { $0.finished(photo, isWell: false) } } else { try? FileManager.default.removeItem(at: faceFolder) }
                 throw error
             }
-            if volume == before { try write(risky: risky.subtracting([photo])) }
+            if volume == before { try note { $0.finished(photo, isWell: true) } }
         }
         guard volume == before else {
             try? FileManager.default.removeItem(at: faceFolder)
@@ -198,7 +228,7 @@ actor AddressBook {
             seen[photo] = nil
             book.people.remove(photo: photo)
         }
-        try write(risky: risky.intersection(photos))
+        try note { $0.photos.formIntersection(photos) }
         try write(Data(), to: Self.pages(in: folder))
         for page in seen.values { try append(page) }
         try write(book)
@@ -238,7 +268,7 @@ actor AddressBook {
 
     private static func names(in folder: URL) -> URL { folder.appending(path: "names.json") }
     private static func pages(in folder: URL) -> URL { folder.appending(path: "seen.jsonl") }
-    private static func risks(in folder: URL) -> URL { folder.appending(path: "risky.json") }
+    private static func risks(in folder: URL) -> URL { folder.appending(path: "risks.json") }
     private var faceFolder: URL { folder.appending(path: "faces-\(book.faces)") }
 
     private func deleteFolder() throws {
@@ -251,9 +281,15 @@ actor AddressBook {
         unsaved = 0
     }
 
-    private func write(risky next: Set<String>) throws {
+    private func note(_ step: (inout Risks) -> Void) throws {
+        var next = risks
+        step(&next)
         try write(JSONEncoder().encode(next), to: Self.risks(in: folder))
-        risky = next
+        risks = next
+    }
+
+    static var version: String {
+        "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") ?? "") \(ProcessInfo.processInfo.operatingSystemVersionString)"
     }
 
     private func append(_ page: Page) throws {

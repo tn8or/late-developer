@@ -5,13 +5,14 @@ import MediaIntelligence
 import Rules
 import Vision
 
-enum RecogniserError: Error { case noModel, unreadable }
+enum RecogniserError: Error { case noModel, noTool, unreadable }
 
 /// Apple's own tool for people, and two bundled models for animals, because Apple's only knows cats and dogs, and not which one it is.
 actor AppleRecogniser: Recogniser {
     private var tool: (folder: URL, analyzer: FaceGroupAnalyzer)?
     private var finder: ThingFinder?
     private var who: AnimalModel?
+    private static let copy = "copy-"
 
     func animals(in image: CGImage) async throws -> (animals: [SeenAnimal], people: [Box]) {
         let finder = try self.finder ?? ThingFinder()
@@ -29,24 +30,31 @@ actor AppleRecogniser: Recogniser {
     }
 
     func faces(in image: CGImage, photo: String, folder: URL) async throws -> [SeenFace] {
-        // If Vision can't look for faces just now, the tool answers twice, and that stops the whole app.
-        // So the same question is asked here first, where a failure is only an error, and the photo is tried again later.
+        #if targetEnvironment(simulator)
+        // Vision can't look for faces here the way the tool does. The tool then answers twice, and that stops the whole app.
+        throw RecogniserError.noTool
+        #else
+        // It could happen on a phone too, so the same question is asked here first, where a failure is only an error,
+        // and the photo is tried again later. It is a help and no guarantee, so `AddressBook` also keeps count of the stops.
         // Not with `runnable`, which moves the question to the processor. The tool can't be moved, so it could still fail.
         try VNImageRequestHandler(cgImage: image).perform([VNDetectFaceRectanglesRequest()])
+        // First, because it also clears away old copies.
+        let analyzer = try analyzer(in: folder)
         // The tool only takes files. This one is gone again as soon as it has been read.
-        let file = folder.appending(path: "\(UUID().uuidString).jpg")
+        let file = folder.appending(path: "\(Self.copy)\(UUID().uuidString).jpg")
         guard let data = jpeg(image, quality: 0.95) else { throw RecogniserError.unreadable }
         try data.write(to: file, options: .completeFileProtectionUntilFirstUserAuthentication)
         defer { try? FileManager.default.removeItem(at: file) }
 
         var faces: [SeenFace] = []
-        for try await found in try await analyzer(in: folder).insertOrUpdateAssets([.init(id: .init(photo), kind: .url(file))]) {
+        for try await found in try await analyzer.insertOrUpdateAssets([.init(id: .init(photo), kind: .url(file))]) {
             // Apple counts from the bottom, and the app from the top.
             faces += found.faces.map {
                 SeenFace(id: $0.id.rawValue, box: Box(x: $0.bounds.minX, y: 1 - $0.bounds.maxY, width: $0.bounds.width, height: $0.bounds.height))
             }
         }
         return faces
+        #endif
     }
 
     func groups(in folder: URL) async throws -> [String: String] {
@@ -69,6 +77,10 @@ actor AppleRecogniser: Recogniser {
 
     private func analyzer(in folder: URL) throws -> FaceGroupAnalyzer {
         if let tool, tool.folder == folder { return tool.analyzer }
+        // Copies of photos from a run that was stopped.
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(Self.copy) {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
         let analyzer = try FaceGroupAnalyzer(workingDirectory: folder)
         tool = (folder, analyzer)
         return analyzer
