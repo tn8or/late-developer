@@ -27,7 +27,7 @@ data class Thing(val kind: Int, val box: Box, val sureness: Double) {
 }
 
 /** A photo made to fit a model's square input. It sits at the top left, and the rest is [padding]. */
-class Letterbox private constructor(val square: Picture, internal val usedWidth: Int, internal val usedHeight: Int) {
+class Letterbox private constructor(val square: Picture, private val usedWidth: Int, internal val usedHeight: Int) {
     /** From the middle and the size in the square to a box in the photo, or null if nothing of it is in there. */
     internal fun box(x: Double, y: Double, width: Double, height: Double): Box? {
         val left = ((x - width / 2) / usedWidth).coerceIn(0.0, 1.0)

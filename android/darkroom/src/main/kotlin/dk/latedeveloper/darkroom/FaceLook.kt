@@ -14,8 +14,10 @@ object Landmarks {
     /** For each of [faces], which came from the same answer: the eye, eye, nose, mouth, mouth as YuNet orders them. Null if it can't be found again. */
     fun of(faces: List<Box>, outputs: List<FloatArray>, picture: Picture, fitted: Letterbox): List<List<Spot>?> {
         val found = arrayOfNulls<List<Spot>>(faces.size)
-        val scaleX = picture.width / fitted.usedWidth.toDouble()
-        val scaleY = picture.height / fitted.usedHeight.toDouble()
+        // How much of the photo one pixel in the square covers.
+        val pixel = fitted.box(0.5, 0.5, 1.0, 1.0)!!
+        val scaleX = picture.width * pixel.width
+        val scaleY = picture.height * pixel.height
         for ((grid, stride) in listOf(8, 16, 32).withIndex()) {
             val columns = YuNet.SIZE / stride
             val boxes = outputs[6 + grid]
