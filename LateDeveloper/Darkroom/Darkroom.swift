@@ -416,6 +416,19 @@ actor Darkroom {
         Moment(seconds: Int64(date.timeIntervalSince1970), offset: TimeZone.current.secondsFromGMT(for: date))
     }
 
+    // MARK: Measuring the library, only in test builds (LATE-84)
+
+    /// The whole library, with what is known about the photos that have been looked at.
+    func libraryFacts() async -> [PhotoFacts] {
+        await library.photos().map { photo in
+            let seen = store.surveyed[photo.id]
+            return PhotoFacts(
+                id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
+                look: seen?.look, isScreenshot: photo.isScreenshot, isDocument: seen?.isDocument ?? false
+            )
+        }
+    }
+
     // MARK: One more round, only in test builds (LATE-72)
 
     enum Round: Equatable, Sendable {
