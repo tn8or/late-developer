@@ -1,5 +1,5 @@
 /// The rules for finding trips and busy days that LATE-81 proposes, here only to be measured next to today's.
-/// From tools/trips at 8fb833e, with the same answers but quicker on a large library. Goes away with the measuring (LATE-84).
+/// From tools/trips in PR 66 as of 27 December 2026, with the same answers but quicker on a large library. Goes away with the measuring (LATE-84).
 struct ProposedFinder {
     typealias Place = (latitude: Double, longitude: Double)
 
@@ -30,7 +30,7 @@ struct ProposedFinder {
     /// What is left when the trips are taken out.
     private(set) var stretches: [Stretch] = []
     private let library: [PhotoFacts]
-    private let wholeLibrary: [(place: Place, months: Int)]
+    private let wholeLibrary: [(place: Place, months: Int, days: Int)]
     /// By fortnight.
     private var usual: [Int64: [Place]] = [:]
 
@@ -48,12 +48,13 @@ struct ProposedFinder {
     mutating func usualPlaces(around time: Moment) -> [Place] {
         let fortnight = time.day / 14
         if let known = usual[fortnight] { return known }
-        // Places with photos from at least a third as many different months as the place with most, half a year to each side.
+        // Places with photos from at least a third as many different months as the place with most, half a year to each side,
+        // and a tenth as many days. Without the days, a few short visits would hide real trips nearby.
         let places = Self.byMonths(library.around(time.seconds, within: Self.halfYear, at: \.taken.seconds))
         // Too little to go by around that time, so the whole library decides.
         let known = (places.first?.months ?? 0) >= 3 ? places : wholeLibrary
         let result = known.first.map { top in
-            [top.place] + known.dropFirst().filter { $0.months >= 3 && $0.months * 3 >= top.months }.map(\.place)
+            [top.place] + known.dropFirst().filter { $0.months >= 3 && $0.months * 3 >= top.months && $0.days * 10 >= top.days }.map(\.place)
         } ?? []
         usual[fortnight] = result
         return result
@@ -91,7 +92,7 @@ struct ProposedFinder {
     }
 
     /// Tenth-of-a-degree squares, the one with photos from most different months first.
-    private static func byMonths(_ photos: ArraySlice<PhotoFacts>) -> [(place: Place, months: Int)] {
+    private static func byMonths(_ photos: ArraySlice<PhotoFacts>) -> [(place: Place, months: Int, days: Int)] {
         struct Square: Hashable { var latitude: Int, longitude: Int }
         struct Tally { var latitude = 0.0, longitude = 0.0, count = 0.0, months: Set<Int> = [], days: Set<Int64> = [], first: Int64 }
         var tallies: [Square: Tally] = [:]
@@ -107,7 +108,7 @@ struct ProposedFinder {
         }
         return tallies.values
             .sorted { ($0.months.count, $0.days.count, -$0.first) > ($1.months.count, $1.days.count, -$1.first) }
-            .map { ((latitude: $0.latitude / $0.count, longitude: $0.longitude / $0.count), $0.months.count) }
+            .map { ((latitude: $0.latitude / $0.count, longitude: $0.longitude / $0.count), $0.months.count, $0.days.count) }
     }
 
     private mutating func findTrips() -> [[PhotoFacts]] {

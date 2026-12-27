@@ -90,6 +90,14 @@ struct LibraryShapeTests {
         #expect(shape(before + after)[.usualPlaces] == "1")
     }
 
+    @Test func aFewShortVisitsDoNotMakeAPlaceUsual() {
+        let everyday = (Int64(0)..<150).flatMap { shots($0, at: home) }
+        let visits = [Int64(10), 40, 70, 100, 130].flatMap { shots($0, hour: 14, at: summerHouse) }
+        #expect(shape(everyday + visits)[.usualPlaces] == "1")
+        let often = (Int64(0)..<150).filter { $0 % 7 == 0 }.flatMap { shots($0, hour: 14, at: summerHouse) }
+        #expect(shape(everyday + often)[.usualPlaces] == "2")
+    }
+
     @Test func countsNearDoublesOnlyAmongThoseLookedAt() {
         var photos = shots(0, count: 40, every: 60, at: home)
         for index in 0..<20 { photos[index].look = index % 2 == 0 ? UInt64(index) << 40 | 0xFFFF_0000 : photos[index - 1].look! }
