@@ -78,13 +78,13 @@
 
     <!-- How far he may go -->
     <string name="far_title">How far may he go?</string>
-    <string name="far_line">This is for the next photos. He never touches the original.</string>
+    <string name="far_line">He never touches the original.</string>
     <string name="far_classic">Classic developing</string>
-    <string name="far_classic_line">Dodge gets going with the cropping scissors, perks up the colours and keeps the focus on your subject.</string>
+    <string name="far_classic_line">Cropping scissors, lively colours and focus on your subject.</string>
     <string name="far_steady">Hold the camera still</string>
-    <string name="far_steady_line">All of that. If a Motion Photo is shaken, Dodge finds a sharper moment in its video. It has fewer pixels than the original, but nothing is guesswork.</string>
+    <string name="far_steady_line">Also finds a sharper moment in shaken Motion Photos.</string>
     <string name="far_wild">AI Balalaika</string>
-    <string name="far_wild_line">Full creativity. Santa hats, sunshine on a grey day, and whatever else we come up with.</string>
+    <string name="far_wild_line">Santa hats and sunshine on a grey day.</string>
     <string name="far_not_yet">Not developed yet.</string>
 
     <!-- The licences -->
