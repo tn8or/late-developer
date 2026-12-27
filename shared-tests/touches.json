@@ -1,0 +1,16 @@
+{
+  "about": "Each photo is 160 by 120 and drawn as in pictures.json, with stripes. Its depth is 80 by 60: the ground goes evenly from the first to the second value of `ground`, top to bottom, and `thing` is an ellipse that fills its `box`, with one value of `near` at the rim and the other in the middle.",
+  "choose": [
+    {"name": "a pet with a garden far behind it", "subject": [0.3, 0.35, 0.4, 0.5], "stripes": 3, "ground": [0, 0.5], "thing": {"box": [0.3, 0.35, 0.4, 0.5], "near": [0.9, 1]}, "touch": {"kind": "bokeh", "strength": 0.021, "x": 0.3, "y": 0.35, "width": 0.4, "height": 0.5, "focus": 0.9299}},
+    {"name": "a motorcycle there gets less of it", "subject": [0.3, 0.35, 0.4, 0.5], "metres": 1, "stripes": 3, "ground": [0, 0.5], "thing": {"box": [0.3, 0.35, 0.4, 0.5], "near": [0.9, 1]}, "touch": {"kind": "bokeh", "strength": 0.009, "x": 0.3, "y": 0.35, "width": 0.4, "height": 0.5, "focus": 0.9299}},
+    {"name": "something as long as a train is not worth it", "subject": [0.3, 0.35, 0.4, 0.5], "metres": 20, "stripes": 3, "ground": [0, 0.5], "thing": {"box": [0.3, 0.35, 0.4, 0.5], "near": [0.9, 1]}, "touch": null},
+    {"name": "in a crate nothing is far away", "subject": [0.3, 0.35, 0.4, 0.5], "stripes": 3, "ground": [0.3, 0.5], "thing": {"box": [0.3, 0.35, 0.4, 0.5], "near": [0.9, 1]}, "touch": null},
+    {"name": "a calm background doesn't disturb", "subject": [0.3, 0.35, 0.4, 0.5], "ground": [0, 0.5], "thing": {"box": [0.3, 0.35, 0.4, 0.5], "near": [0.9, 1]}, "touch": null},
+    {"name": "a nose in the middle", "subject": [0.2, 0.15, 0.6, 0.7], "stripes": 3, "ground": [0.3, 0.5], "thing": {"box": [0.2, 0.15, 0.6, 0.7], "near": [0.6, 1]}, "touch": {"kind": "fisheye", "strength": 0.5}},
+    {"name": "something flat isn't bent", "subject": [0.2, 0.15, 0.6, 0.7], "stripes": 3, "ground": [0.3, 0.5], "thing": {"box": [0.2, 0.15, 0.6, 0.7], "near": [0.95, 1]}, "touch": null},
+    {"name": "a face is never bent", "subject": [0.2, 0.15, 0.6, 0.7], "faces": [[0.4, 0.3, 0.2, 0.3]], "stripes": 3, "ground": [0.3, 0.5], "thing": {"box": [0.2, 0.15, 0.6, 0.7], "near": [0.6, 1]}, "touch": null},
+    {"name": "a face stays sharp, and where it is isn't stored", "subject": [0.3, 0.2, 0.4, 0.8], "faces": [[0.32, 0.45, 0.1, 0.2]], "people": [[0.3, 0.2, 0.4, 0.8]], "stripes": 3, "ground": [0, 0.3], "thing": {"box": [0.3, 0.2, 0.4, 0.8], "near": [0.8, 1]}, "touch": {"kind": "bokeh", "strength": 0.0141, "focus": 0.8571}},
+    {"name": "no subject", "stripes": 3, "ground": [0, 0.5], "touch": null},
+    {"name": "no depth", "subject": [0.3, 0.35, 0.4, 0.5], "stripes": 3, "touch": null}
+  ]
+}

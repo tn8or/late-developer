@@ -32,6 +32,7 @@ public enum Caption {
             switch touch.kind {
             case .fisheye: return "Gave it a slight bulge."
             case .light: return "Put a little light on the subject."
+            case .bokeh: return "Softened the background."
             }
         }
         if recipe.style.saturation == 0 { return "Took the colour out." }

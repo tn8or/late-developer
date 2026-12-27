@@ -37,6 +37,7 @@ object Caption {
         return when {
             recipe.touch?.kind == Touch.FISHEYE -> "Gave it a slight bulge."
             recipe.touch?.kind == Touch.LIGHT -> "Put a little light on the subject."
+            recipe.touch?.kind == Touch.BOKEH -> "Softened the background."
             recipe.style.saturation == 0.0 -> "Took the colour out."
             crop != null && crop.angle != 0.0 -> "Levelled the horizon."
             crop != null -> "Cropped it a little."

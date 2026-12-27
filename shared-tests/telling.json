@@ -22,6 +22,7 @@
   ],
   "done": [
     {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Gave it a slight bulge."},
+    {"name": "blurred background", "recipe": {"touch": "bokeh"}, "text": "Softened the background."},
     {"name": "light", "recipe": {"touch": "light"}, "text": "Put a little light on the subject."},
     {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out."},
     {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Levelled the horizon."},
