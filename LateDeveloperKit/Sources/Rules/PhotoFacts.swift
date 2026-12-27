@@ -10,15 +10,22 @@ public struct PhotoFacts: Equatable, Sendable {
     public var rank: Double
     /// A 64-bit difference hash of a tiny grey copy. Alike photos have nearly the same bits.
     public var look: UInt64?
+    /// The model that took it, if it is known.
+    public var camera: String?
+    /// How well each face came out, from 0 to 1. Never whose face it is.
+    public var faces: [Double]
     public var isScreenshot: Bool
     public var isDocument: Bool
     /// In the buffer, or decided on already.
     public var isUnavailable: Bool
     public var wasInSeries: Bool
+    /// False until it has been looked at. Then only its time and place count.
+    public var isSeen: Bool
 
     public init(
         id: String, taken: Moment, latitude: Double? = nil, longitude: Double? = nil, rank: Double = 0.5, look: UInt64? = nil,
-        isScreenshot: Bool = false, isDocument: Bool = false, isUnavailable: Bool = false, wasInSeries: Bool = false
+        camera: String? = nil, faces: [Double] = [], isScreenshot: Bool = false, isDocument: Bool = false, isUnavailable: Bool = false,
+        wasInSeries: Bool = false, isSeen: Bool = true
     ) {
         self.id = id
         self.taken = taken
@@ -26,13 +33,17 @@ public struct PhotoFacts: Equatable, Sendable {
         self.longitude = longitude
         self.rank = rank
         self.look = look
+        self.camera = camera
+        self.faces = faces
         self.isScreenshot = isScreenshot
         self.isDocument = isDocument
         self.isUnavailable = isUnavailable
         self.wasInSeries = wasInSeries
+        self.isSeen = isSeen
     }
 
     var isPhotograph: Bool { !isScreenshot && !isDocument }
+    var hasFaces: Bool { !faces.isEmpty }
 
     var place: (latitude: Double, longitude: Double)? {
         guard let latitude, let longitude else { return nil }

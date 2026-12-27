@@ -89,7 +89,7 @@ struct SharedRulesTests {
                 let share = Double(plans.count { $0.kind.rawValue == kind }) / Double(seeds)
                 #expect(share >= range.numbers[0] && share <= range.numbers[1], "\(item["name"]) \(kind) \(share)")
             }
-            for plan in plans { #expect(plan.kind == .single ? plan.photos.count == 1 : (3...7).contains(plan.photos.count), "\(plan)") }
+            for plan in plans { #expect(plan.kind == .single ? plan.photos.count == 1 : plan.photos.count >= Proposals.seriesMin, "\(plan)") }
         }
     }
 
@@ -120,13 +120,23 @@ struct SharedRulesTests {
 
     @Test func choosesTheSeriesPhotos() throws {
         for item in try Shared.cases("series.json", "choose") {
-            let chosen = SeriesFinder.choose(try photos(item["photos"]))?.map(\.id)
-            if let count = item["count"].number {
-                #expect(chosen?.count == Int(count), "\(item["name"])")
+            let chosen = SeriesFinder.choose(try photos(item["photos"]), likeness: likeness(item))?.map(\.id)
+            if let count = item["count"].number { #expect(chosen?.count == Int(count), "\(item["name"])") }
+            if !item["includes"].isNull {
                 #expect(Set(chosen ?? []).isSuperset(of: item["includes"].texts), "\(item["name"]) \(chosen ?? [])")
+                #expect(Set(chosen ?? []).isDisjoint(with: item["excludes"].texts), "\(item["name"]) \(chosen ?? [])")
             } else {
                 #expect(chosen == (item["chosen"].isNull ? nil : item["chosen"].texts), "\(item["name"])")
             }
+        }
+    }
+
+    @Test func measuresWhatIsAlike() throws {
+        for item in try Shared.cases("series.json", "limit") {
+            // One number for each photo, a day and a bit apart.
+            let described = item["numbers"].numbers.enumerated().map { (taken: Moment(seconds: Int64($0) * 90_000), description: [Float($1)]) }
+            let limit = PictureLikeness.limit(of: described)
+            #expect(limit == nil ? item["limit"].isNull : abs(limit! - item["limit"].number!) < 1e-4, "\(item["name"]) \(limit ?? -1)")
         }
     }
 

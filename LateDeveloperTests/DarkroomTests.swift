@@ -47,14 +47,17 @@ private actor FakeLibrary: PhotoLibrary {
     var inCloud: Set<String> = []
     var downloads = 0
     var saved: [(copy: Data, id: String)] = []
+    /// Photos that show the same as another one. All the others are then different.
+    let twins: [String: String]?
     var added: [(copy: Data, taken: Date)] = []
     /// Runs once, while the darkroom waits for the next lookup of ids.
     private var duringLookup: (@Sendable () async -> Void)?
 
     let isUntidy: Bool
 
-    init(_ all: [LibraryPhoto], isUntidy: Bool = false) {
+    init(_ all: [LibraryPhoto], twins: [String: String]? = nil, isUntidy: Bool = false) {
         self.all = all
+        self.twins = twins
         self.isUntidy = isUntidy
     }
 
@@ -67,6 +70,7 @@ private actor FakeLibrary: PhotoLibrary {
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
         if longestSide > 512 { try fetch(id, mayDownload) }
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
+        if let twins { return try testPicture(width: 400 + Int(fingerprint(twins[id] ?? id) % 1_000)).image() }
         return try (isUntidy ? untidyPicture() : testPicture(seed: Int(fingerprint(id) % 50))).image()
     }
     private func fetch(_ id: String, _ mayDownload: Bool) throws {
@@ -99,6 +103,7 @@ private actor FakeConnection {
 private struct FakeEyes: PhotoEyes {
     var horizon: Double?
     func glance(at image: CGImage) -> Glance { Glance(score: 0.5, isDocument: false) }
+    func closerLook(at image: CGImage) -> CloserLook { CloserLook(description: [Float(image.width)]) }
     func scene(in image: CGImage) -> SceneFacts { SceneFacts(width: Double(image.width), height: Double(image.height), horizon: horizon) }
     func depth(in image: CGImage) -> Depth? { nil }
 }
@@ -106,6 +111,7 @@ private struct FakeEyes: PhotoEyes {
 /// Sees a pet in the middle of every photo, with a garden far behind it.
 private struct PetEyes: PhotoEyes {
     func glance(at image: CGImage) -> Glance { Glance(score: 0.5, isDocument: false) }
+    func closerLook(at image: CGImage) -> CloserLook { CloserLook() }
     func scene(in image: CGImage) -> SceneFacts {
         SceneFacts(width: Double(image.width), height: Double(image.height), subject: Box(x: 0.3, y: 0.35, width: 0.4, height: 0.5))
     }
@@ -114,6 +120,31 @@ private struct PetEyes: PhotoEyes {
             (24...55).contains(i % 80) && (21...50).contains(i / 80) ? 1 : Float(i / 80) * 0.4 / 60
         })
     }
+}
+
+/// Sees something large in a photo that leans 4 degrees clockwise. Knows from the green, which rises from top to bottom,
+/// when the photo has been turned level, and then sees `again`.
+private struct LeaningEyes: PhotoEyes {
+    var again: Box?
+
+    func glance(at image: CGImage) -> Glance { FakeEyes().glance(at: image) }
+    func closerLook(at image: CGImage) -> CloserLook { FakeEyes().closerLook(at: image) }
+    func scene(in image: CGImage) throws -> SceneFacts {
+        let picture = try Picture(image)
+        func green(_ share: Double) -> Int {
+            Int(picture.rgba[(picture.height / 2 * picture.width + Int(share * Double(picture.width))) * 4 + 1])
+        }
+        let rise = green(0.9) - green(0.1)
+        var scene = SceneFacts(width: Double(picture.width), height: Double(picture.height))
+        if abs(rise) < 3 {
+            scene.subject = Box(x: 0.05, y: 0.1, width: 0.9, height: 0.8)
+            scene.upright = 4
+        } else if rise > 0 {
+            scene.subject = again
+        }
+        return scene
+    }
+    func depth(in image: CGImage) -> Depth? { nil }
 }
 
 private final class TestClock: Sendable {
@@ -127,11 +158,16 @@ private final class TestClock: Sendable {
 
 private struct SlowEyes: PhotoEyes {
     let clock: TestClock
-    let seconds: Double
+    var seconds = 0.0
+    var closer = 0.0
 
     func glance(at image: CGImage) -> Glance {
         clock.time += seconds
         return FakeEyes().glance(at: image)
+    }
+    func closerLook(at image: CGImage) -> CloserLook {
+        clock.time += closer
+        return FakeEyes().closerLook(at: image)
     }
     func scene(in image: CGImage) -> SceneFacts { FakeEyes().scene(in: image) }
     func depth(in image: CGImage) -> Depth? { nil }
@@ -203,6 +239,35 @@ struct DarkroomTests {
         }
     }
 
+    @Test func theSameThingIsOnlyInASeriesOnce() async throws {
+        // Sixteen hours apart, so only the pictures tell.
+        for twins in [[:], ["trip-3": "trip-1"]] {
+            let library = FakeLibrary(library(), twins: twins)
+            let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+            await darkroom.work()
+            let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+            #expect(trip.photos.count == 6 - twins.count)
+            #expect(trip.photos.contains { $0.photo == "cloud:trip-1" } != trip.photos.contains { $0.photo == "cloud:trip-3" } || twins.isEmpty)
+        }
+    }
+
+    @Test func aTripIsLookedAtWholeBeforeTheRestOfTheLibrary() async throws {
+        // Enough to begin planning before everything has been seen.
+        let days = (0..<1_000).map { LibraryPhoto(id: "day-\($0)", taken: noon - Double(1_300 - $0) * 86_400, latitude: 55.68, longitude: 12.57) }
+        let trip = (0..<40).map { LibraryPhoto(id: "trip-\($0)", taken: noon - 100 * 86_400 + Double($0) * 7_200, latitude: 57.72, longitude: 10.58) }
+        let folder = tempFolder()
+        let darkroom = try Darkroom(folder: folder, library: FakeLibrary(days + trip), eyes: FakeEyes(), seed: 1, now: { noon })
+        let work = Task {
+            await darkroom.work { step in
+                if case .looked = step, await darkroom.progress.looked >= 350 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        await work.value
+        #expect(await darkroom.progress.looked < 400)
+        let seen = try DarkroomStore(folder: folder).surveyed
+        #expect(trip.allSatisfy { seen[$0.id] != nil })
+    }
+
     @Test func onAMacThereIsOneNewSuggestionADay() async throws {
         let clock = TestClock(noon)
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), pace: .mac, seed: 1, now: { clock.time })
@@ -238,6 +303,30 @@ struct DarkroomTests {
         await darkroom.work()
         #expect(await darkroom.progress.looked == 26)
         #expect(await darkroom.suggestions.count == 1)
+    }
+
+    @Test func onAMacASeriesIsLookedCloserAtInTurns() async throws {
+        var sawASeries = false
+        // Not every seed picks the trip first.
+        for seed in 1...8 as ClosedRange<UInt64> {
+            let clock = TestClock(noon)
+            // A minute for each photo, and there are ten in a step.
+            let eyes = SlowEyes(clock: clock, closer: 60)
+            let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: eyes, pace: .mac, seed: seed, now: { clock.time })
+            await darkroom.work()
+            guard clock.time > noon else { continue }
+            sawASeries = true
+            #expect(clock.time == noon + 10 * 60)
+            #expect(await darkroom.suggestions.isEmpty)
+            await darkroom.work()
+            #expect(clock.time == noon + 10 * 60, "too soon")
+            for turn in 1...2 {
+                clock.time = noon + Double(turn) * 3_600
+                await darkroom.work()
+            }
+            #expect(await darkroom.suggestions.map(\.kind) == [.trip])
+        }
+        #expect(sawASeries)
     }
 
     @Test func onlyWhatIsOfUseOnAnotherPhoneIsBackedUp() async throws {
@@ -360,6 +449,20 @@ struct DarkroomTests {
         #expect(await library.saved.count == 2, "never saved twice")
     }
 
+    @Test func looksAgainAtAPhotoThatLeansOnceItIsLevel() async throws {
+        func angle(_ eyes: LeaningEyes) async throws -> Double {
+            let photos = [LibraryPhoto(id: "one", taken: noon - 100 * 86_400)]
+            let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(photos), eyes: eyes, seed: 1, now: { noon })
+            await darkroom.work()
+            let recipe = try #require(await darkroom.suggestions.first?.photos.first?.recipe)
+            return recipe.crop?.angle ?? 0
+        }
+        #expect(try await angle(LeaningEyes(again: Box(x: 0.1, y: 0.15, width: 0.8, height: 0.7))) == -4)
+        // The box from the photo that leans is too large to be kept whole, so then the photo isn't turned.
+        #expect(try await angle(LeaningEyes(again: nil)) == 0)
+        #expect(try await angle(LeaningEyes(again: Box(x: 0.4, y: 0.4, width: 0.2, height: 0.2))) == 0, "only a part of it")
+    }
+
     @Test func aCropCanBeUndoneAndPutBack() async throws {
         let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(horizon: 4), seed: 1, now: { noon })
@@ -471,6 +574,81 @@ struct DarkroomTests {
         await library.delete([String(single.photos[0].photo.dropFirst(6))])
         await darkroom.work()
         #expect(await !darkroom.suggestions.contains { $0.id == single.id })
+    }
+}
+
+/// From an answer on screen to a stored decision. In the same suite, so that these also run one at a time.
+@MainActor extension DarkroomTests {
+    /// Opens the trip, which has several photos.
+    private func openTrip() async throws -> (DarkroomModel, Darkroom, Suggestion) {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        await model.refresh()
+        let trip = try #require(model.suggestions.first { $0.kind == .trip })
+        await model.open(trip)
+        return (model, darkroom, trip)
+    }
+
+    /// A final answer starts work that nobody waits for. It must be over before the next test.
+    private func rest(_ model: DarkroomModel) async throws {
+        repeat { try await Task.sleep(for: .seconds(0.3)) } while model.isWorking
+    }
+
+    private func stored(_ trip: Suggestion, in darkroom: Darkroom) async throws -> Suggestion {
+        try #require(await darkroom.suggestions.first { $0.id == trip.id })
+    }
+
+    @Test func keepingAllIsDecidedRightAway() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        await model.judge(keep: true)
+        #expect(try await stored(trip, in: darkroom).state == .shown)
+        await model.keepTheRest()
+        #expect(model.isFinal)
+        let decided = try await stored(trip, in: darkroom)
+        #expect([.kept, .saved].contains(decided.state))
+        #expect(decided.photos.allSatisfy { $0.kept == true })
+        try await rest(model)
+        #expect(try await stored(trip, in: darkroom).state == .saved)
+    }
+
+    @Test func aBinnedPhotoIsDecidedOnceWhenTheUserMovesOn() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        await model.judge(keep: false)
+        await model.keepTheRest()
+        #expect(!model.isFinal)
+        #expect(try await stored(trip, in: darkroom).state == .shown, "it can still be put back")
+
+        await model.settle()
+        let decided = try await stored(trip, in: darkroom)
+        #expect(decided.photos.map(\.kept) == [false] + Array(repeating: true, count: trip.photos.count - 1))
+        try await rest(model)
+        let saved = try await stored(trip, in: darkroom)
+        await model.settle()
+        await model.close()
+        #expect(try await stored(trip, in: darkroom) == saved, "asking again changes nothing")
+        try await rest(model)
+    }
+
+    @Test func closingWithoutAllAnswersDecidesNothing() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        await model.judge(keep: false)
+        await model.close()
+        let left = try await stored(trip, in: darkroom)
+        #expect(left.state == .shown)
+        #expect(left.photos.allSatisfy { $0.kept == nil })
+    }
+
+    @Test func whatWasBinnedCanBeTakenBack() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        for _ in trip.photos { await model.judge(keep: false) }
+        await model.close()
+        try await rest(model)
+        let binned = try await stored(trip, in: darkroom)
+        #expect(binned.state == .rejected)
+        await model.undo(binned)
+        #expect(try await stored(trip, in: darkroom).state == .waiting)
+        try await rest(model)
     }
 }
 
@@ -730,6 +908,8 @@ struct VisionTests {
         let both = VisionEyes.subject(animals: [dog], foreground: [other], salient: [car, wall])
         #expect(both.subject.map { abs($0.x - 0.6) + abs($0.y - 0.5) + abs($0.width - 0.3) + abs($0.height - 0.3) < 1e-9 } == true)
         #expect(both.clutter == [car])
+        let nearlyTheDog = Box(x: 0.58, y: 0.58, width: 0.13, height: 0.23)
+        #expect(VisionEyes.subject(animals: [dog], foreground: [], salient: [nearlyTheDog, car]).clutter == [car], "the dog isn't clutter too")
         let close = VisionEyes.subject(animals: [], foreground: [wall], salient: [wall])
         #expect(close.subject == nil)
         #expect(close.clutter == [wall])
@@ -747,6 +927,28 @@ struct VisionTests {
         #expect(abs(found[1].x - (1.0 / 3 + 0.4)) < 1e-9 && abs(found[1].height - 0.2) < 1e-9)
         VisionEyes.add([small], from: corner, to: &found)
         #expect(found.count == 3)
+    }
+
+    @Test func aSteepHorizonNeedsPostsThatLeanToo() {
+        #expect(VisionEyes.trusted(horizon: -4.9, upright: nil) == -4.9)
+        #expect(VisionEyes.trusted(horizon: 6.6, upright: nil) == nil)
+        #expect(VisionEyes.trusted(horizon: 6.6, upright: 6) == 6.6)
+    }
+
+    /// Light and dark posts with soft edges that lean clockwise by 6 degrees.
+    @Test func postsThatLeanAreSeen() async throws {
+        let width = 600, height = 800, turn = 6 * Double.pi / 180
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let across = Double(x - width / 2) * cos(turn) + Double(y - height / 2) * sin(turn)
+                let level = UInt8(135 + 75 * min(max(sin(across / 80 * .pi) * 27, -1), 1))
+                pixels += [level, level, level, 255]
+            }
+        }
+        let scene = try await VisionEyes().scene(in: Picture(width: width, height: height, rgba: pixels).image())
+        let upright = try #require(scene.upright)
+        #expect(abs(upright - 6) < 0.5)
     }
 
     @Test func aMaskHasABoxAroundWhatIsLit() throws {

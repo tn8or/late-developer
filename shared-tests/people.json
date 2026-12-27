@@ -1,0 +1,157 @@
+{
+  "alike": [
+    {"name": "a clear match", "kind": "person", "look": [1, 0, 0], "groups": {"a": [[2, 0, 0]], "b": [[0, 1, 0]]}, "is": "a"},
+    {"name": "nobody like it", "kind": "person", "look": [0, 0, 1], "groups": {"a": [[1, 0, 0]], "b": [[0, 1, 0]]}, "is": "new"},
+    {"name": "the first one ever", "kind": "animal", "look": [1, 0, 0], "groups": {}, "is": "new"},
+    {"name": "0.6 is enough for a person", "kind": "person", "look": [0.6, 0.8, 0], "groups": {"a": [[1, 0, 0]]}, "is": "a"},
+    {"name": "but not for an animal", "kind": "animal", "look": [0.6, 0.8, 0], "groups": {"a": [[1, 0, 0]]}, "is": "new"},
+    {"name": "0.8 is", "kind": "animal", "look": [0.8, 0.6, 0], "groups": {"a": [[1, 0, 0]]}, "is": "a"},
+    {"name": "only the three nearest count, so an old look doesn't get in the way", "kind": "animal", "look": [1, 0, 0], "groups": {"a": [[0, 1, 0], [1, 0, 0], [0, 0, 1], [1, 0, 0], [1, 0, 0]]}, "is": "a"},
+    {"name": "between two named ones it says nothing", "kind": "animal", "look": [0.8, 0.6, 0], "groups": {"a": [[1, 0, 0]], "b": [[0.8, 0, 0.6], [0.8, 0.6, 0]]}, "owners": {"a": "Nougat", "b": "Karamel"}, "is": "unsure"},
+    {"name": "two groups of the same one don't compete", "kind": "animal", "look": [0.8, 0.6, 0], "groups": {"a": [[1, 0, 0]], "b": [[0.8, 0, 0.6], [0.8, 0.6, 0]]}, "owners": {"a": "Nougat", "b": "Nougat"}, "is": "b"},
+    {"name": "an unnamed group doesn't compete", "kind": "animal", "look": [0.8, 0.6, 0], "groups": {"a": [[1, 0, 0]], "b": [[0.8, 0, 0.6], [0.8, 0.6, 0]]}, "owners": {"b": "Nougat"}, "is": "b"}
+  ],
+  "knowing": [
+    {
+      "name": "nothing is remembered before the user says yes",
+      "off": true,
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"], "g2": ["animal", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Ida"]],
+      "ask": null, "who": {"g1-1": null, "g2-1": null}, "choices": {"g1": []}
+    },
+    {
+      "name": "turned off, it is all gone, also when it is turned on again",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"], "g2": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Ida"], ["off"], ["on"]],
+      "ask": null, "who": {"g1-1": null}, "with": {"photos": ["p1"], "names": []}
+    },
+    {
+      "name": "asks about the largest group, and not before five photos",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4"], "g2": ["animal", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [],
+      "ask": "g2"
+    },
+    {"name": "four are too few", "seen": {"g1": ["person", "p1", "p2", "p3", "p4"]}, "steps": [], "ask": null},
+    {"name": "twice in the same photo counts once", "seen": {"g1": ["person", "p1", "p1", "p2", "p3", "p4"]}, "steps": [], "ask": null},
+    {
+      "name": "a named group isn't asked about",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5", "p6"], "g2": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Ida"]],
+      "ask": "g2", "who": {"g1-1": "Ida", "g2-1": null}
+    },
+    {
+      "name": "not now waits a month",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["notNow", "g1"]],
+      "ask": null, "askLater": {"29": null, "30": "g1"}
+    },
+    {
+      "name": "never is never",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["never", "g1"]],
+      "ask": null, "askLater": {"5000": null}
+    },
+    {
+      "name": "you know them already",
+      "seen": {"g1": ["animal", "p1", "p2"], "g2": ["animal", "p3", "p4", "p5", "p6", "p7"]},
+      "steps": [["name", "g1", "Nougat"], ["join", "g2", "Nougat"]],
+      "ask": null, "who": {"g1-1": "Nougat", "g2-1": "Nougat"}
+    },
+    {
+      "name": "and that can be undone",
+      "seen": {"g1": ["animal", "p1", "p2"], "g2": ["animal", "p3", "p4", "p5", "p6", "p7"]},
+      "steps": [["name", "g1", "Nougat"], ["join", "g2", "Nougat"], ["leave", "g2"]],
+      "ask": "g2", "who": {"g1-1": "Nougat", "g2-1": null}
+    },
+    {
+      "name": "a person is never joined to an animal",
+      "seen": {"g1": ["animal", "p1"], "g2": ["person", "p2"]},
+      "steps": [["name", "g1", "Nougat"], ["join", "g2", "Nougat"]],
+      "who": {"g2-1": null}, "choices": {"g2": []}
+    },
+    {
+      "name": "the choices are the same kind, by name",
+      "seen": {"g1": ["animal", "p1"], "g2": ["person", "p2"], "g3": ["person", "p3"], "g4": ["person", "p4"]},
+      "steps": [["name", "g1", "Nougat"], ["name", "g2", "Tom"], ["name", "g3", "Ida"]],
+      "choices": {"g4": ["Ida", "Tom"]}
+    },
+    {
+      "name": "that's not Ida",
+      "seen": {"g1": ["person", "p1", "p2", "p3"]},
+      "steps": [["name", "g1", "Ida"], ["wrong", "g1-2", "Ida"]],
+      "who": {"g1-1": "Ida", "g1-2": null, "g1-3": "Ida"}
+    },
+    {
+      "name": "names and corrections follow when the groups are made again",
+      "seen": {"g1": ["person", "p1", "p2", "p3"], "g2": ["person", "p4", "p5", "p6"]},
+      "steps": [["name", "g1", "Ida"], ["wrong", "g1-3", "Ida"], ["regroup", "person", {"g1-1": "x", "g1-2": "x", "g1-3": "x", "g2-1": "y", "g2-2": "y", "g2-3": "y"}]],
+      "who": {"g1-1": "Ida", "g1-2": "Ida", "g1-3": null, "g2-1": null}
+    },
+    {
+      "name": "a new group that is half someone's gets no name",
+      "seen": {"g1": ["person", "p1", "p2"], "g2": ["person", "p3", "p4"]},
+      "steps": [["name", "g1", "Ida"], ["regroup", "person", {"g1-1": "x", "g1-2": "x", "g2-1": "x", "g2-2": "x"}]],
+      "who": {"g1-1": null, "g2-1": null}
+    },
+    {
+      "name": "never also follows",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["never", "g1"], ["regroup", "person", {"g1-1": "x", "g1-2": "x", "g1-3": "x", "g1-4": "x", "g1-5": "x"}]],
+      "ask": null
+    },
+    {
+      "name": "new groups for people leave the animals alone",
+      "seen": {"g1": ["person", "p1"], "g2": ["animal", "p1"]},
+      "steps": [["name", "g1", "Ida"], ["name", "g2", "Nougat"], ["regroup", "person", {"g1-1": "x"}]],
+      "who": {"g1-1": "Ida", "g2-1": "Nougat"}
+    },
+    {
+      "name": "forgetting drops the name, and the group may be asked about again",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Ida"], ["wrong", "g1-1", "Ida"], ["forget", "Ida"], ["name", "g1", "Ida"]],
+      "ask": null, "who": {"g1-1": "Ida"}
+    },
+    {
+      "name": "forgotten and asked again",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Ida"], ["forget", "Ida"]],
+      "ask": "g1", "who": {"g1-1": null}
+    },
+    {
+      "name": "forgotten for good",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Ida"], ["forgetForGood", "Ida"]],
+      "ask": null
+    },
+    {
+      "name": "a deleted photo is forgotten too",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["remove", "p1"]],
+      "ask": null, "who": {"g1-1": null}
+    },
+    {
+      "name": "with those in at least half of the photos, people first",
+      "seen": {"g1": ["person", "p1", "p2"], "g2": ["animal", "p1", "p2", "p3", "p4"], "g3": ["person", "p1", "p2", "p3"], "g4": ["person", "p1"], "g5": ["person", "p1", "p2", "p3", "p4"]},
+      "steps": [["name", "g1", "Tom"], ["name", "g2", "Nougat"], ["name", "g3", "Ida"], ["name", "g4", "Bo"]],
+      "with": {"photos": ["p1", "p2", "p3", "p4"], "names": ["Ida", "Tom", "Nougat"]}
+    },
+    {
+      "name": "two looks of the same one add up",
+      "seen": {"g1": ["animal", "p1"], "g2": ["animal", "p2"]},
+      "steps": [["name", "g1", "Nougat"], ["join", "g2", "Nougat"]],
+      "with": {"photos": ["p1", "p2", "p3", "p4"], "names": ["Nougat"]}
+    },
+    {
+      "name": "a hidden one isn't named, and those photos aren't suggested",
+      "seen": {"g1": ["person", "p1", "p2"], "g2": ["person", "p2", "p3"]},
+      "steps": [["name", "g1", "Tom"], ["name", "g2", "Ida"], ["hide", "Tom"]],
+      "with": {"photos": ["p1", "p2", "p3"], "names": ["Ida"]}, "hidden": ["p1", "p2"]
+    },
+    {
+      "name": "and shown again",
+      "seen": {"g1": ["person", "p1", "p2"]},
+      "steps": [["name", "g1", "Tom"], ["hide", "Tom"], ["show", "Tom"], ["rename", "Tom", "Thomas"]],
+      "with": {"photos": ["p1", "p2"], "names": ["Thomas"]}, "hidden": []
+    }
+  ]
+}

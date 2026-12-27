@@ -67,7 +67,7 @@ class StoreScreenshots {
 
     @Test fun takeThem() {
         shell("mkdir -p $folder")
-        shoot("rabbit", "2024:07:12 14:10:00", null)
+        shoot("rabbit", "2026:07:12 14:10:00", null)
         runBlocking { app.darkroom.room.run() }
 
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -95,7 +95,7 @@ class StoreScreenshots {
             tap(R.string.look)
             waitFor(R.string.after)
             tap(R.string.keep_it)
-            waitFor(app.getString(R.string.one_of, 2, 3))
+            waitFor(app.getString(R.string.one_of, 2, trip.photos.size))
             take("04-one-by-one")
         }
     }

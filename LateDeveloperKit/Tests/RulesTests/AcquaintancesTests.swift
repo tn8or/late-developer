@@ -1,0 +1,65 @@
+import Foundation
+import Testing
+@testable import Rules
+
+/// people.json. The Kotlin counterpart is AcquaintancesTest.kt.
+struct AcquaintancesTests {
+    @Test func looksAlike() throws {
+        for item in try Shared.cases("people.json", "alike") {
+            let answer = Likeness.find(
+                item["look"].numbers.map(Float.init), kind: try #require(Sighting.Kind(rawValue: item["kind"].text!)),
+                groups: item["groups"].object.mapValues { $0.array.map { $0.numbers.map(Float.init) } },
+                owners: item["owners"].object.compactMapValues(\.text)
+            )
+            let expected: Likeness.Answer = switch item["is"].text! {
+            case "new": .new
+            case "unsure": .unsure
+            case let group: .group(group)
+            }
+            #expect(answer == expected, "\(item["name"])")
+        }
+    }
+
+    /// In the data someone's id is the name they got first, and g1-2 is the second one seen in group g1.
+    @Test func knowsPeopleAndAnimals() throws {
+        for item in try Shared.cases("people.json", "knowing") {
+            var all = Acquaintances()
+            if !item["off"].flag { all.turnOn() }
+            for (group, seen) in item["seen"].object {
+                let kind = try #require(Sighting.Kind(rawValue: seen.texts[0]))
+                for (i, photo) in seen.texts.dropFirst().enumerated() {
+                    all.add(Sighting(id: "\(group)-\(i + 1)", photo: photo, kind: kind, group: group))
+                }
+            }
+            for step in item["steps"].array {
+                let what = step.texts.count > 1 ? step.texts[1] : ""
+                switch step[0].text! {
+                case "on": all.turnOn()
+                case "off": all.turnOff()
+                case "name": all.name(group: what, step[2].text!, id: step[2].text!)
+                case "join": all.join(group: what, to: step[2].text!)
+                case "leave": all.leave(group: what)
+                case "wrong": all.notThem(sighting: what, step[2].text!)
+                case "notNow": all.notNow(group: what, today: 100)
+                case "never": all.neverAsk(group: what)
+                case "regroup": all.regroup(step[2].object.compactMapValues(\.text), kind: Sighting.Kind(rawValue: what)!)
+                case "forget": all.forget(what)
+                case "forgetForGood": all.forget(what, never: true)
+                case "remove": all.remove(photo: what)
+                case "hide": all.hide(what, true)
+                case "show": all.hide(what, false)
+                case "rename": all.rename(what, to: step[2].text!)
+                case let step: Issue.record("unknown step \(step)")
+                }
+            }
+            all = try JSON(encoding: all).decoded(Acquaintances.self)
+            let name = "\(item["name"])"
+            if let ask = item.object["ask"] { #expect(all.toAskAbout(today: 100) == ask.text, "\(name)") }
+            for (days, ask) in item["askLater"].object { #expect(all.toAskAbout(today: 100 + Int64(days)!) == ask.text, "\(name)") }
+            for (sighting, who) in item["who"].object { #expect(all.who(sighting)?.name == who.text, "\(name): \(sighting)") }
+            for (group, names) in item["choices"].object { #expect(all.choices(for: group).map(\.name) == names.texts, "\(name)") }
+            if !item["with"].isNull { #expect(all.company(in: item["with"]["photos"].texts).map(\.name) == item["with"]["names"].texts, "\(name)") }
+            if !item["hidden"].isNull { #expect(all.hiddenPhotos == Set(item["hidden"].texts), "\(name)") }
+        }
+    }
+}

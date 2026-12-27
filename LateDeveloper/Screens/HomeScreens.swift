@@ -146,10 +146,12 @@ struct FoundScreen: View {
     }
 
     private var strips: some View {
-        let half = (photos.count + 1) / 2
+        // A few from all of a long series, as the strips have room for no more.
+        let some = photos.count <= 10 ? photos : (0..<10).map { photos[$0 * (photos.count - 1) / 9] }
+        let half = (some.count + 1) / 2
         return VStack(spacing: -10) {
-            FilmStrip(photos: Array(photos[..<half]), suggestion: suggestion, model: model).rotationEffect(.degrees(-3))
-            FilmStrip(photos: Array(photos[half...]), suggestion: suggestion, model: model).rotationEffect(.degrees(2))
+            FilmStrip(photos: Array(some[..<half]), suggestion: suggestion, model: model).rotationEffect(.degrees(-3))
+            FilmStrip(photos: Array(some[half...]), suggestion: suggestion, model: model).rotationEffect(.degrees(2))
             Dodge(mood: .ready, hasFilm: false).frame(maxHeight: 250).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }

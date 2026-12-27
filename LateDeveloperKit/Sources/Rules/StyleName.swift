@@ -32,8 +32,3 @@ public enum StyleName: String, CaseIterable, Sendable {
         return allCases[scores.firstIndex(of: scores.max()!)!]
     }
 }
-
-extension Style {
-    /// Leaves every colour as it is, for drawing only the crop and the bend of a recipe.
-    public static let none = Style(name: "none", curve: [0, 0.25, 0.5, 0.75, 1], saturation: 1, warmth: 0)
-}

@@ -11,16 +11,6 @@
         }
       }
     },
-    "%lld min so far" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld min indtil nu"
-          }
-        }
-      }
-    },
     "%lld of %lld" : {
       "localizations" : {
         "da" : {
@@ -47,36 +37,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 billede"
-          }
-        }
-      }
-    },
-    "1. In Shortcuts, open Automation and add Charger." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1. Åbn Automatisering i Genveje, og tilføj Oplader."
-          }
-        }
-      }
-    },
-    "2. Choose Is Connected and Run Immediately, then pick Charger Connected from Late Developer." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2. Lad den køre med det samme, når opladeren bliver tilsluttet, og vælg Laderen er sat til fra Late Developer."
-          }
-        }
-      }
-    },
-    "3. Do the same for Is Disconnected with Charger Disconnected." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3. Gør det samme for, når den bliver afbrudt, med Laderen er taget fra."
           }
         }
       }
@@ -201,26 +161,6 @@
         }
       }
     },
-    "Charger Connected" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laderen er sat til"
-          }
-        }
-      }
-    },
-    "Charger Disconnected" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Laderen er taget fra"
-          }
-        }
-      }
-    },
     "Charger automation" : {
       "localizations" : {
         "da" : {
@@ -257,26 +197,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dage med 10+ minutter"
-          }
-        }
-      }
-    },
-    "Developing photos" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fremkalder billeder"
-          }
-        }
-      }
-    },
-    "Develops photos after you plug in, and logs how long it may run." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fremkalder billeder, når du sætter laderen til, og skriver i loggen, hvor længe det må køre."
           }
         }
       }
@@ -704,16 +624,6 @@
         }
       }
     },
-    "Notes in the log that you unplugged." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skriver i loggen, at du tog laderen fra."
-          }
-        }
-      }
-    },
     "Nothing is waiting to be sent." : {
       "localizations" : {
         "da" : {
@@ -980,16 +890,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bliver sendt med: %1$@, version %2$@."
-          }
-        }
-      }
-    },
-    "Set up the charger automations" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sæt automatisering med laderen op"
           }
         }
       }
