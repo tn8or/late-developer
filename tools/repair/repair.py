@@ -1,7 +1,7 @@
 """Shows what the two repair models do to shaken and out-of-focus photos. See README.md.
 
-    pip install torch onnxruntime numpy pillow pillow-heif
-    python3 repair.py PHOTOS RESULTS [--sizes 1024 1600] [--models FOLDER]
+    pip install torch tensorflow numpy pillow pillow-heif
+    python3 repair.py PHOTOS RESULTS [--sizes 1024] [--models FOLDER]
 
 Only reads PHOTOS. Nothing leaves the computer, only the models are fetched.
 """
@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
-import onnxruntime
+import tensorflow
 import torch
 from PIL import Image, ImageDraw, ImageOps
 from torch import nn
@@ -21,10 +21,12 @@ SHAKE = (
     "https://huggingface.co/nyanko7/nafnet-models/resolve/08e8c701eb662688cccda3bf3074e90e902bcd3b/NAFNet-REDS-width64.pth",
     "175fe8b3cdf3abedfbc87769779c3d9f491e05bb2e73ea9d627883f90a4b2df3",
 )
-FOCUS = (
-    "https://huggingface.co/levxme/deblur-models/resolve/dadc8b85e79a4a4cbc4ca589390fece5f7787ac7/restormer-defocus-w16.onnx",
-    "89c132225bbe8f1ef4c0d2897494f7ba8685f350c2ef1462c7cf78724e3951bb",
-)
+GENTLE = "https://huggingface.co/google/maxim-s3-deblurring-realblur-j/resolve/a5bfc0906d1cf4bb10b84bacf924053c4d60ceb2/"
+GENTLE_FILES = {
+    "saved_model.pb": "b343f876570a524c65e82cad4e87b41dc2358f09f4406427c14d28b2a1abb41a",
+    "variables/variables.data-00000-of-00001": "243b03a3d668eee60a2aca4688f6c6bfeb21701187a63c273d74682e72be8780",
+    "variables/variables.index": "df7193e7f91e10a3764075662e302abf6d17e4440e755c773487838515d61b19",
+}
 OVERLAP = 64
 
 
@@ -84,11 +86,9 @@ class NAFNet(nn.Module):
         return self.ending(x) + photo
 
 
-def fetched(model, folder):
-    url, expected = model
-    file = folder / url.split("/")[-1]
+def fetched(url, expected, file):
     if not file.exists():
-        folder.mkdir(parents=True, exist_ok=True)
+        file.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(url, file)
     with file.open("rb") as opened:
         found = hashlib.file_digest(opened, "sha256").hexdigest()
@@ -100,7 +100,7 @@ def fetched(model, folder):
 def shake_model(folder):
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     model = NAFNet().eval()
-    model.load_state_dict(torch.load(fetched(SHAKE, folder), weights_only=True, map_location="cpu")["params"])
+    model.load_state_dict(torch.load(fetched(*SHAKE, folder / "NAFNet-REDS-width64.pth"), weights_only=True, map_location="cpu")["params"])
     model.to(device)
 
     def run(tile):
@@ -109,9 +109,17 @@ def shake_model(folder):
     return run, 384
 
 
-def focus_model(folder):
-    session = onnxruntime.InferenceSession(fetched(FOCUS, folder), providers=["CPUExecutionProvider"])
-    return (lambda tile: session.run(None, {"input": tile})[0]), 512
+def gentle_model(folder):
+    for name, expected in GENTLE_FILES.items():
+        fetched(GENTLE + name, expected, folder / "maxim" / name)
+    model = tensorflow.saved_model.load(str(folder / "maxim")).signatures["serving_default"]
+
+    def run(tile):
+        # The model gives nine pictures: three sizes at each of three steps. This is the last and largest.
+        found = model(input_1=tensorflow.constant(tile.transpose(0, 2, 3, 1)))["tf.__operators__.add_395"].numpy().transpose(0, 3, 1, 2)
+        # It shifts the colours a little, so only the light is taken from it.
+        return tile + ((found - tile) * np.float32([[[[0.2126]], [[0.7152]], [[0.0722]]]])).sum(1, keepdims=True)
+    return run, 256
 
 
 def repaired(photo, model):
@@ -137,7 +145,7 @@ def main():
     options = argparse.ArgumentParser()
     options.add_argument("photos", type=Path)
     options.add_argument("results", type=Path)
-    options.add_argument("--sizes", type=int, nargs="+", default=[1024, 1600])
+    options.add_argument("--sizes", type=int, nargs="+", default=[1024])
     options.add_argument("--models", type=Path, default=Path.home() / ".cache/late-developer-repair")
     chosen = options.parse_args()
     try:
@@ -145,7 +153,7 @@ def main():
         register_heif_opener()
     except ImportError:
         print("Without pillow-heif, HEIC photos are left out.")
-    models = {"shake": shake_model(chosen.models), "focus": focus_model(chosen.models)}
+    models = {"shake": shake_model(chosen.models), "gentle": gentle_model(chosen.models)}
     chosen.results.mkdir(parents=True, exist_ok=True)
     for file in sorted(chosen.photos.rglob("*")):
         if file.suffix.lower() not in {".jpg", ".jpeg", ".png", ".heic"}:
