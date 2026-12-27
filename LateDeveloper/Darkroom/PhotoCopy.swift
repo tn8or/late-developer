@@ -14,7 +14,7 @@ extension ApplePhotos {
         let albums = Self.albums(with: original)
         let details = original.extendedMetadata
 
-        var problem: (any Error)?
+        nonisolated(unsafe) var problem: (any Error)?
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             if files.isEmpty {
