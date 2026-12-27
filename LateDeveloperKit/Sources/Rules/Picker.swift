@@ -19,23 +19,23 @@ public struct Pick: Equatable, Sendable {
 public struct Plan: Equatable, Sendable {
     public var kind: Suggestion.Kind
     public var photos: [String]
+    /// The whole series. A platform that can look closer at it may choose again, with `SeriesFinder.choose`.
+    public var from: [PhotoFacts] = []
 }
 
 public enum Picker {
-    /// Nil if nothing is left. `likeness` is asked once for each series, so the platform only has to fetch what it needs.
-    public static func next(
-        _ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom, likeness: ([PhotoFacts]) -> Likeness? = { _ in nil }
-    ) -> Plan? {
-        if random.nextDouble() < seriesShare(taste), let plan = series(photos, now: now, random: &random, likeness) { return plan }
+    /// Nil if nothing is left.
+    public static func next(_ photos: [PhotoFacts], now: Moment, taste: Taste, random: inout SeededRandom) -> Plan? {
+        if random.nextDouble() < seriesShare(taste), let plan = series(photos, now: now, random: &random) { return plan }
         return single(photos, now: now, taste: taste, random: &random).map { Plan(kind: .single, photos: [$0.photo]) }
     }
 
     /// One of the three best series. A trip counts for a little more than the rest.
-    private static func series(_ photos: [PhotoFacts], now: Moment, random: inout SeededRandom, _ likeness: ([PhotoFacts]) -> Likeness?) -> Plan? {
+    private static func series(_ photos: [PhotoFacts], now: Moment, random: inout SeededRandom) -> Plan? {
         let choices = SeriesFinder.find(photos, now: now).compactMap { found in
-            SeriesFinder.choose(found.photos, likeness: likeness(found.photos)).map { chosen in
+            SeriesFinder.choose(found.photos).map { chosen in
                 let rank = chosen.map(\.rank).reduce(0, +) / Double(chosen.count) + (found.kind == .trip ? 0.2 : 0)
-                return (rank: rank, plan: Plan(kind: found.kind, photos: chosen.map(\.id)))
+                return (rank: rank, plan: Plan(kind: found.kind, photos: chosen.map(\.id), from: found.photos))
             }
         }
         let best = choices.sorted { $0.rank > $1.rank }.prefix(3)

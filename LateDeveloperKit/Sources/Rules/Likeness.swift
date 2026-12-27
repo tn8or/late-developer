@@ -11,7 +11,7 @@ public struct Likeness: Sendable {
     }
 
     /// What counts as alike is measured in the library itself: closer than 99 of 100 pairs from different days.
-    /// A few hundred photos from all over the library are enough. Nil if there are too few to tell.
+    /// A few hundred photos from all over the library are enough. Nil if there are too few to tell, or nearly all are the same picture.
     public static func limit(of photos: [(taken: Moment, description: [Float])]) -> Double? {
         guard photos.count >= 20 else { return nil }
         var distances: [Double] = []
@@ -21,7 +21,9 @@ public struct Likeness: Sendable {
                 if let distance = distance(a.description, b.description) { distances.append(distance) }
             }
         }
-        return distances.count >= 100 ? distances.sorted()[distances.count / 100] : nil
+        guard distances.count >= 100 else { return nil }
+        let limit = distances.sorted()[distances.count / 100]
+        return limit > 0 ? limit : nil
     }
 
     /// From 0 for different things to 1 for the same: 1 up to half the limit. Nil if either has no description.

@@ -19,7 +19,8 @@ class Likeness(private val descriptions: Map<String, FloatArray>, private val li
     companion object {
         /**
          * What counts as alike is measured in the library itself: closer than 99 of 100 pairs from different days.
-         * A few hundred photos from all over the library are enough. Null if there are too few to tell.
+         * A few hundred photos from all over the library are enough. Null if there are too few to tell,
+         * or nearly all are the same picture.
          */
         fun limitOf(photos: List<Pair<Moment, FloatArray>>): Double? {
             if (photos.size < 20) return null
@@ -32,7 +33,8 @@ class Likeness(private val descriptions: Map<String, FloatArray>, private val li
                     if (abs(taken.seconds - otherTaken.seconds) > DAY) distance(description, other)?.let { distances += it }
                 }
             }
-            return if (distances.size >= 100) distances.sorted()[distances.size / 100] else null
+            if (distances.size < 100) return null
+            return distances.sorted()[distances.size / 100].takeIf { it > 0 }
         }
 
         private fun distance(a: FloatArray, b: FloatArray): Double? {

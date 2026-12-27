@@ -301,6 +301,7 @@
     }
   ],
   "limit": [
+    {"name": "all the same picture", "numbers": [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5], "limit": null},
     {"name": "too few photos to tell", "numbers": [1, 2, 3], "limit": null},
     {
       "name": "closer than 99 of 100 pairs",

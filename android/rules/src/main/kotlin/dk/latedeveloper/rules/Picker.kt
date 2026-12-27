@@ -10,25 +10,28 @@ enum class Reason(val key: String, internal val share: Double) {
 
 data class Pick(val photo: String, val reason: Reason)
 
-/** What to develop next: one photo, or a series in the order it was taken. */
-data class Plan(val kind: Kind, val photos: List<String>)
+/**
+ * What to develop next: one photo, or a series in the order it was taken.
+ * [from] is the whole series. A platform that can look closer at it may choose again, with [SeriesFinder.choose].
+ */
+data class Plan(val kind: Kind, val photos: List<String>, val from: List<PhotoFacts> = emptyList())
 
 object Picker {
-    /** Null if nothing is left. [likeness] is asked once for each series, so the platform only has to fetch what it needs. */
-    fun next(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom, likeness: (List<PhotoFacts>) -> Likeness? = { null }): Plan? {
-        if (random.nextDouble() < seriesShare(taste)) series(photos, now, random, likeness)?.let { return it }
+    /** Null if nothing is left. */
+    fun next(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom): Plan? {
+        if (random.nextDouble() < seriesShare(taste)) series(photos, now, random)?.let { return it }
         return single(photos, now, taste, random)?.let { Plan(Kind.SINGLE, listOf(it.photo)) }
     }
 
     /** One of the three best series. A trip counts for a little more than the rest. */
-    private fun series(photos: List<PhotoFacts>, now: Moment, random: SeededRandom, likeness: (List<PhotoFacts>) -> Likeness?): Plan? {
+    private fun series(photos: List<PhotoFacts>, now: Moment, random: SeededRandom): Plan? {
         val best = SeriesFinder.find(photos, now)
-            .mapNotNull { found -> SeriesFinder.choose(found.photos, likeness(found.photos))?.let { found.kind to it } }
-            .sortedByDescending { (kind, chosen) -> chosen.sumOf { it.rank } / chosen.size + if (kind == Kind.TRIP) 0.2 else 0.0 }
+            .mapNotNull { found -> SeriesFinder.choose(found.photos)?.let { found to it } }
+            .sortedByDescending { (found, chosen) -> chosen.sumOf { it.rank } / chosen.size + if (found.kind == Kind.TRIP) 0.2 else 0.0 }
             .take(3)
         if (best.isEmpty()) return null
-        val (kind, chosen) = best[random.nextIndex(best.size)]
-        return Plan(kind, chosen.map { it.id })
+        val (found, chosen) = best[random.nextIndex(best.size)]
+        return Plan(found.kind, chosen.map { it.id }, found.photos)
     }
 
     /** How often the next suggestion should be a series: even to begin with, then towards what is kept. */
