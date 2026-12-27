@@ -59,16 +59,19 @@ enum Proposed {
     private static func withPlaces(_ sorted: [PhotoFacts], _ cameras: [String: String]) -> [PhotoFacts] {
         let placed = sorted.filter { place($0) != nil }
         let byCamera = Dictionary(grouping: placed) { cameras[$0.id] ?? "" }
-        return sorted.map { photo in
-            guard place(photo) == nil else { return photo }
-            let own = cameras[photo.id].flatMap { byCamera[$0] }
-            guard let nearest = nearest(to: photo.taken.seconds, in: own ?? placed),
+        func borrow(_ photo: PhotoFacts, from known: [PhotoFacts]) -> PhotoFacts {
+            guard place(photo) == nil, let nearest = nearest(to: photo.taken.seconds, in: known),
                   abs(nearest.taken.seconds - photo.taken.seconds) <= 86_400 else { return photo }
             var photo = photo
             photo.latitude = nearest.latitude
             photo.longitude = nearest.longitude
             return photo
         }
+        func own(_ photo: PhotoFacts) -> [PhotoFacts]? { cameras[photo.id].flatMap { byCamera[$0] } }
+        // Phones first, so a big camera can borrow from a phone photo that got its place that way.
+        let phones = sorted.map { photo in own(photo).map { borrow(photo, from: $0) } ?? photo }
+        let known = phones.filter { place($0) != nil }
+        return phones.map { photo in own(photo) == nil ? borrow(photo, from: known) : photo }
     }
 
     private static func nearest(to time: Int64, in sorted: [PhotoFacts]) -> PhotoFacts? {
