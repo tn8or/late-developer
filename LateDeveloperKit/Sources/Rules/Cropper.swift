@@ -87,7 +87,7 @@ public enum Cropper {
     private static let whole = Box(x: 0, y: 0, width: 1, height: 1)
     private static let edge = 0.005
     /// Of the box, on each side.
-    private static let rough = 0.04
+    private static let rough = 0.06
     private static let air = 0.08
     /// Of the frame, when the subject takes up as much as it needs.
     private static let filled = 0.35

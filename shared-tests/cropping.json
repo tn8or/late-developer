@@ -24,7 +24,9 @@
     {"name": "a group is turned as long as each of them is whole", "size": [4000, 3000], "horizon": 2.9, "subject": [0.06, 0.03, 0.88, 0.94], "people": [[0.06, 0.2, 0.2, 0.6], [0.4, 0.05, 0.2, 0.9], [0.74, 0.2, 0.2, 0.6]], "crop": {"x": 0.0310, "y": 0.0310, "width": 0.9379, "height": 0.9379, "angle": -2.9}},
     {"name": "a child whose body wasn't found keeps the boots", "size": [3000, 4000], "upright": 9, "faces": [[0.45, 0.5, 0.06, 0.055]], "crop": null},
     {"name": "a tall animal keeps its head rather than being turned a little", "size": [1500, 2000], "upright": 2, "subject": [0.4, 0.02, 0.25, 0.94], "crop": null},
-    {"name": "an animal found again in the turned photo has a closer box", "size": [1536, 2048], "upright": -9.36, "subject": [0.065, 0.401, 0.871, 0.559], "turned": {"subject": [0.06, 0.38, 0.844, 0.544]}, "crop": {"x": 0.0846, "y": 0.0846, "width": 0.8309, "height": 0.8309, "angle": 9.36}}
+    {"name": "an animal found again in the turned photo has a closer box", "size": [1536, 2048], "upright": -9.36, "subject": [0.065, 0.401, 0.871, 0.559], "turned": {"subject": [0.06, 0.38, 0.844, 0.544]}, "crop": {"x": 0.0846, "y": 0.0846, "width": 0.8309, "height": 0.8309, "angle": 9.36}},
+    {"name": "a box that goes a little outside the level frame, as the model's boxes do, is let through", "size": [1536, 2048], "upright": -9.28, "subject": [0.069, 0.407, 0.919, 0.541], "turned": {"subject": [0.065, 0.401, 0.901, 0.535]}, "crop": {"x": 0.084, "y": 0.084, "width": 0.832, "height": 0.832, "angle": 9.28}},
+    {"name": "but not one that goes further outside", "size": [1536, 2048], "upright": -9.28, "subject": [0.069, 0.407, 0.919, 0.541], "turned": {"subject": [0.055, 0.407, 0.842, 0.55]}, "crop": null}
   ],
   "touch": [
     {"name": "never on faces", "faces": [[0.4, 0.4, 0.1, 0.1]], "subject": [0.3, 0.3, 0.4, 0.6], "kind": null, "share": 0},
