@@ -32,6 +32,8 @@ object Sharper {
         frames.forEachIndexed { place, frame ->
             if (frame.look == null || photo.look == null || (frame.look xor photo.look).countOneBits() > MOST_BITS_APART) return@forEachIndexed
             if (frame.faces < photo.faces) return@forEachIndexed
+            // A frame that would need a better one itself is no better picture.
+            if (isWorthSeeking(frame.shaken)) return@forEachIndexed
             val worth = (1 - frame.shaken) * (1 - abs(frame.fromPhoto) / 10)
             if (worth > most) { best = place; most = worth }
         }

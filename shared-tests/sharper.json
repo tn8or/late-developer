@@ -4,6 +4,7 @@
     {"name": "a little shaken, and a clearly sharp moment", "photo": [0, 0.38, "ff00", 2], "frames": [[-0.3, 0.05, "ff00", 2]], "chosen": 0},
     {"name": "a sharp photo stays", "photo": [0, 0.2, "ff00", 0], "frames": [[0, 0, "ff00", 0]], "chosen": null},
     {"name": "no moment is much better", "photo": [0, 0.6, "ff00", 0], "frames": [[-0.1, 0.5, "ff00", 0], [0.1, 0.45, "ff00", 0]], "chosen": null},
+    {"name": "the best moment is shaken too", "photo": [0, 0.85, "ff00", 0], "frames": [[0, 0.64, "ff00", 0], [0.3, 0.7, "ff00", 0]], "chosen": null},
     {"name": "someone is missing", "photo": [0, 0.9, "ff00", 2], "frames": [[-0.2, 0.1, "ff00", 1]], "chosen": null},
     {"name": "someone the shaken photo hid", "photo": [0, 0.9, "ff00", 1], "frames": [[-0.2, 0.1, "ff00", 2]], "chosen": 0},
     {"name": "the phone was put down", "photo": [0, 0.9, "ffffff", 0], "frames": [[1, 0, "0", 0]], "chosen": null},

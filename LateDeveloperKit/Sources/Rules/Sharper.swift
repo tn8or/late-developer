@@ -32,7 +32,8 @@ public enum Sharper {
         var most = photoIsWorth * (1 - photo.shaken)
         for (place, frame) in frames.enumerated() {
             guard let look = frame.look, let photoLook = photo.look, (look ^ photoLook).nonzeroBitCount <= mostBitsApart,
-                  frame.faces >= photo.faces else { continue }
+                  // A frame that would need a better one itself is no better picture.
+                  frame.faces >= photo.faces, !isWorthSeeking(shaken: frame.shaken) else { continue }
             let worth = (1 - frame.shaken) * (1 - abs(frame.fromPhoto) / 10)
             if worth > most { (best, most) = (place, worth) }
         }
