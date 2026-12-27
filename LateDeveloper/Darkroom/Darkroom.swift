@@ -45,7 +45,7 @@ actor Darkroom {
     private static let readyBeforeLookingOn = 3
 
     /// Its own thread, because reading, drawing and writing pictures would hold up everything else that is async.
-    private let queue: DispatchSerialQueue
+    private let queue = DispatchSerialQueue(label: "dk.latedeveloper.app.darkroom", qos: .utility)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
 
     private let library: any PhotoLibrary
@@ -62,9 +62,8 @@ actor Darkroom {
 
     init(
         folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes,
-        seed: UInt64 = .random(in: .min ... .max), qos: DispatchQoS = .utility, now: @escaping @Sendable () -> Date = { .now }
+        seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now }
     ) throws {
-        queue = DispatchSerialQueue(label: "dk.latedeveloper.app.darkroom", qos: qos)
         store = try DarkroomStore(folder: folder)
         self.library = library
         self.eyes = eyes
