@@ -54,7 +54,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 65
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -86,7 +86,7 @@ jobs:
       - name: Screenshots
         # Pictures for people to look at, not a check. The machine sometimes stands still for minutes in the middle of them.
         continue-on-error: true
-        timeout-minutes: 28
+        timeout-minutes: 20
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
@@ -108,16 +108,9 @@ jobs:
             case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
             shoot "$screen" $wait -sample "$screen"
           done
-          danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
-          # Not all of them, because each one takes about half a minute. The Mac job takes the rest.
-          for screen in welcome working look foundSeries lookSeries doneSeries more; do
-            case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
-            shoot "$screen-danish" $wait "${danish[@]}" -sample "$screen"
-          done
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
           for screen in welcome found look; do shoot "$screen-large-text" 6 -sample "$screen"; done
           shoot lookSeries-large-text 15 -sample lookSeries
-          shoot lookSeries-large-text-danish 15 "${danish[@]}" -sample lookSeries
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots
