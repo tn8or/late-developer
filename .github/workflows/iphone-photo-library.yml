@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - LateDeveloper/Darkroom/ApplePhotos.swift
+      - LateDeveloper/Darkroom/PhotoCopy.swift
       - LateDeveloper/Darkroom/PhotoLibrary.swift
       - ci/run-tests.sh
       - .github/workflows/iphone-photo-library.yml
