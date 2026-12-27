@@ -67,7 +67,7 @@ class StoreScreenshots {
 
     @Test fun takeThem() {
         shell("mkdir -p $folder")
-        shoot("sleeping-rabbit", "2024:07:12 14:10:00", null)
+        shoot("rabbit", "2024:07:12 14:10:00", null)
         runBlocking { app.darkroom.room.run() }
 
         ActivityScenario.launch(MainActivity::class.java).use {
