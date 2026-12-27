@@ -28,7 +28,7 @@ gradle -p design/photos run
 
 This writes `site/static/img/photos/`. Then draw the pictures for shared links again, see `site/scripts/images.mjs`.
 
-**Before and after.** `rabbit.jpg` was crooked from the start and is used as it is. It is the Android app's own code all the way: it finds the lean, looks for people and things with its models, and chooses light, style, crop and touch as for any photo. Nothing is given by hand, and the site says so. Keep it that way: if a rule changes, run this again and check that the heading on the front page still says what was done.
+**Before and after.** `rabbit.jpg` was crooked from the start and is used as it is. It is the Android app's own code all the way: it finds the lean, looks for people and things with its models, and chooses light, style, crop and touch as for any photo. Nothing is given by hand. Keep it that way: if a rule changes, run this again and check that the heading on the front page still says what was done.
 
 **The trip.** The light and the shared style come from the app's rules. The models are not asked.
 

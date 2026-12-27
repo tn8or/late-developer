@@ -15,9 +15,9 @@ scene_alt = "Dodge, a small film canister in an apron, develops a photo under a 
 
 [compare]
 heading = "Straightened it up. Lifted the shadows. Stopped there."
-text = "Dodge works with light, colour and crop. Nothing is redrawn, and faces get the same light as the rest of the photo and nothing else."
-more = "Keep it, and a copy lands next to your original. Bin it, and he won’t bring it up again."
-note = "Drag the handle to compare. The photo was crooked to begin with, and we haven’t touched it. The app’s own rules did the rest."
+text = "Dodge works with light, colour and crop. Nothing is redrawn."
+more = "Keep it or bin it. He never touches the original."
+note = "Drag the handle to compare, on a photo from the developer’s own phone."
 alt = "An orange lop-eared rabbit lying on a wooden hutch in its run"
 before = "Before"
 after = "After"
