@@ -11,6 +11,15 @@ import UniformTypeIdentifiers
 private let noon = Date(timeIntervalSince1970: 1_798_286_400)   // 26 December 2026, 12:00 UTC
 private func tempFolder() -> URL { .temporaryDirectory.appending(path: UUID().uuidString) }
 
+private func isLeftOutOfBackup(_ file: URL) throws -> Bool {
+    #if os(macOS)
+    // A sandboxed Mac app can set the mark but is always told that it isn't there, so look for the mark itself.
+    return getxattr(file.path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, 0) > 0
+    #else
+    return try file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+    #endif
+}
+
 /// Red rises from left to right and green from top to bottom, shifted by `seed`.
 private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> Picture {
     var pixels: [UInt8] = []
@@ -88,7 +97,7 @@ struct DarkroomTests {
         let darkroom = try Darkroom(folder: folder, library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
         await darkroom.work()
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isExcludedFromBackupKey])
-        let backedUp = try files.filter { try $0.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup != true }
+        let backedUp = try files.filter { try !isLeftOutOfBackup($0) }
         #expect(Set(files.map(\.lastPathComponent)) == ["notes.json", "previews", "suggestions", "survey.jsonl"])
         #expect(Set(backedUp.map(\.lastPathComponent)) == ["notes.json", "suggestions"])
     }

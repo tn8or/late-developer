@@ -1,0 +1,200 @@
+import Rules
+import SwiftUI
+
+/// Before and after, one photo at a time, with the whole series below.
+struct LookScreen: View {
+    let suggestion: Suggestion
+    let model: DarkroomModel
+    @State private var position = 0.5
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
+
+    private var verdicts: Verdicts { model.verdicts }
+    private var isSeries: Bool { verdicts.photos.count > 1 }
+    private var photo: SuggestedPhoto? {
+        suggestion.photos.first { verdicts.photos.indices.contains(verdicts.current) && $0.photo == verdicts.photos[verdicts.current] }
+    }
+
+    var body: some View {
+        Stage(room: .looking, title: isSeries ? "\(verdicts.current + 1) of \(verdicts.photos.count)" : "Before and after", isWide: true) {
+            if let photo, let recipe = photo.recipe {
+                VStack(alignment: .leading, spacing: 12) {
+                    Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position)
+                        .id(photo.photo)
+                        .overlay(alignment: .topTrailing) {
+                            ZStack {
+                                // With very large text the title needs the room.
+                                if !textSize.isAccessibilitySize {
+                                    Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries).frame(height: min(dodgeHeight, 150))
+                                }
+                            }
+                            .alignmentGuide(.top) { $0[.bottom] - 6 }
+                        }
+                        .frame(maxWidth: .infinity)
+                    Text(Caption.done(recipe)).font(.reading)
+                }
+                .padding(.top, 24)
+            }
+        } actions: {
+            if isSeries { film }
+            HStack(spacing: 12) {
+                Button("Bin it") { answer { await model.judge(keep: false) } }
+                    .buttonStyle(BigButton(fill: .white, text: .ink))
+                    .keyboardShortcut(.delete, modifiers: [])
+                Button("Keep it") { answer { await model.judge(keep: true) } }
+                    .buttonStyle(BigButton(fill: .sunny, text: .ink))
+                    .keyboardShortcut(.return, modifiers: [])
+            }
+            if isSeries {
+                Button(verdicts.undecided == verdicts.photos.count
+                       ? "Keep all \(Caption.number(verdicts.photos.count).lowercased())" : "Keep the rest") {
+                    answer { await model.keepTheRest() }
+                }
+                .buttonStyle(TextButton())
+            }
+            Text("Your original stays as it was.").font(.small).frame(maxWidth: .infinity)
+        }
+        .overlay(alignment: .topLeading) {
+            CornerButton(title: "Back", symbol: "chevron.left") { Task { await model.close() } }
+                .foregroundStyle(.white)
+                .padding(.leading, 8)
+        }
+    }
+
+    private func answer(_ action: @escaping () async -> Void) {
+        Task {
+            await action()
+            position = 0.5
+        }
+    }
+
+    private var film: some View {
+        HStack(spacing: 7) {
+            ForEach(Array(verdicts.photos.enumerated()), id: \.element) { index, photo in
+                Button { model.show(index) } label: {
+                    FrameView(photo: photo, suggestion: suggestion, model: model)
+                        .opacity(verdicts.isKept(photo) == false ? 0.35 : 1)
+                        .overlay(alignment: .bottomTrailing) { mark(verdicts.isKept(photo)).padding(3) }
+                        .overlay {
+                            if index == verdicts.current { RoundedRectangle(cornerRadius: 6).stroke(Color.sunny, lineWidth: 4) }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Photo \(index + 1)" + (verdicts.isKept(photo).map { $0 ? ", kept" : ", binned" } ?? ""))
+                .accessibilityAddTraits(index == verdicts.current ? .isSelected : [])
+            }
+        }
+        .frame(height: 58)
+        .padding(.vertical, 20)
+        .background { FilmBase().padding(.horizontal, -60) }
+    }
+
+    @ViewBuilder private func mark(_ isKept: Bool?) -> some View {
+        if let isKept {
+            Image(systemName: isKept ? "checkmark" : "xmark")
+                .font(.system(size: 11, weight: .black))
+                .foregroundStyle(Color.ink)
+                .frame(width: 22, height: 22)
+                .background(isKept ? Color.sunny : .white, in: .circle)
+                .overlay { Circle().strokeBorder(Color.ink, lineWidth: 2) }
+        }
+    }
+}
+
+/// The original on the left of the handle and the developed photo on the right, lying where it was cut from.
+/// What was cropped away is dark on the right.
+private struct Compare: View {
+    let photo: String
+    let recipe: Recipe
+    let suggestion: Suggestion
+    let model: DarkroomModel
+    @Binding var position: Double
+    @Environment(\.stageHeight) private var stageHeight
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var before: CGImage?
+    @State private var after: CGImage?
+
+    var body: some View {
+        GeometryReader { space in
+            let size = space.size
+            ZStack(alignment: .topLeading) {
+                Color.ink
+                if let after {
+                    Image(decorative: after, scale: 1).resizable()
+                        .frame(width: size.width * crop.width, height: size.height * crop.height)
+                        .position(x: size.width * (crop.x + crop.width / 2), y: size.height * (crop.y + crop.height / 2))
+                        .frame(width: size.width, height: size.height)
+                        .rotationEffect(.degrees(-crop.angle))
+                }
+                if let before {
+                    Image(decorative: before, scale: 1).resizable()
+                        .mask(alignment: .leading) { Rectangle().frame(width: size.width * position) }
+                    handle.position(x: size.width * position, y: size.height / 2)
+                }
+            }
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
+        }
+        .aspectRatio(shape, contentMode: .fit)
+        .frame(maxWidth: maxWidth)
+        .overlay(alignment: .top) {
+            // One above the other on a photo too narrow for both.
+            ViewThatFits(in: .horizontal) {
+                HStack { beforeTag; Spacer(); afterTag }
+                VStack(spacing: 6) {
+                    beforeTag.frame(maxWidth: .infinity, alignment: .leading)
+                    afterTag.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+            .padding(12)
+        }
+        .clipShape(.rect(cornerRadius: 18))
+        .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.ink, lineWidth: 4) }
+        .accessibilityRepresentation {
+            Slider(value: $position, in: 0...1) { Text("Compare before and after") }
+        }
+        .task {
+            after = await model.after(photo, in: suggestion, side: 2_048)
+            before = await model.before(photo)
+        }
+    }
+
+    private var crop: Crop { recipe.crop ?? .whole }
+
+    /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway,
+    /// and on a Mac the photo already gets no more than the height that is left.
+    private var maxWidth: CGFloat? {
+        #if os(macOS)
+        return nil
+        #else
+        return textSize.isAccessibilitySize ? nil : CGFloat(max(stageHeight - 460, 220) * shape)
+        #endif
+    }
+
+    /// The original's. Until that is here it is worked out from the developed photo.
+    private var shape: Double {
+        if let before { return Double(before.width) / Double(before.height) }
+        guard let after else { return 4 / 3 }
+        return Double(after.width) / crop.width / (Double(after.height) / crop.height)
+    }
+
+    private var handle: some View {
+        ZStack {
+            Rectangle().fill(.white).frame(width: 4)
+            Image(systemName: "chevron.left.chevron.right")
+                .font(.system(size: 16, weight: .black))
+                .foregroundStyle(Color.ink)
+                .frame(width: 48, height: 48)
+                .background(Color.sunny, in: .circle)
+                .overlay { Circle().strokeBorder(Color.ink, lineWidth: 4) }
+        }
+    }
+
+    private var beforeTag: some View { tag("Before", fill: .ink, text: .white).opacity(position > 0.25 ? 1 : 0) }
+    private var afterTag: some View { tag("After", fill: .white, text: .ink).opacity(position < 0.75 ? 1 : 0) }
+
+    private func tag(_ name: String, fill: Color, text: Color) -> some View {
+        Text(name).font(.tag).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4)
+            .background(fill, in: .rect(cornerRadius: 8)).foregroundStyle(text)
+    }
+}
