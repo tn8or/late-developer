@@ -50,6 +50,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.photos.DrawnPhotos
@@ -288,7 +290,15 @@ class ScreensTest {
     private fun speak(language: String?) {
         app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(language.orEmpty())
         val expected = language ?: "en"
-        compose.waitUntil("the app to speak $expected", 20_000) { app.getString(R.string.language) == expected }
+        // Android makes the screen anew for it. Looking for something on the old one as it goes away can make
+        // Compose's test tools wait forever, so nothing is looked for until the new one is there.
+        compose.waitUntil("the app to speak $expected", 20_000) {
+            var onScreen = emptyList<String>()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                onScreen = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).map { it.getString(R.string.language) }
+            }
+            app.getString(R.string.language) == expected && onScreen.all { it == expected }
+        }
     }
 
     @Test fun theWholeWayInDanish() {
