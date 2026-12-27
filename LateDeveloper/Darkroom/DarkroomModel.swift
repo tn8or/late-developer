@@ -15,6 +15,8 @@ final class DarkroomModel {
         case found(Suggestion)
         case look(Suggestion)
         case done(Suggestion)
+        /// Whether the app may send anonymous statistics.
+        case question
         case working, nothing
     }
 
@@ -31,7 +33,9 @@ final class DarkroomModel {
     private(set) var undoneCrops: [String: Crop] = [:]
     private(set) var isCropping = false
     private(set) var mayAskToNotify = false
+    private(set) var statistics = Statistics()
 
+    private var asksAboutStatistics = false
     private var isAllowed: Bool
     private var wasAsked: Bool
     private var openID: String?
@@ -56,6 +60,7 @@ final class DarkroomModel {
         if couldNotRead { return .unreadable }
         if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
         guard isAllowed else { return wasAsked ? .refused : .welcome }
+        if asksAboutStatistics { return .question }
         if let next = suggestions.next(at: .now) { return .found(next) }
         return isWorking || round?.isOver == false ? .working : .nothing
     }
@@ -71,6 +76,7 @@ final class DarkroomModel {
     /// The app came to the front.
     func start() async {
         checkAccess()
+        Task { await darkroom?.sendStatistics() }
         // The answer can take a while, and until the work starts the screen says that there is nothing.
         Task { mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined }
         await work()
@@ -112,6 +118,7 @@ final class DarkroomModel {
         guard let darkroom else { return }
         progress = await darkroom.progress
         suggestions = await darkroom.suggestions
+        statistics = await darkroom.statistics
     }
 
     // MARK: A photo that was shared to the app
@@ -199,7 +206,15 @@ final class DarkroomModel {
     /// Back to the first screen. Answers that aren't complete are forgotten.
     func close() async {
         await settle()
+        // A quiet moment: the answer is given, and there is no photo on screen.
+        asksAboutStatistics = await darkroom?.shouldAskAboutStatistics ?? false
         openID = nil
+    }
+
+    func allowStatistics(_ yes: Bool) async {
+        try? await darkroom?.allowStatistics(yes)
+        await refresh()
+        asksAboutStatistics = false
     }
 
     func undo(_ suggestion: Suggestion) async {

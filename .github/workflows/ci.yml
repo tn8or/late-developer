@@ -74,6 +74,7 @@ jobs:
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" = false
           # Needed next to CFBundleDocumentTypes. Only for the iPhone, because macOS doesn't take it.
           test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$plist")" = false
+          test -f "$(dirname "$plist")/PrivacyInfo.xcprivacy"
       - name: Pick a simulator
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '
@@ -121,6 +122,7 @@ jobs:
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$app/Info.plist")" = false
           test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$app/Info.plist")" = true
           test -f "$app/Resources/BagelFatOne-Regular.ttf"
+          test -f "$app/Resources/PrivacyInfo.xcprivacy"
       - name: Build the tests
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
@@ -154,7 +156,7 @@ jobs:
             echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
           }
           shoot log 8 -sampleLog
-          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more question statistics; do
             case $screen in *Series) wait=16;; *) wait=6;; esac
             shoot "$screen" $wait -sample "$screen"
           done
@@ -166,7 +168,7 @@ jobs:
           # Mac takes a later value for a file to open, and shows no window.
           danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
           shoot log-danish 8 "${danish[@]}" -sampleLog
-          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more question statistics; do
             case $screen in *Series) wait=16;; *) wait=6;; esac
             shoot "$screen-danish" $wait "${danish[@]}" -sample "$screen" -smallest
           done

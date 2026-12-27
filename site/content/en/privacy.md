@@ -7,7 +7,7 @@ slug = "privacy"
 lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version and says so where something comes later."
 short = [
   "Your photos are developed on your own device. The app never uploads them.",
-  "We have no server and receive nothing from the app about you, your photos or how you use it.",
+  "We receive nothing from the app unless you agree to send anonymous statistics. They are about the edits, never the photos, and we can’t see who they come from.",
   "Recognising faces and sharing between your devices are not in the first version. When they come, both are off until you turn them on.",
 ]
 +++
@@ -41,6 +41,24 @@ Recipes and choices may be part of your phone’s own backup, if you have one. P
 
 If you allow notifications, the app makes them on the device. They don’t pass through us.
 
+## Anonymous statistics, if you agree
+
+Once you have used the app a little, it asks if you want to send anonymous statistics about its edits, so we can make them better. It is off until you say yes, and the app works just as well without it.
+
+If you say yes, the app counts from then on how many photos fit each combination of these:
+
+- which style the photo got
+- whether light, colours and crop were changed a little or a lot
+- whether it was a single photo or part of a series
+- whether you kept it, binned it or undid the crop
+
+About once a week it sends the numbers, together with the app’s version and whether it is iPhone, Mac or Android. You can see in the app what is waiting to be sent.
+
+- It never includes photos, places, dates, names or faces, or a number that can follow you or your device.
+- We add the numbers to everyone else’s, week by week, and don’t keep what each person sent. We also note how many have sent something. The numbers are stored at Cloudflare in the EU.
+- As with all traffic on the internet, your IP address comes along when the numbers are sent. Cloudflare handles it for us in order to receive them and stop abuse. We don’t store it. The legal basis is your consent.
+- You can turn it off in the app at any time. What hasn’t been sent is then deleted at once. We can’t find and delete what has been sent, because we don’t know what came from you.
+
 ## Later: recognising faces
 
 Not in the first version. When it comes, it is off, and the app asks before it does anything. If you say yes, the app groups faces that look alike, and you can give them names.
@@ -60,7 +78,7 @@ Not in the first version. When it comes, it is off until you turn it on. It then
 
 ## Who else gets data from the app
 
-No one gets any from us. The app has no ads, no tracking and no analytics tools, and no parts from others that report back to them.
+No one gets any from us, except that Cloudflare stores the anonymous statistics for us. The app has no ads, no tracking and no analytics tools from others, and no parts that report back to others.
 
 If you turn on sharing on Android once it exists, you sign in with Google. Google then handles your sign-in and may log that it was used.
 
@@ -72,7 +90,7 @@ Apple and Google can send developers crash reports and general statistics from p
 - **Everything the app has stored:** delete the app. The photos you kept stay in your library, because they are yours.
 - **Shared data, once that exists:** delete it in your iCloud or Google Drive settings. Deleting the app doesn’t remove it from there.
 
-What is on your device stays until you delete it, except previews, which go when you decide or the suggestion expires. We have no copy, so there is nothing for us to delete or send you.
+What is on your device stays until you delete it, except previews, which go when you decide or the suggestion expires. We have no copy, so there is nothing for us to delete or send you. That goes for the anonymous statistics too, where we can’t tell what is yours.
 
 ## This website
 
