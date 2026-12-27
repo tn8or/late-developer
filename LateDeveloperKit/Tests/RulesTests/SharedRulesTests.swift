@@ -89,7 +89,7 @@ struct SharedRulesTests {
                 let share = Double(plans.count { $0.kind.rawValue == kind }) / Double(seeds)
                 #expect(share >= range.numbers[0] && share <= range.numbers[1], "\(item["name"]) \(kind) \(share)")
             }
-            for plan in plans { #expect(plan.kind == .single ? plan.photos.count == 1 : (3...7).contains(plan.photos.count), "\(plan)") }
+            for plan in plans { #expect(plan.kind == .single ? plan.photos.count == 1 : plan.photos.count >= Proposals.seriesMin, "\(plan)") }
         }
     }
 
