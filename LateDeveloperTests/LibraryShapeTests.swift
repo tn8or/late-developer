@@ -11,7 +11,7 @@ private struct FixedLibrary: PhotoLibrary {
     func photos() async -> [LibraryPhoto] { all }
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage { throw PhotoLibraryError.unreadable }
     func original(of id: String, mayDownload: Bool) async throws -> Data { throw PhotoLibraryError.unreadable }
-    func save(_ copy: Data, nextTo id: String) async throws {}
+    func save(_ copy: Data, nextTo id: String, mayDownload: Bool) async throws {}
     func add(_ copy: Data, taken: Date) async throws {}
     func stableIDs(for ids: [String]) async -> [String: String] { [:] }
     func ids(forStable stableIDs: [String]) async -> [String: String] { [:] }
