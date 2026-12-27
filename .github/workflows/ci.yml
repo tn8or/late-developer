@@ -80,9 +80,15 @@ jobs:
       # and widgets first, which on 3 cores leaves no room for the tests.
       - name: Test
         timeout-minutes: 18
+<<<<<<< HEAD
         run: ci/run-tests.sh 900
       - name: Screenshots
         timeout-minutes: 10
+=======
+        run: ci/run-tests.sh 720
+      - name: Screenshot
+        timeout-minutes: 5
+>>>>>>> LATE-10-iphone-darkroom
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app

@@ -60,7 +60,7 @@ private func library() -> [LibraryPhoto] {
 }
 
 /// At a higher priority than in the app, because the simulator's own processes would leave it no time on a CI machine.
-@Suite(.timeLimit(.minutes(3)))
+@Suite(.serialized, .timeLimit(.minutes(3)))
 struct DarkroomTests {
     @Test func fillsTheBufferAndStops() async throws {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, qos: .userInitiated, now: { noon })
