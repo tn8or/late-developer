@@ -75,7 +75,7 @@ private func frameReader(_ video: AVURLAsset) -> AVAssetImageGenerator {
 }
 
 /// When in the video the photo was taken. The camera marks it in a track of its own.
-private func stillTime(in video: AVURLAsset) async -> Double? {
+func stillTime(in video: AVURLAsset) async -> Double? {
     for track in (try? await video.loadTracks(withMediaType: .metadata)) ?? [] {
         guard let reader = try? AVAssetReader(asset: video) else { return nil }
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
