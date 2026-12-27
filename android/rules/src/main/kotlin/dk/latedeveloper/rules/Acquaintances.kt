@@ -26,12 +26,18 @@ data class Someone(
     val id: String,
     val kind: Sighting.Kind,
     val name: String,
+    /** Empty for an animal, see [Acquaintances]. */
     val groups: Set<String>,
     /** "Don't show me this one." */
     val isHidden: Boolean = false,
 )
 
-/** Everyone the app has seen, and who the user says they are. It stays on the device and is never synced. */
+/**
+ * Everyone the app has seen, and who the user says they are. It stays on the device and is never synced.
+ *
+ * A name given to one face goes for everyone in the group, also those found later. Animals of the same colour look too
+ * much alike for that, so an animal only has a name where the user has said so. Its group is for asking about a few at a time.
+ */
 @Serializable
 data class Acquaintances(
     /** Nothing is looked at, grouped or prepared before the user has said yes. */
@@ -40,6 +46,8 @@ data class Acquaintances(
     val known: List<Someone> = emptyList(),
     /** Per sighting, the ones the user says it isn't. */
     private val wrong: Map<String, Set<String>> = emptyMap(),
+    /** Per animal, the one the user says it is. */
+    private val told: Map<String, String> = emptyMap(),
     /** Per group, the day it may be asked about again. */
     private val askFrom: Map<String, Long> = emptyMap(),
 ) {
@@ -55,7 +63,7 @@ data class Acquaintances(
 
     fun remove(photo: String): Acquaintances {
         val gone = sightings.filter { it.photo == photo }.map { it.id }.toSet()
-        return copy(sightings = sightings.filter { it.id !in gone }, wrong = wrong - gone)
+        return copy(sightings = sightings.filter { it.id !in gone }, wrong = wrong - gone, told = told - gone)
     }
 
     /** Groups can get new ids when they are made again. A new group belongs to whoever most of it belonged to before. */
@@ -63,12 +71,12 @@ data class Acquaintances(
         val mine = sightings.filter { it.kind == kind }
         val old = mine.mapNotNull { it.group }.toSet()
         val members = mine.filter { it.id in groups }.groupBy { groups.getValue(it.id) }
-        val owners = members.mapValues { (_, all) -> most(all.map { who(it.id)?.id }) }
+        val owners = members.mapValues { (_, all) -> most(all.map { who(it)?.id }) }
         val days = members.mapValues { (_, all) -> most(all.map { askFrom[it.group] }) }
         return copy(
             sightings = sightings.map { if (it.kind == kind) it.copy(group = groups[it.id]) else it },
             known = known.map { someone ->
-                if (someone.kind == kind) someone.copy(groups = owners.filterValues { it == someone.id }.keys.toSet()) else someone
+                if (someone.kind == kind && kind == Sighting.Kind.PERSON) someone.copy(groups = owners.filterValues { it == someone.id }.keys.toSet()) else someone
             },
             askFrom = askFrom - old + days.mapNotNull { (group, day) -> day?.let { group to it } },
         )
@@ -80,36 +88,44 @@ data class Acquaintances(
 
     // What the user says
 
-    fun name(group: String, name: String, id: String): Acquaintances {
+    /** For animals, [only] are the ones the user agrees to. Without it, all in the group that have no name yet. */
+    fun name(group: String, name: String, id: String, only: Set<String>? = null): Acquaintances {
         val kind = sightings.firstOrNull { it.group == group }?.kind ?: return this
-        return leave(group).let { it.copy(known = it.known + Someone(id, kind, name, setOf(group))) }
+        return copy(known = known + Someone(id, kind, name, emptySet())).join(group, id, only)
     }
 
-    /** "You know them already." */
-    fun join(group: String, id: String): Acquaintances {
+    /** "You know them already." [only] as in [name]. */
+    fun join(group: String, id: String, only: Set<String>? = null): Acquaintances {
         val someone = known.firstOrNull { it.id == id } ?: return this
         if (sightings.none { it.group == group && it.kind == someone.kind }) return this
-        return leave(group).change(id) { it.copy(groups = it.groups + group) }
+        if (someone.kind == Sighting.Kind.PERSON) return leave(group).change(id) { it.copy(groups = it.groups + group) }
+        return copy(told = told + unnamed(group).filter { only == null || it.id in only }.associate { it.id to id })
     }
 
-    /** Undoes [join]. */
-    fun leave(group: String) = copy(known = known.map { it.copy(groups = it.groups - group) })
+    /** Undoes [join], with the same [only]. */
+    fun leave(group: String, only: Set<String>? = null) = copy(
+        known = known.map { it.copy(groups = it.groups - group) },
+        told = told - sightings.filter { it.group == group && (only == null || it.id in only) }.map { it.id }.toSet(),
+    )
 
     fun rename(id: String, name: String) = change(id) { it.copy(name = name) }
     fun hide(id: String, hidden: Boolean) = change(id) { it.copy(isHidden = hidden) }
 
     private fun change(id: String, change: (Someone) -> Someone) = copy(known = known.map { if (it.id == id) change(it) else it })
 
-    /** "That's not them." */
-    fun notThem(sighting: String, id: String) = copy(wrong = wrong + (sighting to wrong[sighting].orEmpty() + id))
+    /** "That's not them." An animal can be asked about again. */
+    fun notThem(sighting: String, id: String) =
+        if (told[sighting] == id) copy(told = told - sighting) else copy(wrong = wrong + (sighting to wrong[sighting].orEmpty() + id))
 
     /** Drops the name. The group can be asked about again, unless [never]. */
     fun forget(id: String, never: Boolean = false): Acquaintances {
         val someone = known.firstOrNull { it.id == id } ?: return this
+        val groups = someone.groups + sightings.filter { told[it.id] == id }.mapNotNull { it.group }
         return copy(
             known = known - someone,
+            told = told.filterValues { it != id },
             wrong = wrong.mapValues { it.value - id }.filterValues { it.isNotEmpty() },
-            askFrom = askFrom - someone.groups + if (never) someone.groups.associateWith { NEVER } else emptyMap(),
+            askFrom = askFrom - groups + if (never) groups.associateWith { NEVER } else emptyMap(),
         )
     }
 
@@ -120,15 +136,33 @@ data class Acquaintances(
 
     /** Null when the user hasn't named them, or has said it isn't them. */
     fun who(sighting: String): Someone? {
-        val group = sightings.firstOrNull { it.id == sighting }?.group ?: return null
-        return known.firstOrNull { group in it.groups && it.id !in wrong[sighting].orEmpty() }
+        return who(sightings.firstOrNull { it.id == sighting } ?: return null)
     }
 
-    /** The largest group nobody has named, once it is seen in enough photos. */
-    fun toAskAbout(today: Long): String? {
+    private fun who(sighting: Sighting): Someone? {
+        if (sighting.kind == Sighting.Kind.ANIMAL) return told[sighting.id]?.let { id -> known.firstOrNull { it.id == id } }
+        val group = sighting.group ?: return null
+        return known.firstOrNull { group in it.groups && it.id !in wrong[sighting.id].orEmpty() }
+    }
+
+    /** The ones in a group that the question "who is this?" is about. */
+    fun unnamed(group: String): List<Sighting> = sightings.filter { it.group == group && it.id !in told }
+
+    /** The names an animal probably has: those of others in its group, the most used first. */
+    fun likely(group: String): List<Someone> {
+        val counts = sightings.filter { it.group == group }.mapNotNull { told[it.id] }.groupingBy { it }.eachCount()
+        return known.filter { it.id in counts }.sortedWith(compareBy({ -counts.getValue(it.id) }, { it.name }, { it.id })).take(MOST_LIKELY)
+    }
+
+    /**
+     * The largest group with someone nobody has named, once they are seen in enough photos.
+     * The app only asks [byItself] about an animal when it has a name to suggest. Otherwise it is left until the user looks.
+     */
+    fun toAskAbout(today: Long, byItself: Boolean = false): String? {
         val named = known.flatMap { it.groups }.toSet()
-        return sightings.filter { it.group != null }.groupBy({ it.group!! }, { it.photo }).mapValues { it.value.toSet().size }
+        return sightings.filter { it.group != null && it.id !in told }.groupBy({ it.group!! }, { it.photo }).mapValues { it.value.toSet().size }
             .filter { (group, photos) -> group !in named && photos >= Proposals.ASK_AFTER_PHOTOS && (askFrom[group] ?: today) <= today }
+            .filter { (group, _) -> !byItself || sightings.any { it.group == group && (it.kind == Sighting.Kind.PERSON || it.id in told) } }
             .entries.minWithOrNull(compareBy({ -it.value }, { it.key }))?.key
     }
 
@@ -141,18 +175,21 @@ data class Acquaintances(
     /** Who a series is "with": named, and in at least half of the photos. The one in most photos comes first, and people before animals. */
     fun company(photos: List<String>): List<Someone> {
         val inThese = photos.toSet()
-        val counts = sightings.filter { it.photo in inThese }.mapNotNull { sighting -> who(sighting.id)?.let { it.id to sighting.photo } }
+        val counts = sightings.filter { it.photo in inThese }.mapNotNull { sighting -> who(sighting)?.let { it.id to sighting.photo } }
             .distinct().groupingBy { it.first }.eachCount()
         return known.filter { !it.isHidden && (counts[it.id] ?: 0) > 0 && counts.getValue(it.id) * 2 >= inThese.size }
             .sortedWith(compareBy({ it.kind }, { -counts.getValue(it.id) }, { it.name }, { it.id }))
     }
 
     /** Photos the app shouldn't suggest, because someone in them is hidden. */
-    val hiddenPhotos: Set<String> get() = sightings.filter { who(it.id)?.isHidden == true }.map { it.photo }.toSet()
+    val hiddenPhotos: Set<String> get() = sightings.filter { who(it)?.isHidden == true }.map { it.photo }.toSet()
 }
 
 /** A day nobody will see. */
 private const val NEVER = 1_000_000_000L
+
+/** More names than this are quicker to find in the list. */
+private const val MOST_LIKELY = 3
 
 /** Finds the group a face or an animal belongs to, from the numbers a model gives for what it looks like. */
 object Likeness {
