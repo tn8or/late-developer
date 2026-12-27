@@ -7,6 +7,7 @@ import kotlin.math.ln
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -85,6 +86,17 @@ class ModelsTest {
         val scene = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, faces = emptyList(), things = listOf(chair, dog))
         assertBox(dog.box, scene.subject!!)
         assertNull(Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(chair)).subject)
+    }
+
+    @Test fun `a screen counts when it fills most of the photo and nobody is in front of it`() {
+        val laptop = Thing(63, Box(0.1, 0.1, 0.8, 0.7), 0.8)
+        fun person(box: Box) = Thing(Thing.PERSON, box, 0.8)
+        assertTrue(Seeing.isOfScreen(listOf(laptop)))
+        assertTrue(Seeing.isOfScreen(listOf(laptop, person(Box(0.3, 0.2, 0.2, 0.4)))), "someone on the screen")
+        assertFalse(Seeing.isOfScreen(listOf(laptop, person(Box(0.3, 0.4, 0.4, 0.6)))), "someone in front of it")
+        assertFalse(Seeing.isOfScreen(listOf(Thing(62, Box(0.2, 0.2, 0.5, 0.6), 0.9))), "a television in a room")
+        assertFalse(Seeing.isOfScreen(listOf(laptop.copy(sureness = 0.3))), "a guess")
+        assertFalse(Seeing.isOfScreen(listOf(Thing(60, Box(0.0, 0.0, 1.0, 1.0), 0.9))), "a table")
     }
 
     @Test fun `a herd is longer than each of the cows`() {

@@ -58,7 +58,9 @@ internal class FakeEyes : Eyes {
     val measured = mutableListOf<Picture>()
     override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
     override fun faces(picture: Picture) = faces
-    override fun things(picture: Picture) = things + faces.map { Thing(Thing.PERSON, it, 0.9) }
+    /** Where the photo itself decides. */
+    var thingsIn: (Picture) -> List<Thing> = { emptyList() }
+    override fun things(picture: Picture) = things + thingsIn(picture) + faces.map { Thing(Thing.PERSON, it, 0.9) }
     override fun depth(picture: Picture): Depth? { measured += picture; return depth }
 }
 
