@@ -63,10 +63,14 @@ struct VisionEyes: PhotoEyes {
             Self.add((try? await Self.animals(in: part)) ?? [], from: corner, to: &animals)
         }
         // And closer still for people, because nobody may be cut.
+        let known = people.count
         for tile in Self.tiles {
             guard let part = image.cropping(to: Self.pixels(tile, in: image)) else { continue }
             Self.add((try? await Self.people(in: part)) ?? [], from: tile, to: &people)
         }
+        // An arm at the edge that takes this much looking for shouldn't be cut further, but isn't worth a crop to be rid of.
+        let slivers = people[known...].filter(Self.isAtTheEdge)
+        people = people[..<known] + people[known...].filter { !Self.isAtTheEdge($0) }
 
         // A horizon or a subject is nice to have.
         let horizon: HorizonObservation? = try? await DetectHorizonRequest().runnable.perform(on: image)
@@ -82,7 +86,7 @@ struct VisionEyes: PhotoEyes {
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright) },
-            subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter,
+            subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter + slivers,
             metres: await Self.metres(of: found.subject, people: people, others: animals + (foreground.map(Self.boxes) ?? []), in: image)
         )
     }
@@ -103,6 +107,11 @@ struct VisionEyes: PhotoEyes {
 
     /// Half of the photo each way, so they overlap by half.
     static let tiles = [0, 0.25, 0.5].flatMap { y in [0, 0.25, 0.5].map { x in Box(x: x, y: y, width: 0.5, height: 0.5) } }
+
+    /// Whether the edge of the photo cuts it, by the same measure as `Cropper`.
+    static func isAtTheEdge(_ box: Box) -> Bool {
+        box.x <= 0.005 || box.y <= 0.005 || box.x + box.width >= 0.995 || box.y + box.height >= 0.995
+    }
 
     private static func pixels(_ part: Box, in image: CGImage) -> CGRect {
         let width = Double(image.width), height = Double(image.height)
