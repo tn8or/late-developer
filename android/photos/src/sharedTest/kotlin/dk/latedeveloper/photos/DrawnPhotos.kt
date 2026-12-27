@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.rules.ExternalResource
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -63,16 +64,19 @@ class DrawnPhotos : ExternalResource() {
         assertTrue("$name was not scanned", done.await(30, TimeUnit.SECONDS))
     }
 
-    /**
-     * Puts a photo in the library the way a camera would, so this app doesn't own it. Returns its number.
-     * With a [video] it is a Motion Photo, taken 1.25 seconds into it.
-     */
+    /** Puts a photo in the library the way a camera would, so this app doesn't own it. Returns its number. */
     fun shoot(
         name: String, picture: Bitmap, taken: String, place: Pair<Double, Double>? = null,
         orientation: Int = ExifInterface.ORIENTATION_NORMAL, video: ByteArray? = null,
+    ): Long = shoot(name, ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray(), taken, place, orientation, video)
+
+    /** The same with a finished JPEG, whose picture isn't touched. With a [video] it is a Motion Photo, taken 1.25 seconds into it. */
+    fun shoot(
+        name: String, jpeg: ByteArray, taken: String, place: Pair<Double, Double>? = null,
+        orientation: Int = ExifInterface.ORIENTATION_NORMAL, video: ByteArray? = null,
     ): Long {
         val file = File(scratch, "$name.jpg")
-        file.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        file.writeBytes(jpeg)
         ExifInterface(file).apply {
             setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, taken)
             setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+02:00")
