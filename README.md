@@ -2,7 +2,7 @@
 
 *Your photos, developed while you were busy.*
 
-Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No cloud. Your originals stay exactly as they were.
+Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No photos in the cloud. Your originals stay exactly as they were.
 
 ## Where it is now
 
@@ -16,7 +16,7 @@ It asks for time in three ways and records each one:
 | Charger automation | An automation in Shortcuts (`LongRunningIntent`) | 30 minutes |
 | Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
 
-Every ten seconds it notes that it is still running, along with battery, power, lock state, heat and audio output. Nothing leaves the phone unless you share the log yourself.
+Every ten seconds it notes that it is still running, along with battery, power, lock state, heat and audio output. The log stays on the phone unless you share it yourself.
 
 ## Put it on your phone
 
@@ -40,6 +40,10 @@ The Mac app is built from the same target as the iPhone app, so a new screen or 
 Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power, and takes it easy: at most one new suggestion a day, never more than three waiting, and five minutes at a time with a big library (`Darkroom/Pace.swift`). Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
 
 What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Screens/Here.swift`. Code that only works on the iPhone needs `#if os(iOS)`, because CI builds and tests both.
+
+## Anonymous statistics
+
+After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does.
 
 ## Languages
 

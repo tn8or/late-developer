@@ -33,6 +33,7 @@ struct Judge {
     private let width: Int
     private let height: Int
     private let light: [Double]
+    /// Nil too for something endlessly far away, like a bird in the sky.
     private let body: Body?
 
     init(_ scene: SceneFacts, _ picture: Picture, _ depth: Depth) {
@@ -44,7 +45,7 @@ struct Judge {
         light = (0..<small.width * small.height).map { i in
             brightness(Double(small.rgba[i * 4]), Double(small.rgba[i * 4 + 1]), Double(small.rgba[i * 4 + 2]))
         }
-        body = scene.subject.map { Body(depth, box: $0) }
+        body = scene.subject.map { Body(depth, box: $0) }.flatMap { $0.near > 0 ? $0 : nil }
     }
 
     /// Something clear and close, with an untidy background far behind it.

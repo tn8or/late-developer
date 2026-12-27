@@ -90,15 +90,19 @@ class OneMoreRoundTest {
     @Test fun `during an ordinary run it doesn't have to wait for the end`() = runBlocking {
         scattered(300)
         val room = darkroom()
-        var looksWhenDone = 0
         var round: Deferred<Round>? = null
+        var isDeveloped = false
+        var answer: Round? = null
         room.run { step ->
-            if (round == null && step == Darkroom.Step.LOOKED) {
-                round = CoroutineScope(Dispatchers.Default).async { room.oneMoreRound().also { looksWhenDone = library.looks } }
+            if (step == Darkroom.Step.DEVELOPED) isDeveloped = true
+            else if (round == null) {
+                round = CoroutineScope(Dispatchers.Default).async { room.oneMoreRound() }
                 while (!room.isRoundWanted) Thread.sleep(1)
+            } else if (isDeveloped && answer == null) {
+                // The run stands still here, so the answer has to come before it goes on, however slow the machine is.
+                answer = runBlocking { withTimeout(10_000) { round!!.await() } }
             }
         }
-        assertIs<Round.Found>(withTimeout(10_000) { round!!.await() })
-        assertTrue(looksWhenDone < 300, "$looksWhenDone")
+        assertTrue(answer is Round.Found, "$answer")
     }
 }
