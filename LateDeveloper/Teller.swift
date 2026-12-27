@@ -12,11 +12,13 @@ struct TellingPlan: Codable, Equatable {
     private(set) var lastTold: Int64?
     private(set) var planned: Int64?
 
-    mutating func update(now: Moment, hasSomethingReady: Bool) -> Change {
+    /// With `newest`, when the newest was found, the same suggestion is only mentioned once. Without it there may be a reminder every day.
+    mutating func update(now: Moment, hasSomethingReady: Bool, newest: Int64? = nil) -> Change {
         if let time = planned, time <= now.seconds {
             lastTold = time
             planned = nil
         }
+        let hasSomethingReady = hasSomethingReady && (newest ?? .max) > (lastTold ?? .min)
         // It is on its way already, and moving it could put it off for ever.
         if planned != nil, hasSomethingReady { return .keep }
         guard let time = Notifier.time(now: now, lastNotified: lastTold, hasSomethingReady: hasSomethingReady) else {
@@ -51,13 +53,16 @@ final class Teller {
         isBusy = true
         defer { isBusy = false }
 
-        let next = await darkroom.suggestions.unseen(at: .now)
+        let next = await darkroom.suggestions.filter { $0.kind != .asked }.unseen(at: .now)   // whoever shared a photo knows about it
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
 
         var plan = UserDefaults.standard.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(TellingPlan.self, from: $0) } ?? TellingPlan()
         let now = Int64(Date.now.timeIntervalSince1970)
-        let change = plan.update(now: Moment(seconds: now, offset: TimeZone.current.secondsFromGMT()), hasSomethingReady: next != nil)
+        let change = plan.update(
+            now: Moment(seconds: now, offset: TimeZone.current.secondsFromGMT()), hasSomethingReady: next != nil,
+            newest: Pace.here == .mac ? next?.createdAt : nil
+        )
         UserDefaults.standard.set(try? JSONEncoder().encode(plan), forKey: Self.key)
         switch change {
         case .keep: break

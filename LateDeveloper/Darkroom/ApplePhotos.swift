@@ -1,14 +1,17 @@
+import CoreLocation
 import Photos
 import SwiftUI
 
 struct ApplePhotos: PhotoLibrary {
     static let albumName = "Late Developer"
 
+    var isAllowed: Bool { Self.isAllowed }
     static var isAllowed: Bool {
         [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
     }
 
     func photos() async -> [LibraryPhoto] {
+        guard isAllowed else { return [] }   // asking for them would ask the user
         let ownCopies = Set(Self.album().map { Self.list(PHAsset.fetchAssets(in: $0, options: nil)).map(\.localIdentifier) } ?? [])
         return Self.list(PHAsset.fetchAssets(with: .image, options: nil)).compactMap { asset in
             guard let taken = asset.creationDate, !ownCopies.contains(asset.localIdentifier) else { return nil }
@@ -27,6 +30,10 @@ struct ApplePhotos: PhotoLibrary {
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = mayDownload
         let size = CGSize(width: longestSide, height: longestSide)
+        /// Photos may answer with the small version it keeps on the phone when the photo itself is in iCloud.
+        func isEnough(_ width: Int, _ height: Int) -> Bool {
+            mayDownload || max(width, height) >= min(longestSide, max(asset.pixelWidth, asset.pixelHeight)) / 2
+        }
         #if os(macOS)
         // Comes upright already.
         let image: CGImage? = await withCheckedContinuation { continuation in
@@ -34,7 +41,7 @@ struct ApplePhotos: PhotoLibrary {
                 continuation.resume(returning: image?.cgImage(forProposedRect: nil, context: nil, hints: nil))
             }
         }
-        guard let image else { throw PhotoLibraryError.unreadable }
+        guard let image, isEnough(image.width, image.height) else { throw PhotoLibraryError.unreadable }
         return image
         #else
         let image: UIImage? = await withCheckedContinuation { continuation in
@@ -42,7 +49,7 @@ struct ApplePhotos: PhotoLibrary {
                 continuation.resume(returning: image)
             }
         }
-        guard let image else { throw PhotoLibraryError.unreadable }
+        guard let image, isEnough(Int(image.size.width * image.scale), Int(image.size.height * image.scale)) else { throw PhotoLibraryError.unreadable }
         if image.imageOrientation == .up, let upright = image.cgImage { return upright }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -52,12 +59,12 @@ struct ApplePhotos: PhotoLibrary {
         #endif
     }
 
-    func original(of id: String) async throws -> Data {
+    func original(of id: String, mayDownload: Bool) async throws -> Data {
         let asset = try Self.asset(id)
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
         options.version = .current
-        options.isNetworkAccessAllowed = true
+        options.isNetworkAccessAllowed = mayDownload
         let data: Data? = await withCheckedContinuation { continuation in
             PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in
                 continuation.resume(returning: data)
@@ -69,13 +76,24 @@ struct ApplePhotos: PhotoLibrary {
 
     func save(_ copy: Data, nextTo id: String) async throws {
         let original = try Self.asset(id)
-        let taken = original.creationDate, location = original.location
-        let albumID = Self.album()?.localIdentifier
+        try await add(copy, taken: original.creationDate, location: original.location)
+    }
+
+    func add(_ copy: Data, taken: Date) async throws {
+        if !isAllowed, await PHPhotoLibrary.requestAuthorization(for: .addOnly) != .authorized { throw PhotoLibraryError.notSaved }
+        try await add(copy, taken: taken, location: nil)
+    }
+
+    /// In the app's own album, if the app may see it. Without a location, Photos reads it from the file.
+    private func add(_ copy: Data, taken: Date?, location: CLLocation?) async throws {
+        let isAllowed = isAllowed
+        let albumID = isAllowed ? Self.album()?.localIdentifier : nil
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             request.addResource(with: .photo, data: copy, options: nil)
             request.creationDate = taken
-            request.location = location
+            if let location { request.location = location }
+            guard isAllowed else { return }
             let album = albumID
                 .flatMap { PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [$0], options: nil).firstObject }
                 .flatMap { PHAssetCollectionChangeRequest(for: $0) }
@@ -87,11 +105,13 @@ struct ApplePhotos: PhotoLibrary {
     }
 
     func stableIDs(for ids: [String]) async -> [String: String] {
-        PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: ids)
+        guard isAllowed else { return [:] }
+        return PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers: ids)
             .compactMapValues { try? $0.get().archivalStringValue }
     }
 
     func ids(forStable stableIDs: [String]) async -> [String: String] {
+        guard isAllowed else { return [:] }
         let clouds = stableIDs.compactMap { stable in PHCloudIdentifier(archivalStringValue: stable).map { (stable, $0) } }
         let found = PHPhotoLibrary.shared().localIdentifierMappings(for: clouds.map(\.1))
         return Dictionary(uniqueKeysWithValues: clouds.compactMap { stable, cloud in

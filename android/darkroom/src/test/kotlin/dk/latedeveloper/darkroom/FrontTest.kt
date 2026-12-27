@@ -2,6 +2,7 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Balance
 import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.StyleName
@@ -28,8 +29,10 @@ class FrontTest {
     }
 
     @Test fun `the words for one photo and for a series`() {
-        assertEquals(Words("Found one from last July.", "Lifted the shadows a bit."), Front.words(ready("a", 1), lastJuly, now))
-        assertEquals(Words("Found that trip from last July.", "Three of them."), Front.words(ready("a", 1, Kind.TRIP, listOf("a", "b", "c")), lastJuly, now))
+        assertEquals(Words("Found one from last July.", "Lifted the shadows a bit."), Front.words(ready("a", 1), lastJuly, now, Language.ENGLISH))
+        assertEquals(Words("Found that trip from last July.", "Three of them."), Front.words(ready("a", 1, Kind.TRIP, listOf("a", "b", "c")), lastJuly, now, Language.ENGLISH))
+        assertEquals(Words("Fandt et billede fra sidste juli.", "Løftede skyggerne lidt."), Front.words(ready("a", 1), lastJuly, now, Language.DANISH))
+        assertEquals(Words("Fandt den der tur fra sidste juli.", "Tre billeder."), Front.words(ready("a", 1, Kind.TRIP, listOf("a", "b", "c")), lastJuly, now, Language.DANISH))
     }
 
     @Test fun `a series is judged one photo at a time`() {

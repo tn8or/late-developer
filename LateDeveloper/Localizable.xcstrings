@@ -1,0 +1,1509 @@
+{
+  "sourceLanguage" : "en-GB",
+  "strings" : {
+    "%@. %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. %2$@."
+          }
+        }
+      }
+    },
+    "%lld min so far" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min indtil nu"
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld af %2$lld"
+          }
+        }
+      }
+    },
+    "%lld photos" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld billeder"
+          }
+        }
+      }
+    },
+    "1 photo" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 billede"
+          }
+        }
+      }
+    },
+    "1. In Shortcuts, open Automation and add Charger." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Åbn Automatisering i Genveje, og tilføj Oplader."
+          }
+        }
+      }
+    },
+    "2. Choose Is Connected and Run Immediately, then pick Charger Connected from Late Developer." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. Lad den køre med det samme, når opladeren bliver tilsluttet, og vælg Laderen er sat til fra Late Developer."
+          }
+        }
+      }
+    },
+    "3. Do the same for Is Disconnected with Charger Disconnected." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3. Gør det samme for, når den bliver afbrudt, med Laderen er taget fra."
+          }
+        }
+      }
+    },
+    "After" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter"
+          }
+        }
+      }
+    },
+    "All %@ binned. You’ve 30 days to change your mind." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %@ er kasseret. Du har 30 dage til at fortryde."
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilbage"
+          }
+        }
+      }
+    },
+    "Back to the darkroom" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilbage til mørkekammeret"
+          }
+        }
+      }
+    },
+    "Background App Refresh is off, so iOS will never wake the app. Turn it on in Settings." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen må ikke opdatere i baggrunden, så iOS vækker den aldrig. Slå det til i Indstillinger."
+          }
+        }
+      }
+    },
+    "Background refresh" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opdatering i baggrunden"
+          }
+        }
+      }
+    },
+    "Background task" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opgave i baggrunden"
+          }
+        }
+      }
+    },
+    "Before" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Før"
+          }
+        }
+      }
+    },
+    "Before and after" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Før og efter"
+          }
+        }
+      }
+    },
+    "Bin it" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kassér det"
+          }
+        }
+      }
+    },
+    "Binned" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasseret"
+          }
+        }
+      }
+    },
+    "Binned. You’ve 30 days to change your mind." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasseret. Du har 30 dage til at fortryde."
+          }
+        }
+      }
+    },
+    "Charger Connected" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laderen er sat til"
+          }
+        }
+      }
+    },
+    "Charger Disconnected" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laderen er taget fra"
+          }
+        }
+      }
+    },
+    "Charger automation" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisering med lader"
+          }
+        }
+      }
+    },
+    "Compare before and after" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammenlign før og efter"
+          }
+        }
+      }
+    },
+    "Crop again" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskær igen"
+          }
+        }
+      }
+    },
+    "Days with 10+ minutes" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dage med 10+ minutter"
+          }
+        }
+      }
+    },
+    "Developing photos" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fremkalder billeder"
+          }
+        }
+      }
+    },
+    "Develops photos after you plug in, and logs how long it may run." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fremkalder billeder, når du sætter laderen til, og skriver i loggen, hvor længe det må køre."
+          }
+        }
+      }
+    },
+    "Don't swipe the app away in the app switcher. iOS stops waking it if you do." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lad være med at stryge appen væk i app-skifteren. Så holder iOS op med at vække den."
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Færdig"
+          }
+        }
+      }
+    },
+    "Don’t open the door." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lad døren være lukket."
+          }
+        }
+      }
+    },
+    "Empty." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her er tomt."
+          }
+        }
+      }
+    },
+    "Everywhere else" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle andre steder"
+          }
+        }
+      }
+    },
+    "Fair enough." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fair nok."
+          }
+        }
+      }
+    },
+    "Have a look" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag et kig"
+          }
+        }
+      }
+    },
+    "He can’t make that out." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kan han ikke tyde."
+          }
+        }
+      }
+    },
+    "He can’t see your photos." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han kan ikke se dine billeder."
+          }
+        }
+      }
+    },
+    "He has a question for you" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han har et spørgsmål til dig"
+          }
+        }
+      }
+    },
+    "He hasn’t seen your photos yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han har ikke set dine billeder endnu"
+          }
+        }
+      }
+    },
+    "He looks in about every half hour, when the Mac is on power." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han kigger forbi cirka hver halve time, når din Mac er på strøm."
+          }
+        }
+      }
+    },
+    "Help Dodge get better?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vil du hjælpe Dodge med at blive bedre?"
+          }
+        }
+      }
+    },
+    "He’ll have another go in a while." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han prøver igen om lidt."
+          }
+        }
+      }
+    },
+    "He’ll have another go next time you charge." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han prøver igen, næste gang du lader."
+          }
+        }
+      }
+    },
+    "He’s at it now." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han er i gang nu."
+          }
+        }
+      }
+    },
+    "He’s been through %@ of %@ photos." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han har kigget %1$@ af %2$@ billeder igennem."
+          }
+        }
+      }
+    },
+    "In all" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I alt"
+          }
+        }
+      }
+    },
+    "In the darkroom" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I mørkekammeret"
+          }
+        }
+      }
+    },
+    "In the tray." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I bakken."
+          }
+        }
+      }
+    },
+    "It all happens on this Mac. Your originals stay as they are." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det hele sker på din Mac. Originalerne bliver, som de er."
+          }
+        }
+      }
+    },
+    "It all happens on this phone. Your originals stay as they are." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det hele sker på telefonen. Originalerne bliver, som de er."
+          }
+        }
+      }
+    },
+    "It doesn’t open as a photo. Try another one." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kan ikke åbnes som et billede. Prøv et andet."
+          }
+        }
+      }
+    },
+    "Keep all %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gem alle %@"
+          }
+        }
+      }
+    },
+    "Keep it" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gem det"
+          }
+        }
+      }
+    },
+    "Keep the rest" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gem resten"
+          }
+        }
+      }
+    },
+    "Kept" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemt"
+          }
+        }
+      }
+    },
+    "Kept %@. Binned %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemmer %1$@. Kasserer %2$@."
+          }
+        }
+      }
+    },
+    "Kept all %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %@ er gemt."
+          }
+        }
+      }
+    },
+    "Last chance to change your mind." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sig til nu, hvis du har fortrudt."
+          }
+        }
+      }
+    },
+    "Late Developer" : {
+      "shouldTranslate" : false
+    },
+    "Let him in from Settings, under Photos." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luk ham ind i Indstillinger, under Fotos."
+          }
+        }
+      }
+    },
+    "Let him in from System Settings, under Privacy & Security and then Photos." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luk ham ind i Systemindstillinger, under Anonymitet & sikkerhed og så Fotos."
+          }
+        }
+      }
+    },
+    "Let him look" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lad ham kigge"
+          }
+        }
+      }
+    },
+    "Log" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log"
+          }
+        }
+      }
+    },
+    "Longest run" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Længste kørsel"
+          }
+        }
+      }
+    },
+    "Low Power Mode is on, which holds back background work." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strømbesparelse er slået til, og den holder arbejde i baggrunden tilbage."
+          }
+        }
+      }
+    },
+    "Making the full print." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laver en kopi i fuld størrelse."
+          }
+        }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mere"
+          }
+        }
+      }
+    },
+    "Never mind" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem det"
+          }
+        }
+      }
+    },
+    "Never photos, places, dates, names or anything that can be traced to you. You can turn it off again, but we can’t find and delete what has been sent." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aldrig billeder, steder, datoer, navne eller andet, der kan spores til dig. Du kan slå det fra igen, men vi kan ikke finde og slette det, der er sendt."
+          }
+        }
+      }
+    },
+    "No background request is waiting." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der venter ingen kørsel i baggrunden."
+          }
+        }
+      }
+    },
+    "No thanks" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nej tak"
+          }
+        }
+      }
+    },
+    "Notes in the log that you unplugged." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriver i loggen, at du tog laderen fra."
+          }
+        }
+      }
+    },
+    "Nothing is waiting to be sent." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der er ikke noget, der venter på at blive sendt."
+          }
+        }
+      }
+    },
+    "Nothing worth waking you for" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke noget at vække dig for"
+          }
+        }
+      }
+    },
+    "Nothing worth waking you for." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke noget at vække dig for."
+          }
+        }
+      }
+    },
+    "Nothing yet. Leave it on power and go and do something else." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke noget endnu. Sæt den til strøm, og lav noget andet."
+          }
+        }
+      }
+    },
+    "On CarPlay" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På CarPlay"
+          }
+        }
+      }
+    },
+    "On the Mac" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "På Mac"
+          }
+        }
+      }
+    },
+    "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is a Mac." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En gang om ugen kan appen sende os tal om hans rettelser: stilen, hvor meget han ændrede lys, farver og beskæring, om det var et enkelt billede eller en serie, og om du gemte det, kasserede det eller fortrød beskæringen. Plus appens version, og at det er en Mac."
+          }
+        }
+      }
+    },
+    "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is an iPhone." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En gang om ugen kan appen sende os tal om hans rettelser: stilen, hvor meget han ændrede lys, farver og beskæring, om det var et enkelt billede eller en serie, og om du gemte det, kasserede det eller fortrød beskæringen. Plus appens version, og at det er en iPhone."
+          }
+        }
+      }
+    },
+    "One photo" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Et enkelt billede"
+          }
+        }
+      }
+    },
+    "Open Late Developer" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn Late Developer"
+          }
+        }
+      }
+    },
+    "Open Settings" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn Indstillinger"
+          }
+        }
+      }
+    },
+    "Open at login" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åbn ved login"
+          }
+        }
+      }
+    },
+    "Otherwise he only works after you’ve opened the app yourself." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ellers arbejder han kun, når du selv har åbnet appen."
+          }
+        }
+      }
+    },
+    "Part of a series" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del af en serie"
+          }
+        }
+      }
+    },
+    "Photo %lld" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billede %lld"
+          }
+        }
+      }
+    },
+    "Photo %lld, binned" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billede %lld, kasseret"
+          }
+        }
+      }
+    },
+    "Photo %lld, kept" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billede %lld, gemt"
+          }
+        }
+      }
+    },
+    "Privacy policy" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privatlivspolitik"
+          }
+        }
+      }
+    },
+    "Put back" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortryd"
+          }
+        }
+      }
+    },
+    "Put it back" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortryd"
+          }
+        }
+      }
+    },
+    "Put one back" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag ét op igen"
+          }
+        }
+      }
+    },
+    "Put something back within 30 days and he’ll develop it again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortryd inden for 30 dage, så fremkalder han det igen."
+          }
+        }
+      }
+    },
+    "Quit Late Developer" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slut Late Developer"
+          }
+        }
+      }
+    },
+    "Ready when it’s ready." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det er færdigt, når det er færdigt."
+          }
+        }
+      }
+    },
+    "Saved." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemt."
+          }
+        }
+      }
+    },
+    "Send anonymous statistics" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send anonym statistik"
+          }
+        }
+      }
+    },
+    "Sent along with it: %@, version %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bliver sendt med: %1$@, version %2$@."
+          }
+        }
+      }
+    },
+    "Set up the charger automations" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sæt automatisering med laderen op"
+          }
+        }
+      }
+    },
+    "So far" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indtil nu"
+          }
+        }
+      }
+    },
+    "Statistics" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistik"
+          }
+        }
+      }
+    },
+    "Style: %@. Light: %@. Colours: %@. Crop: %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stil: %1$@. Lys: %2$@. Farver: %3$@. Beskæring: %4$@."
+          }
+        }
+      }
+    },
+    "Tell me when there’s one" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sig til, når der er et"
+          }
+        }
+      }
+    },
+    "The bin" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasseret"
+          }
+        }
+      }
+    },
+    "The log could not be saved: %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loggen kunne ikke gemmes: %@"
+          }
+        }
+      }
+    },
+    "There’s something to look at" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der er noget at kigge på"
+          }
+        }
+      }
+    },
+    "This is Dodge. He looks for photos you’d forgotten about and develops a copy." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det her er Dodge. Han leder efter billeder, du har glemt, og fremkalder en kopi."
+          }
+        }
+      }
+    },
+    "This is him being thrilled." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sådan ser han ud, når han er ellevild."
+          }
+        }
+      }
+    },
+    "Undo crop" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis hele"
+          }
+        }
+      }
+    },
+    "Unplugged" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lader taget fra"
+          }
+        }
+      }
+    },
+    "Via %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Via %@"
+          }
+        }
+      }
+    },
+    "Waiting for iOS to find a quiet moment on the charger." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venter på, at iOS finder et roligt øjeblik med laderen i."
+          }
+        }
+      }
+    },
+    "Waiting to be sent" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venter på at blive sendt"
+          }
+        }
+      }
+    },
+    "When he got to work" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvornår han har arbejdet"
+          }
+        }
+      }
+    },
+    "Won’t be long. You can leave, he’ll finish it." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det tager ikke lang tid. Du kan godt gå, han gør den færdig."
+          }
+        }
+      }
+    },
+    "Yes, send them" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, send dem"
+          }
+        }
+      }
+    },
+    "You can close the window. He carries on from the menu bar while the Mac is on power." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan godt lukke vinduet. Han arbejder videre fra menulinjen, mens din Mac er på strøm."
+          }
+        }
+      }
+    },
+    "You can leave him to it. He carries on when the phone charges." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan godt gå. Han arbejder videre, når telefonen lader."
+          }
+        }
+      }
+    },
+    "Your original stays as it was." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalen bliver, som den var."
+          }
+        }
+      }
+    },
+    "Your photos, developed while you were busy." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dine billeder, fremkaldt mens du lavede noget andet."
+          }
+        }
+      }
+    },
+    "Yours jumped the queue." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit kom foran i køen."
+          }
+        }
+      }
+    },
+    "black and white" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sort-hvid"
+          }
+        }
+      }
+    },
+    "cool" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kølig"
+          }
+        }
+      }
+    },
+    "darker" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mørkere"
+          }
+        }
+      }
+    },
+    "ended without warning" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sluttede uden varsel"
+          }
+        }
+      }
+    },
+    "finished" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "færdig"
+          }
+        }
+      }
+    },
+    "frozen up to %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "frosset i op til %@"
+          }
+        }
+      }
+    },
+    "heat: critical" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "varme: kritisk"
+          }
+        }
+      }
+    },
+    "heat: fair" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "varme: let"
+          }
+        }
+      }
+    },
+    "heat: serious" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "varme: kraftig"
+          }
+        }
+      }
+    },
+    "heat: unknown" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "varme: ukendt"
+          }
+        }
+      }
+    },
+    "https://latedeveloper.dk/privacy/" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://latedeveloper.dk/da/privatliv/"
+          }
+        }
+      }
+    },
+    "iOS refused the request for background time: %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS sagde nej til at give tid i baggrunden: %@"
+          }
+        }
+      }
+    },
+    "little change" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ændret lidt"
+          }
+        }
+      }
+    },
+    "locked" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "låst"
+          }
+        }
+      }
+    },
+    "looked at %lld, developed %lld" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "så på %1$lld, fremkaldte %2$lld"
+          }
+        }
+      }
+    },
+    "much change" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ændret meget"
+          }
+        }
+      }
+    },
+    "muted" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dæmpet"
+          }
+        }
+      }
+    },
+    "never started" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kom aldrig i gang"
+          }
+        }
+      }
+    },
+    "none" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ingen"
+          }
+        }
+      }
+    },
+    "on battery" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "på batteri"
+          }
+        }
+      }
+    },
+    "on power" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "på strøm"
+          }
+        }
+      }
+    },
+    "running now" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kører nu"
+          }
+        }
+      }
+    },
+    "some change" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ændret noget"
+          }
+        }
+      }
+    },
+    "stopped by the system" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stoppet af systemet"
+          }
+        }
+      }
+    },
+    "stopped when unplugged" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stoppede, da laderen blev taget fra"
+          }
+        }
+      }
+    },
+    "undone" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fortrudt"
+          }
+        }
+      }
+    },
+    "unlocked" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "låst op"
+          }
+        }
+      }
+    },
+    "vivid" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "levende"
+          }
+        }
+      }
+    },
+    "warm" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "varm"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

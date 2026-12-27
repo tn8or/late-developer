@@ -38,35 +38,43 @@ struct Room {
     var isDark: Bool { text != .ink }
 }
 
+extension Text {
+    /// The font asks for far more air between its lines than a headline should have.
+    func asHeadline() -> some View {
+        font(.headline1).lineHeight(.multiple(factor: 1.05)).accessibilityAddTraits(.isHeader)
+    }
+}
+
 extension EnvironmentValues {
     /// How tall the room is on this phone, for what must fit in without scrolling.
     @Entry var stageHeight: Double = 760
 }
 
 /// A room with a headline at the top, something to look at in the middle and buttons at the bottom.
-/// It scrolls if large text needs the space.
+/// The middle gets smaller when there is little room, and it scrolls if large text needs the space.
 struct Stage<Art: View, Actions: View>: View {
     var room: Room
-    var title: String
-    var line: String?
+    var title: Text
+    var line: Text?
     /// Lets the middle use a wide window. The buttons stay as they are.
     var isWide = false
     @ViewBuilder var art: Art
     @ViewBuilder var actions: Actions
 
     private static var column: CGFloat { 520 }
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GeometryReader { space in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(title).font(.headline1).lineSpacing(-4).accessibilityAddTraits(.isHeader)
-                    if let line { Text(line).font(.reading) }
-                    art.frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
+                    title.asHeadline().fixedSize(horizontal: false, vertical: true)
+                    if let line { line.font(.reading).fixedSize(horizontal: false, vertical: true) }
+                    art.frame(maxWidth: .infinity, minHeight: squeezes ? 150 : 220, maxHeight: .infinity)
                     #if os(macOS)
                     VStack(spacing: 12) { actions }.frame(maxWidth: Self.column).frame(maxWidth: .infinity)
                     #else
-                    actions
+                    actions.fixedSize(horizontal: false, vertical: true)
                     #endif
                 }
                 .padding(.horizontal, 24)
@@ -77,20 +85,51 @@ struct Stage<Art: View, Actions: View>: View {
                 .frame(height: max(space.size.height, 560))
                 .frame(maxWidth: isWide ? 1_100 : Self.column)
                 #else
-                .frame(maxWidth: Self.column, minHeight: space.size.height)
+                .frame(maxWidth: Self.column, minHeight: squeezes ? nil : space.size.height)
+                .modifier(Squeeze(height: squeezes ? space.size.height : nil))
                 #endif
                 .frame(maxWidth: .infinity)
                 .background(alignment: .bottom) {
-                    room.floor.frame(height: space.size.height * 0.24).padding(.bottom, -200)
+                    // High enough for Dodge's feet on the tallest phone. It goes on below the edge of the screen.
+                    room.floor.frame(height: space.size.height * 0.3 + 200).padding(.bottom, -200)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
             .environment(\.stageHeight, space.size.height)
+            .overlay(alignment: .top) {
+                // What scrolls up goes behind this, and not in between the clock and the buttons in the corners.
+                if !isWide { room.wall.frame(height: 48).ignoresSafeArea(edges: .top).accessibilityHidden(true) }
+            }
         }
         .foregroundStyle(room.text)
         .background(room.wall.ignoresSafeArea())
         .preferredColorScheme(room.isDark ? .dark : .light)   // for the clock and the battery
+    }
+
+    /// A photo decides its own size, and very large text scrolls anyway.
+    private var squeezes: Bool { !isWide && !textSize.isAccessibilitySize }
+}
+
+/// Offers the content `height`, although it is in something that scrolls. It only gets taller if it can't do with that.
+private struct Squeeze: ViewModifier {
+    let height: CGFloat?
+
+    func body(content: Content) -> some View {
+        if let height { SqueezeLayout(height: height) { content } } else { content }
+    }
+}
+
+private struct SqueezeLayout: Layout {
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)) ?? .zero
+        return CGSize(width: size.width, height: max(size.height, height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -140,7 +179,7 @@ struct TagButton: ButtonStyle {
 
 /// A round button in a top corner, on every kind of room.
 struct CornerButton: View {
-    var title: String
+    var title: LocalizedStringResource
     var symbol: String
     var action: () -> Void
 

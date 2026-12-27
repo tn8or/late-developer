@@ -5,8 +5,8 @@ struct WelcomeScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .hello, title: "Your photos, developed while you were busy.",
-              line: "This is Dodge. He looks for photos you’d forgotten about and develops a copy.") {
+        Stage(room: .hello, title: Text("Your photos, developed while you were busy."),
+              line: Text("This is Dodge. He looks for photos you’d forgotten about and develops a copy.")) {
             Dodge(mood: .idle).frame(maxHeight: 320)
         } actions: {
             Text(Here.itAllHappens).font(.small)
@@ -19,7 +19,7 @@ struct RefusedScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Stage(room: .hello, title: "He can’t see your photos.", line: Here.letHimIn) {
+        Stage(room: .hello, title: Text("He can’t see your photos."), line: Text(Here.letHimIn)) {
             Dodge(mood: .shrug).frame(maxHeight: 320)
         } actions: {
             Button("Open Settings") {
@@ -34,7 +34,7 @@ struct WorkingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .darkroom, title: "Don’t open the door.", line: line) {
+        Stage(room: .darkroom, title: Text("Don’t open the door."), line: line) {
             Tray()
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
@@ -45,11 +45,30 @@ struct WorkingScreen: View {
         }
     }
 
-    private var line: String {
+    private var line: Text {
         let progress = model.progress
         return progress.looked < progress.photos
-            ? "He’s been through \(progress.looked.formatted()) of \(progress.photos.formatted()) photos."
-            : "Ready when it’s ready."
+            ? Text("He’s been through \(progress.looked.formatted()) of \(progress.photos.formatted()) photos.")
+            : Text("Ready when it’s ready.")
+    }
+}
+
+/// A photo that was shared to the app is on its way.
+struct TakingScreen: View {
+    var body: some View {
+        Stage(room: .darkroom, title: Text("In the tray."), line: Text("Yours jumped the queue.")) { Tray() } actions: {}
+    }
+}
+
+struct UnreadableScreen: View {
+    let model: DarkroomModel
+
+    var body: some View {
+        Stage(room: .hello, title: Text("He can’t make that out."), line: Text("It doesn’t open as a photo. Try another one.")) {
+            Dodge(mood: .shrug).frame(maxHeight: 320)
+        } actions: {
+            Button("Never mind") { model.dismissUnreadable() }.buttonStyle(BigButton())
+        }
     }
 }
 
@@ -57,7 +76,7 @@ struct NothingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .quiet, title: "Nothing worth waking you for.", line: Here.anotherGo) {
+        Stage(room: .quiet, title: Text("Nothing worth waking you for."), line: Text(Here.anotherGo)) {
             Dodge(mood: .asleep).frame(maxHeight: 360)
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
@@ -103,17 +122,17 @@ private struct Tray: View {
 struct FoundScreen: View {
     let suggestion: Suggestion
     let model: DarkroomModel
-    @State private var words: Found?
+    @State var words: Found?
 
     private var photos: [String] { suggestion.photos.filter { $0.recipe != nil }.map(\.photo) }
 
     var body: some View {
-        Stage(room: .found, title: words?.title ?? " ", line: words?.line ?? " ") {
+        Stage(room: .found, title: Text(words?.title ?? " "), line: Text(words?.line ?? " ")) {
             if photos.count == 1 { print } else { strips }
         } actions: {
             Button("Have a look") { Task { await model.open(suggestion) } }.buttonStyle(BigButton(text: .sunny))
         }
-        .task { words = await model.found(suggestion) }
+        .task { if let found = await model.found(suggestion) { words = found } }
     }
 
     private var print: some View {
@@ -181,14 +200,59 @@ struct FilmStrip: View {
     let model: DarkroomModel
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(photos, id: \.self) { FrameView(photo: $0, suggestion: suggestion, model: model) }
+        FilmRow {
+            ForEach(photos, id: \.self) { WholeFrame(photo: $0, suggestion: suggestion, model: model) }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 64)
         .padding(.vertical, 20)
         .background { FilmBase().padding(.horizontal, -60) }
         .accessibilityHidden(true)
+    }
+}
+
+/// Frames side by side, all the same height, each as wide as its photo needs. So nobody loses their head.
+struct FilmRow: Layout {
+    private static let gap: CGFloat = 8
+
+    /// As high as there is room for, but low enough for all the photos to fit in the width.
+    static func height(shapes: [CGFloat], width: CGFloat, offered: CGFloat) -> CGFloat {
+        let room = width - gap * CGFloat(max(shapes.count - 1, 0))
+        return min(max(room, 0) / max(shapes.reduce(0, +), 0.1), min(max(offered, 64), 100))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 100)).width
+        return CGSize(width: width, height: Self.height(shapes: shapes(subviews), width: width, offered: proposal.height ?? 100))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let shapes = shapes(subviews)
+        let widths = shapes.map { $0 * bounds.height }
+        var x = bounds.midX - (widths.reduce(0, +) + Self.gap * CGFloat(max(widths.count - 1, 0))) / 2
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + Self.gap
+        }
+    }
+
+    /// Width divided by height.
+    private func shapes(_ subviews: Subviews) -> [CGFloat] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: .infinity, height: 100)).width / 100 }
+    }
+}
+
+/// One frame of the film, in the shape of its photo.
+private struct WholeFrame: View {
+    let photo: String
+    let suggestion: Suggestion
+    let model: DarkroomModel
+    @State private var image: CGImage?
+
+    var body: some View {
+        Color.ink
+            .overlay { if let image { Image(decorative: image, scale: 1).resizable() } }
+            .aspectRatio(image.map { CGFloat($0.width) / CGFloat($0.height) } ?? 4 / 3, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: 6))
+            .task(id: photo) { image = await model.after(photo, in: suggestion, side: 400) }
     }
 }
 

@@ -5,6 +5,7 @@ import SwiftUI
 struct MoreView: View {
     let model: DarkroomModel
     @State private var showsLog = false
+    @State private var showsStatistics = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -21,13 +22,18 @@ struct MoreView: View {
                 #if os(macOS)
                 Section { OpenAtLoginToggle() } footer: { Text("Otherwise he only works after you’ve opened the app yourself.") }
                 #endif
-                Section { Button("When he got to work") { showsLog = true } }
+                Section {
+                    Button("Statistics") { showsStatistics = true }
+                    Button("When he got to work") { showsLog = true }
+                }
+                LibraryShapeRow(model: model)
             }
             .navigationTitle("More")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { Button("Done") { dismiss() } }
+            .sheet(isPresented: $showsStatistics) { StatisticsView(model: model) }
             .sheet(isPresented: $showsLog) { LogView(log: .forDisplay, scheduler: .shared) }
         }
         #if os(macOS)

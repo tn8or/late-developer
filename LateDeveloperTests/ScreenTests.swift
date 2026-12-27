@@ -1,5 +1,6 @@
 import Photos
 import Rules
+import SwiftUI
 import Testing
 @testable import LateDeveloper
 
@@ -48,6 +49,17 @@ struct TellingPlanTests {
         #expect(plan.update(now: at(13), hasSomethingReady: true) == .keep)
     }
 
+    @Test func mentionsTheSameOneOnlyOnce() {
+        var plan = TellingPlan()
+        let first = at(1).seconds, second = at(1, day: 3).seconds
+        #expect(plan.update(now: at(1), hasSomethingReady: true, newest: first) == .tell(at: at(8).seconds))
+        #expect(plan.update(now: at(7), hasSomethingReady: true, newest: first) == .keep)
+        #expect(plan.update(now: at(9), hasSomethingReady: true, newest: first) == .keep)
+        #expect(plan.update(now: at(12, day: 2), hasSomethingReady: true, newest: first) == .keep)
+        #expect(plan.planned == nil)
+        #expect(plan.update(now: at(2, day: 3), hasSomethingReady: true, newest: second) == .tell(at: at(8, day: 3).seconds))
+    }
+
     @Test func waitsForTheMorning() {
         var plan = TellingPlan()
         #expect(plan.update(now: at(23), hasSomethingReady: true) == .tell(at: at(8, day: 1).seconds))
@@ -68,13 +80,16 @@ struct FoundTests {
 
     @Test func splitsTheWordsForASeries() {
         let taken = Moment(seconds: 1_798_286_400 - 160 * 86_400, offset: 0)
-        let found = Found(kind: .trip, taken: taken, now: now, count: 5, recipe: nil)
+        let found = Found(kind: .trip, taken: taken, now: now, count: 5, recipe: nil, in: .english)
         #expect(found.title == "Found that trip from last July.")
         #expect(found.line == "Five of them.")
+        let danish = Found(kind: .trip, taken: taken, now: now, count: 5, recipe: nil, in: .danish)
+        #expect(danish.title == "Fandt den der tur fra sidste juli.")
+        #expect(danish.line == "Fem billeder.")
     }
 
     @Test func saysNothingAboutADateItDoesNotKnow() {
-        #expect(Found(kind: .single, taken: nil, now: now, count: 1, recipe: nil).title == "Found one.")
+        #expect(Found(kind: .single, taken: nil, now: now, count: 1, recipe: nil, in: .english).title == "Found one.")
     }
 }
 
@@ -86,3 +101,91 @@ struct DarkroomModelTests {
         #expect(DarkroomModel(darkroom: nil, access: { .limited }).screen == .nothing)
     }
 }
+
+@MainActor
+struct FilmRowTests {
+    /// Width divided by height: wide, upright, both, and with a panorama.
+    nonisolated static let rows: [[CGFloat]] = [[1.33], [0.75, 0.75], [1.33, 0.75, 1.33], [4, 1.33, 1, 0.75]]
+
+    @Test(arguments: rows)
+    func wholePhotosFitBesideEachOther(shapes: [CGFloat]) {
+        let offers: [CGFloat] = [0, 80, 500]
+        let gaps: CGFloat = 8 * CGFloat(shapes.count - 1)
+        for offered in offers {
+            let height: CGFloat = FilmRow.height(shapes: shapes, width: 327, offered: offered)
+            let width: CGFloat = shapes.reduce(0, +) * height + gaps
+            #expect(height > 40 && height <= 100)
+            #expect(width <= 327.01)
+        }
+    }
+
+    @Test func theFramesGetLowerWhenThereIsLittleRoom() {
+        #expect(FilmRow.height(shapes: [0.75, 0.75], width: 327, offered: 500) == 100)
+        #expect(FilmRow.height(shapes: [0.75, 0.75], width: 327, offered: 80) == 80)
+        #expect(FilmRow.height(shapes: [0.75, 0.75], width: 327, offered: 10) == 64)
+    }
+}
+
+#if os(iOS)
+/// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16.
+@MainActor
+struct FittingTests {
+    nonisolated static let sizes: [CGSize] = [
+        CGSize(width: 375, height: 647), CGSize(width: 375, height: 728), CGSize(width: 393, height: 759),
+    ]
+
+    @Test(arguments: sizes, ["en-GB", "da"])
+    func theScreensWithDodgeFitWithoutScrolling(size: CGSize, language: String) async throws {
+        let model = DarkroomModel(darkroom: nil, access: { .notDetermined })
+        let suggestion = try #require(Suggestion.binned("a")), series = try ready(["a", "b", "c", "d", "e"])
+        // Long words: September 2022, seen in December 2026.
+        let isDanish = language == "da"
+        var long = Found(
+            kind: .single, taken: Moment(seconds: 1_663_243_200, offset: 0), now: Moment(seconds: 1_798_286_400, offset: 0),
+            count: 1, recipe: nil, in: isDanish ? .danish : .english
+        )
+        #expect(long.title == (isDanish ? "Fandt et billede fra september 2022." : "Found one from September 2022."))
+        long.line = isDanish
+            ? "Lysnede skyggerne, gjorde det lidt varmere og rettede det op." : "Lifted the shadows, warmed it a touch and straightened it up."
+        let screens: [(String, AnyView)] = [
+            ("welcome", AnyView(WelcomeScreen(model: model))), ("refused", AnyView(RefusedScreen())),
+            ("working", AnyView(WorkingScreen(model: model))), ("nothing", AnyView(NothingScreen(model: model))),
+            ("done", AnyView(DoneScreen(suggestion: suggestion, model: model))),
+            ("found", AnyView(FoundScreen(suggestion: try ready(["a"]), model: model, words: long))),
+            ("found a series", AnyView(FoundScreen(suggestion: series, model: model, words: long))),
+        ]
+        for (name, screen) in screens {
+            let scroll = try await shown(screen.environment(\.locale, Locale(identifier: language)), size: size)
+            #expect(scroll.contentSize.height > size.height - 1, "\(name) fills the screen")
+            #expect(scroll.contentSize.height < size.height + 1, "\(name) in \(language)")
+        }
+    }
+
+    private func ready(_ photos: [String]) throws -> Suggestion {
+        let recipe = Recipe(balance: .none, style: StyleName.muted.style)
+        return try photos.reduce(Suggestion(id: "series", kind: .trip, photos: photos, now: 0, device: "test")) { suggestion, photo in
+            try #require(suggestion.developed(photo, recipe: recipe, now: 0))
+        }
+    }
+
+    private func shown(_ screen: some View, size: CGSize) async throws -> UIScrollView {
+        let host = UIHostingController(rootView: screen.dynamicTypeSize(.large))
+        host.safeAreaRegions = []
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIViewController()
+        window.isHidden = false
+        window.rootViewController?.view.addSubview(host.view)
+        host.view.frame = CGRect(origin: .zero, size: size)
+        host.view.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        host.view.layoutIfNeeded()
+        defer { window.isHidden = true }
+        return try #require(scrollView(in: host.view))
+    }
+
+    private func scrollView(in view: UIView) -> UIScrollView? {
+        view as? UIScrollView ?? view.subviews.lazy.compactMap(scrollView).first
+    }
+}
+#endif
