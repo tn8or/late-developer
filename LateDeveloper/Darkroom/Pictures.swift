@@ -106,3 +106,14 @@ func differenceHash(of image: CGImage) -> UInt64? {
     }
     return bits
 }
+
+/// A small version of a picture file, without reading all of it into memory first.
+func thumbnail(of file: URL, longestSide: Int) -> CGImage? {
+    guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true,
+        kCGImageSourceThumbnailMaxPixelSize: longestSide,
+    ] as CFDictionary)
+}

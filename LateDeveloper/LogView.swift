@@ -8,7 +8,6 @@ struct LogView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { NavigationLink("Photos") { DarkroomView() } }
                 warnings
                 summary
                 setup
