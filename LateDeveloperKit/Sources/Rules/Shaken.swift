@@ -109,7 +109,7 @@ public enum Shaken {
         }
     }
 
-    private static let start = -0.2053
+    private static let start = -0.5567
     private static let trees = shakenTrees.split(separator: "\n").map { line in
         var words = line.split(separator: " ")[...]
         return Tree(&words)

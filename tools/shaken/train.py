@@ -3,7 +3,7 @@
     pip install numpy pandas pillow pyarrow scipy scikit-learn
     python3 train.py FOLDER
 
-FOLDER holds coco.parquet, realblur/ and check/, see README.md.
+FOLDER holds coco.parquet, openimages/, faces.txt, realblur/ and check/, see README.md.
 """
 import io
 import re
@@ -19,7 +19,7 @@ from scipy.ndimage import gaussian_filter, uniform_filter1d
 from scipy.signal import fftconvolve
 from sklearn.ensemble import HistGradientBoostingClassifier
 
-LONGEST, FIELDS, REACH = 512, 8, 4
+READ_AT, LONGEST, FIELDS, REACH = 1024, 512, 8, 4
 SHAKEN = {"shaken", "unfocused", "real shaken", "check motion", "check defocused"}
 RESAMPLERS = [Image.BILINEAR, Image.LANCZOS, Image.BOX, Image.BICUBIC, Image.HAMMING]
 
@@ -54,14 +54,33 @@ def measure(pixels):
     return [*np.concatenate(shares), np.median(uneven), share, contrast.mean()]
 
 
-def shrunk(photo, random):
-    """In one of many ways, because each phone has its own."""
-    photo = photo.convert("RGB")
-    scale = LONGEST / max(photo.size)
-    if scale >= 1:
+def averaged(photo):
+    """The same as `Picture.shrunk` in the apps."""
+    pixels = np.asarray(photo).astype(np.int64)
+    height, width = pixels.shape[:2]
+    if max(height, width) <= LONGEST:
         return photo
-    size = [max(1, round(side * scale)) for side in photo.size]
-    return photo.resize(size, RESAMPLERS[random.integers(5)], reducing_gap=1.5 if random.random() < 0.3 else None)
+    for axis, side in enumerate((height, width)):
+        new = max(1, side * LONGEST // max(height, width))
+        starts = np.arange(new) * side // new
+        ends = np.maximum(starts + 1, np.arange(1, new + 1) * side // new)
+        sums = np.concatenate([np.zeros_like(pixels.take([0], axis)), pixels.cumsum(axis)], axis)
+        pixels = sums.take(ends, axis) - sums.take(starts, axis)
+        if axis == 0:
+            rows = ends - starts
+        else:
+            pixels = pixels // (rows[:, None, None] * (ends - starts)[None, :, None])
+    return Image.fromarray(pixels.astype(np.uint8))
+
+
+def shrunk(photo, random):
+    """Read in one of many ways, because each phone has its own, and then averaged as in the apps."""
+    photo = photo.convert("RGB")
+    scale = READ_AT / max(photo.size)
+    if scale < 1:
+        size = [max(1, round(side * scale)) for side in photo.size]
+        photo = photo.resize(size, RESAMPLERS[random.integers(5)], reducing_gap=1.5 if random.random() < 0.3 else None)
+    return averaged(photo)
 
 
 def smeared(photo, kernel):
@@ -111,7 +130,10 @@ def examples(item):
     random = np.random.default_rng(zlib.crc32(name.encode()))
     photo = shrunk(Image.open(io.BytesIO(data) if data else name), random)
     made = [(kind, np.asarray(photo))]
-    if kind == "sharp":
+    if kind in ("sharp", "person"):
+        pixels = np.asarray(photo).astype(float)
+        made.append((f"grainy {kind}", pixels + random.normal(size=pixels.shape) * random.uniform(3, 15)))
+        made.append((f"a little soft {kind}", noisy(gaussian_filter(pixels, (*[random.uniform(0.4, 0.8)] * 2, 0)), random)))
         made.append(("shaken", noisy(smeared(photo, hand(random)), random)))
         made.append(("unfocused", noisy(smeared(photo, disc(random)), random)))
         if box:
@@ -127,6 +149,9 @@ def items(folder):
         boxes = [[b[0] / width, b[1] / height, b[2] / width, b[3] / height] for b in row.objects["bbox"]]
         box = next((b for b in boxes if 0.06 < (b[2] - b[0]) * (b[3] - b[1]) < 0.4), None)
         yield f"coco {row.image_id}", "sharp", f"coco {row.image_id}", row.image["bytes"], box
+    faces = set((folder / "faces.txt").read_text().split())
+    for file in sorted((folder / "openimages").glob("*.jpg")):
+        yield str(file), "person" if file.stem in faces else "sharp", file.stem, None, None
     for file in sorted((folder / "realblur").glob("**/blur/*.png"))[::3]:
         scene = file.parent.parent.name
         yield str(file), "real shaken", scene, None, None

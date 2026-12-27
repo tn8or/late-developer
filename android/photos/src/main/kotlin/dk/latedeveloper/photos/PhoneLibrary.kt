@@ -161,7 +161,7 @@ class PhoneLibrary(private val context: Context) : Library {
 
     companion object {
         internal val COLLECTION: Uri = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        private const val LOOK_AT = Shaken.MEASURED_AT
+        private const val LOOK_AT = Shaken.READ_AT
 
         fun uri(mediaId: Long): Uri = ContentUris.withAppendedId(COLLECTION, mediaId)
 

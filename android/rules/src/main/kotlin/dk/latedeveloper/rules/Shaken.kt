@@ -13,7 +13,9 @@ import kotlin.math.min
  */
 object Shaken {
     /** The longer side in pixels. A smear too short to see here doesn't show on a screen either. */
-    const val MEASURED_AT = 512
+    private const val MEASURED_AT = 512
+    /** The longer side of the picture to give it. Phones shrink photos in different ways, and from here [chance] does it itself. */
+    const val READ_AT = 1024
     private const val FIELDS = 8
     private const val REACH = 4
     /** Changes smaller than this say more about noise than about edges. */
@@ -106,7 +108,7 @@ object Shaken {
         return Split(measurement.toInt(), limit.toDouble(), tree(words), tree(words))
     }
 
-    private const val START = -0.2053
+    private const val START = -0.5567
     private val trees = SHAKEN_TREES.trim().lines().map { tree(it.trim().split(" ").iterator()) }
 }
 
