@@ -23,6 +23,7 @@
   ],
   "done": [
     {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Gave it a slight bulge.", "danish": "Gav det en lille bule."},
+    {"name": "blurred background", "recipe": {"touch": "bokeh"}, "text": "Softened the background.", "danish": "Gjorde baggrunden blød."},
     {"name": "light", "recipe": {"touch": "light"}, "text": "Put a little light on the subject.", "danish": "Satte lidt lys på motivet."},
     {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out.", "danish": "Tog farven ud."},
     {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Straightened it up.", "danish": "Rettede det op."},
