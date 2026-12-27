@@ -8,7 +8,8 @@ lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endn
 short = [
   "Dine billeder bliver fremkaldt på din egen enhed. Appen uploader dem aldrig.",
   "Vi modtager intet fra den færdige app, medmindre du siger ja til at sende anonym statistik. Den handler om rettelserne, aldrig om billederne, og vi kan ikke se, hvem den kommer fra.",
-  "Genkendelse af ansigter og deling mellem dine enheder er ikke med i den første version. Når de kommer, er begge dele slået fra, til du selv slår dem til.",
+  "Appen kan lære, hvem menneskerne og dyrene på dine billeder er, men kun hvis du siger ja. Det, den lærer, bliver på din enhed. Indtil videre er det kun på Android.",
+  "Deling mellem dine enheder er ikke med i den første version. Når det kommer, er det slået fra, til du selv slår det til.",
 ]
 +++
 
@@ -16,7 +17,7 @@ short = [
 
 Hvis du giver lov, læser appen dit fotobibliotek. Den ser på selve billederne og på, hvornår og hvor de er taget, så den kan vælge nogle ud, finde serier, der hører sammen, og fremkalde dem.
 
-Den finder ud af, hvor der er ansigter i et billede, så de kan få lov at være i fred. Det bliver ikke gemt og ikke brugt til at se, hvem nogen er.
+Den finder ud af, hvor der er ansigter i et billede, så de kan få lov at være i fred. Det bliver ikke gemt og kun brugt til at se, hvem nogen er, hvis du siger ja til det, se nedenfor.
 
 Det hele sker på din enhed. Stederne i dine billeder bliver ikke slået op på nettet.
 
@@ -36,6 +37,18 @@ Når du gemmer et billede, lægges en kopi i dit fotobibliotek med originalens d
 Ligger et billede kun i iCloud, henter din telefon det hos Apple, når det skal bruges. Det foregår mellem din telefon og Apple.
 
 Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder, delte billeder og notater om de enkelte billeder er ikke med.
+
+## Mennesker og dyr, hvis du siger ja
+
+På Android kan appen lære, hvem der er på dine billeder. Det er slået fra, til du siger ja i appen, og før det bliver hverken ansigter eller dyr sammenlignet. På iPhone og Mac kommer det senere og virker på samme måde.
+
+Siger du ja, finder appen ansigter og dyr på dine billeder og samler dem, der ligner hinanden. Du kan give dem navne. Appen bruger navnene til at beskrive dine billeder for dig, og du kan vælge ikke at få vist billeder af en bestemt.
+
+- Den gemmer, hvor på billedet et ansigt eller et dyr er, en række tal for, hvordan det ser ud, grupperne, navnene og dine svar.
+- Det hele bliver på den enhed, der har lavet det. Vi får det aldrig, det bliver ikke delt mellem dine enheder, og det er ikke med i sikkerhedskopier.
+- Det bliver aldrig brugt til reklamer, og der kommer ikke navne i notifikationer.
+- Du kan glemme et enkelt navn eller alle. Glemmer du alle, bliver det slået fra, og alle ansigter, dyr og navne bliver slettet på én gang.
+- Når et billede er slettet, bliver det, appen ved fra det, slettet næste gang, appen går dine billeder igennem.
 
 ## Notifikationer
 
@@ -66,14 +79,6 @@ Testudgaver af appen til iPhone og Mac har en ekstra måling, som hjælper os me
 - Der er aldrig billeder, steder, datoer eller navne med. Der er kun få, der tester, så vi kan måske gætte, hvem en oversigt kommer fra.
 - Oversigterne ligger hver for sig hos Cloudflare i EU og bliver slettet senest 28. februar 2027. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din.
 - IP-adressen bliver behandlet på samme måde som for statistikken. Retsgrundlaget er dit samtykke.
-
-## Senere: genkendelse af ansigter
-
-Ikke med i den første version. Når det kommer, er det slået fra, og appen spørger, før den gør noget. Siger du ja, samler appen ansigter, der ligner hinanden, og du kan give dem navne.
-
-- Ansigtsdata og navne bliver på den enhed, der har lavet dem. De bliver aldrig delt mellem dine enheder og er ikke med i sikkerhedskopier.
-- De bliver kun brugt til at finde og beskrive dine billeder for dig. Aldrig til reklamer, og aldrig af andre.
-- Du kan glemme en enkelt person eller slå det hele fra. Slår du det fra, slettes alle ansigtsdata og alle navne på én gang.
 
 ## Senere: deling mellem dine enheder
 

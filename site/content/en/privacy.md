@@ -8,7 +8,8 @@ lead = "For the Late Developer app and for this website. The app isn’t out yet
 short = [
   "Your photos are developed on your own device. The app never uploads them.",
   "We receive nothing from the finished app unless you agree to send anonymous statistics. They are about the edits, never the photos, and we can’t see who they come from.",
-  "Recognising faces and sharing between your devices are not in the first version. When they come, both are off until you turn them on.",
+  "The app can learn who the people and animals in your photos are, but only if you say yes. What it learns stays on your device. So far this is only on Android.",
+  "Sharing between your devices is not in the first version. When it comes, it is off until you turn it on.",
 ]
 +++
 
@@ -16,7 +17,7 @@ short = [
 
 With your permission, the app reads your photo library. It looks at the photos themselves and at when and where they were taken, so it can pick some out, find series that belong together and develop them.
 
-It finds where faces are in a photo so that they are left alone. That is not stored and not used to tell who anyone is.
+It finds where faces are in a photo so that they are left alone. That is not stored, and only used to tell who anyone is if you say yes to it, see below.
 
 All of it happens on your device. The places in your photos are not looked up online.
 
@@ -36,6 +37,18 @@ When you keep a photo, a copy is saved in your photo library with the original�
 If a photo is only in iCloud, your phone fetches it from Apple when it’s needed. That is between your phone and Apple.
 
 Recipes and choices may be part of your phone’s own backup, if you have one. Previews, shared photos and the notes on each photo are left out.
+
+## People and animals, if you say yes
+
+On Android the app can learn who is in your photos. It is off until you say yes in the app, and before that no faces or animals are compared. On iPhone and Mac it comes later and will work the same way.
+
+If you say yes, the app finds faces and animals in your photos and groups those that look alike. You can give them names. It uses the names to describe your photos for you, and you can choose not to be shown photos of someone.
+
+- It stores where in the photo a face or an animal is, a row of numbers for what it looks like, the groups, the names and your answers.
+- All of it stays on the device that made it. We never get it, it is not shared between your devices, and it is left out of backups.
+- It is never used for advertising, and names are not shown in notifications.
+- You can forget one name, or everyone. Forgetting everyone turns it off and deletes all faces, animals and names at once.
+- When a photo is deleted, what the app knows from it is deleted the next time the app goes through your photos.
 
 ## Notifications
 
@@ -66,14 +79,6 @@ Test versions of the app for iPhone and Mac have an extra measurement that helps
 - It never holds photos, places, dates or names. Only a few people are testing, so we might guess who a summary comes from.
 - The summaries are kept one by one at Cloudflare in the EU and deleted by 28 February 2027. Until then we can’t find and delete yours, because we don’t know which one it is.
 - The IP address is handled in the same way as for the statistics. The legal basis is your consent.
-
-## Later: recognising faces
-
-Not in the first version. When it comes, it is off, and the app asks before it does anything. If you say yes, the app groups faces that look alike, and you can give them names.
-
-- Face data and names stay on the device that made them. They are never shared between your devices and are left out of backups.
-- They are only used to find and describe your photos for you. Never for advertising, and never by anyone else.
-- You can forget one person, or turn it off. Turning it off deletes all face data and all names at once.
 
 ## Later: sharing between your devices
 
