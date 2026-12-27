@@ -44,13 +44,10 @@ struct Surroundings: Sendable {
         let left = Int(x), top = Int(y)
         let right = min(left + 1, width - 1), bottom = min(top + 1, height - 1)
         let across = x - Double(left), down = y - Double(top)
-        func between(_ values: [Double]) -> Double {
-            let topLeft = values[top * width + left], bottomLeft = values[bottom * width + left]
-            let upper = topLeft + (values[top * width + right] - topLeft) * across
-            let lower = bottomLeft + (values[bottom * width + right] - bottomLeft) * across
-            return upper + (lower - upper) * down
-        }
-        return between(share) * light + between(rest)
+        let a = top * width + left, b = top * width + right, c = bottom * width + left, d = bottom * width + right
+        let ofA = (1 - across) * (1 - down), ofB = across * (1 - down), ofC = (1 - across) * down, ofD = across * down
+        return share.withUnsafeBufferPointer { $0[a] * ofA + $0[b] * ofB + $0[c] * ofC + $0[d] * ofD } * light
+            + rest.withUnsafeBufferPointer { $0[a] * ofA + $0[b] * ofB + $0[c] * ofC + $0[d] * ofD }
     }
 
     /// Each value is the average of the pixels that fall in it.
@@ -72,12 +69,17 @@ struct Surroundings: Sendable {
 
     /// Along lines of `count` values that lie `step` apart.
     private static func averaged(_ values: [Double], count: Int, step: Int) -> [Double] {
-        values.indices.map { i in
-            let place = i / step % count
-            let first = max(place - reach, 0), last = min(place + reach, count - 1)
-            var sum = 0.0
-            for other in first...last { sum += values[i + (other - place) * step] }
-            return sum / Double(last - first + 1)
+        var averages = values
+        values.withUnsafeBufferPointer { values in
+            for start in 0..<values.count where start / step % count == 0 {
+                var sum = 0.0, first = 0, end = 0
+                for place in 0..<count {
+                    while end < min(place + reach + 1, count) { sum += values[start + end * step]; end += 1 }
+                    while first < place - reach { sum -= values[start + first * step]; first += 1 }
+                    averages[start + place * step] = sum / Double(end - first)
+                }
+            }
         }
+        return averages
     }
 }

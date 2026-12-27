@@ -65,6 +65,9 @@ public struct Crop: Codable, Equatable, Sendable {
     public var width: Double
     public var height: Double
     public var angle: Double
+
+    /// The whole photo, as it is.
+    public static let whole = Crop(x: 0, y: 0, width: 1, height: 1, angle: 0)
 }
 
 /// The occasional extra. Fisheye bends the picture. Light is at `x` and `y` in the original, and `radius` is a share of its longer side.
