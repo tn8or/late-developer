@@ -11,20 +11,18 @@ extension ApplePhotos {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let files = try await Self.untouchedFiles(of: original, in: folder, mayDownload: mayDownload)
+        // Everything that can go wrong with a file does so here, before the library is touched.
+        var files = try await Self.untouchedFiles(of: original, in: folder, mayDownload: mayDownload)
+        let hasTwoOriginals = files.count > 1
+        if !files.isEmpty { files += try Self.edit(copy, in: folder) }
         let albums = Self.albums(with: original)
         let details = original.extendedMetadata
 
-        nonisolated(unsafe) var problem: (any Error)?
-        try await PHPhotoLibrary.shared().performChanges {
+        try await PHPhotoLibrary.shared().performChanges { [files] in
             let request = PHAssetCreationRequest.forAsset()
-            if files.isEmpty {
-                request.addResource(with: .photo, data: copy, options: nil)
-            } else {
-                for file in files { request.addResource(with: file.type, fileURL: file.url, options: file.options) }
-                if files.count > 1 { request.originalResourceChoice = original.originalResourceChoice }
-                do { request.contentEditingOutput = try Self.edit(copy, of: request) } catch { problem = error }
-            }
+            if files.isEmpty { request.addResource(with: .photo, data: copy, options: nil) }
+            for file in files { request.addResource(with: file.type, fileURL: file.url, options: file.options) }
+            if hasTwoOriginals { request.originalResourceChoice = original.originalResourceChoice }
             request.creationDate = original.creationDate
             request.location = original.location
             // Before that, Photos goes by what the camera noted in the file.
@@ -38,20 +36,20 @@ extension ApplePhotos {
             for album in albums { PHAssetCollectionChangeRequest(for: album)?.addAssets([placeholder] as NSArray) }
             Self.addToOwnAlbum(placeholder)
         }
-        if let problem { throw problem }
     }
 
     private struct File {
         var type: PHAssetResourceType
         var url: URL
-        var options: PHAssetResourceCreationOptions
+        var options: PHAssetResourceCreationOptions?
     }
 
     /// The photo as the camera made it, and its RAW version if there is one. None for a Live Photo, whose video can't follow yet.
     private static func untouchedFiles(of original: PHAsset, in folder: URL, mayDownload: Bool) async throws -> [File] {
         guard !original.mediaSubtypes.contains(.photoLive) else { return [] }
         let resources = PHAssetResource.assetResources(for: original).filter { [.photo, .alternatePhoto].contains($0.type) }
-        guard PHAssetCreationRequest.supportsAssetResourceTypes(resources.map { NSNumber(value: $0.type.rawValue) }) else { return [] }
+        guard PHAssetCreationRequest.supportsAssetResourceTypes(
+            (resources.map(\.type) + [.fullSizePhoto, .adjustmentData]).map { NSNumber(value: $0.rawValue) }) else { return [] }
         var files: [File] = []
         for resource in resources {
             let request = PHAssetResourceRequestOptions()
@@ -73,13 +71,18 @@ extension ApplePhotos {
         return files
     }
 
-    private static func edit(_ copy: Data, of request: PHAssetCreationRequest) throws -> PHContentEditingOutput {
-        guard let placeholder = request.placeholderForCreatedAsset else { throw PhotoLibraryError.notSaved }
-        let output = PHContentEditingOutput(placeholderForCreatedAsset: placeholder)
-        // Photos asks for some data about the edit. Nothing reads it.
-        output.adjustmentData = PHAdjustmentData(formatIdentifier: "dk.latedeveloper.app", formatVersion: "1", data: Data("developed".utf8))
-        try copy.write(to: try output.renderedContentURL(for: .heic))
-        return output
+    /// The developed picture in the parts that Photos itself makes when a photo is edited. `PHContentEditingOutput` would do too,
+    /// but it only works inside the change, where a failure can no longer stop the copy from being made.
+    private static func edit(_ copy: Data, in folder: URL) throws -> [File] {
+        let photo = folder.appending(path: "developed.heic"), note = folder.appending(path: "Adjustments.plist")
+        try copy.write(to: photo)
+        // The same note that Photos writes from a `PHAdjustmentData`. It turns down the parts without one, and nothing reads it.
+        try PropertyListSerialization.data(fromPropertyList: [
+            "adjustmentFormatIdentifier": "dk.latedeveloper.app", "adjustmentFormatVersion": "1",
+            "adjustmentData": Data("developed".utf8), "adjustmentEditorBundleID": "dk.latedeveloper.app",
+            "adjustmentBaseVersion": 0, "adjustmentRenderTypes": 16_384, "adjustmentTimestamp": Date.now,
+        ] as [String: Any], format: .binary, options: 0).write(to: note)
+        return [File(type: .fullSizePhoto, url: photo), File(type: .adjustmentData, url: note)]
     }
 
     /// The user's own albums. Not the shared ones, where others would see the copy.
