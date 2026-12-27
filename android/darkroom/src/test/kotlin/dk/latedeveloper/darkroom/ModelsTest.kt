@@ -107,6 +107,20 @@ class ModelsTest {
         assertNull(Seeing.scene(photo, emptyList(), listOf(found.copy(kind = 2))).subject, "a car far away")
     }
 
+    @Test fun `a faint double of an animal is left out, but not something faint beside it`() {
+        val rabbit = Thing(16, Box(0.055, 0.4, 0.945, 0.55), 0.9)
+        val double = Thing(15, Box(0.014, 0.38, 0.986, 0.58), 0.12)
+        val statue = Thing(Thing.PERSON, Box(0.1, 0.05, 0.2, 0.3), 0.12)
+        val photo = drawn(300, 400) { _, _ -> 0 }
+        val things = Seeing.things(photo) { if (it.width == photo.width) listOf(rabbit, double, statue) else emptyList() }
+        assertEquals(listOf(rabbit.box, statue.box), things.map { it.box })
+        val torn = Seeing.things(photo) {
+            if (it.width == photo.width) listOf(rabbit.copy(sureness = 0.3), double.copy(sureness = 0.2)) else emptyList()
+        }
+        assertEquals(rabbit.box, torn.single().box)
+        assertTrue(torn.single().isSure, "a little like two animals is one animal")
+    }
+
     @Test fun `faces alone and people far away are kept whole, but not cropped to`() {
         val face = Box(0.4, 0.4, 0.1, 0.1)
         val painting = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, listOf(face), emptyList())
