@@ -4,6 +4,7 @@ import Foundation
 import ImageIO
 import Photos
 import Rules
+import Synchronization
 import Testing
 import UniformTypeIdentifiers
 @testable import LateDeveloper
@@ -61,6 +62,26 @@ private struct FakeEyes: PhotoEyes {
     func scene(in image: CGImage) -> SceneFacts { SceneFacts(width: Double(image.width), height: Double(image.height)) }
 }
 
+private final class TestClock: Sendable {
+    private let stored: Mutex<Date>
+    init(_ time: Date) { stored = Mutex(time) }
+    var time: Date {
+        get { stored.withLock { $0 } }
+        set { stored.withLock { $0 = newValue } }
+    }
+}
+
+private struct SlowEyes: PhotoEyes {
+    let clock: TestClock
+    let seconds: Double
+
+    func glance(at image: CGImage) -> Glance {
+        clock.time += seconds
+        return FakeEyes().glance(at: image)
+    }
+    func scene(in image: CGImage) -> SceneFacts { FakeEyes().scene(in: image) }
+}
+
 /// Twenty days at home and a trip with six photos.
 private func library() -> [LibraryPhoto] {
     let home = (0..<20).map { LibraryPhoto(id: "home-\($0)", taken: noon - Double(200 - $0) * 86_400, latitude: 55.68, longitude: 12.57) }
@@ -90,6 +111,43 @@ struct DarkroomTests {
                 #expect(preview.width > 0)
             }
         }
+    }
+
+    @Test func onAMacThereIsOneNewSuggestionADay() async throws {
+        let clock = TestClock(noon)
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), pace: .mac, seed: 1, now: { clock.time })
+        await darkroom.work()
+        await darkroom.work()
+        let first = try #require(await darkroom.suggestions.first)
+        #expect(await darkroom.suggestions.count == 1)
+
+        // An answer doesn't bring the next one.
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+        await darkroom.work()
+        #expect(await darkroom.suggestions.count == 1)
+
+        // Nobody looks for a week.
+        for day in 1...7 {
+            clock.time = noon + Double(day) * 86_400
+            await darkroom.work()
+            #expect(await darkroom.suggestions.count == 1 + min(day, 3))
+        }
+    }
+
+    @Test func onAMacTheLibraryIsLookedThroughInTurns() async throws {
+        let clock = TestClock(noon)
+        // Looking at each photo takes a quarter of a minute.
+        let eyes = SlowEyes(clock: clock, seconds: 15)
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: eyes, pace: .mac, seed: 1, now: { clock.time })
+        await darkroom.work()
+        #expect(await darkroom.progress == .init(looked: 20, photos: 26))
+        await darkroom.work()
+        #expect(await darkroom.progress.looked == 20, "too soon")
+        clock.time = noon + 30 * 60
+        await darkroom.work()
+        #expect(await darkroom.progress.looked == 26)
+        #expect(await darkroom.suggestions.count == 1)
     }
 
     @Test func onlyWhatIsOfUseOnAnotherPhoneIsBackedUp() async throws {
