@@ -38,6 +38,9 @@ sealed interface Page {
     }
     data object Log : Page
     data object Licences : Page
+    /** Whether the app may send anonymous statistics. */
+    data object Question : Page
+    data class Statistics(val statistics: dk.latedeveloper.rules.Statistics) : Page
 }
 
 /** The whole photo, small, and the part that was kept. No [crop] once the user has undone it. */
@@ -48,6 +51,8 @@ interface Actions {
     fun askForAccess() = Unit
     fun openLog() = Unit
     fun openLicences() = Unit
+    fun openStatistics() = Unit
+    fun allowStatistics(yes: Boolean) = Unit
     fun openBin() = Unit
     fun look() = Unit
     fun back() = Unit
