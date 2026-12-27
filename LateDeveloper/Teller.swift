@@ -53,7 +53,7 @@ final class Teller {
         isBusy = true
         defer { isBusy = false }
 
-        let next = await darkroom.suggestions.unseen(at: .now)
+        let next = await darkroom.suggestions.filter { $0.kind != .asked }.unseen(at: .now)   // whoever shared a photo knows about it
         let center = UNUserNotificationCenter.current()
         guard await center.notificationSettings().authorizationStatus == .authorized else { return }
 
