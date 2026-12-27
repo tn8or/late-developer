@@ -129,8 +129,29 @@ func scene(_ json: JSON) -> SceneFacts {
     let size = json["size"].isNull ? [4000, 3000] : json["size"].numbers
     return SceneFacts(
         width: size[0], height: size[1], horizon: json["horizon"].number, subject: json["subject"].box,
-        people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box), metres: json["metres"].number
+        people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box),
+        upright: json["upright"].number, things: json["things"].array.compactMap(\.box),
+        clutter: json["clutter"].array.compactMap(\.box), metres: json["metres"].number
     )
+}
+
+/// A grey picture with bars, each [x, y, length, thickness, degrees from upright, grey], with soft edges.
+func drawing(_ json: JSON) -> Picture {
+    let width = Int(json["size"].numbers[0]), height = Int(json["size"].numbers[1])
+    var grey = Array(repeating: json["grey"].number!, count: width * height)
+    for bar in json["bars"].array.map(\.numbers) {
+        let alongX = sin(bar[4] * .pi / 180), alongY = -cos(bar[4] * .pi / 180)
+        for i in grey.indices {
+            let dx = Double(i % width) + 0.5 - bar[0], dy = Double(i / width) + 0.5 - bar[1]
+            let along = min(max(bar[2] / 2 - abs(dx * alongX + dy * alongY) + 0.5, 0), 1)
+            let aside = min(max(bar[3] / 2 - abs(dx * alongY - dy * alongX) + 0.5, 0), 1)
+            grey[i] += (bar[5] - grey[i]) * (along * aside)
+        }
+    }
+    return Picture(width: width, height: height, rgba: grey.flatMap { value -> [UInt8] in
+        let level = UInt8(value + 0.5)
+        return [level, level, level, 255]
+    })
 }
 
 /// The picture that pictures.json describes.
