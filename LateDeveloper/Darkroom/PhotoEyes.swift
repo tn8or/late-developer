@@ -77,8 +77,9 @@ struct VisionEyes: PhotoEyes {
         let salient: SaliencyImageObservation? = try? await GenerateObjectnessBasedSaliencyImageRequest().runnable.perform(on: image)
         // What stands in the foreground can be anything, with its tail, its flag and its hat.
         let foreground: InstanceMaskObservation? = try? await GenerateForegroundInstanceMaskRequest().runnable.perform(on: image)
+        let standing = foreground.map(Self.boxes) ?? []
         let found = Self.subject(
-            animals: animals, foreground: foreground.map(Self.boxes) ?? [],
+            animals: animals, foreground: standing,
             salient: (salient?.salientObjects ?? []).sorted { $0.confidence > $1.confidence }.map { Self.box($0.boundingBox) }
         )
 
@@ -87,7 +88,8 @@ struct VisionEyes: PhotoEyes {
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright) },
             subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter + slivers,
-            metres: await Self.metres(of: found.subject, people: people, others: animals + (foreground.map(Self.boxes) ?? []), in: image)
+            metres: await Self.metres(of: found.subject, people: people, others: animals + standing, in: image),
+            isExact: !standing.isEmpty
         )
     }
 

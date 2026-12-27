@@ -68,10 +68,13 @@ public struct SceneFacts: Equatable, Sendable {
     public var clutter: [Box]
     /// About how long the subject is in real life, if it is something big.
     public var metres: Double?
+    /// Whether the box around the subject comes from its outline, and so is exact.
+    public var isExact: Bool
 
     public init(
         width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = [],
-        upright: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil
+        upright: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil,
+        isExact: Bool = false
     ) {
         self.width = width
         self.height = height
@@ -83,6 +86,7 @@ public struct SceneFacts: Equatable, Sendable {
         self.things = things
         self.clutter = clutter
         self.metres = metres
+        self.isExact = isExact
     }
 }
 
@@ -91,6 +95,7 @@ public enum Cropper {
     private static let edge = 0.005
     /// Of the box, on each side.
     private static let rough = 0.06
+    private static let exact = 0.01
     private static let air = 0.08
     /// Of the frame, when the subject takes up as much as it needs.
     private static let filled = 0.35
@@ -163,8 +168,9 @@ public enum Cropper {
         let least = subject.map { min(max(0.15 + $0.area * 15, Proposals.cropMinAreaLost), Proposals.cropMinArea) } ?? Proposals.cropMinArea
         let smallest = least.squareRoot() + 0.0005
         let start = Box(x: (1 - largest) / 2, y: (1 - largest) / 2, width: largest, height: largest)
-        // The box around an animal is only roughly right, and that shouldn't stop a photo that clearly leans from being levelled.
-        let core = everyone.isEmpty && abs(angle) >= clearly ? subject?.grown(-rough) : nil
+        // The box around an animal is often only roughly right, and that shouldn't stop a photo that clearly leans from being
+        // levelled. When it is exact, going into it would cut an ear or a tail.
+        let core = everyone.isEmpty && abs(angle) >= clearly ? subject?.grown(found?.isExact == true ? -exact : -rough) : nil
         if !allowed(start, core.map { [$0] } ?? keep) { return nil }
 
         var chosen = start
