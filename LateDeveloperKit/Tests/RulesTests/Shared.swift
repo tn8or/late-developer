@@ -129,8 +129,32 @@ func scene(_ json: JSON) -> SceneFacts {
     let size = json["size"].isNull ? [4000, 3000] : json["size"].numbers
     return SceneFacts(
         width: size[0], height: size[1], horizon: json["horizon"].number, subject: json["subject"].box,
-        people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box)
+        people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box), metres: json["metres"].number
     )
+}
+
+/// The picture that pictures.json describes.
+func picture(width: Int, height: Int, stripes: Int?) -> Picture {
+    var pixels: [UInt8] = []
+    for y in 0..<height {
+        for x in 0..<width {
+            let quarters = stripes.map { x / $0 % 2 == 1 } == true ? 3 : 4
+            pixels += [UInt8(x * 255 / (width - 1) * quarters / 4), UInt8(y * 255 / (height - 1) * quarters / 4), 128, 255]
+        }
+    }
+    return Picture(width: width, height: height, rgba: pixels)
+}
+
+/// The depth that touches.json describes, if the case has one.
+func depth(_ json: JSON) -> Depth? {
+    let ground = json["ground"].numbers, near = json["thing"]["near"].numbers
+    if ground.isEmpty { return nil }
+    let box = json["thing"]["box"].box
+    return Depth(width: 80, height: 60, near: (0..<80 * 60).map { i in
+        let x = (Double(i % 80) + 0.5) / 80, y = (Double(i / 80) + 0.5) / 60
+        let away = box.map { pow((x - $0.x) / $0.width * 2 - 1, 2) + pow((y - $0.y) / $0.height * 2 - 1, 2) } ?? 1
+        return Float(away >= 1 ? ground[0] + (ground[1] - ground[0]) * y : near[1] + (near[0] - near[1]) * away)
+    })
 }
 
 func isNear(_ a: Colour, _ b: Colour, within: Int = 1) -> Bool {
