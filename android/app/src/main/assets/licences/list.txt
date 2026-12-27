@@ -7,6 +7,8 @@ model yunet | YuNet | Finds faces, so they are never cut or bent | Finder ansigt
 model yolox | YOLOX-Nano | Finds people, animals and vehicles | Finder mennesker, dyr og køretøjer | Apache License 2.0 | YOLOX.txt
 model nima | NIMA | Scores how good a photo looks | Vurderer, hvor godt et billede ser ud | Apache License 2.0 | NIMA.txt
 model depth | Depth Anything V2 Small | Tells how far away things are, to blur the background | Måler, hvor langt væk ting er, så baggrunden kan gøres blød | Apache License 2.0 | Apache-2.0.txt
+model sface | SFace | Tells people apart, if you turn it on | Kender forskel på mennesker, hvis du slår det til | Apache License 2.0 | Apache-2.0.txt
+model who | DINOv2 for animals, by Avito | Tells animals apart, if you turn it on. Made smaller by us | Kender forskel på dyr, hvis du slår det til. Gjort mindre af os | Apache License 2.0 | Apache-2.0.txt
 library androidx. | AndroidX and Jetpack Compose | The screens, and most of what the app asks Android for | Skærmene og det meste af det, appen beder Android om | Apache License 2.0 | Apache-2.0.txt
 library org.jetbrains | Kotlin and its libraries | The language the app is written in | Sproget, appen er skrevet i | Apache License 2.0 | Apache-2.0.txt
 library com.google.ai.edge.litert | LiteRT | Runs the models | Kører modellerne | Apache License 2.0 | Apache-2.0.txt

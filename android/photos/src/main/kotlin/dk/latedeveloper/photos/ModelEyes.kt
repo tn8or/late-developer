@@ -6,8 +6,10 @@ import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
 import dk.latedeveloper.darkroom.DepthAnything
 import dk.latedeveloper.darkroom.Eyes
+import dk.latedeveloper.darkroom.Landmarks
 import dk.latedeveloper.darkroom.Letterbox
 import dk.latedeveloper.darkroom.Nima
+import dk.latedeveloper.darkroom.Spot
 import dk.latedeveloper.darkroom.Thing
 import dk.latedeveloper.darkroom.YuNet
 import dk.latedeveloper.darkroom.Yolox
@@ -16,7 +18,7 @@ import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Picture
 
-/** The four bundled models, see MODELS.md. On the processor, because the graphics chip isn't sure to be there in the background. */
+/** The bundled models that find and judge, see MODELS.md. They can't tell who anyone is. On the processor, because the graphics chip isn't sure to be there in the background. */
 class ModelEyes(context: Context) : Eyes, AutoCloseable {
     private val yunet = Model(context, "yunet")
     private val yolox = Model(context, "yolox")
@@ -31,6 +33,14 @@ class ModelEyes(context: Context) : Eyes, AutoCloseable {
     override fun faces(picture: Picture): List<Box> {
         val fitted = Letterbox.fit(picture, YuNet.SIZE, padding = 0)
         return YuNet.faces(yunet.run(fitted.square.byChannel(BGR)), fitted)
+    }
+
+    /** The faces, and where the eyes, nose and mouth are in each. Only for [PhoneRecogniser]. */
+    internal fun facesWithLandmarks(picture: Picture): List<Pair<Box, List<Spot>?>> {
+        val fitted = Letterbox.fit(picture, YuNet.SIZE, padding = 0)
+        val answer = yunet.run(fitted.square.byChannel(BGR))
+        val faces = YuNet.faces(answer, fitted)
+        return faces zip Landmarks.of(faces, answer, picture, fitted)
     }
 
     override fun things(picture: Picture): List<Thing> {
@@ -49,16 +59,14 @@ class ModelEyes(context: Context) : Eyes, AutoCloseable {
     }
 
     override fun close() = listOf(yunet, yolox, nima, depth).forEach(Model::close)
-
-    private companion object {
-        // How far to shift a pixel for each channel.
-        val RGB = intArrayOf(16, 8, 0)
-        val BGR = intArrayOf(0, 8, 16)
-    }
 }
 
+// How far to shift a pixel for each channel.
+internal val RGB = intArrayOf(16, 8, 0)
+internal val BGR = intArrayOf(0, 8, 16)
+
 /** One question at a time, from any thread. Loaded when it is first asked. */
-private class Model(private val context: Context, private val name: String) : AutoCloseable {
+internal class Model(private val context: Context, private val name: String) : AutoCloseable {
     private var loaded: CompiledModel? = null
 
     @Synchronized fun run(input: FloatArray): List<FloatArray> {
@@ -81,14 +89,14 @@ private class Model(private val context: Context, private val name: String) : Au
 }
 
 /** Red, green and blue side by side, in the order of [shifts]. */
-private inline fun Picture.byPixel(shifts: IntArray, value: (Float) -> Float): FloatArray {
+internal inline fun Picture.byPixel(shifts: IntArray, value: (Float) -> Float): FloatArray {
     val out = FloatArray(argb.size * 3)
     for (i in argb.indices) for (channel in 0..2) out[i * 3 + channel] = value((argb[i] shr shifts[channel] and 255).toFloat())
     return out
 }
 
 /** All of one channel, then all of the next. */
-private fun Picture.byChannel(shifts: IntArray): FloatArray {
+internal fun Picture.byChannel(shifts: IntArray): FloatArray {
     val out = FloatArray(argb.size * 3)
     for (channel in 0..2) for (i in argb.indices) out[channel * argb.size + i] = (argb[i] shr shifts[channel] and 255).toFloat()
     return out
