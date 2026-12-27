@@ -15,7 +15,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -62,11 +61,9 @@ class MainActivity : ComponentActivity() {
             when (now) {
                 Page.Log -> Log(actions)
                 Page.Licences -> LicencesScreen(actions::back)
-                else -> Box {
-                    PhotoPage(now, actions)
-                    OneMoreRoundButton(now)
-                }
+                else -> PhotoPage(now, actions)
             }
+            OneMoreRoundButton(now)
         }
     }
 

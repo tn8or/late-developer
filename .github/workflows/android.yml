@@ -48,7 +48,7 @@ jobs:
           java-version: 21
           cache: gradle
       - name: Test, lint and build
-        run: ./gradlew :core:test :app:lintDebug :app:assembleDebug :app:compileReleaseKotlin
+        run: ./gradlew :core:test :app:lintDebug :app:assembleDebug
       - name: Check that the app can't reach the internet
         run: |
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)
@@ -58,6 +58,8 @@ jobs:
         with:
           name: late-developer-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Compile the release version
+        run: ./gradlew :app:compileReleaseKotlin
 
   emulator:
     needs: build

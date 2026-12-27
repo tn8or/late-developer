@@ -2,7 +2,6 @@ package dk.latedeveloper.app
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -33,16 +32,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Starts a round right away, also on battery and when enough is waiting. Only for testing: release builds have
+ * Lies on top of the page. Starts a round right away, also on battery and when enough is waiting. Only for testing: release builds have
  * an empty one instead, and both go away when the app leaves testing (LATE-72).
  */
 @Composable
-fun BoxScope.OneMoreRoundButton(page: Page) {
+fun OneMoreRoundButton(page: Page) {
     if (page !is Page.Working && page !is Page.Nothing && page !is Page.Ready) return
     val app = LocalContext.current.applicationContext as LateDeveloperApp
     val label by Rounds.label.collectAsState()
     Box(
-        Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(start = 12.dp).heightIn(min = 48.dp).widthIn(max = 180.dp)
+        Modifier.safeDrawingPadding().padding(start = 12.dp).heightIn(min = 48.dp).widthIn(max = 180.dp)
             .clickable(enabled = label != R.string.round_running, role = Role.Button) { Rounds.start(app) }
             .semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 12.dp),
         Alignment.CenterStart,
