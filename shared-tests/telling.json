@@ -27,10 +27,12 @@
     {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out.", "danish": "Tog farven ud."},
     {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Straightened it up.", "danish": "Rettede det op."},
     {"name": "crop", "recipe": {"angle": 0, "area": 0.7, "shadows": 0.3}, "text": "Cropped it a little.", "danish": "Beskar det lidt."},
+    {"name": "haze", "recipe": {"haze": 0.08, "shadows": 0.25}, "text": "Gave it a little more contrast.", "danish": "Gav det lidt mere kontrast."},
     {"name": "shadows", "recipe": {"shadows": 0.25, "exposure": 0.5}, "text": "Lifted the shadows a bit.", "danish": "Løftede skyggerne lidt."},
     {"name": "brighter", "recipe": {"exposure": 0.3}, "text": "Brightened it a touch.", "danish": "Gjorde det en anelse lysere."},
     {"name": "darker", "recipe": {"exposure": -0.3}, "text": "Toned it down a touch.", "danish": "Gjorde det en anelse mørkere."},
-    {"name": "hardly anything", "recipe": {"exposure": 0.05}, "text": "Calmed the colours a bit.", "danish": "Dæmpede farverne lidt."}
+    {"name": "hardly anything", "recipe": {"exposure": 0.05}, "text": "Calmed the colours a bit.", "danish": "Dæmpede farverne lidt."},
+    {"name": "more colour", "recipe": {"style": "vivid", "exposure": 0.05}, "text": "Brought out the colours a bit.", "danish": "Fremhævede farverne lidt."}
   ],
   "ready": [[1, "One photo ready.", "Ét billede klar."], [2, "Two photos ready.", "To billeder klar."], [12, "Twelve photos ready.", "Tolv billeder klar."], [13, "13 photos ready.", "13 billeder klar."]]
 }

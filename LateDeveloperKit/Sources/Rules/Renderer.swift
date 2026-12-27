@@ -68,9 +68,9 @@ public struct Renderer: Sendable {
                             let exact = developer.develop(
                                 red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255, extraStops: stops
                             )
-                            out[next] = UInt8(exact.0 * 255 + 0.5)
-                            out[next + 1] = UInt8(exact.1 * 255 + 0.5)
-                            out[next + 2] = UInt8(exact.2 * 255 + 0.5)
+                            out[next] = toByte(exact.0)
+                            out[next + 1] = toByte(exact.1)
+                            out[next + 2] = toByte(exact.2)
                         } else {
                             (out[next], out[next + 1], out[next + 2]) = table.at(red, green, blue)
                         }
@@ -125,7 +125,7 @@ struct ColourTable {
             }
             func between(_ i: Int) -> UInt8 {
                 let near = side(i)
-                return UInt8(near + (side(i + size * size * 3) - near) * x + 0.5)
+                return UInt8(min(max(near + (side(i + size * size * 3) - near) * x, 0), 255) + 0.5)
             }
             return (between(start), between(start + 1), between(start + 2))
         }
