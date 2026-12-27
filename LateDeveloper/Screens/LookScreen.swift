@@ -163,11 +163,11 @@ private struct Compare: View {
 
     /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway,
     /// and on a Mac the photo already gets no more than the height that is left.
-    private var maxWidth: Double? {
+    private var maxWidth: CGFloat? {
         #if os(macOS)
-        nil
+        return nil
         #else
-        textSize.isAccessibilitySize ? nil : max(stageHeight - 460, 220) * shape
+        return textSize.isAccessibilitySize ? nil : CGFloat(max(stageHeight - 460, 220) * shape)
         #endif
     }
 
