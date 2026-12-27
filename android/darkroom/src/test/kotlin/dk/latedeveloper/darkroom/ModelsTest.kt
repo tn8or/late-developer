@@ -87,6 +87,15 @@ class ModelsTest {
         assertNull(Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), listOf(chair)).subject)
     }
 
+    @Test fun `a herd is longer than each of the cows`() {
+        fun metres(vararg things: Thing) = Seeing.scene(drawn(4, 3) { _, _ -> 0 }, emptyList(), things.toList()).metres
+        val cow = Thing(19, Box(0.1, 0.4, 0.2, 0.2), 0.9)
+        assertEquals(2.4, metres(cow)!!, 1e-9)
+        assertEquals(9.6, metres(cow, cow.copy(box = Box(0.7, 0.4, 0.2, 0.19)))!!, 1e-9)
+        assertEquals(0.4, metres(dog)!!, 1e-9)
+        assertNull(metres())
+    }
+
     @Test fun `a small animal is found by looking closer at a corner`() {
         val photo = drawn(300, 300) { x, y -> if (x in 200 until 220 && y in 100 until 120) 0xFFFFFF else 0 }
         // Sees white animals, but only when they are at least a twelfth of the width.

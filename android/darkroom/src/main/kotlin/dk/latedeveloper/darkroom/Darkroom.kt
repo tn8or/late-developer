@@ -5,6 +5,7 @@ import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Edit
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
@@ -20,6 +21,7 @@ import dk.latedeveloper.rules.Renderer
 import dk.latedeveloper.rules.Report
 import dk.latedeveloper.rules.SeededRandom
 import dk.latedeveloper.rules.SeriesFinder
+import dk.latedeveloper.rules.Shaken
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Style
 import dk.latedeveloper.rules.StyleName
@@ -76,6 +78,8 @@ interface Eyes {
     fun score(picture: Picture): Double
     fun faces(picture: Picture): List<Box>
     fun things(picture: Picture): List<Thing>
+    /** Null if it can't be told. */
+    fun depth(picture: Picture): Depth?
 }
 
 interface Previews {
@@ -85,9 +89,9 @@ interface Previews {
 }
 
 interface Album {
-    /** Makes the full version from the original. Saving the same [name] twice gives one copy. */
+    /** Makes the full version from the original. Saving the same [name] twice gives one copy. A blurred background needs [depth]. */
     @Throws(IOException::class)
-    suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String)
+    suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String, depth: Depth?)
 }
 
 /** A suggestion, and the photo in it that the user asked for. */
@@ -178,7 +182,7 @@ class Darkroom(
         tidy(photos)
         val seed = seed()
         // In a mixed order, so the first ranks say something about the whole library.
-        val unseen = ArrayDeque(photos.filter { looked[it.mediaId]?.isCurrent(it) != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
+        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null } != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
         val random = SeededRandom(seed)
         while (true) {
             repeat(minOf(BATCH, unseen.size)) {
@@ -294,7 +298,7 @@ class Darkroom(
         val original = original(key) ?: return
         val crop = if (on) recipe(shown, key, original)?.crop else null
         val new = old.copy(crop = crop)
-        previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new).picture())
+        previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new, depth(new, original)).picture())
         shelf.change(id) { it.cropped(key, crop, now) } ?: return
         if (on) forgetUncropped(id, key)
         else if (old.crop != null) notes.change { it.copy(uncropped = it.uncropped + (id to it.uncropped[id].orEmpty() + key)) }
@@ -327,7 +331,9 @@ class Darkroom(
                     recipe(suggestion, photo.photo, original) ?: recipe
                 }
                 try {
-                    album.save(original, current, copyName(suggestion.id, photo.photo))
+                    val depth = depth(current, original)
+                    if (depth == null && current.touch?.kind == Touch.BOKEH) throw IOException("The copy would not look like the preview")
+                    album.save(original, current, copyName(suggestion.id, photo.photo), depth)
                 } catch (_: IOException) {
                     done = false
                 }
@@ -409,9 +415,10 @@ class Darkroom(
 
     private suspend fun lookAt(photo: LibraryPhoto): LookedAt {
         val known = looked[photo.mediaId]
-        val sighting = library.look(photo) ?: return LookedAt(
+        // A photo that was fine before and hasn't changed is not broken, only out of reach right now.
+        val sighting = library.look(photo) ?: return known?.takeIf { it.isCurrent(photo) } ?: LookedAt(
             photo.mediaId, photo.modified, photo.size, known?.key ?: "broken-${photo.mediaId}", photo.addedAt, 0,
-            score = 0.0, look = "0", measured = List(8) { 0.0 }, isBroken = true,
+            score = 0.0, shaken = 0.0, look = "0", measured = List(8) { 0.0 }, isBroken = true,
         )
         val look = Look.of(sighting.picture)
         val takenLocal = sighting.takenLocal
@@ -424,6 +431,7 @@ class Darkroom(
             taken = if (takenLocal != null) takenLocal - sighting.offset else photo.addedAt, offset = sighting.offset,
             latitude = sighting.latitude, longitude = sighting.longitude,
             score = if (photo.isScreenshot || photo.isHanded) 0.0 else eyes.score(sighting.picture),
+            shaken = if (photo.isScreenshot || photo.isHanded) 0.0 else Shaken.chance(sighting.picture),
             look = look.toString(16), measured = measure(sighting.picture).values, isScreenshot = photo.isScreenshot,
         )
     }
@@ -488,7 +496,7 @@ class Darkroom(
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && it.mediaId >= 0 }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
-        val ranks = ranks(photos.map { it.score })
+        val ranks = ranks(photos.map { it.score }, photos.map { it.shaken ?: 0.0 })
         return photos.mapIndexed { i, photo ->
             PhotoFacts(
                 photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16),
@@ -508,7 +516,7 @@ class Darkroom(
             return false
         }
         // The preview first: a recipe in the buffer always has one.
-        previews.save(key, Renderer(picture, recipe).picture())
+        previews.save(key, Renderer(picture, recipe, depth(recipe, original)).picture())
         currentCoroutineContext().ensureActive()
         return shelf.change(suggestion.id) { it.developed(key, recipe, now) } != null
     }
@@ -522,12 +530,16 @@ class Darkroom(
         val others = suggestion.photos.filter { it.photo != key }
         val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, known, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
-        val touch = if (others.any { it.recipe?.touch != null }) null else Touch.choose(scene, picture, depth = null)
-        return Recipe(
-            balance = Balance.of(known.light, faces.isNotEmpty()), style = style,
-            crop = Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things)), touch = touch,
-        )
+        // One extra in a series is plenty.
+        val touch = if (scene.subject == null || others.any { it.recipe?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
+        // A bend is made to fit the whole photo.
+        val crop = if (touch?.kind == Touch.FISHEYE) null else Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things))
+        return Recipe(balance = Balance.of(known.light, faces.isNotEmpty()), style = style, crop = crop, touch = touch)
     }
+
+    /** Looked at the same way as when the recipe was made. Null if the recipe doesn't need it. */
+    private suspend fun depth(recipe: Recipe, original: LibraryPhoto): Depth? =
+        if (recipe.touch?.kind == Touch.BOKEH) library.picture(original, SEE_AT)?.let(eyes::depth) else null
 
     /** One look for the whole series, chosen from all the photos together. */
     private suspend fun style(others: List<LookedAt>, photo: LookedAt, hasFaces: Boolean) = StyleName.choose(

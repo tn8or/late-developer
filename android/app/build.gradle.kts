@@ -25,6 +25,12 @@ android {
         release { buildConfigField("String", "STATISTICS_ADDRESS", "\"https://latedeveloper.dk/statistics\"") }
     }
 
+    // The store screenshots show the app people get, without what is only for testing. Signed with the debug key, so it can be installed.
+    if (providers.gradleProperty("storeScreenshots").isPresent) {
+        testBuildType = "release"
+        buildTypes.named("release") { signingConfig = signingConfigs.getByName("debug") }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
