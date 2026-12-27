@@ -7,12 +7,8 @@ public struct FoundSeries: Equatable, Sendable {
 public enum SeriesFinder {
     /// Trips first, then events, then earlier years, each by time.
     public static func find(_ photos: [PhotoFacts], now: Moment) -> [FoundSeries] {
-        let library = photos.filter(\.isPhotograph).sorted(by: PhotoFacts.byTime)
-        let placed = withPlaces(library)
-        let trips = Trips(library: library).find(in: placed)
-        let onTrips = Set(trips.joined().map(\.id))
-        let events = Events(placed.filter { !onTrips.contains($0.id) }).find()
-        func rested(_ group: [PhotoFacts]) -> Bool { now.seconds - group.last!.taken.seconds >= Int64(Proposals.restDays) * day }
+        let (placed, trips, events) = groups(photos)
+        func rested(_ group: [PhotoFacts]) -> Bool { isRested(group, now: now) }
 
         // A trip or an event is told as a whole first, not a week of it because of the date.
         let waiting = Set((trips + events).filter { !$0.contains(where: \.wasInSeries) }.joined().map(\.id))
@@ -25,11 +21,38 @@ public enum SeriesFinder {
             + years.sorted { $0.key < $1.key }.compactMap { offer(.earlierYear, $0.value) }
     }
 
+    /// What to look at first: the rest of the largest trip or event that can't be offered before it has been seen.
+    /// Empty if one can be offered already. In a random order, nearly the whole library would have to be seen before any trip was.
+    /// Only for Apple, where the library knows time and place without opening a photo.
+    public static func toLookAt(_ photos: [PhotoFacts], now: Moment) -> [String] {
+        let (_, trips, events) = groups(photos)
+        let waiting = (trips + events).filter { group in
+            isRested(group, now: now) && !group.contains(where: \.wasInSeries) && group.count { !$0.isUnavailable } >= Proposals.seriesMin
+        }
+        if waiting.contains(where: isSeen) { return [] }
+        // The first of the largest, so it is the same one until it is done.
+        return waiting.reduce([]) { $1.count > $0.count ? $1 : $0 }.filter { !$0.isSeen }.map(\.id)
+    }
+
+    private static func groups(_ photos: [PhotoFacts]) -> (placed: [PhotoFacts], trips: [[PhotoFacts]], events: [[PhotoFacts]]) {
+        let library = photos.filter(\.isPhotograph).sorted(by: PhotoFacts.byTime)
+        let placed = withPlaces(library)
+        let trips = Trips(library: library).find(in: placed)
+        let onTrips = Set(trips.joined().map(\.id))
+        return (placed, trips, Events(placed.filter { !onTrips.contains($0.id) }).find())
+    }
+
+    private static func isRested(_ group: [PhotoFacts], now: Moment) -> Bool {
+        now.seconds - group.last!.taken.seconds >= Int64(Proposals.restDays) * day
+    }
+
+    private static func isSeen(_ group: [PhotoFacts]) -> Bool { group.count(where: \.isSeen) * 10 >= group.count * 9 }
+
     /// A group is offered once. What the user left out then isn't offered as a new series.
     /// It waits until nearly all of it has been looked at, as half a trip gives a poor choice.
     private static func offer(_ kind: Suggestion.Kind, _ group: [PhotoFacts]) -> FoundSeries? {
         if group.contains(where: \.wasInSeries) { return nil }
-        if group.count(where: \.isSeen) * 10 < group.count * 9 { return nil }
+        if !isSeen(group) { return nil }
         let free = group.filter { !$0.isUnavailable && $0.isSeen }
         return free.count >= Proposals.seriesMin ? FoundSeries(kind: kind, photos: free) : nil
     }

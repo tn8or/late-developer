@@ -71,6 +71,8 @@ actor Darkroom {
     private var localIDs: [String: String] = [:]
     /// Photos that failed in this round, such as those only in iCloud without a connection. The next round tries again.
     private var failed: Set<String> = []
+    /// The rest of a trip or an event, to look at before anything else. Nil when it has to be found out again.
+    private var lookFirst: [String]?
     private var series: SeriesInProgress?
 
     init(
@@ -136,6 +138,7 @@ actor Darkroom {
 
     private func begin() async throws {
         failed = []
+        lookFirst = nil
         photos = await library.photos()
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
         localIDs = await library.ids(forStable: Array(stable))
@@ -193,10 +196,11 @@ actor Darkroom {
         return true
     }
 
-    /// A few photos, from all over the library, so that ranks mean something early on. Gives how many it could see.
+    /// A few photos. First from all over the library, so that ranks mean something, and then a whole trip at a time.
+    /// Gives how many it could see.
     private func look(at unseen: [LibraryPhoto]) async throws -> Int {
         var found: [Surveyed] = []
-        for photo in unseen.map({ (fingerprint($0.id), $0) }).sorted(by: { $0.0 < $1.0 }).prefix(Self.glancesPerStep).map(\.1) {
+        for photo in next(of: unseen) {
             guard let image = try? await library.picture(of: photo.id, longestSide: Self.glanceSide, mayDownload: false) else {
                 failed.insert(photo.id)
                 continue
@@ -208,7 +212,20 @@ actor Darkroom {
         return found.count
     }
 
-    private func plan() async throws -> Bool {
+    private func next(of unseen: [LibraryPhoto]) -> [LibraryPhoto] {
+        if store.surveyed.count >= Self.looksBeforePlanning {
+            if lookFirst == nil { lookFirst = SeriesFinder.toLookAt(facts(), now: moment(now())) }
+            let first = Set(lookFirst!)
+            let rest = unseen.filter { first.contains($0.id) }
+            // When it is done, the next step finds another one. If there was none, there won't be until something changes.
+            if rest.count <= Self.glancesPerStep, !first.isEmpty { lookFirst = nil }
+            if !rest.isEmpty { return Array(rest.prefix(Self.glancesPerStep)) }
+        }
+        return unseen.map { (fingerprint($0.id), $0) }.sorted { $0.0 < $1.0 }.prefix(Self.glancesPerStep).map(\.1)
+    }
+
+    /// Also about photos he hasn't looked at yet, so that half a trip isn't taken for a whole one.
+    private func facts() -> [PhotoFacts] {
         let known = photos.filter { !failed.contains($0.id) }
         let seen = known.compactMap { store.surveyed[$0.id] }
         let places = Dictionary(uniqueKeysWithValues: zip(seen.map(\.id), ranks(seen.map { $0.score ?? 0 })))
@@ -218,8 +235,7 @@ actor Darkroom {
             used.formUnion(ids)
             if suggestion.kind.isSeries { usedInSeries.formUnion(ids) }
         }
-        // Also those he hasn't looked at yet, so that half a trip isn't taken for a whole one.
-        let facts = known.map { photo in
+        return known.map { photo in
             let look = store.surveyed[photo.id]
             return PhotoFacts(
                 id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
@@ -227,6 +243,10 @@ actor Darkroom {
                 isUnavailable: used.contains(photo.id), wasInSeries: usedInSeries.contains(photo.id), isSeen: look != nil
             )
         }
+    }
+
+    private func plan() async throws -> Bool {
+        let facts = facts()
         guard let plan = Picker.next(facts, now: moment(now()), taste: store.taste, random: &random) else { return false }
         if plan.kind.isSeries {
             series = SeriesInProgress(plan, in: facts, known: store.alikeLimit)
@@ -264,6 +284,7 @@ actor Darkroom {
         for (local, stable) in stable { localIDs[stable] = local }
         let new = Suggestion(id: UUID().uuidString, kind: kind, photos: photos.map { stable[$0]! }, now: seconds, device: store.device)
         try store.save(new)
+        if kind.isSeries { lookFirst = nil }
         if round == .looking { round = .developing(new.id) }
     }
 

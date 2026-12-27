@@ -134,21 +134,21 @@ struct DarkroomTests {
         }
     }
 
-    @Test func halfATripWaitsForTheRest() async throws {
+    @Test func aTripIsLookedAtWholeBeforeTheRestOfTheLibrary() async throws {
         // Enough to begin planning before everything has been seen.
-        let days = (0..<400).map { LibraryPhoto(id: "day-\($0)", taken: noon - Double(700 - $0) * 86_400, latitude: 55.68, longitude: 12.57) }
+        let days = (0..<1_000).map { LibraryPhoto(id: "day-\($0)", taken: noon - Double(1_300 - $0) * 86_400, latitude: 55.68, longitude: 12.57) }
         let trip = (0..<40).map { LibraryPhoto(id: "trip-\($0)", taken: noon - 100 * 86_400 + Double($0) * 7_200, latitude: 57.72, longitude: 10.58) }
-        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(days + trip), eyes: FakeEyes(), seed: 1, now: { noon })
-        // Stops when he has a few ready and looks on.
+        let folder = tempFolder()
+        let darkroom = try Darkroom(folder: folder, library: FakeLibrary(days + trip), eyes: FakeEyes(), seed: 1, now: { noon })
         let work = Task {
             await darkroom.work { step in
-                if case .looked = step, await darkroom.progress.looked > 300 { withUnsafeCurrentTask { $0?.cancel() } }
+                if case .looked = step, await darkroom.progress.looked >= 350 { withUnsafeCurrentTask { $0?.cancel() } }
             }
         }
         await work.value
-        #expect(await darkroom.progress.looked < 440)
-        #expect(await darkroom.suggestions.count == 3)
-        #expect(await !darkroom.suggestions.contains { $0.kind == .trip })
+        #expect(await darkroom.progress.looked < 400)
+        let seen = try DarkroomStore(folder: folder).surveyed
+        #expect(trip.allSatisfy { seen[$0.id] != nil })
     }
 
     @Test func onAMacThereIsOneNewSuggestionADay() async throws {
