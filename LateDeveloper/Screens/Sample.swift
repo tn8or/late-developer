@@ -39,7 +39,7 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("Series") ? 5 : 1, isSlow: screen == "working")
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("Series") ? 5 : 1, isSlow: screen == "working", isTilted: screen == "lookCropped")
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
@@ -74,6 +74,7 @@ private struct SampleView: View {
 private struct SampleLibrary: PhotoLibrary {
     var count: Int
     var isSlow: Bool
+    var isTilted: Bool
 
     /// With one suggestion made already, so that chance has no say in what is shown.
     func darkroom() async throws -> Darkroom {
@@ -111,6 +112,12 @@ private struct SampleLibrary: PhotoLibrary {
               let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { throw PhotoLibraryError.unreadable }
+        if isTilted {
+            context.translateBy(x: CGFloat(w) / 2, y: CGFloat(h) / 2)
+            context.rotate(by: -4 * .pi / 180)
+            context.scaleBy(x: 1.15, y: 1.15)
+            context.translateBy(x: -CGFloat(w) / 2, y: -CGFloat(h) / 2)
+        }
         // Units of a hundredth of the photo, from the top left.
         context.translateBy(x: 0, y: CGFloat(h))
         context.scaleBy(x: CGFloat(w) / 100, y: -CGFloat(h) / 100)
