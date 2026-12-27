@@ -143,15 +143,18 @@ struct FoundScreen: View {
         Stage(room: .found, title: Text(words?.title ?? " "), line: Text(words?.line ?? " ")) {
             if photos.count == 1 { print } else { strips }
         } actions: {
-            Button("Have a look") { Task { await model.open(suggestion) } }.buttonStyle(BigButton(text: .sunny))
+            Button("Have a look", action: look).buttonStyle(BigButton(text: .sunny))
         }
         .task { if let found = await model.found(suggestion) { words = found } }
     }
+
+    private func look() { Task { await model.open(suggestion) } }
 
     private var print: some View {
         VStack(spacing: -24) {
             PrintView(photo: photos[0], suggestion: suggestion, model: model)
                 .frame(maxHeight: 300)
+                .onTapGesture(perform: look)
                 .rotationEffect(.degrees(-3))
                 .frame(maxWidth: .infinity, alignment: .leading)
             Dodge(mood: .ready).frame(maxHeight: 210).frame(maxWidth: .infinity, alignment: .trailing)
@@ -163,8 +166,10 @@ struct FoundScreen: View {
         let some = photos.count <= 10 ? photos : (0..<10).map { photos[$0 * (photos.count - 1) / 9] }
         let half = (some.count + 1) / 2
         return VStack(spacing: -10) {
-            FilmStrip(photos: Array(some[..<half]), suggestion: suggestion, model: model).rotationEffect(.degrees(-3))
-            FilmStrip(photos: Array(some[half...]), suggestion: suggestion, model: model).rotationEffect(.degrees(2))
+            FilmStrip(photos: Array(some[..<half]), suggestion: suggestion, model: model)
+                .contentShape(.rect).onTapGesture(perform: look).rotationEffect(.degrees(-3))
+            FilmStrip(photos: Array(some[half...]), suggestion: suggestion, model: model)
+                .contentShape(.rect).onTapGesture(perform: look).rotationEffect(.degrees(2))
             Dodge(mood: .ready, hasFilm: false).frame(maxHeight: 250).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }

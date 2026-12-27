@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -211,6 +212,8 @@ private fun WorkingPage(page: Page.Working, actions: Actions) {
 @Composable
 private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color(0xFFF5A81C), { Corner(page.inBin, Ink, actions) }) {
     Heading(page.words.title, page.words.line, Ink)
+    // The photos open the find too. Only for fingers, as a screen reader has the button.
+    val opens = Modifier.pointerInput(actions) { detectTapGestures { actions.look() } }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp)) {
         if (page.pictures.size == 1) {
             val picture = page.pictures.single()
@@ -219,11 +222,11 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
             Canvas(Modifier.fillMaxWidth().height(24.dp)) {
                 drawPath(Path().apply { moveTo(0f, 0f); quadraticTo(size.width / 2, size.height * 1.4f, size.width, 0f) }, Ink, style = Stroke(4.dp.toPx()))
             }
-            Print(picture, shape, Modifier.padding(start = 28.dp, top = 14.dp).width(width).rotate(-3f))
+            Print(picture, shape, Modifier.padding(start = 28.dp, top = 14.dp).width(width).rotate(-3f).then(opens))
             Dodge(Mood.READY, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).width(minOf(178.dp, maxHeight * 0.36f)))
         } else {
             val frames = frameHeight(page.pictures.map { it.width.toFloat() / it.height }, maxWidth - FilmEdge * 2, maxHeight * 0.5f - FilmHoles)
-            Film(page.pictures, frames, Modifier.padding(top = 8.dp))
+            Film(page.pictures, frames, Modifier.padding(top = 8.dp).testTag("film").then(opens))
             // He is a quarter taller than he is wide, and stands clear of the film.
             Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f, (maxHeight - frames - FilmHoles - 16.dp) * 0.8f)), look = -4f, film = false)
         }

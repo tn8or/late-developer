@@ -45,6 +45,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -398,6 +399,22 @@ class ScreensTest {
         assertEquals("what is under the finger stays there", Offset(200f, 0f), Zoom().by(3f, Offset(100f, 400f)).offset)
         assertEquals("not past the left edge", Offset(400f, 50f), Zoom().by(3f).by(1f, pan = Offset(900f, 900f)).offset)
         assertEquals("back in the middle when zoomed out", Zoom(), Zoom().by(3f, Offset.Zero).by(0.1f, Offset.Zero))
+    @Test fun aTapOnThePhotosOpensTheFind() {
+        var looks = 0
+        val actions = object : Actions { override fun look() { looks++ } }
+        val photos = List(3) { landscape(it, 400, 300).asImageBitmap() }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun show(pictures: Int) {
+                scenario.onActivity { it.setContent { PhotoPage(Page.Ready(Words("Found one.", ""), photos.take(pictures)), actions) } }
+                compose.waitForIdle()
+            }
+            show(3)
+            compose.onNodeWithTag("film").performTouchInput { click() }
+            compose.runOnIdle { assertEquals(1, looks) }
+            show(1)
+            compose.onNodeWithContentDescription(app.getString(R.string.developed_photo)).performTouchInput { click() }
+            compose.runOnIdle { assertEquals(2, looks) }
+        }
     }
 
     @Test fun everyPageFits() = everyPageFits("en", mapOf())
