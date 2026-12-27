@@ -4,7 +4,7 @@ import AppIntents
 /// and iOS shows the progress as a Live Activity.
 struct ChargerConnectedIntent: LongRunningIntent, CancellableIntent {
     static let title: LocalizedStringResource = "Charger Connected"
-    static let description = IntentDescription("Logs how long Late Developer may run after you plug in.")
+    static let description = IntentDescription("Develops photos after you plug in, and logs how long it may run.")
 
     private static let limit: TimeInterval = 30 * 60
 
@@ -13,8 +13,8 @@ struct ChargerConnectedIntent: LongRunningIntent, CancellableIntent {
         do {
             try await performBackgroundTask {
                 progress.totalUnitCount = Int64(Self.limit)
-                progress.localizedDescription = "Pretending to develop photos"
-                await WakeRecorder().run(id: id, source: .shortcut, limit: Self.limit) { elapsed in
+                progress.localizedDescription = "Developing photos"
+                await WakeRecorder().run(id: id, source: .shortcut, limit: Self.limit, work: workInDarkroom) { elapsed in
                     progress.completedUnitCount = min(Int64(elapsed), Int64(Self.limit))
                     progress.localizedAdditionalDescription = "\(Int(elapsed) / 60) min so far"
                 }
