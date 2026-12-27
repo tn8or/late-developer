@@ -18,6 +18,15 @@
       "photos": [{"photo": "p1", "kept": false}, {"photo": "p2", "kept": false}, {"photo": "p3", "kept": false}]
     },
     {
+      "id": "f6", "version": 1, "kind": "asked", "state": "waiting", "createdAt": 1798290000, "changedAt": 1798290000, "device": "phone-1",
+      "photos": [{"photo": "p1", "recipe": {
+        "version": 1,
+        "balance": {"exposure": 0, "shadows": 0, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1, "clarity": 0},
+        "style": {"name": "muted", "curve": [0.02, 0.25, 0.5, 0.74, 0.97], "saturation": 0.85, "warmth": 0},
+        "touch": {"kind": "bokeh", "strength": 0.009, "x": 0.3, "y": 0.35, "width": 0.4, "height": 0.5, "focus": 0.93}
+      }}]
+    },
+    {
       "id": "e5", "version": 1, "kind": "asked", "state": "waiting", "createdAt": 1798290000, "changedAt": 1798290000, "device": "phone-1",
       "photos": [{"photo": "p1"}]
     },

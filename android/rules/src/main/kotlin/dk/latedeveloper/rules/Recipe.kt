@@ -55,7 +55,11 @@ data class Style(
 @Serializable
 data class Crop(val x: Double, val y: Double, val width: Double, val height: Double, val angle: Double)
 
-/** The occasional extra. [x], [y] and [radius] belong to "light": a place in the original, and a share of its longer side. */
+/**
+ * The occasional extra. "fisheye" bends the picture. "light" is at [x] and [y] in the original, and [radius] is a share of its longer side.
+ * "bokeh" blurs what is farther away than [focus] in the photo's [Depth]. Its strength is the largest radius of the blur, as a share of
+ * the longer side, and [x], [y], [width] and [height] are where the subject is, if it isn't people.
+ */
 @Serializable
 data class Touch(
     val kind: String,
@@ -63,10 +67,14 @@ data class Touch(
     val x: Double? = null,
     val y: Double? = null,
     val radius: Double? = null,
+    val width: Double? = null,
+    val height: Double? = null,
+    val focus: Double? = null,
 ) {
     companion object {
         const val FISHEYE = "fisheye"
         const val LIGHT = "light"
+        const val BOKEH = "bokeh"
     }
 }
 

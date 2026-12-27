@@ -73,10 +73,12 @@ public struct Crop: Codable, Equatable, Sendable {
     public static let whole = Crop(x: 0, y: 0, width: 1, height: 1, angle: 0)
 }
 
-/// The occasional extra. `x`, `y` and `radius` belong to light: a place in the original, and a share of its longer side.
+/// The occasional extra. Fisheye bends the picture. Light is at `x` and `y` in the original, and `radius` is a share of its longer side.
+/// Bokeh blurs what is farther away than `focus` in the photo's `Depth`. Its strength is the largest radius of the blur, as a share of
+/// the longer side, and `x`, `y`, `width` and `height` are where the subject is, if it isn't people.
 public struct Touch: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case fisheye, light
+        case fisheye, light, bokeh
     }
 
     public var kind: Kind
@@ -84,6 +86,9 @@ public struct Touch: Codable, Equatable, Sendable {
     public var x: Double?
     public var y: Double?
     public var radius: Double?
+    public var width: Double?
+    public var height: Double?
+    public var focus: Double?
 }
 
 extension Double {
