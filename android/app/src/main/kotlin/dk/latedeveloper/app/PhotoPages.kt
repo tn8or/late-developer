@@ -196,8 +196,10 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
             Print(picture, shape, Modifier.padding(start = 28.dp, top = 14.dp).width(width).rotate(-3f))
             Dodge(Mood.READY, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).width(minOf(178.dp, maxHeight * 0.36f)))
         } else {
-            Film(page.pictures, minOf(108.dp, maxHeight * 0.3f), Modifier.padding(top = 8.dp))
-            Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f)), look = -4f, film = false)
+            val frames = frameHeight(page.pictures.map { it.width.toFloat() / it.height }, maxWidth - FilmEdge * 2, maxHeight * 0.5f - FilmHoles)
+            Film(page.pictures, frames, Modifier.padding(top = 8.dp))
+            // He is a quarter taller than he is wide, and stands clear of the film.
+            Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f, (maxHeight - frames - FilmHoles - 16.dp) * 0.8f)), look = -4f, film = false)
         }
     }
     Buttons { Primary(stringResource(R.string.look), text = Yellow, onClick = actions::look) }
@@ -304,18 +306,28 @@ private fun Scene(
     ground: Color, floor: Color, title: String, line: String, mood: Mood,
     corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
     buttons: @Composable ColumnScope.() -> Unit,
-) = Ground(ground, floor, corner) {
-    Heading(title, line, Ink)
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), Alignment.BottomCenter) {
-        Dodge(mood, Modifier.width(minOf(290.dp, maxHeight * 0.8f, maxWidth * 0.8f)))
+) {
+    var feet by remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
+    Ground(ground, floor, corner, feet) {
+        Heading(title, line, Ink)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp).onGloballyPositioned { feet = it.positionInRoot().y + it.size.height }, Alignment.BottomCenter) {
+            Dodge(mood, Modifier.width(minOf(290.dp, maxHeight * 0.8f, maxWidth * 0.8f)))
+        }
+        Buttons(buttons)
     }
-    Buttons(buttons)
 }
 
+/** The floor goes a little further up than the [feet], in pixels from the top, when the buttons below them take a lot of room. */
 @Composable
-private fun Ground(ground: Color, floor: Color, corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) }, content: @Composable ColumnScope.() -> Unit) =
+private fun Ground(
+    ground: Color, floor: Color, corner: @Composable () -> Unit = { Spacer(Modifier.height(48.dp)) },
+    feet: Float = Float.POSITIVE_INFINITY, content: @Composable ColumnScope.() -> Unit,
+) =
     Box(Modifier.fillMaxSize().background(ground)) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(0.27f).align(Alignment.BottomCenter).background(floor))
+        Canvas(Modifier.fillMaxSize()) {
+            val top = minOf(size.height * 0.73f, feet - 28.dp.toPx())
+            drawRect(floor, Offset(0f, top), Size(size.width, size.height - top))
+        }
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             corner()
             content()
@@ -394,11 +406,23 @@ private fun Print(picture: ImageBitmap, shape: Float, modifier: Modifier) = BoxW
     }
 }
 
-/** Photos on a strip of film that runs off both edges. */
+private val FilmEdge = 8.dp
+private val FilmGap = 7.dp
+/** The film above and below the photos, with the holes. */
+private val FilmHoles = 44.dp
+
+/**
+ * Frames side by side, all the same height, each as wide as its photo needs. So nobody loses their head.
+ * As high as is [offered], but at most 100, and low enough for all the photos to fit in the [width]. [shapes] are width divided by height.
+ */
+internal fun frameHeight(shapes: List<Float>, width: Dp, offered: Dp): Dp =
+    minOf((width - FilmGap * (shapes.size - 1)).coerceAtLeast(0.dp) / shapes.sum().coerceAtLeast(0.1f), offered.coerceIn(40.dp, 100.dp))
+
+/** Whole photos on a strip of film that runs off both edges. */
 @Composable
-private fun Film(pictures: List<ImageBitmap>, height: Dp, modifier: Modifier = Modifier) = FilmBase(height, modifier) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.spacedBy(7.dp)) {
-        for (picture in pictures) Image(picture, null, Modifier.weight(1f).height(height * 0.6f).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop)
+private fun Film(pictures: List<ImageBitmap>, frames: Dp, modifier: Modifier = Modifier) = FilmBase(frames + FilmHoles, modifier) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = FilmEdge), Arrangement.spacedBy(FilmGap, Alignment.CenterHorizontally)) {
+        for (picture in pictures) Image(picture, null, Modifier.size(frames * (picture.width.toFloat() / picture.height), frames).clip(RoundedCornerShape(5.dp)), contentScale = ContentScale.FillBounds)
     }
 }
 

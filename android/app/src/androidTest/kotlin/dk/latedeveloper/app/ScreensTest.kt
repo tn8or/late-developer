@@ -50,6 +50,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.photos.DrawnPhotos
@@ -104,10 +106,11 @@ class ScreensTest {
     @get:Rule val rules: RuleChain = RuleChain.outerRule(GrantPermissionRule.grant(*permissions.toTypedArray())).around(drawn).around(compose).around(emptyBuffer)
 
     private fun waitFor(text: String, millis: Long = 60_000) = try {
-        compose.waitUntil("\"$text\"", millis) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil("\"$text\"", millis) { shows(text) }
     } catch (e: ComposeTimeoutException) {
         throw AssertionError("${e.message}. On the screen: ${compose.onAllNodes(isRoot()).printToString()}", e)
     }
+    private fun shows(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
     /**
      * When the app opens, the page it had last is there for a moment before the current one. A tap in that moment is lost,
@@ -252,11 +255,14 @@ class ScreensTest {
             waitFor("One more round")
             note("round", picture())
             tap("One more round")
-            waitFor("Keep it")
-            compose.onNodeWithContentDescription("Back").performClick()
-            waitFor("One more round")
-            tap("One more round")
-            waitFor("Found nothing new")
+            // The emulator is charging, so the app may have found both by itself already.
+            compose.waitUntil("a photo, or nothing new", 60_000) { shows("Keep it") || shows("Found nothing new") }
+            if (shows("Keep it")) {
+                compose.onNodeWithContentDescription("Back").performClick()
+                waitFor("One more round")
+                tap("One more round")
+                waitFor("Found nothing new")
+            }
             note("round-nothing", picture())
             assertEquals(2, app.darkroom.room.shelf.all.value.size)
         }
@@ -288,7 +294,15 @@ class ScreensTest {
     private fun speak(language: String?) {
         app.getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(language.orEmpty())
         val expected = language ?: "en"
-        compose.waitUntil("the app to speak $expected", 20_000) { app.getString(R.string.language) == expected }
+        // Android makes the screen anew for it. Looking for something on the old one as it goes away can make
+        // Compose's test tools wait forever, so nothing is looked for until the new one is there.
+        compose.waitUntil("the app to speak $expected", 20_000) {
+            var onScreen = emptyList<String>()
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                onScreen = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).map { it.getString(R.string.language) }
+            }
+            app.getString(R.string.language) == expected && onScreen.all { it == expected }
+        }
     }
 
     @Test fun theWholeWayInDanish() {
@@ -326,6 +340,14 @@ class ScreensTest {
         } finally {
             speak(null)
         }
+    }
+
+    @Test fun everyFrameOnTheFilmHasRoomForItsWholePhoto() {
+        assertEquals("two fit at full height", 100f, frameHeight(listOf(0.75f, 1.33f), 360.dp, 200.dp).value, 0.01f)
+        assertEquals("never higher than there is room for", 60f, frameHeight(listOf(0.75f), 360.dp, 60.dp).value, 0.01f)
+        val shapes = listOf(1.33f, 0.75f, 1.33f, 1.78f, 0.56f)
+        val height = frameHeight(shapes, 304.dp, 100.dp)
+        assertEquals("a long row fills the width", 304f, height.value * shapes.sum() + 4 * 7, 0.01f)
     }
 
     @Test fun everyPageFits() = everyPageFits("en", mapOf())

@@ -251,15 +251,13 @@ actor Darkroom {
             let scene = try await eyes.scene(in: image)
 
             var recipe = Recipe(
-                balance: Balance(for: measured),
+                balance: Balance(for: measured, hasFaces: !scene.faces.isEmpty),
                 style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion),
                 crop: Cropper.choose(scene)
             )
-            // Only one photo in a series may get a touch, and it is the same one every time it's developed.
-            let luck = fingerprint(suggestion.id)
-            if suggestion.photos[Int(luck % UInt64(suggestion.photos.count))].photo == photo {
-                var random = SeededRandom(seed: luck)
-                recipe.touch = Touch.choose(for: scene, random: &random)
+            // Only one photo in a series may get a touch.
+            if suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
+                recipe.touch = Touch.choose(for: scene, picture: picture, depth: nil)
             }
             let preview = try Renderer(picture, recipe).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.
@@ -414,6 +412,19 @@ actor Darkroom {
     /// Photos doesn't tell apps which time zone a photo was taken in, so this uses the phone's own at that date.
     private func moment(_ date: Date) -> Moment {
         Moment(seconds: Int64(date.timeIntervalSince1970), offset: TimeZone.current.secondsFromGMT(for: date))
+    }
+
+    // MARK: Measuring the library, only in test builds (LATE-84)
+
+    /// The whole library, with what is known about the photos that have been looked at.
+    func libraryFacts() async -> [PhotoFacts] {
+        await library.photos().map { photo in
+            let seen = store.surveyed[photo.id]
+            return PhotoFacts(
+                id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
+                look: seen?.look, isScreenshot: photo.isScreenshot, isDocument: seen?.isDocument ?? false
+            )
+        }
     }
 
     // MARK: One more round, only in test builds (LATE-72)

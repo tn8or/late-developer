@@ -1,0 +1,85 @@
+name: Screenshots
+
+# The pictures for Google Play and the site: the real app on an emulator with the demo photos,
+# and then each screen on a coloured background with a caption. See design/screenshots/README.md.
+on:
+  workflow_dispatch:
+  # Also when what they are made of changes, so it breaks before the day they are needed.
+  pull_request:
+    paths:
+      - design/screenshots/**
+      - design/photos/originals/**
+      - android/app/src/main/kotlin/dk/latedeveloper/app/PhotoPages.kt
+      - android/app/src/androidTest/kotlin/dk/latedeveloper/app/StoreScreenshots.kt
+      - .github/workflows/screenshots.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Build
+        run: android/gradlew -p android -PstoreScreenshots :app:assembleRelease :app:assembleReleaseAndroidTest
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # avdmanager and the emulator look in different places unless told.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          # A download of this size sometimes arrives broken.
+          for try in 1 2 3; do
+            if yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null; then break; fi
+            [ $try -lt 3 ]
+          done
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Take the screenshots
+        run: design/screenshots/take.sh raw/android
+      - name: What went wrong
+        if: failure()
+        run: adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E | tail -80; tail -20 emulator.log
+      - name: Frame them
+        if: ${{ !cancelled() && hashFiles('raw/android/*/*.png') != '' }}
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/node" playwright@1.63.0
+          export NODE_PATH="$RUNNER_TEMP/node/node_modules"
+          "$NODE_PATH/.bin/playwright" install --with-deps chromium-headless-shell
+          node design/screenshots/frame.mjs raw framed
+      - name: Pictures in the log
+        if: ${{ !cancelled() && hashFiles('raw/android/*/*.png') != '' }}
+        # For readers who can't reach the artifact.
+        run: |
+          for f in raw/android/*/*.png; do
+            echo "SCREENSHOT-BEGIN $f"; base64 -w 1000 "$f"; echo SCREENSHOT-END
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: |
+            raw
+            framed

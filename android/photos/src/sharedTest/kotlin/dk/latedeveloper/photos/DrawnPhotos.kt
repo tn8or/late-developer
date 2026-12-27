@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.rules.ExternalResource
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -64,9 +65,13 @@ class DrawnPhotos : ExternalResource() {
     }
 
     /** Puts a photo in the library the way a camera would, so this app doesn't own it. Returns its number. */
-    fun shoot(name: String, picture: Bitmap, taken: String, place: Pair<Double, Double>? = null, orientation: Int = ExifInterface.ORIENTATION_NORMAL): Long {
+    fun shoot(name: String, picture: Bitmap, taken: String, place: Pair<Double, Double>? = null, orientation: Int = ExifInterface.ORIENTATION_NORMAL): Long =
+        shoot(name, ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray(), taken, place, orientation)
+
+    /** The same with a finished JPEG, whose picture isn't touched. */
+    fun shoot(name: String, jpeg: ByteArray, taken: String, place: Pair<Double, Double>? = null, orientation: Int = ExifInterface.ORIENTATION_NORMAL): Long {
         val file = File(scratch, "$name.jpg")
-        file.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+        file.writeBytes(jpeg)
         ExifInterface(file).apply {
             setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, taken)
             setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, "+02:00")

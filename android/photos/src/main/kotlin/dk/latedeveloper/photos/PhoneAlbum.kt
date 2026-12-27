@@ -12,6 +12,7 @@ import android.provider.MediaStore.Images.Media
 import androidx.exifinterface.media.ExifInterface
 import dk.latedeveloper.darkroom.Album
 import dk.latedeveloper.darkroom.LibraryPhoto
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.Renderer
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,7 @@ import java.time.ZoneId
 class PhoneAlbum(private val context: Context, private val library: PhoneLibrary) : Album {
     private val resolver = context.contentResolver
 
-    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String) {
+    override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String, depth: Depth?) {
         val fileName = "Late Developer $name.jpg"
         val (finished, halfDone) = copies(fileName)
         halfDone.forEach { resolver.delete(it, null, null) }
@@ -38,7 +39,7 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         val folder = File(context.cacheDir, "saving").apply { mkdirs() }
         val file = File(folder, fileName)
         try {
-            draw(photo, recipe, file)
+            draw(photo, recipe, depth, file)
             describe(photo, file)
             publish(file, fileName, library.isFavourite(photo.mediaId))
         } catch (e: SecurityException) {
@@ -63,7 +64,7 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         return finished to halfDone
     }
 
-    private suspend fun draw(photo: LibraryPhoto, recipe: Recipe, file: File) = withContext(Dispatchers.Default) {
+    private suspend fun draw(photo: LibraryPhoto, recipe: Recipe, depth: Depth?, file: File) = withContext(Dispatchers.Default) {
         // The original is held as plain numbers, four bytes a pixel. A third of the memory leaves room for the rest of the app.
         val mostPixels = Runtime.getRuntime().maxMemory() / 3 / 4
         val original = try {
@@ -72,7 +73,7 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
             library.fullPicture(photo.mediaId, mostPixels / 3)
         } ?: throw IOException("The original can't be opened")
 
-        val renderer = Renderer(original.picture, recipe)
+        val renderer = Renderer(original.picture, recipe, depth)
         val result = Bitmap.createBitmap(renderer.width, renderer.height, Bitmap.Config.ARGB_8888)
         try {
             // Strips on every core. They touch different rows, so they can't get in each other's way.
