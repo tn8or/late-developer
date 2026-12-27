@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreLocation
+import CoreVideo
 import Foundation
 import ImageIO
 import Photos
@@ -118,6 +119,41 @@ private func library() -> [LibraryPhoto] {
 /// In the app there is only one darkroom.
 @Suite(.serialized, .timeLimit(.minutes(3)))
 struct DarkroomTests {
+    /// The photo lies on its side in the file, as when an iPhone is held upright.
+    @Test func hdrFollowsTheCropIntoTheCopy() throws {
+        let plain = NSMutableData()
+        let writer = try #require(CGImageDestinationCreateWithData(plain, UTType.heic.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(writer, try testPicture(width: 800, height: 600).image(), [kCGImagePropertyOrientation: 6] as CFDictionary)
+        // Bright only where the upright photo has its top left quarter: the bottom left of the file.
+        let layer = Data((0..<300).flatMap { y in (0..<400).map { x in x < 200 && y >= 150 ? UInt8(200) : 0 } })
+        let reading = CGImageMetadataCreateMutable()
+        let space = "http://ns.apple.com/HDRGainMap/1.0/" as CFString
+        #expect(CGImageMetadataRegisterNamespaceForPrefix(reading, space, "HDRGainMap" as CFString, nil))
+        #expect(CGImageMetadataSetValueWithPath(reading, nil, "HDRGainMap:HDRGainMapVersion" as CFString, 65_536 as CFNumber))
+        CGImageDestinationAddAuxiliaryDataInfo(writer, kCGImageAuxiliaryDataTypeHDRGainMap, [
+            kCGImageAuxiliaryDataInfoData: layer, kCGImageAuxiliaryDataInfoMetadata: reading,
+            kCGImageAuxiliaryDataInfoDataDescription: [
+                kCGImagePropertyWidth: 400, kCGImagePropertyHeight: 300, kCGImagePropertyBytesPerRow: 400,
+                kCGImagePropertyPixelFormat: Int(kCVPixelFormatType_OneComponent8),
+            ],
+        ] as CFDictionary)
+        #expect(CGImageDestinationFinalize(writer))
+        let original = plain as Data
+
+        // The top half of the photo.
+        let recipe = Recipe(balance: .none, style: StyleName.muted.style, crop: Crop(x: 0, y: 0, width: 1, height: 0.5, angle: 0))
+        let copy = try Renderer(Picture(file: original), recipe).picture().file(detailsFrom: original, recipe: recipe, quality: 0.9)
+        let source = try #require(CGImageSourceCreateWithData(copy as CFData, nil))
+        let info = try #require(CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeHDRGainMap) as? [CFString: Any])
+        let about = try #require(info[kCGImageAuxiliaryDataInfoDataDescription] as? [CFString: Any])
+        #expect(about[kCGImagePropertyWidth] as? Int == 300 && about[kCGImagePropertyHeight] as? Int == 200)
+        #expect(info[kCGImageAuxiliaryDataInfoMetadata] != nil)
+        let row = try #require(about[kCGImagePropertyBytesPerRow] as? Int)
+        let grey = [UInt8](try #require(info[kCGImageAuxiliaryDataInfoData] as? Data))
+        #expect(grey[100 * row + 50] > 180 && grey[100 * row + 250] < 20, "bright to the left, dark to the right")
+        #expect(grey[190 * row + 50] > 180, "all the way down, because the rest is cropped away")
+    }
+
     @Test func fillsTheBufferAndStops() async throws {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
         await darkroom.work()

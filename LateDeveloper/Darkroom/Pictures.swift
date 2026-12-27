@@ -50,13 +50,18 @@ extension Picture {
     }
 
     /// A HEIC file with the camera's details from the original: date, place, lens and so on.
-    func file(detailsFrom original: Data? = nil, quality: Double) throws -> Data {
+    /// With the recipe that this picture was made by, the original's HDR comes along too.
+    func file(detailsFrom original: Data? = nil, recipe: Recipe? = nil, quality: Double) throws -> Data {
         var details: [CFString: Any] = [:]
+        var layers: [HDRLayer] = []
         if let original, let source = CGImageSourceCreateWithData(original as CFData, nil),
            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
-            for key in [kCGImagePropertyExifDictionary, kCGImagePropertyGPSDictionary, kCGImagePropertyTIFFDictionary] {
+            for key in [kCGImagePropertyExifDictionary, kCGImagePropertyGPSDictionary, kCGImagePropertyTIFFDictionary, kCGImagePropertyIPTCDictionary] {
                 details[key] = properties[key]
             }
+            if let recipe { layers = HDRLayer.layers(of: source).map { $0.following(recipe) } }
+            // The iPhone notes here how bright its HDR may get.
+            if !layers.isEmpty { details[kCGImagePropertyMakerAppleDictionary] = properties[kCGImagePropertyMakerAppleDictionary] }
             // These describe the original's pixels, not ours.
             if var exif = details[kCGImagePropertyExifDictionary] as? [CFString: Any] {
                 exif[kCGImagePropertyExifPixelXDimension] = nil
@@ -74,6 +79,7 @@ extension Picture {
         guard let destination = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil)
         else { throw PhotoLibraryError.notSaved }
         CGImageDestinationAddImage(destination, try image(), details as CFDictionary)
+        for layer in layers { layer.add(to: destination) }
         guard CGImageDestinationFinalize(destination) else { throw PhotoLibraryError.notSaved }
         return data as Data
     }
