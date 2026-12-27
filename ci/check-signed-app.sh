@@ -17,7 +17,7 @@ if [[ "$IPA" == *.pkg ]]; then
   APP=$(find "$WORK/pkg" -name '*.app' -prune | head -n 1)
   INFO="$APP/Contents/Info.plist" PROFILE="$APP/Contents/embedded.provisionprofile" ID_KEY=com.apple.application-identifier
   codesign -d --entitlements - --xml "$APP" > "$WORK/entitlements.plist"
-  for key in app-sandbox personal-information.photos-library; do
+  for key in app-sandbox personal-information.photos-library network.client; do
     /usr/libexec/PlistBuddy -c "Print :com.apple.security.$key" "$WORK/entitlements.plist" | grep -qx true \
       || { echo "::error::The Mac app has lost its entitlement for $key."; exit 1; }
   done
