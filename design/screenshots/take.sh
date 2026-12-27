@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Takes the store screenshots on a running emulator: the real app, with the demo photos in its library.
-# Build first: android/gradlew -p android :app:assembleDebug :app:assembleDebugAndroidTest
+# Build first: android/gradlew -p android -PstoreScreenshots :app:assembleRelease :app:assembleReleaseAndroidTest
 #
 # Usage: take.sh output-folder
 
@@ -18,8 +18,8 @@ adb emu power status discharging
 adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural || true
 adb shell settings put global heads_up_notifications_enabled 0
 
-adb install -r "$APKS/debug/app-debug.apk"
-adb install -r "$APKS/androidTest/debug/app-debug-androidTest.apk"
+adb install -r "$APKS/release/app-release.apk"
+adb install -r "$APKS/androidTest/release/app-release-androidTest.apk"
 adb shell rm -rf $FOLDER
 
 # A tidy status bar: ten o'clock and nobody else's icons.
