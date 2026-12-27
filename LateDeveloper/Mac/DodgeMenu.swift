@@ -14,10 +14,11 @@ struct DodgeMenu: View {
         Button("Quit Late Developer") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 
-    private var status: String {
+    private var status: LocalizedStringResource {
         switch model.screen {
         case .welcome, .refused: "He hasn’t seen your photos yet"
         case .found, .look, .done: "There’s something to look at"
+        case .question: "He has a question for you"
         case .working: "In the darkroom"
         case .nothing: BackgroundScheduler.shared.isRunning ? "In the darkroom" : "Nothing worth waking you for"
         }

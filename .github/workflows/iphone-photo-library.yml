@@ -1,0 +1,56 @@
+name: iPhone photo library
+
+# The one test that uses the simulator's own photo library (ApplePhotosTests). It needs a simulator that
+# is started beforehand, and that can overload the Mac until it stops answering. So it is not part of CI,
+# and runs only on main, when the code that talks to the photo library has changed. On a branch, or after a
+# change to the test itself, start it by hand: Actions > iPhone photo library > Run workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - LateDeveloper/Darkroom/ApplePhotos.swift
+      - LateDeveloper/Darkroom/PhotoLibrary.swift
+      - ci/run-tests.sh
+      - .github/workflows/iphone-photo-library.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-photo-library-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  photos:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select newest stable Xcode
+        uses: ./.github/actions/select-xcode
+      - name: Pick a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - name: Build the tests
+        # Before the simulator starts, so the two don't fight over the machine.
+        run: |
+          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "id=$UDID" -derivedDataPath build -quiet
+      - name: Start the simulator
+        timeout-minutes: 8
+        # The test follows right away. Waiting for a quiet machine doesn't work: the load of a simulator that
+        # is just left running went from 385 to 559 in 4 minutes (2026-12-27).
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
+          # What keeps the machine busy, for when it freezes.
+          uptime; ps -Aro pcpu,time,comm | awk 'NR <= 20'
+      - name: Test
+        timeout-minutes: 9
+        # It takes about 2 minutes when it works, and a frozen Mac doesn't recover.
+        run: TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 300 ApplePhotosTests

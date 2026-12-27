@@ -2,20 +2,26 @@ import CoreGraphics
 import Foundation
 import Rules
 
+extension Language {
+    /// The one the app's other texts are in.
+    static var current: Language { Bundle.main.preferredLocalizations.first?.hasPrefix("da") == true ? .danish : .english }
+}
+
 /// How Dodge tells about a suggestion: a headline and a line below it.
 struct Found: Equatable, Sendable {
     var title: String
     var line: String
 
-    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?) {
-        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count) }
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?, in language: Language = .current) {
+        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count, in: language) }
+        let isDanish = language == .danish
         if !kind.isSeries {
-            title = text ?? "Found one."
-            line = recipe.map { Caption.done($0) } ?? ""
+            title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
+            line = recipe.map { Caption.done($0, in: language) } ?? ""
         } else {
             title = text.flatMap { $0.range(of: ". ", options: .backwards).map { end in text![..<end.lowerBound] + "." } }.map(String.init)
-                ?? "Found a few that belong together."
-            line = "\(Caption.number(count)) of them."
+                ?? (isDanish ? "Fandt nogle, der hører sammen." : "Found a few that belong together.")
+            line = "\(Caption.number(count, in: language)) \(isDanish ? "billeder" : "of them")."
         }
     }
 }
@@ -55,6 +61,7 @@ actor Darkroom {
     private var store: DarkroomStore
     private var random: SeededRandom
     private var isWorking = false
+    private var isSending = false
     /// When he last began to look through the library.
     private var turnBegan: Date?
     private var photos: [LibraryPhoto] = []
@@ -137,6 +144,9 @@ actor Darkroom {
                 try store.remove(suggestion)
             }
         }
+        var tally = store.tally
+        tally.uncropped = tally.uncropped.filter { store.suggestions[$0.key]?.state == .shown }
+        try store.save(tally)
     }
 
     private func step() async throws -> Step {
@@ -241,15 +251,13 @@ actor Darkroom {
             let scene = try await eyes.scene(in: image)
 
             var recipe = Recipe(
-                balance: Balance(for: measured),
+                balance: Balance(for: measured, hasFaces: !scene.faces.isEmpty),
                 style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion),
                 crop: Cropper.choose(scene)
             )
-            // Only one photo in a series may get a touch, and it is the same one every time it's developed.
-            let luck = fingerprint(suggestion.id)
-            if suggestion.photos[Int(luck % UInt64(suggestion.photos.count))].photo == photo {
-                var random = SeededRandom(seed: luck)
-                recipe.touch = Touch.choose(for: scene, random: &random)
+            // Only one photo in a series may get a touch.
+            if suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
+                recipe.touch = Touch.choose(for: scene, picture: picture, depth: nil)
             }
             let preview = try Renderer(picture, recipe).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.
@@ -289,8 +297,13 @@ actor Darkroom {
         let preview = try await Renderer(Picture(before(photo)), recipe).picture().file(quality: 0.85)
         // The user may have answered in the meantime.
         guard let changed = store.suggestions[id]?.cropped(photo, to: crop, now: seconds) else { return }
+        let hadCrop = store.suggestions[id]?.photos.first { $0.photo == photo }?.recipe?.crop != nil
         try store.writePreview(preview, of: photo, in: id)
         try store.save(changed)
+
+        var tally = store.tally
+        if crop != nil { tally.uncropped[id]?.remove(photo) } else if hadCrop { tally.uncropped[id, default: []].insert(photo) }
+        try store.save(tally)
     }
 
     /// Keeps all, some or none of the photos. The copies are made by the next steps.
@@ -306,11 +319,53 @@ actor Darkroom {
             }
         }
         try store.learn(taste)
+
+        var tally = store.tally
+        let uncropped = tally.uncropped.removeValue(forKey: id) ?? []
+        tally.statistics = tally.statistics.counting(Edit.decided(suggestion, keep: keep, uncropped: uncropped), now: seconds)
+        try store.save(tally)
     }
 
     func undo(_ id: String) throws {
         guard let undone = store.suggestions[id]?.undone(now: seconds) else { return }
         try store.save(undone)
+    }
+
+    // MARK: Anonymous statistics
+
+    var statistics: Statistics { store.tally.statistics }
+
+    var shouldAskAboutStatistics: Bool {
+        statistics.shouldAsk(decisions: store.suggestions.values.count { [.kept, .saved, .rejected].contains($0.state) })
+    }
+
+    /// A no deletes what hasn't been sent.
+    func allowStatistics(_ yes: Bool) throws {
+        var tally = store.tally
+        tally.statistics = tally.statistics.choosing(yes)
+        if !yes { tally.triedAt = nil }
+        try store.save(tally)
+    }
+
+    /// Sends what has been counted, if the user said yes and a week has passed. It tries once a day at most,
+    /// and nothing is taken out of the count unless `post` says that it was received.
+    func sendStatistics(from platform: Report.Platform, app: String, post: @Sendable (Report) async -> Bool) async throws {
+        let start = seconds
+        // A clock that was set back must not stop it for good.
+        let hasJustTried = store.tally.triedAt.map { (0..<86_400).contains(start - $0) } ?? false
+        guard !isSending, !hasJustTried, statistics.isDue(now: start) else { return }
+        isSending = true
+        defer { isSending = false }
+
+        var tally = store.tally
+        tally.triedAt = start
+        try store.save(tally)
+        let report = Report(statistics, platform: platform, app: app)
+        guard await post(report) else { return }
+        // The user may have answered more, or turned it off, in the meantime.
+        tally = store.tally
+        tally.statistics = tally.statistics.sent(report, now: seconds)
+        try store.save(tally)
     }
 
     private func nextCopy() -> (suggestion: Suggestion, photo: SuggestedPhoto)? {
@@ -357,6 +412,19 @@ actor Darkroom {
     /// Photos doesn't tell apps which time zone a photo was taken in, so this uses the phone's own at that date.
     private func moment(_ date: Date) -> Moment {
         Moment(seconds: Int64(date.timeIntervalSince1970), offset: TimeZone.current.secondsFromGMT(for: date))
+    }
+
+    // MARK: Measuring the library, only in test builds (LATE-84)
+
+    /// The whole library, with what is known about the photos that have been looked at.
+    func libraryFacts() async -> [PhotoFacts] {
+        await library.photos().map { photo in
+            let seen = store.surveyed[photo.id]
+            return PhotoFacts(
+                id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
+                look: seen?.look, isScreenshot: photo.isScreenshot, isDocument: seen?.isDocument ?? false
+            )
+        }
     }
 
     // MARK: One more round, only in test builds (LATE-72)

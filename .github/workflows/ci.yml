@@ -55,7 +55,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,6 +72,7 @@ jobs:
           plist=build/Build/Products/Release-iphoneos/LateDeveloper.app/Info.plist
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist"
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" = false
+          test -f "$(dirname "$plist")/PrivacyInfo.xcprivacy"
       - name: Pick a simulator
         run: |
           udid=$(xcrun simctl list devices available -j | jq -r '
@@ -82,20 +83,16 @@ jobs:
       - name: Test
         timeout-minutes: 18
         run: ci/run-tests.sh 720
-      - name: Test with the simulator's own photo library
-        timeout-minutes: 15
-        run: |
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
-          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 540 ApplePhotosTests
+      - name: Check that every text has Danish
+        run: ci/check-danish.sh
 
   # The same app and the same tests, straight on the Mac. ApplePhotosTests are left out, because
-  # nobody can say yes to photos on a CI machine. They run in the simulator, in the job above.
+  # nobody can say yes to photos on a CI machine. They run in iphone-photo-library.yml.
   mac:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       DESTINATION: platform=macOS,arch=arm64
     steps:
@@ -116,12 +113,15 @@ jobs:
           plutil -extract LSApplicationCategoryType raw "$app/Info.plist"
           test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$app/Info.plist")" = false
           test -f "$app/Resources/BagelFatOne-Regular.ttf"
+          test -f "$app/Resources/PrivacyInfo.xcprivacy"
       - name: Build the tests
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "$DESTINATION" -derivedDataPath build -quiet \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
           codesign -d --entitlements - build/Build/Products/Debug/LateDeveloper.app
+      - name: Check that every text has Danish
+        run: ci/check-danish.sh
       - name: Test
         timeout-minutes: 12
         run: |
@@ -130,7 +130,7 @@ jobs:
             -destination "$DESTINATION" -derivedDataPath build 2>&1 | grep -E "Test run|✔|✘|↳|error:|\*\* TEST"
       - name: Screenshots
         if: success() || failure()
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: |
           mkdir screenshots
           shoot() {  # name, seconds to wait, launch arguments
@@ -147,7 +147,7 @@ jobs:
             echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
           }
           shoot log 8 -sampleLog
-          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more; do
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more question statistics; do
             case $screen in *Series) wait=16;; *) wait=6;; esac
             shoot "$screen" $wait -sample "$screen"
           done
@@ -155,6 +155,14 @@ jobs:
           shoot round 6 -sample found -oneMoreRound
           shoot round-danish 6 -AppleLanguages "(da)" -sample nothing -oneMoreRound
           shoot reopened 11 -sample found -reopen
+          # In Danish, in the smallest window there can be. A flag without a value goes last: otherwise the
+          # Mac takes a later value for a file to open, and shows no window.
+          danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
+          shoot log-danish 8 "${danish[@]}" -sampleLog
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more question statistics; do
+            case $screen in *Series) wait=16;; *) wait=6;; esac
+            shoot "$screen-danish" $wait "${danish[@]}" -sample "$screen" -smallest
+          done
       - uses: actions/upload-artifact@v7
         if: success() || failure()
         with:

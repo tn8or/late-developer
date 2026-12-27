@@ -4,7 +4,7 @@
 // ../shared-tests/statistics.json holds reports that the apps send.
 
 const ONE_OF = {
-  style: ["muted", "warm", "cool", "mono"],
+  style: ["muted", "warm", "cool", "mono", "vivid"],
   light: ["darker", "little", "some", "much"],
   colour: ["little", "some", "much"],
   crop: ["none", "little", "much", "undone"],
@@ -14,10 +14,11 @@ const ONE_OF = {
 const FIELDS = [...Object.keys(ONE_OF), "count"];
 const PLATFORMS = ["iphone", "mac", "android"];
 const APP_VERSION = /^\d{1,3}(\.\d{1,3}){1,2}$/;
-// One of each possible line is 768.
+// One of each possible line is 960.
 const MOST_LINES = Object.values(ONE_OF).reduce((product, values) => product * values.length, 1);
 const MOST_PHOTOS = 10_000;
-const MOST_BYTES = 100_000;
+// The longest possible report is about 102,000.
+const MOST_BYTES = 150_000;
 
 export async function receiveStatistics(request, env) {
   if (request.method !== "POST") return answer(405, { Allow: "POST" });
