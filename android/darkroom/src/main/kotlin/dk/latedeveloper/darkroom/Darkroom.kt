@@ -211,10 +211,11 @@ class Darkroom(
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
 
-    /** The part of the photo that the recipe keeps, as the camera took it. */
+    /** The part of the photo that the recipe keeps, as the camera took it. All of it if it was turned, so it can be seen that it leaned. */
     suspend fun before(id: String, key: String): Picture? {
         val crop = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe?.crop
         val picture = library.picture(original(key) ?: return null, PREVIEW_AT) ?: return null
+        if (crop != null && crop.angle != 0.0) return picture
         return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
     }
 
