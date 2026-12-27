@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dk.latedeveloper.log.Summary
@@ -44,15 +45,16 @@ fun LogScreen(
     onShare: (List<WakeEntry>) -> Unit,
     onBack: (() -> Unit)? = null,
     onLicences: (() -> Unit)? = null,
+    onStatistics: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
         Scaffold(topBar = {
             TopAppBar(
                 title = { Text("Late Developer") },
-                navigationIcon = { onBack?.let { TextButton(onClick = it) { Text("Back") } } },
+                navigationIcon = { onBack?.let { TextButton(onClick = it) { Text(stringResource(R.string.back)) } } },
                 actions = {
-                    TextButton(onClick = { onShare(entries) }, enabled = entries.isNotEmpty()) { Text("Share log") }
+                    TextButton(onClick = { onShare(entries) }, enabled = entries.isNotEmpty()) { Text(stringResource(R.string.share_log)) }
                 },
             )
         }) { insets ->
@@ -65,10 +67,11 @@ fun LogScreen(
             ) {
                 items(problems) { Problem(it) }
                 item { SummaryCard(remember(entries) { Summary.of(entries, System.currentTimeMillis()) }, waitingFor) }
-                onLicences?.let { item { TextButton(onClick = it) { Text("Licences") } } }
-                item { Text("Log", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+                onStatistics?.let { item { TextButton(onClick = it) { Text(stringResource(R.string.statistics)) } } }
+                onLicences?.let { item { TextButton(onClick = it) { Text(stringResource(R.string.licences)) } } }
+                item { Text(stringResource(R.string.open_log), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                 if (runs.isEmpty()) {
-                    item { Text("Nothing yet. Plug in and go and do something else.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { Text(stringResource(R.string.log_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 items(runs, key = { it.id }) { RunRow(it) }
             }
@@ -88,17 +91,17 @@ private fun Problem(text: String) {
 private fun SummaryCard(summary: Summary, waitingFor: String?) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("So far", style = MaterialTheme.typography.titleMedium)
-            Fact("Days with 10+ minutes", "${summary.goodDays} of ${summary.days}")
-            Fact("Longest run", duration(summary.longestMillis))
-            Fact("On Android Auto", duration(summary.inCarMillis))
-            Fact("Everywhere else", duration(summary.elsewhereMillis))
-            Fact("Checks on power without a run", "${summary.checksOnPowerWithoutRun} of ${summary.checksOnPower}")
-            Fact("Graphics chip off screen", when {
-                summary.gpuTests == 0 -> "not tried"
-                else -> "worked ${summary.gpuTests - summary.gpuFailures} of ${summary.gpuTests}"
+            Text(stringResource(R.string.so_far), style = MaterialTheme.typography.titleMedium)
+            Fact(stringResource(R.string.good_days), stringResource(R.string.one_of, summary.goodDays, summary.days))
+            Fact(stringResource(R.string.longest_run), duration(summary.longestMillis))
+            Fact(stringResource(R.string.in_car), duration(summary.inCarMillis))
+            Fact(stringResource(R.string.elsewhere), duration(summary.elsewhereMillis))
+            Fact(stringResource(R.string.checks_without_run), stringResource(R.string.one_of, summary.checksOnPowerWithoutRun, summary.checksOnPower))
+            Fact(stringResource(R.string.graphics), when {
+                summary.gpuTests == 0 -> stringResource(R.string.graphics_not_tried)
+                else -> stringResource(R.string.graphics_worked, summary.gpuTests - summary.gpuFailures, summary.gpuTests)
             })
-            if (waitingFor != null) Small("Next run: $waitingFor")
+            if (waitingFor != null) Small(stringResource(R.string.next_run, waitingFor))
         }
     }
 }
@@ -120,7 +123,7 @@ private fun RunRow(entry: WakeEntry) {
         Fact(started(entry.start), duration(entry.activeMillis))
         Small(facts(entry).joinToString(" · "))
         entry.detail?.let { Small(it) }
-        entry.gpu.lastError?.let { Small("Graphics chip: $it") }
+        entry.gpu.lastError?.let { Small(stringResource(R.string.graphics_error, it)) }
         HorizontalDivider(Modifier.padding(top = 8.dp))
     }
 }
@@ -129,38 +132,53 @@ private fun RunRow(entry: WakeEntry) {
 private fun Small(text: String) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+@Composable
 private fun facts(entry: WakeEntry): List<String> {
     val state = entry.startState
     return listOfNotNull(
         outcome(entry.outcome),
         "Android Auto".takeIf { entry.wasInCar },
-        if (state.locked) "locked" else "unlocked",
+        if (state.locked) stringResource(R.string.locked) else stringResource(R.string.unlocked),
         state.batteryLevel?.let { "${(it * 100).roundToInt()}%" },
-        if (state.onPower) "on power" else "on battery",
-        entry.endState.thermal.takeIf { it != "none" }?.let { "heat: $it" },
-        entry.longestFreezeMillis.takeIf { it > 0 }?.let { "frozen up to ${duration(it)}" },
-        entry.gpu.takeIf { it.tests > 0 }?.let { "graphics chip ${it.tests - it.failures}/${it.tests}" },
+        if (state.onPower) stringResource(R.string.on_power) else stringResource(R.string.on_battery),
+        entry.endState.thermal.takeIf { it != "none" }?.let { stringResource(R.string.heat, heat(it)) },
+        entry.longestFreezeMillis.takeIf { it > 0 }?.let { stringResource(R.string.frozen, duration(it)) },
+        entry.gpu.takeIf { it.tests > 0 }?.let { stringResource(R.string.graphics_share, it.tests - it.failures, it.tests) },
     )
 }
 
+@Composable
 private fun outcome(outcome: WakeOutcome): String? = when (outcome) {
-    WakeOutcome.RUNNING -> "running now"
-    WakeOutcome.FINISHED -> "ran to our own limit"
-    WakeOutcome.UNPLUGGED -> "stopped when unplugged"
-    WakeOutcome.EXPIRED -> "stopped by Android"
-    WakeOutcome.KILLED -> "ended without warning"
+    WakeOutcome.RUNNING -> stringResource(R.string.run_running)
+    WakeOutcome.FINISHED -> stringResource(R.string.run_finished)
+    WakeOutcome.UNPLUGGED -> stringResource(R.string.run_unplugged)
+    WakeOutcome.EXPIRED -> stringResource(R.string.run_expired)
+    WakeOutcome.KILLED -> stringResource(R.string.run_killed)
     WakeOutcome.MARKER -> null
+}
+
+/** The log keeps Android's own word for it, in English. */
+@Composable
+private fun heat(level: String): String = when (level) {
+    "light" -> stringResource(R.string.heat_light)
+    "moderate" -> stringResource(R.string.heat_moderate)
+    "severe" -> stringResource(R.string.heat_severe)
+    "critical" -> stringResource(R.string.heat_critical)
+    "emergency" -> stringResource(R.string.heat_emergency)
+    "shutdown" -> stringResource(R.string.heat_shutdown)
+    else -> level
 }
 
 private fun started(millis: Long): String =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
 
+@Composable
 private fun duration(millis: Long): String {
     val seconds = millis / 1000
     return when {
-        seconds >= 3600 -> "${seconds / 3600} h ${seconds % 3600 / 60} min"
-        seconds >= 60 -> "${seconds / 60} min ${seconds % 60} s"
-        else -> "$seconds s"
+        seconds >= 3600 -> stringResource(R.string.hours, seconds / 3600, seconds % 3600 / 60)
+        seconds >= 60 -> stringResource(R.string.minutes, seconds / 60, seconds % 60)
+        else -> stringResource(R.string.seconds, seconds)
     }
 }
