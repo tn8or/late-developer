@@ -72,6 +72,8 @@ class PhotoModel(
             Place.Bin -> emit(binned(now.language))
             Place.Log -> emit(Page.Log)
             Place.Licences -> emit(Page.Licences)
+            Place.Question -> emit(Page.Question)
+            Place.Statistics -> room.tally.all.collect { emit(Page.Statistics(it)) }
         }
     }
 
@@ -135,8 +137,12 @@ class PhotoModel(
 
     override fun openLog() = tap { it.openLog() }
     override fun openLicences() = tap { it.openLicences() }
+    override fun openStatistics() = tap { it.openStatistics() }
+    override fun allowStatistics(yes: Boolean) = tap { it.allowStatistics(yes) }
     override fun openBin() = tap { it.openBin() }
     override fun look() = tap { it.look() }
+    /** Straight to one that was just made. */
+    fun look(id: String) = tap { it.look(id) }
     override fun back() = tap { it.back() }
     override fun pick(photo: String) = tap { it.pick(photo) }
     override fun keep() = tap { it.keep() }
