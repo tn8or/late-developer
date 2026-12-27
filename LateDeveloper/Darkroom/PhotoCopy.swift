@@ -13,37 +13,35 @@ extension ApplePhotos {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
 
+        // Everything that can go wrong with a file does so here, before the library is touched.
         let resources = PHAssetResource.assetResources(for: original)
         var parts: [Part] = []
         for resource in resources where [.photo, .alternatePhoto, .pairedVideo].contains(resource.type) {
             parts.append(try await Self.part(resource, in: folder, mayDownload: mayDownload))
         }
-        // The video as it plays now, which the user may have edited.
+        let hasTwoOriginals = parts.contains { $0.type == .alternatePhoto }
+        // The video as it plays now, which the user may have edited. A Live Photo that is turned off keeps only the untouched one.
         let video = resources.first { $0.type == .fullSizePairedVideo } ?? resources.first { $0.type == .pairedVideo }
         let isLive = original.mediaSubtypes.contains(.photoLive) && video != nil
+        var moving: URL?
         if isLive, let video {
-            let file = if let part = parts.first(where: { $0.type == video.type }) { part.url } else {
-                try await Self.part(video, in: folder, mayDownload: mayDownload).url
-            }
-            parts += try await Self.edit(copy, video: file, recipe, in: folder)
+            moving = parts.first { $0.type == video.type }?.url
+            if moving == nil { moving = try await Self.part(video, in: folder, mayDownload: mayDownload).url }
         }
-        if !PHAssetCreationRequest.supportsAssetResourceTypes(parts.map { NSNumber(value: $0.type.rawValue) }) {
-            // Better to say that it wasn't saved than to make a still of a Live Photo.
-            if isLive { throw PhotoLibraryError.notSaved }
-            parts = []
-        }
+        parts += try await Self.edit(copy, video: moving, recipe, in: folder)
+        let canKeepAll = PHAssetCreationRequest.supportsAssetResourceTypes(parts.map { NSNumber(value: $0.type.rawValue) })
+        // Better to say that it wasn't saved than to make a still of a Live Photo.
+        if isLive, !canKeepAll { throw PhotoLibraryError.notSaved }
         let albums = Self.albums(with: original)
         let details = original.extendedMetadata
 
-        nonisolated(unsafe) var problem: (any Error)?
         try await PHPhotoLibrary.shared().performChanges { [parts] in
             let request = PHAssetCreationRequest.forAsset()
-            for part in parts { request.addResource(with: part.type, fileURL: part.url, options: part.options) }
-            if parts.contains(where: { $0.type == .alternatePhoto }) { request.originalResourceChoice = original.originalResourceChoice }
-            if parts.isEmpty {
+            if canKeepAll {
+                for part in parts { request.addResource(with: part.type, fileURL: part.url, options: part.options) }
+                if hasTwoOriginals { request.originalResourceChoice = original.originalResourceChoice }
+            } else {
                 request.addResource(with: .photo, data: copy, options: nil)
-            } else if !isLive {
-                do { request.contentEditingOutput = try Self.edit(copy, of: request) } catch { problem = error }
             }
             request.creationDate = original.creationDate
             request.location = original.location
@@ -58,7 +56,6 @@ extension ApplePhotos {
             for album in albums { PHAssetCollectionChangeRequest(for: album)?.addAssets([placeholder] as NSArray) }
             Self.addToOwnAlbum(placeholder)
         }
-        if let problem { throw problem }
     }
 
     private struct Part {
@@ -84,33 +81,25 @@ extension ApplePhotos {
         return part
     }
 
-    /// A developed Live Photo in the parts that Photos itself makes when a Live Photo is edited. `PHContentEditingOutput`
-    /// only has room for a photo, and `PHLivePhotoEditingContext` only edits what is already in the library.
-    private static func edit(_ copy: Data, video: URL, _ recipe: Recipe, in folder: URL) async throws -> [Part] {
-        let photo = folder.appending(path: "developed.heic"), developed = folder.appending(path: "developed.mov")
-        let note = folder.appending(path: "Adjustments.plist")
+    /// The developed photo, and video if there is one, in the parts that Photos itself makes when a photo is edited.
+    /// `PHContentEditingOutput` only has room for a photo, and only works inside the change, where a failure can no longer stop
+    /// the copy from being made.
+    private static func edit(_ copy: Data, video: URL?, _ recipe: Recipe, in folder: URL) async throws -> [Part] {
+        let photo = folder.appending(path: "developed.heic"), note = folder.appending(path: "Adjustments.plist")
         try copy.write(to: photo)
-        try await LiveVideo.develop(video, recipe, to: developed)
-        // The same note that Photos writes from a `PHAdjustmentData`. It turns down the parts without one.
+        // The same note that Photos writes from a `PHAdjustmentData`. It turns down the parts without one, and nothing reads it.
         try PropertyListSerialization.data(fromPropertyList: [
-            "adjustmentFormatIdentifier": adjustment.formatIdentifier, "adjustmentFormatVersion": adjustment.formatVersion,
-            "adjustmentData": adjustment.data, "adjustmentEditorBundleID": adjustment.formatIdentifier,
+            "adjustmentFormatIdentifier": "dk.latedeveloper.app", "adjustmentFormatVersion": "1",
+            "adjustmentData": Data("developed".utf8), "adjustmentEditorBundleID": "dk.latedeveloper.app",
             "adjustmentBaseVersion": 0, "adjustmentRenderTypes": 16_384, "adjustmentTimestamp": Date.now,
         ] as [String: Any], format: .binary, options: 0).write(to: note)
-        return [Part(type: .fullSizePhoto, url: photo), Part(type: .fullSizePairedVideo, url: developed), Part(type: .adjustmentData, url: note)]
-    }
-
-    /// Photos asks for some data about the edit. Nothing reads it.
-    private static var adjustment: PHAdjustmentData {
-        PHAdjustmentData(formatIdentifier: "dk.latedeveloper.app", formatVersion: "1", data: Data("developed".utf8))
-    }
-
-    private static func edit(_ copy: Data, of request: PHAssetCreationRequest) throws -> PHContentEditingOutput {
-        guard let placeholder = request.placeholderForCreatedAsset else { throw PhotoLibraryError.notSaved }
-        let output = PHContentEditingOutput(placeholderForCreatedAsset: placeholder)
-        output.adjustmentData = adjustment
-        try copy.write(to: try output.renderedContentURL(for: .heic))
-        return output
+        var parts = [Part(type: .fullSizePhoto, url: photo), Part(type: .adjustmentData, url: note)]
+        if let video {
+            let developed = folder.appending(path: "developed.mov")
+            try await LiveVideo.develop(video, recipe, to: developed)
+            parts.append(Part(type: .fullSizePairedVideo, url: developed))
+        }
+        return parts
     }
 
     /// The user's own albums. Not the shared ones, where others would see the copy.

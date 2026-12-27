@@ -786,5 +786,9 @@ struct ApplePhotosTests {
         let untouched = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try await PHAssetResourceManager.default().writeData(for: inside, toFile: untouched, options: nil)
         #expect(try Data(contentsOf: untouched) == file, "the original is inside, byte for byte")
+
+        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: copy).revertAssetContentToOriginal() }
+        let reverted = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [copy.localIdentifier], options: nil).firstObject)
+        #expect(reverted.pixelWidth == 1_600, "and can be brought back")
     }
 }
