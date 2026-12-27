@@ -1,7 +1,7 @@
 +++
 title = "Privacy policy"
 description = "What Late Developer does with your photos and data, and what it doesn’t."
-date = 2026-12-26
+date = 2026-12-27
 type = "policy"
 slug = "privacy"
 lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version and says so where something comes later."
@@ -24,6 +24,7 @@ All of it happens on your device. The places in your photos are not looked up on
 
 The app keeps this in its own storage on your device:
 
+- a short note on each photo it has looked at: how good it seems, whether it is a receipt or the like, and a number used to spot photos that look alike
 - the recipe for each suggestion, which is the values for light, colour and crop
 - a small preview, until you decide or the suggestion expires
 - what you kept and what you binned, so the same photo isn’t suggested again
@@ -33,7 +34,7 @@ When you keep a photo, a copy is saved in your photo library with the original�
 
 If a photo is only in iCloud, your phone fetches it from Apple when it’s needed. That is between your phone and Apple.
 
-Recipes and choices may be part of your phone’s own backup, if you have one. Previews are left out.
+Recipes and choices may be part of your phone’s own backup, if you have one. Previews and the notes on each photo are left out.
 
 ## Notifications
 

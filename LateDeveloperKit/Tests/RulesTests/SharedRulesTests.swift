@@ -332,7 +332,7 @@ struct SharedRulesTests {
     @Test func suggestsAgainOnlyWhenNobodyAnswered() throws {
         for item in try Shared.cases("buffer.json", "suggestAgain") {
             var suggestion = Suggestion(id: "id", kind: .single, photos: ["p"], now: 0, device: "test")
-            suggestion.state = try #require(item["state"].text.flatMap(State.init))
+            suggestion.state = try #require(item["state"].text.flatMap(Suggestion.State.init))
             suggestion.decidedAt = 0
             #expect(suggestion.maySuggestAgain(now: Int64(item["days"].number!) * 86_400) == item["again"].flag, "\(item)")
         }
@@ -350,7 +350,7 @@ struct SharedRulesTests {
 
     @Test func learnsOnlyTheStyleFromWhatTheUserPicked() throws {
         for item in try Shared.cases("buffer.json", "learns") {
-            let kind = try #require(item["kind"].text.flatMap(Kind.init))
+            let kind = try #require(item["kind"].text.flatMap(Suggestion.Kind.init))
             #expect(Taste.keys(kind, style: item["style"].text, reason: item["reason"].text) == item["keys"].texts, "\(item)")
         }
     }
@@ -367,7 +367,7 @@ struct SharedRulesTests {
     @Test func saysWhatItFound() throws {
         for item in try Shared.cases("telling.json", "found") {
             let text = Caption.found(
-                try #require(item["kind"].text.flatMap(Kind.init)), taken: try #require(item["taken"].moment), now: try #require(item["now"].moment),
+                try #require(item["kind"].text.flatMap(Suggestion.Kind.init)), taken: try #require(item["taken"].moment), now: try #require(item["now"].moment),
                 count: Int(item["count"].number!), place: item["place"].text, person: item["person"].text
             )
             #expect(text == item["text"].text)

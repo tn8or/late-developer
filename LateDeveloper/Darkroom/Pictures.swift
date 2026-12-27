@@ -1,0 +1,108 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Rules
+import UniformTypeIdentifiers
+
+/// Between the system's images and the plain pixels the rules work on.
+/// Display P3 has the same curve as sRGB, which is what the rules expect, and room for the camera's colours.
+extension Picture {
+    private static let space = CGColorSpace(name: CGColorSpace.displayP3)!
+    private static let layout = CGImageAlphaInfo.noneSkipLast.rawValue   // red, green, blue, unused
+
+    init(_ image: CGImage) throws {
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: Self.space, bitmapInfo: Self.layout
+            ) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+            return true
+        }
+        guard isDrawn else { throw PhotoLibraryError.unreadable }
+        self.init(width: image.width, height: image.height, rgba: bytes)
+    }
+
+    /// The whole photo in a file, upright.
+    init(file: Data) throws {
+        guard let source = CGImageSourceCreateWithData(file as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: max(width, height),
+              ] as CFDictionary)
+        else { throw PhotoLibraryError.unreadable }
+        try self.init(image)
+    }
+
+    func image() throws -> CGImage {
+        guard let provider = CGDataProvider(data: Data(rgba) as CFData),
+              let image = CGImage(
+                  width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                  space: Self.space, bitmapInfo: CGBitmapInfo(rawValue: Self.layout), provider: provider,
+                  decode: nil, shouldInterpolate: false, intent: .defaultIntent
+              )
+        else { throw PhotoLibraryError.unreadable }
+        return image
+    }
+
+    /// A HEIC file with the camera's details from the original: date, place, lens and so on.
+    func file(detailsFrom original: Data? = nil, quality: Double) throws -> Data {
+        var details: [CFString: Any] = [:]
+        if let original, let source = CGImageSourceCreateWithData(original as CFData, nil),
+           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] {
+            for key in [kCGImagePropertyExifDictionary, kCGImagePropertyGPSDictionary, kCGImagePropertyTIFFDictionary] {
+                details[key] = properties[key]
+            }
+            // These describe the original's pixels, not ours.
+            if var exif = details[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+                exif[kCGImagePropertyExifPixelXDimension] = nil
+                exif[kCGImagePropertyExifPixelYDimension] = nil
+                details[kCGImagePropertyExifDictionary] = exif
+            }
+            if var tiff = details[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
+                tiff[kCGImagePropertyTIFFOrientation] = nil
+                details[kCGImagePropertyTIFFDictionary] = tiff
+            }
+        }
+        details[kCGImageDestinationLossyCompressionQuality] = quality
+
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil)
+        else { throw PhotoLibraryError.notSaved }
+        CGImageDestinationAddImage(destination, try image(), details as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw PhotoLibraryError.notSaved }
+        return data as Data
+    }
+
+    /// About 20,000 pixels spread over the photo, which is plenty to measure light and colour.
+    var measured: Measured {
+        let step = max(1, width * height / 20_000)
+        return Measured(pixels: stride(from: 0, to: width * height, by: step).map { i in
+            Colour(red: Int(rgba[i * 4]), green: Int(rgba[i * 4 + 1]), blue: Int(rgba[i * 4 + 2]))
+        })
+    }
+}
+
+/// A 64-bit difference hash: is each spot in a tiny grey copy darker than the one to its right?
+func differenceHash(of image: CGImage) -> UInt64? {
+    var grey = [UInt8](repeating: 0, count: 9 * 8)
+    let isDrawn = grey.withUnsafeMutableBytes { buffer in
+        guard let context = CGContext(
+            data: buffer.baseAddress, width: 9, height: 8, bitsPerComponent: 8, bytesPerRow: 9,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ) else { return false }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: 9, height: 8))
+        return true
+    }
+    guard isDrawn else { return nil }
+    var bits: UInt64 = 0
+    for row in 0..<8 {
+        for column in 0..<8 { bits = bits << 1 | (grey[row * 9 + column] < grey[row * 9 + column + 1] ? 1 : 0) }
+    }
+    return bits
+}

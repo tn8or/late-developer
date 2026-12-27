@@ -1,7 +1,7 @@
 +++
 title = "Privatlivspolitik"
 description = "Hvad Late Developer gør med dine billeder og data, og hvad den ikke gør."
-date = 2026-12-26
+date = 2026-12-27
 type = "policy"
 slug = "privatliv"
 lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version, og det står der, hvis noget først kommer senere."
@@ -24,6 +24,7 @@ Det hele sker på din enhed. Stederne i dine billeder bliver ikke slået op på 
 
 Appen har det her liggende i sit eget lager på din enhed:
 
+- et kort notat om hvert billede, den har kigget på: hvor godt det ser ud til at være, om det er en kvittering eller lignende, og et tal, der bruges til at finde billeder, som ligner hinanden
 - opskriften på hvert forslag, altså værdierne for lys, farve og beskæring
 - et lille eksempelbillede, indtil du vælger, eller forslaget udløber
 - hvad du har gemt og kasseret, så det samme billede ikke bliver foreslået igen
@@ -33,7 +34,7 @@ Når du gemmer et billede, lægges en kopi i dit fotobibliotek med originalens d
 
 Ligger et billede kun i iCloud, henter din telefon det hos Apple, når det skal bruges. Det foregår mellem din telefon og Apple.
 
-Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder er ikke med.
+Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder og notater om de enkelte billeder er ikke med.
 
 ## Notifikationer
 
