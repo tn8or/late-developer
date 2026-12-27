@@ -1242,7 +1242,7 @@ struct LooseCopiesTests {
     }
 }
 
-/// Against the simulator's own library, where CI has said yes to photos.
+/// Against the machine's own library, where CI has said yes to photos.
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["PHOTOS_ALLOWED"] == "1"), .timeLimit(.minutes(3)))
 struct ApplePhotosTests {
     @Test func readsAPhotoAndSavesACopyNextToIt() async throws {

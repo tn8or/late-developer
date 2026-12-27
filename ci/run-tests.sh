@@ -13,7 +13,7 @@ xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDe
   -destination "$destination" -destination-timeout 120 -derivedDataPath build ${only[@]+"${only[@]}"} >"$log" 2>&1 </dev/null &
 tests=$!
 # As it happens, so that the times in the log are right, and there is something to read if the machine freezes.
-tail -n +1 -f "$log" > >(grep --line-buffered -E "Test run|✔|✘|↳|➜|error:|\*\* TEST") &
+tail -n +1 -f "$log" > >(grep --line-buffered -E "Test run|✔|✘|↳|➜|^[^[]*error:|\*\* TEST") &
 follower=$!
 
 # xcodebuild doesn't stop when it is asked nicely, so it is killed when the time is up.

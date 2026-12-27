@@ -93,8 +93,8 @@ jobs:
       - name: Check that every text has Danish
         run: ci/check-danish.sh
 
-  # The same app and the same tests, straight on the Mac. ApplePhotosTests are left out, because
-  # nobody can say yes to photos on a CI machine. They run in iphone-photo-library.yml.
+  # The same app and the same tests, straight on the Mac. Only here do ApplePhotosTests run, which use the
+  # machine's own photo library: in a simulator they often froze the whole Mac.
   # Pictures of every screen: mac-screenshots.yml, started by hand.
   mac:
     needs: changes
@@ -135,6 +135,11 @@ jobs:
       - name: Test
         timeout-minutes: 10
         run: ci/run-tests.sh 360
+      - name: Test with the Mac's photo library
+        timeout-minutes: 6
+        run: |
+          ci/allow-photos.sh &
+          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 150 ApplePhotosTests
       - name: Check that the window opens, and comes back after it was closed
         timeout-minutes: 3
         run: |
