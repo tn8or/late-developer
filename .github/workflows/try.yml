@@ -8,47 +8,44 @@ concurrency:
   group: try-108
   cancel-in-progress: true
 jobs:
-  build:
+  boot:
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
+        how: [se-1, se-2, pro, stop]
+    env:
+      HOW: ${{ matrix.how }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: Select newest stable Xcode
-        uses: ./.github/actions/select-xcode
-      - name: Build for iPhone
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/select-xcode
+      - name: Pick
         run: |
-          xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-      - name: Check what TestFlight requires
-        run: |
-          plist=build/Build/Products/Release-iphoneos/LateDeveloper.app/Info.plist
-          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist"
-          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" = false
-          # Needed next to CFBundleDocumentTypes. Only for the iPhone, because macOS doesn't take it.
-          test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$plist")" = false
-          test -f "$(dirname "$plist")/PrivacyInfo.xcprivacy"
-      - name: Pick a simulator
-        run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          echo "UDID=$udid" >> "$GITHUB_ENV"
-      # Before the simulator starts, so the two don't fight over the machine.
+          xcrun simctl list runtimes available -j | jq -r '.runtimes[] | select(.identifier | contains("iOS-27")) | "\(.identifier): \([.supportedDeviceTypes[]?.name | select(startswith("iPhone"))] | join(", "))"'
+          case $HOW in
+            se-*) for rt in $(xcrun simctl list runtimes available -j | jq -r '.runtimes[] | select(.identifier | contains("iOS-27")) | .identifier'); do
+                    udid=$(xcrun simctl create tests "iPhone SE (3rd generation)" "$rt") && break; done ;;
+            *) udid=$(xcrun simctl list devices available -j | jq -r '
+                 [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid') ;;
+          esac
+          echo "UDID=$udid" >> "$GITHUB_ENV"; xcrun simctl list devices | grep "$udid"
       - name: Build the tests
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
-      # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
-      # and widgets first, which on 3 cores leaves no room for the tests. Usually 7 minutes, most of it starting up.
       - name: Test
-        timeout-minutes: 20
-        run: ci/run-tests.sh 900
-      - name: Check that every text has Danish
-        run: ci/check-danish.sh
-
+        timeout-minutes: 16
+        run: |
+          ( while sleep 30; do echo "-- $(uptime | sed 's/.*averages*: //') processes $(ps -A | wc -l) in simulator $(ps -Ao comm | grep -c simruntime)"; done ) &
+          if [ $HOW = stop ]; then
+            ( until pgrep -x LateDeveloper >/dev/null; do sleep 2; done
+              echo "== stopping the rest"
+              while sleep 3; do
+                ps -Ao pid,comm | grep simruntime | grep -E "Widget|PlugIns/|\.appex|chronod|iri|corespotlight|mobileassetd|softwareupdate|dasd|suggestd|photoanalysis|knowledge|biome|intelligence|proactive|news|weather|stock|assistant|cloudd|calendar|contacts|healthd|homed" | awk '{print $1}' | xargs kill -STOP 2>/dev/null
+              done ) &
+          fi
+          ci/run-tests.sh 720; r=$?
+          ps -Ao time,comm | sed 's/ \/.*\// /' | sort -rn | awk 'NR<25'
+          exit $r

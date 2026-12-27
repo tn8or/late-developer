@@ -10,6 +10,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -146,6 +147,15 @@ class AskTest {
         now += 31 * DAY
         room.run()
         assertTrue(library.handed.isEmpty())
+    }
+
+    @Test fun `it has only started once it has looked in the library itself`() = runBlocking {
+        assertFalse(room.hasStarted)
+        room.ask(library.hand(1, now))
+        assertFalse(room.hasStarted, "that was the user's choice")
+        library.add(10, taken - 90 * DAY)
+        room.run()
+        assertTrue(room.hasStarted)
     }
 
     @Test fun `without an answer it expires, and the copy goes`() = runBlocking {

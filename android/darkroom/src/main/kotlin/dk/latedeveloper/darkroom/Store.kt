@@ -91,6 +91,8 @@ data class LookedAt(
     val look: String,
     val measured: List<Double>,
     val isScreenshot: Boolean = false,
+    /** A photo of a television, a laptop or a phone. Only known once it was about to be developed. */
+    val isOfScreen: Boolean = false,
     /** It could not be opened, so it is never suggested. */
     val isBroken: Boolean = false,
     /** Whether its video was searched for a sharper moment. Only done when the user allows it, see [dk.latedeveloper.rules.Freedom]. */
