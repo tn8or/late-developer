@@ -625,8 +625,9 @@ class Darkroom(
             val found = SeriesFinder.find(facts, clock())
             if (found.isEmpty()) return null
             val group = found[random.nextIndex(found.size)]
-            // Too few good ones for a series: the best of them on its own.
-            return SeriesFinder.choose(group.photos)?.let { new(group.kind, it) } ?: new(Kind.SINGLE, listOf(group.photos.filter { !it.isUnavailable }.maxBy { it.rank }))
+            SeriesFinder.choose(group.photos)?.let { return new(group.kind, it) }
+            // Too few good ones for a series: the best of them on its own. Not if some were shown already, as the rest may be nearly the same.
+            return if (group.photos.any { it.isUnavailable }) null else new(Kind.SINGLE, listOf(group.photos.maxBy { it.rank }))
         }
 
         fun single(): Suggestion? {

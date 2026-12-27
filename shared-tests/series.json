@@ -220,6 +220,31 @@
   ],
   "choose": [
     {
+      "name": "no series if all the best were shown on their own already",
+      "photos": [
+        {"id": "a", "at": "2026-07-10T12:00:00+02:00", "rank": 0.9, "flags": ["shownAlone", "unavailable"]},
+        {"id": "a-again", "at": "2026-07-10T12:00:05+02:00", "rank": 0.5},
+        {"id": "b", "at": "2026-07-11T12:00:00+02:00", "rank": 0.9, "flags": ["shownAlone", "unavailable"]},
+        {"id": "b-again", "at": "2026-07-11T12:00:05+02:00", "rank": 0.5},
+        {"id": "c", "at": "2026-07-12T12:00:00+02:00", "rank": 0.9, "flags": ["shownAlone", "unavailable"]},
+        {"id": "c-again", "at": "2026-07-12T12:00:05+02:00", "rank": 0.5}
+      ],
+      "chosen": null
+    },
+    {
+      "name": "those shown on their own come along when there is something new",
+      "photos": [
+        {"id": "a", "at": "2026-07-10T12:00:00+02:00", "rank": 0.9, "flags": ["shownAlone", "unavailable"]},
+        {"id": "a-again", "at": "2026-07-10T12:00:05+02:00", "rank": 0.5},
+        {"id": "b", "at": "2026-07-11T12:00:00+02:00", "rank": 0.9, "flags": ["shownAlone", "unavailable"]},
+        {"id": "b-again", "at": "2026-07-11T12:00:05+02:00", "rank": 0.5},
+        {"id": "c", "at": "2026-07-12T12:00:00+02:00", "rank": 0.9, "flags": ["shownAlone", "unavailable"]},
+        {"id": "c-again", "at": "2026-07-12T12:00:05+02:00", "rank": 0.5},
+        {"id": "d", "at": "2026-07-13T12:00:00+02:00", "rank": 0.6}
+      ],
+      "chosen": ["a", "b", "c", "d"]
+    },
+    {
       "name": "too few good ones",
       "photos": [
         {"id": "a", "at": "2026-07-10T12:00:00+02:00", "rank": 0.9},
