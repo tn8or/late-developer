@@ -14,6 +14,8 @@ data class Recipe(
     val style: Style,
     val crop: Crop? = null,
     val touch: Touch? = null,
+    /** Seconds into the photo's own video, when a frame from there is used instead of the photo. See [Sharper]. */
+    val moment: Double? = null,
 )
 
 /** What this photo needs on its own, before the style. */

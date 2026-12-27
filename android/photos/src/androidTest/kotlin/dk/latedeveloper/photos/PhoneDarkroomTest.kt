@@ -8,9 +8,12 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import dk.latedeveloper.darkroom.LibraryPhoto
 import dk.latedeveloper.darkroom.Thing
+import dk.latedeveloper.darkroom.VideoFrame
 import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
 import dk.latedeveloper.rules.Balance
+import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.StyleName
@@ -114,6 +117,27 @@ class PhoneDarkroomTest {
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(PhoneLibrary.uri(copies().single().id))!!.use { BitmapFactory.decodeStream(it, null, size) }
         assertEquals(4080 to 3060, size.outWidth to size.outHeight)
+    }
+
+    /** The video is black for a second and then white. */
+    @Test fun aMotionPhotoShowsItsMoments() = runBlocking {
+        val video = InstrumentationRegistry.getInstrumentation().context.assets.open("video.mp4").use { it.readBytes() }
+        val library = PhoneLibrary(context)
+        val photo = library.photo(drawn.shoot("late-developer-test-motion", landscape(4), "2025:04:01 12:00:00", video = video))!!
+        val frames = mutableListOf<VideoFrame>()
+        library.frames(photo, 160) { frames += it }
+        fun light(picture: Picture) = picture.argb[picture.argb.size / 2] and 255
+        assertTrue("${frames.size}", frames.size in 20..24)
+        assertTrue(frames.all { it.picture.width == 160 && (light(it.picture) > 128) == (it.seconds >= 1) && it.fromPhoto == it.seconds - 1.25 })
+        assertEquals(320 to 240, library.frame(photo, 1.5)!!.let { it.width to it.height })
+
+        val recipe = Recipe(balance = Balance.none, style = StyleName.WARM.style, moment = 1.5)
+        PhoneAlbum(context, library).save(photo, recipe, "motion")
+        assertEquals(320, library.picture(library.photo(copies().single().id) ?: LibraryPhoto(copies().single().id, 0, 0, 0, false), 400)!!.width)
+
+        val still = library.photo(drawn.shoot("late-developer-test-still", landscape(4), "2025:04:02 12:00:00"))!!
+        library.frames(still, 160) { throw AssertionError("an ordinary photo has no video") }
+        assertNull(library.frame(still, 1.0))
     }
 
     @Test fun theModelsAnswer() {

@@ -397,7 +397,8 @@ struct SharedRulesTests {
                 balance: Balance(exposure: r["exposure"].number ?? 0, shadows: r["shadows"].number ?? 0, red: 1, green: 1, blue: 1, haze: r["haze"].number ?? 0),
                 style: try #require(StyleName(rawValue: r["style"].text ?? "muted")).style,
                 crop: r["angle"].number.map { Crop(x: 0, y: 0, width: side, height: side, angle: $0) },
-                touch: r["touch"].text.flatMap(Touch.Kind.init).map { Touch(kind: $0, strength: 0.3) }
+                touch: r["touch"].text.flatMap(Touch.Kind.init).map { Touch(kind: $0, strength: 0.3) },
+                moment: r["moment"].number
             )
             for (language, expected) in languages {
                 #expect(Caption.done(recipe, in: language) == item[expected].text, "\(item["name"])")

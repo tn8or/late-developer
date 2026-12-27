@@ -11,20 +11,28 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Bitmap
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.provider.MediaStore.Images.Media
 import androidx.exifinterface.media.ExifInterface
 import dk.latedeveloper.darkroom.Library
 import dk.latedeveloper.darkroom.LibraryPhoto
+import dk.latedeveloper.darkroom.MotionPhoto
 import dk.latedeveloper.darkroom.Sighting
+import dk.latedeveloper.darkroom.VideoFrame
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Shaken
+import dk.latedeveloper.rules.shrunk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.time.LocalDateTime
@@ -32,8 +40,10 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * The photos taken with the phone, or moved to it from another camera: what is in DCIM. Chat pictures and downloads are left alone,
@@ -121,6 +131,56 @@ class PhoneLibrary(private val context: Context) : Library {
         open(photo.mediaId) { width, height -> longest.toDouble() / max(width, height) }
     }
 
+    override suspend fun frames(photo: LibraryPhoto, longest: Int, see: (VideoFrame) -> Unit) = withContext(Dispatchers.IO) {
+        video(photo.mediaId) { video, photoAt ->
+            val length = (video.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) / 1000.0
+            val middle = photoAt ?: (length / 2)
+            for (number in 0 until (length * FRAMES_PER_SECOND).toInt()) {
+                ensureActive()
+                val seconds = number.toDouble() / FRAMES_PER_SECOND
+                if (abs(seconds - middle) > REACH) continue
+                see(VideoFrame(seconds, seconds - middle, video.at(seconds)?.shrunk(longest) ?: continue))
+            }
+        }
+        Unit
+    }
+
+    override suspend fun frame(photo: LibraryPhoto, seconds: Double): Picture? = withContext(Dispatchers.IO) {
+        video(photo.mediaId) { video, _ -> video.at(seconds) }
+    }
+
+    /** Upright, and exactly the frame shown at that time. */
+    private fun MediaMetadataRetriever.at(seconds: Double): Picture? {
+        val bitmap = getFrameAtTime((seconds * 1e6).roundToLong(), MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+        return bitmap.toPicture().also { bitmap.recycle() }
+    }
+
+    /** Null if the photo has no video, or it can't be read. [use] gets the video, and when in it the photo was taken, if known. */
+    private suspend fun <T> video(mediaId: Long, use: suspend (MediaMetadataRetriever, Double?) -> T): T? = try {
+        val handed = if (mediaId < 0) handedFile(mediaId) else null
+        val open = { handed?.let { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) } ?: resolver.openFileDescriptor(uri(mediaId), "r") }
+        open()?.use { file ->
+            if (file.statSize !in 1..LARGEST) return@use null
+            val bytes = open()?.let { ParcelFileDescriptor.AutoCloseInputStream(it).use { stream -> stream.readBytes() } } ?: return@use null
+            val xmp = ExifInterface(ByteArrayInputStream(bytes)).getAttributeBytes(ExifInterface.TAG_XMP)?.decodeToString()
+            val found = MotionPhoto.find(bytes, xmp) ?: return@use null
+            val video = MediaMetadataRetriever()
+            try {
+                video.setDataSource(file.fileDescriptor, found.start.toLong(), found.length.toLong())
+                use(video, found.photoAt)
+            } finally {
+                video.release()
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: IOException) {
+        null
+    } catch (_: RuntimeException) {
+        // What the retriever throws at a video it can't read.
+        null
+    }
+
     /** The whole photo, or as much of it as [mostPixels] allows. */
     internal fun fullPicture(mediaId: Long, mostPixels: Long): Picture? =
         open(mediaId) { width, height -> Math.sqrt(mostPixels / (width.toDouble() * height)) }
@@ -162,6 +222,12 @@ class PhoneLibrary(private val context: Context) : Library {
     companion object {
         internal val COLLECTION: Uri = Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         private const val LOOK_AT = Shaken.READ_AT
+        /** Enough to catch a still moment, and few enough to look at one by one. */
+        private const val FRAMES_PER_SECOND = 12
+        /** Seconds from the photo. Further away the phone is often on its way up or down. */
+        private const val REACH = 1.5
+        /** Bytes. The file is held in memory while the video is found. */
+        private const val LARGEST = 64L shl 20
 
         fun uri(mediaId: Long): Uri = ContentUris.withAppendedId(COLLECTION, mediaId)
 

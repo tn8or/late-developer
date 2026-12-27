@@ -30,12 +30,41 @@ private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> 
     return Picture(width: width, height: height, rgba: pixels)
 }
 
+/// Overlapping blocks with clear edges. `smear` is how many pixels the camera moved sideways.
+private func blocks(smear: Int, width: Int = 512, height: Int = 384) -> Picture {
+    var random = SeededRandom(seed: 7)
+    func number(_ limit: Int) -> Int { random.nextIndex(limit) }
+    var grey = [Int](repeating: 120, count: width * height)
+    for _ in 0..<300 {
+        let left = number(width), top = number(height), light = number(220)
+        let right = min(width, left + 10 + number(60)), bottom = min(height, top + 10 + number(60))
+        for y in top..<bottom { for x in left..<right { grey[y * width + x] = light } }
+    }
+    var pixels: [UInt8] = []
+    for y in 0..<height {
+        for x in 0..<width {
+            let end = min(width, x + smear)
+            let light = UInt8(grey[(y * width + x)..<(y * width + end)].reduce(0, +) / (end - x))
+            pixels += [light, light, light, 255]
+        }
+    }
+    return Picture(width: width, height: height, rgba: pixels)
+}
+
 private actor FakeLibrary: PhotoLibrary {
     var all: [LibraryPhoto]
     var unreadable: Set<String> = []
     var saved: [(copy: Data, id: String)] = []
+    /// What the photos show, if it matters, and the frames of their videos.
+    let shown: Picture?
+    let video: [(seconds: Double, picture: Picture)]
+    var looks = 0
 
-    init(_ all: [LibraryPhoto]) { self.all = all }
+    init(_ all: [LibraryPhoto], picture: Picture? = nil, video: [(seconds: Double, picture: Picture)] = []) {
+        self.all = all
+        shown = picture
+        self.video = video
+    }
 
     func set(unreadable: Set<String>) { self.unreadable = unreadable }
     func delete(_ ids: Set<String>) { all.removeAll { ids.contains($0.id) } }
@@ -43,11 +72,21 @@ private actor FakeLibrary: PhotoLibrary {
     func photos() -> [LibraryPhoto] { all }
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
+        looks += 1
+        if let shown { return try shown.image() }
         return try testPicture(seed: Int(fingerprint(id) % 50)).image()
     }
     func original(of id: String) throws -> Data {
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try testPicture(width: 800, height: 600).file(quality: 0.9)
+    }
+    func frames(of id: String, longestSide: Int, mayDownload: Bool) throws -> [VideoFrame] {
+        // Taken a second and a half into the video.
+        try video.map { VideoFrame(seconds: $0.seconds, fromPhoto: $0.seconds - 1.5, image: try $0.picture.image()) }
+    }
+    func frame(of id: String, at seconds: Double, mayDownload: Bool) throws -> CGImage {
+        guard let frame = video.first(where: { $0.seconds == seconds }) else { throw PhotoLibraryError.unreadable }
+        return try frame.picture.image()
     }
     func save(_ copy: Data, nextTo id: String) { saved.append((copy, id)) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, "cloud:\($0)") }) }
@@ -70,6 +109,10 @@ private final class TestClock: Sendable {
         get { stored.withLock { $0 } }
         set { stored.withLock { $0 = newValue } }
     }
+}
+
+private final class Choice: Sendable {
+    let freedom = Mutex(Freedom.classic)
 }
 
 private struct SlowEyes: PhotoEyes {
@@ -296,6 +339,49 @@ struct DarkroomTests {
         #expect(try Picture(file: try #require(await library.saved.first).copy).width == 800, "saved in the original's full shape")
     }
 
+    @Test func aShakenPhotoGivesWayToASharperMoment() async throws {
+        let shaken = blocks(smear: 24), sharp = blocks(smear: 1)
+        #expect(Shaken.chance(in: shaken) > 0.5 && Shaken.chance(in: sharp) < 0.1)
+        let live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+        let library = FakeLibrary([live], picture: shaken, video: [(1, shaken), (1.25, sharp), (2.5, sharp)])
+        let folder = tempFolder(), chosen = Choice()
+        let darkroom = try Darkroom(
+            folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon }, freedom: { chosen.freedom.withLock { $0 } }
+        )
+        await darkroom.work()
+        let first = try #require(await darkroom.suggestions.first), photo = try #require(first.photos.first?.photo)
+        #expect(first.photos.first?.recipe != nil && first.photos.first?.recipe?.moment == nil)
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+
+        // Going further, the same photo may come back, because it looks different now.
+        chosen.freedom.withLock { $0 = .steady }
+        await darkroom.work()
+        let second = try #require(await darkroom.suggestions.first { $0.id != first.id })
+        #expect(second.photos.first?.recipe?.moment == 1.25)
+        #expect(second.freedom == "steady")
+        try await darkroom.show(second.id)
+        try await darkroom.crop(photo, in: second.id, to: nil)
+        try await darkroom.decide(second.id, keep: [photo])
+        await darkroom.work()
+        let copy = try Picture(file: try #require(await library.saved.first).copy)
+        #expect(copy.width == 512 && Shaken.chance(in: copy) < 0.1, "saved from the video")
+
+        let looks = await library.looks
+        await darkroom.work()
+        #expect(await library.looks == looks, "searched only once")
+        #expect(await darkroom.suggestions.count == 2)
+    }
+
+    @Test func aSharpPhotoStays() async throws {
+        let live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+        let library = FakeLibrary([live], picture: blocks(smear: 1), video: [(1.5, blocks(smear: 1))])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, freedom: { .steady })
+        await darkroom.work()
+        let recipe = try #require(await darkroom.suggestions.first?.photos.first?.recipe)
+        #expect(recipe.moment == nil)
+    }
+
     @Test func aCopyThatFailsIsTriedAgain() async throws {
         let library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
@@ -359,6 +445,25 @@ struct PictureTests {
         let a = try #require(differenceHash(of: testPicture().image()))
         let smaller = try #require(differenceHash(of: testPicture(width: 200, height: 150).image()))
         #expect((a ^ smaller).nonzeroBitCount <= 10)
+    }
+}
+
+private final class ThisBundle {}
+
+@Suite(.timeLimit(.minutes(3)))
+struct LivePhotoTests {
+    /// The video is black for a second and then white, and doesn't say when the photo was taken.
+    @Test func readsTheFramesOfAVideo() async throws {
+        let file = try #require(Bundle(for: ThisBundle.self).url(forResource: "video", withExtension: "mp4"))
+        func isLight(_ image: CGImage) throws -> Bool { try Picture(image).rgba[0] > 128 }
+        let frames = try await videoFrames(in: file, longestSide: 160, perSecond: 12, reach: 1.5)
+        #expect((20...24).contains(frames.count), "\(frames.count)")
+        for frame in frames {
+            #expect(frame.image.width == 160)
+            #expect(try isLight(frame.image) == (frame.seconds >= 1), "\(frame.seconds)")
+        }
+        let whole = try await videoFrame(in: file, at: 1.5)
+        #expect(whole.width == 320 && whole.height == 240)
     }
 }
 

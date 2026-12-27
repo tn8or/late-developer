@@ -64,7 +64,8 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
     private suspend fun draw(photo: LibraryPhoto, recipe: Recipe, file: File) = withContext(Dispatchers.Default) {
         // The original is held as plain numbers, four bytes a pixel. A third of the memory leaves room for the rest of the app.
         val mostPixels = Runtime.getRuntime().maxMemory() / 3 / 4
-        val original = try {
+        val moment = recipe.moment
+        val original = if (moment != null) library.frame(photo, moment) ?: throw IOException("The video can't be opened") else try {
             library.fullPicture(photo.mediaId, mostPixels)
         } catch (_: OutOfMemoryError) {
             library.fullPicture(photo.mediaId, mostPixels / 3)

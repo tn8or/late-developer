@@ -15,7 +15,7 @@ struct ApplePhotos: PhotoLibrary {
             return LibraryPhoto(
                 id: asset.localIdentifier, taken: taken,
                 latitude: asset.location?.coordinate.latitude, longitude: asset.location?.coordinate.longitude,
-                isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot)
+                isScreenshot: asset.mediaSubtypes.contains(.photoScreenshot), hasVideo: asset.mediaSubtypes.contains(.photoLive)
             )
         }
     }

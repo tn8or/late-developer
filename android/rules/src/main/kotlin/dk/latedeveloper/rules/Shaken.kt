@@ -114,7 +114,7 @@ object Shaken {
 }
 
 /** Averages, so nothing falls between the pixels. A smaller picture stays as it is. */
-internal fun Picture.shrunk(longest: Int): Picture {
+fun Picture.shrunk(longest: Int): Picture {
     val side = max(width, height)
     if (side <= longest) return this
     val newWidth = max(1, width * longest / side)

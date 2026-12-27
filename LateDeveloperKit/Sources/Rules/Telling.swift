@@ -56,6 +56,7 @@ public enum Caption {
     }
 
     private static func change(_ recipe: Recipe) -> (english: String, danish: String) {
+        if recipe.moment != nil { return ("Found a sharper moment, with fewer pixels.", "Fandt et skarpere øjeblik med færre pixels.") }
         if let touch = recipe.touch {
             switch touch.kind {
             case .fisheye: return ("Gave it a slight bulge.", "Gav det en lille bule.")

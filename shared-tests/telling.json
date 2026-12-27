@@ -22,6 +22,7 @@
     {"kind": "asked", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "place": "Skagen", "text": "This one was your idea.", "danish": "Det her var din idé."}
   ],
   "done": [
+    {"name": "a sharper moment first", "recipe": {"moment": 1.2, "touch": "fisheye"}, "text": "Found a sharper moment, with fewer pixels.", "danish": "Fandt et skarpere øjeblik med færre pixels."},
     {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Gave it a slight bulge.", "danish": "Gav det en lille bule."},
     {"name": "light", "recipe": {"touch": "light"}, "text": "Put a little light on the subject.", "danish": "Satte lidt lys på motivet."},
     {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out.", "danish": "Tog farven ud."},
