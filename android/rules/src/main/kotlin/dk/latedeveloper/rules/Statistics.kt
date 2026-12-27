@@ -43,10 +43,10 @@ data class Edit(
         @SerialName("much") MUCH("much");
 
         companion object {
-            /** How much of a colour cast was removed. */
+            /** How much of a colour cast was removed or how much the colours were brought out, whichever is more. */
             fun of(balance: Balance): Colour {
-                val change = maxOf(abs(balance.red - 1), abs(balance.blue - 1))
-                return if (change >= 0.05) MUCH else if (change >= 0.02) SOME else LITTLE
+                val cast = maxOf(abs(balance.red - 1), abs(balance.blue - 1))
+                return if (cast >= 0.05 || balance.colour >= 1.2) MUCH else if (cast >= 0.02 || balance.colour >= 1.08) SOME else LITTLE
             }
         }
     }

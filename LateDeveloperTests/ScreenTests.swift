@@ -79,13 +79,16 @@ struct FoundTests {
 
     @Test func splitsTheWordsForASeries() {
         let taken = Moment(seconds: 1_798_286_400 - 160 * 86_400, offset: 0)
-        let found = Found(kind: .trip, taken: taken, now: now, count: 5, recipe: nil)
+        let found = Found(kind: .trip, taken: taken, now: now, count: 5, recipe: nil, in: .english)
         #expect(found.title == "Found that trip from last July.")
         #expect(found.line == "Five of them.")
+        let danish = Found(kind: .trip, taken: taken, now: now, count: 5, recipe: nil, in: .danish)
+        #expect(danish.title == "Fandt den der tur fra sidste juli.")
+        #expect(danish.line == "Fem billeder.")
     }
 
     @Test func saysNothingAboutADateItDoesNotKnow() {
-        #expect(Found(kind: .single, taken: nil, now: now, count: 1, recipe: nil).title == "Found one.")
+        #expect(Found(kind: .single, taken: nil, now: now, count: 1, recipe: nil, in: .english).title == "Found one.")
     }
 }
 

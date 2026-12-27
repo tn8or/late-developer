@@ -57,6 +57,9 @@ final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-reopen") { closeAndReopen() }
         #endif
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-smallest") { shrink() }
+        #endif
         guard RootView.isRealThing else { return }
         BackgroundScheduler.shared.start()
         if Self.wasOpenedAtLogin { NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() } }
@@ -75,6 +78,14 @@ final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     #if DEBUG
+    /// The smallest window there can be, to see that everything fits.
+    private func shrink() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            for window in NSApp.windows where window.canBecomeMain { window.setContentSize(window.contentMinSize) }
+        }
+    }
+
     /// So that CI can check that a closed window comes back.
     private func closeAndReopen() {
         Task { @MainActor in

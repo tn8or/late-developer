@@ -5,6 +5,12 @@ name: iPhone screenshots
 # stands still in the middle of them and then holds a Mac until the job is stopped.
 on:
   workflow_dispatch:
+    inputs:
+      language:
+        description: The language of the app
+        type: choice
+        options: [en, da]
+        default: en
 
 permissions:
   contents: read
@@ -34,6 +40,9 @@ jobs:
             -configuration Debug -destination "id=$UDID" -derivedDataPath build -quiet
       - name: Screenshots
         timeout-minutes: 20
+        env:
+          APP_LANGUAGE: ${{ inputs.language }}
+          APP_LOCALE: ${{ inputs.language == 'da' && 'da_DK' || 'en_US' }}
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
@@ -41,7 +50,8 @@ jobs:
           trap 'xcrun simctl ui "$UDID" content_size large' EXIT
           shoot() {  # name, seconds to wait, launch arguments
             local name=$1 wait=$2; shift 2
-            xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app "$@"
+            xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app \
+              -AppleLanguages "($APP_LANGUAGE)" -AppleLocale "$APP_LOCALE" "$@"
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
             # A small copy in the log, for readers who can't reach the artifact.
@@ -50,13 +60,13 @@ jobs:
           }
           # The first launch after an install is slow.
           shoot log 10 -sampleLog
-          for screen in welcome refused working nothing found look lookCropped kept binned foundSeries lookSeries doneSeries more; do
+          for screen in welcome refused working nothing found look lookCropped kept binned foundSeries lookSeries doneSeries more question statistics libraryShape; do
             # Five photos take longer to develop than one.
             case $screen in *Series) wait=15 ;; *) wait=6 ;; esac
             shoot "$screen" $wait -sample "$screen"
           done
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
-          for screen in welcome found look; do shoot "$screen-large-text" 6 -sample "$screen"; done
+          for screen in welcome found look question; do shoot "$screen-large-text" 6 -sample "$screen"; done
           shoot lookSeries-large-text 15 -sample lookSeries
       - uses: actions/upload-artifact@v7
         if: always()
