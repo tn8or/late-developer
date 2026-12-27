@@ -17,10 +17,10 @@ internal class FakeLibrary : Library {
     var access = true
     var looks = 0
 
-    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true) {
+    fun add(id: Long, taken: Long, place: Pair<Double, Double>? = null, screenshot: Boolean = false, shade: Int = 0, opens: Boolean = true, camera: String = "Pixel") {
         entries[id] = Entry(
             LibraryPhoto(id, modified = 1, size = 1, addedAt = taken, isScreenshot = screenshot),
-            Sighting(taken, 0, "Pixel", place?.first, place?.second, scene(id, shade)), opens,
+            Sighting(taken, 0, camera, place?.first, place?.second, scene(id, shade)), opens,
         )
     }
 

@@ -91,6 +91,9 @@ class DrawnPhotos : ExternalResource() {
         return put(name, file)
     }
 
+    /** As if the user had tapped the heart in a gallery app. */
+    fun like(id: Long) = shell("content update --uri ${PhoneLibrary.uri(id)} --bind is_favorite:i:1")
+
     /** A file that only calls itself a photo. */
     fun fake(name: String): Long = put(name, File(scratch, "$name.jpg").apply { writeText("not a photo") })
 

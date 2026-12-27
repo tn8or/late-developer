@@ -20,7 +20,7 @@ private func tempFolder() -> URL { .temporaryDirectory.appending(path: UUID().uu
 
 struct EntryTests {
     @Test func frozenTimeIsNotCountedAsRunning() {
-        var entry = WakeEntry(source: .shortcut, start: start, state: state())
+        var entry = WakeEntry(source: .processing, start: start, state: state())
         entry.beat(at: start.addingTimeInterval(10), state: state(), interval: 10)
         entry.beat(at: start.addingTimeInterval(610), state: state(), interval: 10)
         entry.beat(at: start.addingTimeInterval(620), state: state(), interval: 10)
@@ -29,12 +29,17 @@ struct EntryTests {
     }
 
     @Test func lateBatteryStateIsNotARemovedCharger() {
-        var entry = WakeEntry(source: .shortcut, start: start, state: state(onPower: false))
+        var entry = WakeEntry(source: .processing, start: start, state: state(onPower: false))
         #expect(!entry.chargerWasRemoved)
         entry.beat(at: start.addingTimeInterval(10), state: state(onPower: true), interval: 10)
         #expect(!entry.chargerWasRemoved)
         entry.beat(at: start.addingTimeInterval(20), state: state(onPower: false), interval: 10)
         #expect(entry.chargerWasRemoved)
+    }
+
+    @Test func runsStartedByTheOldAutomationCanStillBeRead() {
+        #expect(WakeSource(rawValue: "shortcut") == .shortcut)
+        #expect(WakeSource(rawValue: "unplugged") == .unplugged)
     }
 }
 
@@ -150,23 +155,7 @@ struct RecorderTests {
             readings += 1
             return state(onPower: readings < 3)
         })
-        #expect(await recorder.run(source: .shortcut, limit: 60) == .unplugged)
-    }
-
-    @Test func aReasonIsKeptAndARunThatNeverStartedIsFailed() async {
-        let log = WakeLog(folder: tempFolder())
-        let recorder = WakeRecorder(log: log, interval: 0.05, state: { state() })
-        let id = UUID()
-        let work = Task { await recorder.run(id: id, source: .shortcut, limit: 0.3) }
-        try? await Task.sleep(for: .seconds(0.1))
-        recorder.explain(id, source: .shortcut, reason: "timeout")
-        _ = await work.value
-        #expect(log.entry(id)?.detail == "timeout")
-        #expect(log.entry(id)?.outcome == .finished)
-
-        let missing = UUID()
-        recorder.explain(missing, source: .shortcut, reason: "refused")
-        #expect(log.entry(missing)?.outcome == .failed)
+        #expect(await recorder.run(source: .processing, limit: 60) == .unplugged)
     }
 }
 

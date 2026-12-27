@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -33,7 +34,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -42,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -493,21 +498,34 @@ private fun FilmBase(height: Dp, modifier: Modifier, content: @Composable BoxSco
         content()
     }
 
+/** A short series fills the width. A long one runs off the edge, and follows the photo being looked at. */
 @Composable
 private fun Strip(page: Page.Look, actions: Actions) = FilmBase(104.dp, Modifier.padding(bottom = 14.dp)) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(7.dp)) {
-        page.review.photos.forEachIndexed { i, photo ->
-            val verdict = page.review.verdicts[photo]
-            val said = stringResource(when (verdict) { true -> R.string.photo_kept; false -> R.string.photo_binned; null -> R.string.photo_number }, i + 1)
-            Box(
-                Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(6.dp)).background(Ink)
-                    .then(if (photo == page.review.current) Modifier.border(4.dp, Yellow, RoundedCornerShape(6.dp)) else Modifier)
-                    .clickable(role = Role.Button) { actions.pick(photo) }.semantics { contentDescription = said },
-            ) {
-                page.strip[photo]?.let { Image(it, null, Modifier.fillMaxSize().padding(4.dp).alpha(if (verdict == false) 0.35f else 1f), contentScale = ContentScale.Crop) }
-                if (verdict != null) Mark(verdict, Modifier.align(Alignment.BottomEnd).padding(3.dp))
-            }
+    val photos = page.review.photos
+    if (photos.size <= 7) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), Arrangement.spacedBy(7.dp)) {
+            photos.forEachIndexed { i, photo -> Frame(page, i, photo, Modifier.weight(1f), actions) }
         }
+    } else {
+        val state = rememberLazyListState()
+        LaunchedEffect(page.review.current) { state.animateScrollToItem((photos.indexOf(page.review.current) - 2).coerceAtLeast(0)) }
+        LazyRow(Modifier.fillMaxWidth(), state, PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            itemsIndexed(photos) { i, photo -> Frame(page, i, photo, Modifier.width(48.dp), actions) }
+        }
+    }
+}
+
+@Composable
+private fun Frame(page: Page.Look, index: Int, photo: String, modifier: Modifier, actions: Actions) {
+    val verdict = page.review.verdicts[photo]
+    val said = stringResource(when (verdict) { true -> R.string.photo_kept; false -> R.string.photo_binned; null -> R.string.photo_number }, index + 1)
+    Box(
+        modifier.height(58.dp).clip(RoundedCornerShape(6.dp)).background(Ink)
+            .then(if (photo == page.review.current) Modifier.border(4.dp, Yellow, RoundedCornerShape(6.dp)) else Modifier)
+            .clickable(role = Role.Button) { actions.pick(photo) }.semantics { contentDescription = said },
+    ) {
+        page.strip[photo]?.let { Image(it, null, Modifier.fillMaxSize().padding(4.dp).alpha(if (verdict == false) 0.35f else 1f), contentScale = ContentScale.Crop) }
+        if (verdict != null) Mark(verdict, Modifier.align(Alignment.BottomEnd).padding(3.dp))
     }
 }
 

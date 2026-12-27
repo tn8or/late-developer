@@ -47,9 +47,13 @@ class PhotoModel(
     /** Taps are dealt with one at a time and away from the screen's own thread, because some of them draw a photo. */
     private val taps = Dispatchers.Default.limitedParallelism(1)
 
-    /** Only for the photo being looked at and the strip below it. */
-    private val pictures = object : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 24
+    /** Only for the photo being looked at. */
+    private val pictures = Recent(24)
+    /** For the strip below it, which is long for a long trip. */
+    private val small = Recent(100)
+
+    private class Recent(private val most: Int) : LinkedHashMap<String, ImageBitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > most
     }
 
     /** Null until the first page is ready. */
@@ -89,7 +93,7 @@ class PhotoModel(
         val words = next?.let { room.words(it, now.language) }
         return when {
             next != null && words != null ->
-                Page.Ready(words, next.photos.mapNotNull { photo -> photo.recipe?.let { developed(photo.photo, it, 900) } }, inBin)
+                Page.Ready(words, some(next.photos.filter { it.recipe != null }).mapNotNull { developed(it.photo, it.recipe!!, 900) }, inBin)
             !hasAccess -> Page.Access(wasRefused = now.access == Access.REFUSED)
             now.isWorking -> Page.Working(inBin)
             else -> Page.Nothing(inBin)
@@ -104,7 +108,7 @@ class PhotoModel(
         val look = Page.Look(
             place.review, isSeries, Caption.done(recipe, language), before = null, after = null,
             strip = if (!isSeries) emptyMap() else item.photos.mapNotNull { photo ->
-                photo.recipe?.let { developed(photo.photo, it, 200) }?.let { photo.photo to it }
+                photo.recipe?.let { developed(photo.photo, it, STRIP_AT) }?.let { photo.photo to it }
             }.toMap(),
         )
         // While the crop is undone the old pictures stay until the new ones are there. Another photo starts empty.
@@ -128,8 +132,13 @@ class PhotoModel(
         })
     })
 
-    private fun developed(key: String, recipe: Recipe, longest: Int): ImageBitmap? = synchronized(pictures) {
-        pictures["after $key $longest ${recipe.hashCode()}"] ?: load(darkroom.previews.file(key), longest)?.also { pictures["after $key $longest ${recipe.hashCode()}"] = it }
+    /** The film on the front page has room for a few, so a long series shows some from all of it. */
+    private fun <T> some(photos: List<T>) = if (photos.size <= ON_FRONT) photos else List(ON_FRONT) { photos[it * (photos.size - 1) / (ON_FRONT - 1)] }
+
+    private fun developed(key: String, recipe: Recipe, longest: Int): ImageBitmap? {
+        val from = if (longest <= STRIP_AT) small else pictures
+        val name = "after $key $longest ${recipe.hashCode()}"
+        return synchronized(from) { from[name] ?: load(darkroom.previews.file(key), longest)?.also { from[name] = it } }
     }
 
     private inline fun picture(name: String, make: () -> ImageBitmap?): ImageBitmap? =
@@ -166,9 +175,15 @@ class PhotoModel(
     fun leave() {
         tap { it.leave() }
         synchronized(pictures) { pictures.clear() }
+        synchronized(small) { small.clear() }
     }
 
     companion object {
+        /** The most photos on the film on the front page. */
+        private const val ON_FRONT = 10
+        /** The longest side of a photo in the strip. */
+        private const val STRIP_AT = 200
+
         /** Null if the file is gone, or can't be read. */
         fun load(file: File, longest: Int): ImageBitmap? = try {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->

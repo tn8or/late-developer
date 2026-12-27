@@ -106,13 +106,23 @@ func photos(_ items: JSON) throws -> [PhotoFacts] {
                 longitude: place.last,
                 rank: item["rank"].number ?? 0.5,
                 look: item["look"].text.flatMap { UInt64($0, radix: 16) },
+                camera: item["camera"].text,
+                faces: item["faces"].numbers,
                 isScreenshot: flags.contains("screenshot"),
                 isDocument: flags.contains("document"),
                 isUnavailable: flags.contains("unavailable"),
-                wasInSeries: flags.contains("inSeries")
+                wasInSeries: flags.contains("inSeries"),
+                isSeen: !flags.contains("unseen")
             )
         }
     }
+}
+
+/// Nil if the case has no `limit`.
+func likeness(_ item: JSON) -> PictureLikeness? {
+    guard let limit = item["limit"].number else { return nil }
+    let described = item["photos"].array.map { ($0["id"].text!, $0["description"].numbers.map { Float($0) }) }
+    return PictureLikeness(Dictionary(uniqueKeysWithValues: described), limit: limit)
 }
 
 func measured(_ json: JSON) throws -> Measured {
