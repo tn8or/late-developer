@@ -18,6 +18,6 @@ class SharperTest {
 
     private fun frame(item: JsonElement): Sharper.Frame {
         val (fromPhoto, shaken, look, faces) = item as JsonArray
-        return Sharper.Frame(fromPhoto.number, shaken.number, look.text.toULong(16), faces.number.toInt())
+        return Sharper.Frame(fromPhoto.number, shaken.number, look.text.toULong(16), Sharper.Faces.of((faces as JsonArray).map { it.box }))
     }
 }

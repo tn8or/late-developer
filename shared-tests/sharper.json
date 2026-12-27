@@ -1,14 +1,17 @@
 {
   "choosing": [
-    {"name": "a shaken photo with a sharp moment close by", "photo": [0, 0.9, "ff00", 2], "frames": [[-0.4, 0.8, "ff00", 2], [-0.2, 0.1, "ff01", 2], [0.6, 0.1, "ff01", 2]], "chosen": 1},
-    {"name": "a little shaken, and a clearly sharp moment", "photo": [0, 0.38, "ff00", 2], "frames": [[-0.3, 0.05, "ff00", 2]], "chosen": 0},
-    {"name": "a sharp photo stays", "photo": [0, 0.2, "ff00", 0], "frames": [[0, 0, "ff00", 0]], "chosen": null},
-    {"name": "no moment is much better", "photo": [0, 0.6, "ff00", 0], "frames": [[-0.1, 0.5, "ff00", 0], [0.1, 0.45, "ff00", 0]], "chosen": null},
-    {"name": "the best moment is shaken too", "photo": [0, 0.85, "ff00", 0], "frames": [[0, 0.64, "ff00", 0], [0.3, 0.7, "ff00", 0]], "chosen": null},
-    {"name": "someone is missing", "photo": [0, 0.9, "ff00", 2], "frames": [[-0.2, 0.1, "ff00", 1]], "chosen": null},
-    {"name": "someone the shaken photo hid", "photo": [0, 0.9, "ff00", 1], "frames": [[-0.2, 0.1, "ff00", 2]], "chosen": 0},
-    {"name": "the phone was put down", "photo": [0, 0.9, "ffffff", 0], "frames": [[1, 0, "0", 0]], "chosen": null},
-    {"name": "no video", "photo": [0, 0.9, "ff00", 0], "frames": [], "chosen": null}
+    {"name": "a shaken photo with a sharp moment close by", "photo": [0, 0.9, "ff00", [[0.4, 0.4, 0.2, 0.2], [0.1, 0.4, 0.2, 0.2]]], "frames": [[-0.4, 0.8, "ff00", [[0.4, 0.4, 0.2, 0.2], [0.1, 0.4, 0.2, 0.2]]], [-0.2, 0.1, "ff01", [[0.4, 0.4, 0.2, 0.2], [0.1, 0.4, 0.2, 0.2]]], [0.6, 0.1, "ff01", [[0.4, 0.4, 0.2, 0.2], [0.1, 0.4, 0.2, 0.2]]]], "chosen": 1},
+    {"name": "a little shaken, and a clearly sharp moment", "photo": [0, 0.38, "ff00", [[0.4, 0.4, 0.2, 0.2], [0.1, 0.4, 0.2, 0.2]]], "frames": [[-0.3, 0.05, "ff00", [[0.4, 0.4, 0.2, 0.2], [0.1, 0.4, 0.2, 0.2]]]], "chosen": 0},
+    {"name": "a sharp photo stays", "photo": [0, 0.2, "ff00", []], "frames": [[0, 0, "ff00", []]], "chosen": null},
+    {"name": "no moment is much better", "photo": [0, 0.6, "ff00", []], "frames": [[-0.1, 0.5, "ff00", []], [0.1, 0.45, "ff00", []]], "chosen": null},
+    {"name": "the best moment is shaken too", "photo": [0, 0.85, "ff00", []], "frames": [[0, 0.64, "ff00", []], [0.3, 0.7, "ff00", []]], "chosen": null},
+    {"name": "someone is missing", "photo": [0, 0.9, "ff00", [[0.4, 0.4, 0.2, 0.2], [0.1, 0.4, 0.2, 0.2]]], "frames": [[-0.2, 0.1, "ff00", [[0.4, 0.4, 0.2, 0.2]]]], "chosen": null},
+    {"name": "a head is cut off", "photo": [0, 0.9, "ff00", [[0.4, 0.1, 0.2, 0.2]]], "frames": [[-0.2, 0.1, "ff00", [[0.4, 0.05, 0.2, 0.2]]]], "chosen": null},
+    {"name": "a face is cut off at the side", "photo": [0, 0.9, "ff00", [[0.05, 0.4, 0.2, 0.2]]], "frames": [[-0.2, 0.1, "ff00", [[0, 0.4, 0.2, 0.2]]]], "chosen": null},
+    {"name": "the head was cut off in the photo too", "photo": [0, 0.9, "ff00", [[0.4, 0, 0.2, 0.2]]], "frames": [[-0.2, 0.1, "ff00", [[0.4, 0, 0.2, 0.2]]]], "chosen": 0},
+    {"name": "someone the shaken photo hid", "photo": [0, 0.9, "ff00", [[0.4, 0.4, 0.2, 0.2]]], "frames": [[-0.2, 0.1, "ff00", [[0.4, 0.4, 0.2, 0.2], [0.1, 0.4, 0.2, 0.2]]]], "chosen": 0},
+    {"name": "the phone was put down", "photo": [0, 0.9, "ffffff", []], "frames": [[1, 0, "0", []]], "chosen": null},
+    {"name": "no video", "photo": [0, 0.9, "ff00", []], "frames": [], "chosen": null}
   ],
   "seeking": [
     {"shaken": 0.28, "worth": false},

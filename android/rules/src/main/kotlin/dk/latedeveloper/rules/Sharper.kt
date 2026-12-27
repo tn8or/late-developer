@@ -14,8 +14,25 @@ object Sharper {
         val shaken: Double,
         /** A difference hash, as in [PhotoFacts]. */
         val look: ULong?,
-        val faces: Int,
+        val faces: Faces,
     )
+
+    /** The video sees a little less than the photo, so it can cut off a head that the photo has all of. */
+    data class Faces(val all: Int, val whole: Int) {
+        /** Whether everyone in [other] is here too, with their whole head if it was there. */
+        fun hasAll(other: Faces): Boolean = all >= other.all && whole >= other.whole
+
+        companion object {
+            private val PICTURE = Box(0.0, 0.0, 1.0, 1.0)
+
+            /** [boxes] are parts of the picture, as in [Scene]. */
+            fun of(boxes: List<Box>) = Faces(
+                boxes.size,
+                // A found face ends at the forehead, and the ears stick out.
+                boxes.count { PICTURE.contains(Box(it.x - it.width * 0.1, it.y - it.height * 0.3, it.width * 1.2, it.height * 1.3)) },
+            )
+        }
+    }
 
     /** How much better a frame has to be. The photo has more pixels, and is the moment that was chosen. */
     private const val PHOTO_IS_WORTH = 1.4
@@ -31,7 +48,7 @@ object Sharper {
         var most = PHOTO_IS_WORTH * (1 - photo.shaken)
         frames.forEachIndexed { place, frame ->
             if (frame.look == null || photo.look == null || (frame.look xor photo.look).countOneBits() > MOST_BITS_APART) return@forEachIndexed
-            if (frame.faces < photo.faces) return@forEachIndexed
+            if (!frame.faces.hasAll(photo.faces)) return@forEachIndexed
             // A frame that would need a better one itself is no better picture.
             if (isWorthSeeking(frame.shaken)) return@forEachIndexed
             val worth = (1 - frame.shaken) * (1 - abs(frame.fromPhoto) / 10)

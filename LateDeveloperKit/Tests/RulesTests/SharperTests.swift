@@ -19,7 +19,7 @@ struct SharperTests {
     private func frame(_ item: JSON) throws -> Sharper.Frame {
         try Sharper.Frame(
             fromPhoto: #require(item[0].number), shaken: #require(item[1].number),
-            look: #require(item[2].text.flatMap { UInt64($0, radix: 16) }), faces: Int(#require(item[3].number))
+            look: #require(item[2].text.flatMap { UInt64($0, radix: 16) }), faces: Sharper.Faces(item[3].array.map { Box(x: $0[0].number!, y: $0[1].number!, width: $0[2].number!, height: $0[3].number!) })
         )
     }
 }

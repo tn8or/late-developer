@@ -456,7 +456,7 @@ class Darkroom(
     /** Null if the photo is sharp enough, or has no video with anything better. */
     private suspend fun seek(photo: LibraryPhoto, picture: Picture, shaken: Double): SharperMoment? {
         if (!Sharper.isWorthSeeking(shaken)) return null
-        val faces = eyes.faces(picture.shrunk(SEE_AT)).size
+        val faces = Sharper.Faces.of(eyes.faces(picture.shrunk(SEE_AT)))
         val seconds = mutableListOf<Double>()
         val frames = mutableListOf<Sharper.Frame>()
         library.frames(photo, Shaken.READ_AT) {
@@ -468,8 +468,8 @@ class Darkroom(
             currentCoroutineContext().ensureActive()
             val place = Sharper.choose(Sharper.Frame(0.0, shaken, Look.of(picture), faces), frames) ?: return null
             val best = library.frame(photo, seconds[place])?.shrunk(Shaken.READ_AT) ?: return null
-            val found = eyes.faces(best.shrunk(SEE_AT)).size
-            if (found >= faces) return SharperMoment(seconds[place], eyes.score(best), frames[place].shaken, measure(best).values)
+            val found = Sharper.Faces.of(eyes.faces(best.shrunk(SEE_AT)))
+            if (found.hasAll(faces)) return SharperMoment(seconds[place], eyes.score(best), frames[place].shaken, measure(best).values)
             frames[place] = frames[place].copy(faces = found)
         }
     }

@@ -232,7 +232,7 @@ actor Darkroom {
         guard Sharper.isWorthSeeking(shaken: shaken) else { return nil }
         let video = try await library.frames(of: id, longestSide: Self.glanceSide, mayDownload: false)
         let photo = Sharper.Frame(
-            fromPhoto: 0, shaken: shaken, look: differenceHash(of: image), faces: try await eyes.scene(in: image).faces.count
+            fromPhoto: 0, shaken: shaken, look: differenceHash(of: image), faces: Sharper.Faces(try await eyes.scene(in: image).faces)
         )
         var frames = try video.map {
             Sharper.Frame(
@@ -241,8 +241,8 @@ actor Darkroom {
         }
         // Looking for faces is slow, so it's only done in the frame that would win.
         while let place = Sharper.choose(insteadOf: photo, among: frames) {
-            frames[place].faces = try await eyes.scene(in: video[place].image).faces.count
-            if frames[place].faces >= photo.faces {
+            frames[place].faces = Sharper.Faces(try await eyes.scene(in: video[place].image).faces)
+            if frames[place].faces.hasAll(of: photo.faces) {
                 return SharperMoment(seconds: video[place].seconds, score: await eyes.glance(at: video[place].image).score)
             }
         }
