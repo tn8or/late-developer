@@ -1,0 +1,13 @@
+{
+  "pictures": [
+    {"name": "sharp", "size": [512, 384], "square": 12, "move": null, "still": null, "isShaken": false, "chance": 0.010863},
+    {"name": "shaken mostly sideways", "size": [512, 384], "square": 12, "move": [2, 1, 16], "still": null, "isShaken": true, "chance": 0.989744},
+    {"name": "shaken aslant", "size": [512, 384], "square": 12, "move": [1, 1, 14], "still": null, "isShaken": true, "chance": 0.975161},
+    {"name": "shaken, and upright", "size": [384, 512], "square": 12, "move": [1, 2, 16], "still": null, "isShaken": true, "chance": 0.989744},
+    {"name": "shaken, and large", "size": [1536, 1152], "square": 36, "move": [3, 2, 24], "still": null, "isShaken": true, "chance": 0.981338},
+    {"name": "sharp, and large", "size": [1536, 1152], "square": 36, "move": null, "still": null, "isShaken": false, "chance": 0.010863},
+    {"name": "a sharp subject before a moving background", "size": [512, 384], "square": 12, "move": [1, 0, 20], "still": [176, 96, 336, 288], "isShaken": false, "chance": 0.031418},
+    {"name": "too small to tell", "size": [30, 30], "square": 12, "move": [1, 0, 20], "still": null, "isShaken": false, "chance": 0},
+    {"name": "nothing to see", "size": [512, 384], "square": 1000, "move": null, "still": null, "isShaken": false, "chance": 0}
+  ]
+}

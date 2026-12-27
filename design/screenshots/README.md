@@ -7,7 +7,7 @@ Run the *Screenshots* workflow under *Actions* and download `screenshots`:
 - `framed/` is ready for Google Play: 1080 by 1920, named by language and in the order they stand in the store.
 - `raw/` holds the plain screens by language, straight from the phone.
 
-Nothing in them is staged. `StoreScreenshots.kt` puts the [demo photos](../photos/README.md) in an emulator's library, and the app finds, develops and saves them by itself. Only the order is helped along: a single photo first, then the trip. A trip is only a trip for someone who lives elsewhere, so the library also has twelve plain brown "photos" from another town. They are never in a picture.
+It is the release build, so nothing that is only for testing is in the pictures. Nothing in them is staged. `StoreScreenshots.kt` puts the [demo photos](../photos/README.md) in an emulator's library, and the app finds, develops and saves them by itself. Only the order is helped along: a single photo first, then the trip. A trip is only a trip for someone who lives elsewhere, so the library also has twelve plain brown "photos" from another town. They are never in a picture.
 
 The Danish pictures show the app in Danish. The test looks its texts up in the app, so a new wording needs no change here.
 

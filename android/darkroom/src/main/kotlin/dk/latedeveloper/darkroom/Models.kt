@@ -4,6 +4,7 @@ import dk.latedeveloper.rules.Balance
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.Cropper
+import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Level
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Recipe
@@ -139,6 +140,26 @@ object Nima {
     fun score(marks: FloatArray): Double = marks.withIndex().sumOf { (i, share) -> (i + 1.0) * share }
 }
 
+/** Depth Anything answers with how near each place is. The photo is stretched to its size. */
+object DepthAnything {
+    const val WIDTH = 686
+    const val HEIGHT = 518
+    private val mean = floatArrayOf(0.485f, 0.456f, 0.406f)
+    private val spread = floatArrayOf(0.229f, 0.224f, 0.225f)
+
+    /** All of the red, then the green and the blue. */
+    fun question(picture: Picture): FloatArray {
+        val small = picture.resized(WIDTH, HEIGHT).argb
+        val out = FloatArray(small.size * 3)
+        for (channel in 0..2) for (i in small.indices) {
+            out[channel * small.size + i] = ((small[i] shr (16 - 8 * channel) and 255) / 255f - mean[channel]) / spread[channel]
+        }
+        return out
+    }
+
+    fun depth(answer: FloatArray): Depth? = Depth.of(WIDTH, HEIGHT, answer)
+}
+
 /** The surest of each bunch of boxes that cover the same thing. */
 private fun withoutOverlaps(found: List<Thing>): List<Thing> {
     val kept = mutableListOf<Thing>()
@@ -165,6 +186,14 @@ object Seeing {
     private const val SMALLEST_PERSON = 0.02
     private const val SURE = 0.6
     private const val AIR = 0.15 // of the photo, on each side
+
+    /** How many metres long the big ones are, from bicycle to boat, and from horse to giraffe. Not bears: most of those are pets. */
+    private val metres = mapOf(
+        Thing.PERSON to 1.7, 1 to 1.7, 2 to 4.5, 3 to 2.1, 4 to 30.0, 5 to 10.0, 6 to 20.0, 7 to 7.0, 8 to 5.0,
+        17 to 2.4, 18 to 1.3, 19 to 2.4, 20 to 5.0, 22 to 2.4, 23 to 4.0,
+    )
+    /** The rest, as in the rules for the extras. */
+    private const val SMALL = 0.4
 
     /** Looks at the whole photo, and then closer at each corner for animals too small to be seen at first. */
     fun things(picture: Picture, look: (Picture) -> List<Thing>): List<Thing> {
@@ -238,8 +267,15 @@ object Seeing {
         return Scene(
             picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject, people, faces,
             upright = Level.of(picture), things = besides(if (people.isEmpty() && faces.isEmpty()) group else emptyList(), things),
-            clutter = (things - group.toSet()).map { it.box },
+            clutter = (things - group.toSet()).map { it.box }, metres = metres(group, subject, picture),
         )
+    }
+
+    /** About how many metres the subject spans, going by the largest in it. A herd is longer than each of the cows. */
+    private fun metres(group: List<Thing>, subject: Box?, picture: Picture): Double? {
+        val largest = group.maxByOrNull { it.box.area } ?: return null
+        fun length(box: Box) = max(box.width * picture.width, box.height * picture.height)
+        return (metres[largest.kind] ?: SMALL) * length(subject!!) / length(largest.box)
     }
 
     /** The figures, and the vehicles that are clearly seen, besides the subject. */

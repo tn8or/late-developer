@@ -3,6 +3,7 @@ package dk.latedeveloper.darkroom
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.RecipeJson
+import dk.latedeveloper.rules.Shaken
 import dk.latedeveloper.rules.Suggestion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -71,6 +72,8 @@ data class LookedAt(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val score: Double,
+    /** See [Shaken]. Null if the photo was looked at before this was measured. */
+    val shaken: Double? = null,
     val look: String,
     val measured: List<Double>,
     val isScreenshot: Boolean = false,
