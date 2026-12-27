@@ -49,12 +49,13 @@ internal class FakeLibrary : Library {
 }
 
 internal class FakeEyes : Eyes {
+    /** Each belongs to a person of the same size. */
     var faces = emptyList<Box>()
     var things = emptyList<Thing>()
     var depth: Depth? = null
     override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
     override fun faces(picture: Picture) = faces
-    override fun things(picture: Picture) = things
+    override fun things(picture: Picture) = things + faces.map { Thing(Thing.PERSON, it, 0.9) }
     override fun depth(picture: Picture) = depth
 }
 

@@ -68,6 +68,8 @@ jobs:
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
       - name: Test on the emulator
+        # A test that stands still is ended after five minutes. This is for when the emulator itself does.
+        timeout-minutes: 15
         run: |
           adb logcat -G 16M
           ./gradlew :${{ matrix.module }}:connectedDebugAndroidTest
@@ -76,8 +78,10 @@ jobs:
         run: |
           adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E > noted.txt
           # Without the test tools' own steps, so the message itself is in view. A crash is shown whole.
-          grep -v PICTURE noted.txt | grep TestRunner | grep -vE '\sat (android|androidx|java|kotlin|kotlinx|org\.junit)\.' | tail -80
+          grep -vE 'PICTURE|STANDSTILL' noted.txt | grep TestRunner | grep -vE '\sat (android|androidx|java|kotlin|kotlinx|org\.junit)\.' | tail -80
           grep AndroidRuntime noted.txt | tail -80
+          # Which test stood still, and where every thread was.
+          grep STANDSTILL noted.txt || true
           grep PICTURE noted.txt || true
           tail -20 emulator.log
       - uses: actions/upload-artifact@v7

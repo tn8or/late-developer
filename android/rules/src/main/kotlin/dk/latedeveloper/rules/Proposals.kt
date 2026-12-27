@@ -16,10 +16,15 @@ object Proposals {
     /** A trip or an event is left alone this long after it ends. */
     const val REST_DAYS = 7
     const val CROP_MIN_AREA = 0.6
+    /** For a subject that is very small in the photo. */
+    const val CROP_MIN_AREA_LOST = 0.3
     const val CROP_MIN_GAIN = 0.08
     /** Degrees. Less isn't noticed, more is probably on purpose. */
     const val STRAIGHTEN_MIN = 0.5
     const val STRAIGHTEN_MAX = 8.0
+    /** Degrees, by posts and walls. They are read less exactly than a horizon, but are never a slope. */
+    const val UPRIGHT_MIN = 1.5
+    const val UPRIGHT_MAX = 10.0
     const val MAX_WAITING = 14
     const val EXPIRE_DAYS = 30
     const val UNDO_DAYS = 30
@@ -35,8 +40,9 @@ object Proposals {
         "seriesWaitDays" to SERIES_WAIT_DAYS, "awayKilometres" to AWAY_KILOMETRES, "tripGapHours" to TRIP_GAP_HOURS,
         "tripMaxDays" to TRIP_MAX_DAYS, "eventGapHours" to EVENT_GAP_HOURS, "eventMaxHours" to EVENT_MAX_HOURS,
         "eventKilometres" to EVENT_KILOMETRES, "eventMinPhotos" to EVENT_MIN_PHOTOS, "restDays" to REST_DAYS,
-        "cropMinArea" to CROP_MIN_AREA, "cropMinGain" to CROP_MIN_GAIN,
-        "straightenMin" to STRAIGHTEN_MIN, "straightenMax" to STRAIGHTEN_MAX, "maxWaiting" to MAX_WAITING,
+        "cropMinArea" to CROP_MIN_AREA, "cropMinAreaLost" to CROP_MIN_AREA_LOST, "cropMinGain" to CROP_MIN_GAIN,
+        "straightenMin" to STRAIGHTEN_MIN, "straightenMax" to STRAIGHTEN_MAX,
+        "uprightMin" to UPRIGHT_MIN, "uprightMax" to UPRIGHT_MAX, "maxWaiting" to MAX_WAITING,
         "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,
         "quietFromHour" to QUIET_FROM_HOUR, "quietToHour" to QUIET_TO_HOUR,
         "statisticsAskAfter" to STATISTICS_ASK_AFTER, "statisticsDays" to STATISTICS_DAYS,

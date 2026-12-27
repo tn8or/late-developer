@@ -20,6 +20,7 @@ android {
     defaultConfig {
         minSdk = 31
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["listener"] = "dk.latedeveloper.photos.StandstillListener"
     }
 
     compileOptions {
