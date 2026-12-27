@@ -7,7 +7,8 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # On main a started run finishes, so the next one only has to test what came after it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # Whether this change touches the app. A change to only the website,
   # Android or the docs skips the iPhone job. The run still passes, so ci/wait-for-ci.sh
