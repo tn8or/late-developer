@@ -16,6 +16,8 @@ protocol PhotoEyes: Sendable {
     func glance(at image: CGImage) async -> Glance
     /// A closer look at a photo that is about to be developed. Where the faces are is used there and then, and never stored.
     func scene(in image: CGImage) async throws -> SceneFacts
+    /// How near everything is. Nil if it can't be told.
+    func depth(in image: CGImage) async -> Depth?
 }
 
 struct VisionEyes: PhotoEyes {
@@ -40,12 +42,25 @@ struct VisionEyes: PhotoEyes {
         let salient: SaliencyImageObservation? = try? await GenerateObjectnessBasedSaliencyImageRequest().runnable.perform(on: image)
         let subject = salient?.salientObjects.max { $0.confidence < $1.confidence }.map { Self.box($0.boundingBox) }
 
+        let box = subject.flatMap { $0.width * $0.height < 0.7 ? $0 : nil }
+
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.map { Self.lean($0) },
-            subject: subject.flatMap { $0.width * $0.height < 0.7 ? $0 : nil },
-            people: people, faces: faces
+            subject: box, people: people, faces: faces,
+            metres: people.isEmpty ? await metres(of: box, in: image) : BigThings.person
         )
+    }
+
+    func depth(in image: CGImage) async -> Depth? { seenDepth(in: image) }
+
+    /// About how long the subject is, if it is something big.
+    private func metres(of subject: Box?, in image: CGImage) async -> Double? {
+        guard let subject else { return nil }
+        var request = ClassifyImageRequest()
+        request.regionOfInterest = NormalizedRect(x: subject.x, y: 1 - subject.y - subject.height, width: subject.width, height: subject.height)
+        let names = try? await request.runnable.perform(on: image)
+        return BigThings.metres((names ?? []).map { ($0.identifier, $0.confidence) })
     }
 
     /// Degrees clockwise, which is also how Vision counts here, although its boxes have their origin at the bottom left.
@@ -62,7 +77,7 @@ struct VisionEyes: PhotoEyes {
 
 /// Every iPhone the app runs on has one, and so does every Mac with Apple silicon.
 /// A virtual Mac doesn't, and neither does a simulator on one.
-private let hasNeuralEngine = MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
+let hasNeuralEngine = MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
 
 private extension VisionRequest {
     /// Without a Neural Engine some requests ask for it anyway and fail or never answer. They get the processor instead.

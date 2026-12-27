@@ -192,10 +192,13 @@ actor Darkroom {
                 crop: Cropper.choose(scene)
             )
             // Only one photo in a series may get a touch.
-            if suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
-                recipe.touch = Touch.choose(for: scene, picture: picture, depth: nil)
+            var depth: Depth?
+            if scene.subject != nil, suggestion.photos.allSatisfy({ $0.recipe?.touch == nil }) {
+                depth = await eyes.depth(in: image)
+                recipe.touch = Touch.choose(for: scene, picture: picture, depth: depth)
+                if recipe.touch?.kind == .fisheye { recipe.crop = nil }   // the bend is made to fit the whole photo
             }
-            let preview = try Renderer(picture, recipe).picture().file(quality: 0.85)
+            let preview = try Renderer(picture, recipe, depth: depth).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.
             guard let developed = store.suggestions[suggestion.id]?.developed(photo, recipe: recipe, now: seconds) else { return }
             try store.writePreview(preview, of: photo, in: suggestion.id)
@@ -264,7 +267,13 @@ actor Darkroom {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 let original = try await library.original(of: id)
-                let copy = try Renderer(Picture(file: original), recipe).picture().file(detailsFrom: original, quality: 0.9)
+                var depth: Depth?
+                if recipe.touch?.kind == .bokeh {
+                    // Looked at the same way as when the recipe was made. Without it the copy would not look like the preview.
+                    depth = await eyes.depth(in: try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: true))
+                    if depth == nil { throw PhotoLibraryError.unreadable }
+                }
+                let copy = try Renderer(Picture(file: original), recipe, depth: depth).picture().file(detailsFrom: original, quality: 0.9)
                 try await library.save(copy, nextTo: id)
             } catch {
                 failed.insert(photo.photo)   // stays kept, and is tried again next time
