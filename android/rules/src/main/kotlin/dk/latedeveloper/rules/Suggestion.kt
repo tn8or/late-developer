@@ -60,10 +60,15 @@ data class Suggestion(
     val decidedAt: Long? = null,
     val changedAt: Long,
     val device: String,
+    /** How far the app went, if it was further than classic developing. A string, so a step from a newer version survives. */
+    val freedom: String? = null,
 ) {
-    fun developed(photo: String, recipe: Recipe, now: Long): Suggestion? {
+    fun developed(photo: String, recipe: Recipe, now: Long, freedom: Freedom = Freedom.CLASSIC): Suggestion? {
         if (state != State.WAITING || photos.none { it.photo == photo }) return null
-        return copy(photos = photos.map { if (it.photo == photo) it.copy(recipe = recipe) else it }, changedAt = now)
+        return copy(
+            photos = photos.map { if (it.photo == photo) it.copy(recipe = recipe) else it },
+            freedom = freedom.key.takeIf { freedom != Freedom.CLASSIC }, changedAt = now,
+        )
     }
 
     /** All developed, or a series that has waited long enough and has at least three. */
@@ -109,8 +114,16 @@ data class Suggestion(
         return copy(state = State.EXPIRED, photos = photos.map { SuggestedPhoto(it.photo) }, decidedAt = now, changedAt = now)
     }
 
-    fun maySuggestAgain(now: Long): Boolean =
-        state == State.EXPIRED && now - (decidedAt ?: now) >= Proposals.RETURN_DAYS * DAY
+    /**
+     * A year after nobody answered, or when the user has changed how far the app may go.
+     * [isClearlyDifferent] is whether the photo would look clearly different there: nobody wants to turn down the same picture twice.
+     * It comes back as a new suggestion, so a copy that is already saved is left alone.
+     */
+    fun maySuggestAgain(now: Long, freedom: Freedom = Freedom.CLASSIC, isClearlyDifferent: Boolean = false): Boolean {
+        if (state == State.EXPIRED && now - (decidedAt ?: now) >= Proposals.RETURN_DAYS * DAY) return true
+        val isOver = state == State.SAVED || state == State.REJECTED || state == State.EXPIRED
+        return isOver && isClearlyDifferent && freedom.key != (this.freedom ?: Freedom.CLASSIC.key)
+    }
 
     companion object {
         fun new(id: String, kind: Kind, photos: List<String>, now: Long, device: String) = Suggestion(

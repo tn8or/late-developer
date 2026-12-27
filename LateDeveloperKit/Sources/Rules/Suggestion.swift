@@ -40,6 +40,8 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var decidedAt: Int64?
     public internal(set) var changedAt: Int64
     public var device: String
+    /// How far the app went, if it was further than classic developing. A string, so a step from a newer version survives.
+    public internal(set) var freedom: String?
 
     public init(id: String, kind: Kind, photos: [String], now: Int64, device: String) {
         self.id = id
@@ -62,9 +64,12 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
         return try decoder.decode(Suggestion.self, from: data)
     }
 
-    public func developed(_ photo: String, recipe: Recipe, now: Int64) -> Suggestion? {
+    public func developed(_ photo: String, recipe: Recipe, at freedom: Freedom = .classic, now: Int64) -> Suggestion? {
         guard state == .waiting, let index = photos.firstIndex(where: { $0.photo == photo }) else { return nil }
-        return changed(now) { $0.photos[index].recipe = recipe }
+        return changed(now) {
+            $0.photos[index].recipe = recipe
+            $0.freedom = freedom == .classic ? nil : freedom.rawValue
+        }
     }
 
     /// All developed, or a series that has waited long enough and has at least three.
@@ -128,8 +133,13 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
-    public func maySuggestAgain(now: Int64) -> Bool {
-        state == .expired && now - (decidedAt ?? now) >= Int64(Proposals.returnDays) * day
+    /// A year after nobody answered, or when the user has changed how far the app may go.
+    /// `isClearlyDifferent` is whether the photo would look clearly different there: nobody wants to turn down the same picture twice.
+    /// It comes back as a new suggestion, so a copy that is already saved is left alone.
+    public func maySuggestAgain(now: Int64, at freedom: Freedom = .classic, isClearlyDifferent: Bool = false) -> Bool {
+        if state == .expired && now - (decidedAt ?? now) >= Int64(Proposals.returnDays) * day { return true }
+        let isOver = state == .saved || state == .rejected || state == .expired
+        return isOver && isClearlyDifferent && freedom.rawValue != self.freedom ?? Freedom.classic.rawValue
     }
 
     /// What the user asked for takes no room from what the app finds.
