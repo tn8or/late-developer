@@ -220,7 +220,7 @@ struct ClosedPhotoTests {
     private struct Room: View {
         @Bindable var shown: Shown
         let model: DarkroomModel
-        var body: some View { Color.blue.closeUp(of: $shown.photo, model: model) }
+        var body: some View { Color.black.closeUp(of: $shown.photo, model: model) }
     }
 
     private struct Seen { weak var view: ZoomScrollView? }
@@ -276,13 +276,14 @@ private final class Pixels: Sendable {
         let bytes = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
         memset(bytes, 200, size)
         living.withLock { $0 += 1 }
-        let provider = try #require(CGDataProvider(
+        let made = CGDataProvider(
             dataInfo: Unmanaged.passRetained(self).toOpaque(), data: bytes, size: size,
             releaseData: { owner, data, _ in
                 UnsafeMutableRawPointer(mutating: data).deallocate()
                 Unmanaged<Pixels>.fromOpaque(owner!).takeRetainedValue().living.withLock { $0 -= 1 }
             }
-        ))
+        )
+        let provider = try #require(made)
         return try #require(CGImage(
             width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
             space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
