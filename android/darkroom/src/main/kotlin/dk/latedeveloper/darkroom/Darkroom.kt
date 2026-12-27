@@ -211,10 +211,11 @@ class Darkroom(
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
 
-    /** The part of the photo that the recipe keeps, as the camera took it. */
+    /** The part of the photo that the recipe keeps, as the camera took it. All of it if it was turned, so it can be seen that it leaned. */
     suspend fun before(id: String, key: String): Picture? {
         val crop = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe?.crop
         val picture = library.picture(original(key) ?: return null, PREVIEW_AT) ?: return null
+        if (crop != null && crop.angle != 0.0) return picture
         return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
     }
 
@@ -517,12 +518,15 @@ class Darkroom(
         val known = looked.withKey(key) ?: return null
         val picture = library.picture(original, SEE_AT) ?: return null
         val faces = eyes.faces(picture)
-        val scene = Seeing.scene(picture, faces, eyes.things(picture))
+        val scene = Seeing.scene(picture, faces, Seeing.things(picture, eyes::things))
         val others = suggestion.photos.filter { it.photo != key }
         val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, known, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
         val touch = if (others.any { it.recipe?.touch != null }) null else Touch.choose(scene, picture, depth = null)
-        return Recipe(balance = Balance.of(known.light, faces.isNotEmpty()), style = style, crop = Cropper.choose(scene), touch = touch)
+        return Recipe(
+            balance = Balance.of(known.light, faces.isNotEmpty()), style = style,
+            crop = Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things)), touch = touch,
+        )
     }
 
     /** One look for the whole series, chosen from all the photos together. */

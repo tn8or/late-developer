@@ -42,6 +42,8 @@ private func depth(from buffer: CVPixelBuffer) -> Depth? {
 /// About how many metres long things are, by Vision's names for them. Only what is big for sure.
 enum BigThings {
     static let person = 1.7
+    /// The rest, as in the rules for the extras.
+    private static let small = 0.4
     static let metres: [String: Double] = [
         "bicycle": 1.7, "scooter": 1.7, "motorcycle": 2.1, "atv": 2.1, "jetski": 3, "go_kart": 2,
         "car": 4.5, "automobile": 4.5, "van": 5, "truck": 7, "tractor": 4, "bulldozer": 6, "motorhome": 7, "bus": 10,
@@ -58,5 +60,11 @@ enum BigThings {
         let sure = seen.filter { $0.sureness >= sureEnough }
         if sure.contains(where: { toys.contains($0.name) }) { return nil }
         return sure.filter { metres[$0.name] != nil }.max { $0.sureness < $1.sureness }.flatMap { metres[$0.name] }
+    }
+
+    /// A herd is longer than each of the cows. `metres` is how long the largest one is, and `shape` the photo's width over its height.
+    static func metres(across subject: Box, largest: Box, metres: Double?, shape: Double) -> Double {
+        func length(_ box: Box) -> Double { max(box.width * shape, box.height) }
+        return (metres ?? small) * length(subject) / length(largest)
     }
 }

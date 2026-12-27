@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreLocation
+import CoreVideo
 import Foundation
 import ImageIO
 import Photos
@@ -685,6 +686,56 @@ struct PictureTests {
 
 @Suite(.timeLimit(.minutes(3)))
 struct VisionTests {
+    @Test func whatStandsInFrontIsTheSubject() {
+        let car = Box(x: 0.1, y: 0.1, width: 0.6, height: 0.4), wall = Box(x: 0, y: 0, width: 0.9, height: 0.9)
+        let dog = Box(x: 0.6, y: 0.6, width: 0.1, height: 0.2), other = Box(x: 0.8, y: 0.5, width: 0.1, height: 0.2)
+        let salient = VisionEyes.subject(animals: [], foreground: [], salient: [car, dog, wall])
+        #expect(salient.subject == car)
+        #expect(salient.clutter == [dog])
+        let both = VisionEyes.subject(animals: [dog], foreground: [other], salient: [car, wall])
+        #expect(both.subject.map { abs($0.x - 0.6) + abs($0.y - 0.5) + abs($0.width - 0.3) + abs($0.height - 0.3) < 1e-9 } == true)
+        #expect(both.clutter == [car])
+        let close = VisionEyes.subject(animals: [], foreground: [wall], salient: [wall])
+        #expect(close.subject == nil)
+        #expect(close.clutter == [wall])
+    }
+
+    @Test func someoneSmallIsFoundInACorner() {
+        let near = Box(x: 0.1, y: 0.1, width: 0.3, height: 0.8)
+        var found = [near]
+        let corner = VisionEyes.corners[3]   // the bottom right
+        #expect(corner.x > 0.3 && corner.y > 0.3)
+        let small = Box(x: 0.6, y: 0.3, width: 0.15, height: 0.3)
+        let cut = Box(x: 0, y: 0.3, width: 0.1, height: 0.3), atTheEdge = Box(x: 0.9, y: 0.3, width: 0.1, height: 0.3)
+        VisionEyes.add([small, cut, atTheEdge], from: corner, to: &found)
+        #expect(found.count == 3)
+        #expect(abs(found[1].x - (1.0 / 3 + 0.4)) < 1e-9 && abs(found[1].height - 0.2) < 1e-9)
+        VisionEyes.add([small], from: corner, to: &found)
+        #expect(found.count == 3)
+    }
+
+    @Test func aMaskHasABoxAroundWhatIsLit() throws {
+        for format in [kCVPixelFormatType_OneComponent8, kCVPixelFormatType_OneComponent32Float] {
+            var made: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 50, 20, format, nil, &made)
+            let mask = try #require(made)
+            CVPixelBufferLockBaseAddress(mask, [])
+            let start = try #require(CVPixelBufferGetBaseAddress(mask)), rowBytes = CVPixelBufferGetBytesPerRow(mask)
+            for y in 0..<20 {
+                for x in 0..<50 {
+                    let isLit = (10..<30).contains(x) && (5..<10).contains(y)
+                    if format == kCVPixelFormatType_OneComponent8 {
+                        start.storeBytes(of: isLit ? 1 : 0, toByteOffset: y * rowBytes + x, as: UInt8.self)
+                    } else {
+                        start.storeBytes(of: isLit ? 1 : 0, toByteOffset: y * rowBytes + x * 4, as: Float.self)
+                    }
+                }
+            }
+            CVPixelBufferUnlockBaseAddress(mask, [])
+            #expect(VisionEyes.box(around: mask) == Box(x: 0.2, y: 0.25, width: 0.4, height: 0.25))
+        }
+    }
+
     /// Light sky over a dark sea that leans clockwise by 4 degrees.
     @Test func aLeaningHorizonIsReadTheRightWay() async throws {
         let width = 1_200, height = 900, slope = tan(4 * Double.pi / 180)
@@ -726,6 +777,12 @@ struct VisionTests {
         #expect(BigThings.metres([("vehicle", 0.9), ("motorcycle", 0.8), ("wheel", 0.7)]) == 2.1)
         #expect(BigThings.metres([("vehicle_toy", 0.6), ("car", 0.8)]) == nil)
         #expect(BigThings.metres([("rabbit", 0.9), ("horse", 0.1)]) == nil)
+    }
+
+    @Test func aHerdIsLongerThanEachOfTheCows() {
+        let cow = Box(x: 0.1, y: 0.4, width: 0.2, height: 0.2), herd = Box(x: 0.1, y: 0.4, width: 0.8, height: 0.2)
+        #expect(abs(BigThings.metres(across: herd, largest: cow, metres: 2.4, shape: 4.0 / 3) - 9.6) < 1e-9)
+        #expect(abs(BigThings.metres(across: cow, largest: cow, metres: nil, shape: 4.0 / 3) - 0.4) < 1e-9)
     }
 }
 
