@@ -131,10 +131,10 @@ struct FilmRowTests {
 @MainActor
 struct BeforeAndAfterTests {
     private let size = CGSize(width: 200, height: 150)
-    private let crop = Crop(x: 0.1, y: 0.1, width: 0.8, height: 0.8, angle: -5)
+    nonisolated private static let crop = Crop(x: 0.1, y: 0.1, width: 0.8, height: 0.8, angle: -5)
 
     /// Sky over grass, leaning 5 degrees clockwise.
-    private var leaning: Picture {
+    nonisolated private static var leaning: Rules.Picture {
         Picture(width: 400, height: 300, rgba: (0..<300).flatMap { y in
             (0..<400).flatMap { x -> [UInt8] in
                 Double(y) - 150 > (Double(x) - 200) * 0.0875 ? [150, 180, 120, 255] : [200, 220, 250, 255]
@@ -143,42 +143,47 @@ struct BeforeAndAfterTests {
     }
 
     private func shown(_ crop: Crop, _ after: Picture, position: Double) throws -> Picture {
-        let view = try BeforeAndAfter(before: leaning.image(), after: after.image(), crop: crop, position: position)
+        let view = try BeforeAndAfter(before: Self.leaning.image(), after: after.image(), crop: crop, position: position)
         let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height).background(.black))
         return try Picture(#require(renderer.cgImage))
     }
 
-    private func green(_ picture: Picture, _ x: Int, _ y: Int) -> Int { Int(picture.rgba[(y * picture.width + x) * 4 + 1]) }
+    nonisolated private static func green(_ picture: Picture, _ x: Int, _ y: Int) -> Int { Int(picture.rgba[(y * picture.width + x) * 4 + 1]) }
 
     /// How far down the grass begins, seen by its blue.
-    private func horizon(_ picture: Picture, _ x: Int) -> Int {
+    nonisolated private static func horizon(_ picture: Picture, _ x: Int) -> Int {
         (0..<picture.height).first { picture.rgba[($0 * picture.width + x) * 4 + 2] < 185 } ?? picture.height
     }
 
-    @Test func aTurnedCroppedAndBlurredPhotoIsSavedAndShownStraight() throws {
+    /// Turned, cropped and blurred at once.
+    nonisolated static func developed() throws -> Rules.Picture {
         let blur = try JSONDecoder().decode(Touch.self, from: Data(#"{"kind": "bokeh", "strength": 0.01, "focus": 1}"#.utf8))
         let recipe = Recipe(balance: .none, style: .none, crop: crop, touch: blur)
         let depth = Depth(width: 4, height: 4, answer: (0..<16).map { [5, 6, 9, 10].contains($0) ? 1 : 0.1 })
-        let saved = try Picture(file: Renderer(leaning, recipe, depth: depth).picture().file(quality: 0.9))
-        let after = try shown(crop, saved, position: 0)
-        for picture in [saved, after] {
-            let right = picture.width - 3, bottom = picture.height - 3
-            for (x, y) in [(2, 2), (right, 2), (2, bottom), (right, bottom)] { #expect(green(picture, x, y) > 150, "no dark corner") }
-            #expect(abs(horizon(picture, 2) - horizon(picture, right)) <= 3)
-        }
+        return Renderer(leaning, recipe, depth: depth).picture()
+    }
+
+    nonisolated static func expectStraight(_ picture: Rules.Picture) {
+        let right = picture.width - 3, bottom = picture.height - 3
+        for (x, y) in [(2, 2), (right, 2), (2, bottom), (right, bottom)] { #expect(green(picture, x, y) > 150, "no dark corner") }
+        #expect(abs(horizon(picture, 2) - horizon(picture, right)) <= 3)
+    }
+
+    @Test func afterIsStraightAndFillsTheFrame() throws {
+        try Self.expectStraight(shown(Self.crop, Self.developed(), position: 0))
     }
 
     @Test func beforeLeansWhenThePhotoWasTurned() throws {
-        let before = try shown(crop, leaning, position: 1)
-        #expect(horizon(before, before.width - 3) - horizon(before, 2) > 10)
-        for x in [2, before.width - 3] { #expect(green(before, x, 2) > 150 && green(before, x, before.height - 3) > 150) }
+        let before = try shown(Self.crop, Self.leaning, position: 1)
+        #expect(Self.horizon(before, before.width - 3) - Self.horizon(before, 2) > 10)
+        for x in [2, before.width - 3] { #expect(Self.green(before, x, 2) > 150 && Self.green(before, x, before.height - 3) > 150) }
     }
 
     @Test func beforeIsTheSamePartWhenThePhotoWasOnlyCropped() throws {
         let crop = Crop(x: 0.1, y: 0.3, width: 0.5, height: 0.5, angle: 0)
-        let part = Renderer(leaning, Recipe(balance: .none, style: .none, crop: crop)).picture()
+        let part = Renderer(Self.leaning, Recipe(balance: .none, style: .none, crop: crop)).picture()
         let before = try shown(crop, part, position: 1), after = try shown(crop, part, position: 0)
-        for x in [2, before.width / 2, before.width - 3] { #expect(abs(horizon(before, x) - horizon(after, x)) <= 2) }
+        for x in [2, before.width / 2, before.width - 3] { #expect(abs(Self.horizon(before, x) - Self.horizon(after, x)) <= 2) }
     }
 }
 

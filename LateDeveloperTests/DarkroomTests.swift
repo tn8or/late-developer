@@ -268,6 +268,10 @@ private func library() -> [LibraryPhoto] {
 /// In the app there is only one darkroom.
 @Suite(.serialized, .timeLimit(.minutes(3)))
 struct DarkroomTests {
+    @Test func aTurnedCroppedAndBlurredPhotoIsSavedStraight() throws {
+        try BeforeAndAfterTests.expectStraight(Picture(file: BeforeAndAfterTests.developed().file(quality: 0.9)))
+    }
+
     /// The photo lies on its side in the file, as when an iPhone is held upright.
     @Test func hdrFollowsTheCropIntoTheCopy() throws {
         let plain = NSMutableData()
