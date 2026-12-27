@@ -45,8 +45,8 @@ struct SharedPhotos: PhotoLibrary {
         return picture
     }
 
-    func original(of id: String) async throws -> Data {
-        guard isShared(id) else { return try await library.original(of: id) }
+    func original(of id: String, mayDownload: Bool) async throws -> Data {
+        guard isShared(id) else { return try await library.original(of: id, mayDownload: mayDownload) }
         guard let data = try? Data(contentsOf: file(id)) else { throw PhotoLibraryError.missing }
         return data
     }
@@ -54,7 +54,7 @@ struct SharedPhotos: PhotoLibrary {
     func save(_ copy: Data, nextTo id: String) async throws {
         guard isShared(id) else { return try await library.save(copy, nextTo: id) }
         let shared = (try? FileManager.default.attributesOfItem(atPath: file(id).path))?[.creationDate] as? Date
-        try await library.add(copy, taken: dateTaken(of: try await original(of: id)) ?? shared ?? .now)
+        try await library.add(copy, taken: dateTaken(of: try await original(of: id, mayDownload: false)) ?? shared ?? .now)
     }
 
     func add(_ copy: Data, taken: Date) async throws { try await library.add(copy, taken: taken) }

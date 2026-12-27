@@ -20,10 +20,10 @@ protocol PhotoLibrary: Sendable {
     var isAllowed: Bool { get }
     /// Every photo except the app's own copies.
     func photos() async -> [LibraryPhoto]
-    /// Upright, and about as large as asked for.
+    /// Upright, and about as large as asked for. Without a download it fails if the phone only has a much smaller one.
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage
-    /// The file at full size, fetched from iCloud if need be.
-    func original(of id: String) async throws -> Data
+    /// The file at full size.
+    func original(of id: String, mayDownload: Bool) async throws -> Data
     /// Adds a new photo with the date and place of the original.
     func save(_ copy: Data, nextTo id: String) async throws
     /// Adds a new photo that has no original in the library. Works without access to the user's photos.

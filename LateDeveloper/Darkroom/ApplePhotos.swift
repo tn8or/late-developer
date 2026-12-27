@@ -30,6 +30,10 @@ struct ApplePhotos: PhotoLibrary {
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = mayDownload
         let size = CGSize(width: longestSide, height: longestSide)
+        /// Photos may answer with the small version it keeps on the phone when the photo itself is in iCloud.
+        func isEnough(_ width: Int, _ height: Int) -> Bool {
+            mayDownload || max(width, height) >= min(longestSide, max(asset.pixelWidth, asset.pixelHeight)) / 2
+        }
         #if os(macOS)
         // Comes upright already.
         let image: CGImage? = await withCheckedContinuation { continuation in
@@ -37,7 +41,7 @@ struct ApplePhotos: PhotoLibrary {
                 continuation.resume(returning: image?.cgImage(forProposedRect: nil, context: nil, hints: nil))
             }
         }
-        guard let image else { throw PhotoLibraryError.unreadable }
+        guard let image, isEnough(image.width, image.height) else { throw PhotoLibraryError.unreadable }
         return image
         #else
         let image: UIImage? = await withCheckedContinuation { continuation in
@@ -45,7 +49,7 @@ struct ApplePhotos: PhotoLibrary {
                 continuation.resume(returning: image)
             }
         }
-        guard let image else { throw PhotoLibraryError.unreadable }
+        guard let image, isEnough(Int(image.size.width * image.scale), Int(image.size.height * image.scale)) else { throw PhotoLibraryError.unreadable }
         if image.imageOrientation == .up, let upright = image.cgImage { return upright }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -55,12 +59,12 @@ struct ApplePhotos: PhotoLibrary {
         #endif
     }
 
-    func original(of id: String) async throws -> Data {
+    func original(of id: String, mayDownload: Bool) async throws -> Data {
         let asset = try Self.asset(id)
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
         options.version = .current
-        options.isNetworkAccessAllowed = true
+        options.isNetworkAccessAllowed = mayDownload
         let data: Data? = await withCheckedContinuation { continuation in
             PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in
                 continuation.resume(returning: data)

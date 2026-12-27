@@ -32,6 +32,9 @@ private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> 
 private actor FakeLibrary: PhotoLibrary {
     var all: [LibraryPhoto]
     var unreadable: Set<String> = []
+    /// Only a small version of these is on the phone.
+    var inCloud: Set<String> = []
+    var downloads = 0
     var saved: [(copy: Data, id: String)] = []
     var added: [(copy: Data, taken: Date)] = []
     /// Runs once, while the darkroom waits for the next lookup of ids.
@@ -40,15 +43,23 @@ private actor FakeLibrary: PhotoLibrary {
     init(_ all: [LibraryPhoto]) { self.all = all }
 
     func set(unreadable: Set<String>) { self.unreadable = unreadable }
+    func set(inCloud: Set<String>) { self.inCloud = inCloud }
     func set(duringLookup: @escaping @Sendable () async -> Void) { self.duringLookup = duringLookup }
     func delete(_ ids: Set<String>) { all.removeAll { ids.contains($0.id) } }
 
     func photos() -> [LibraryPhoto] { all }
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
+        if longestSide > 512 { try fetch(id, mayDownload) }
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try testPicture(seed: Int(fingerprint(id) % 50)).image()
     }
-    func original(of id: String) throws -> Data {
+    private func fetch(_ id: String, _ mayDownload: Bool) throws {
+        guard inCloud.contains(id) else { return }
+        if !mayDownload { throw PhotoLibraryError.unreadable }
+        downloads += 1
+    }
+    func original(of id: String, mayDownload: Bool) throws -> Data {
+        try fetch(id, mayDownload)
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try testPicture(width: 800, height: 600).file(quality: 0.9)
     }
@@ -62,6 +73,11 @@ private actor FakeLibrary: PhotoLibrary {
         let here = Set(all.map(\.id))
         return Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, String($0.dropFirst(6))) }.filter { here.contains($0.1) })
     }
+}
+
+private actor FakeConnection {
+    var isFree = false
+    func set(isFree: Bool) { self.isFree = isFree }
 }
 
 private struct FakeEyes: PhotoEyes {
@@ -167,6 +183,37 @@ struct DarkroomTests {
         await darkroom.work()
         #expect(await library.saved.count == trip.photos.count)
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+    }
+
+    @Test func onMobileDataNothingIsFetchedUntilTheUserAsks() async throws {
+        let library = FakeLibrary(library()), connection = FakeConnection()
+        let all = await library.all.map(\.id)
+        await library.set(inCloud: Set(all))
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, mayDownload: { await connection.isFree }
+        )
+        await darkroom.work()
+        #expect(await library.downloads == 0)
+        #expect(await darkroom.suggestions.allSatisfy { $0.photos.allSatisfy { $0.recipe == nil } })
+
+        await connection.set(isFree: true)
+        await darkroom.work()
+        let single = try #require(await darkroom.suggestions.first { $0.kind == .single })
+        #expect(single.isReady(now: Int64(noon.timeIntervalSince1970)))
+
+        await connection.set(isFree: false)
+        let before = await library.downloads
+        #expect(try await darkroom.before(single.photos[0].photo).width == 400, "the user is looking at it")
+        #expect(await library.downloads == before + 1)
+        try await darkroom.show(single.id)
+        try await darkroom.decide(single.id, keep: Set(single.photos.map(\.photo)))
+        await darkroom.work()
+        #expect(await library.saved.isEmpty)
+        #expect(await darkroom.suggestions.first { $0.id == single.id }?.state == .kept, "it waits")
+
+        await connection.set(isFree: true)
+        await darkroom.work()
+        #expect(await library.saved.count == 1)
     }
 
     @Test func aDeletedPhotoIsNoLongerSuggested() async throws {
@@ -337,7 +384,7 @@ struct ApplePhotosTests {
         #expect(await library.ids(forStable: [stable])[stable] == id)
 
         let before = await library.photos().count
-        try await library.save(try await library.original(of: id), nextTo: id)
+        try await library.save(try await library.original(of: id, mayDownload: true), nextTo: id)
         #expect(await library.photos().count == before, "the app's own copies are left out")
         let copies = PHAsset.fetchAssets(with: .image, options: nil)
         let sameDate = copies.objects(at: IndexSet(integersIn: 0..<copies.count)).filter { $0.creationDate == taken }

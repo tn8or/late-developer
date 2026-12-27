@@ -36,7 +36,8 @@ actor Darkroom {
 
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
-        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes()
+        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(),
+        mayDownload: connectionIsFree
     )
 
     private static let glanceSide = 512
@@ -53,23 +54,27 @@ actor Darkroom {
     private let library: SharedPhotos
     private let eyes: any PhotoEyes
     private let now: @Sendable () -> Date
+    /// Asked before each photo when the app works by itself. What the user is waiting for may always be fetched.
+    private let mayDownload: @Sendable () async -> Bool
     private var store: DarkroomStore
     private var random: SeededRandom
     private var isWorking = false
     private var photos: [LibraryPhoto] = []
     /// Local ids for the stable ones in the suggestions.
     private var localIDs: [String: String] = [:]
-    /// Photos that failed in this round, such as those only in iCloud without a connection. The next round tries again.
+    /// Photos that failed in this round, such as those only in iCloud without a connection that is free to use. The next round tries again.
     private var failed: Set<String> = []
 
     init(
         folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes,
-        seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now }
+        seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now },
+        mayDownload: @escaping @Sendable () async -> Bool = { true }
     ) throws {
         store = try DarkroomStore(folder: folder)
         self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
         self.eyes = eyes
         self.now = now
+        self.mayDownload = mayDownload
         random = SeededRandom(seed: seed)
     }
 
@@ -148,7 +153,7 @@ actor Darkroom {
             return .saved
         }
         if let (suggestion, photo) = nextToDevelop() {
-            try await develop(photo, in: suggestion)
+            try await develop(photo, in: suggestion, mayDownload: mayDownload())
             return .developed
         }
         let unseen = photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
@@ -216,16 +221,16 @@ actor Darkroom {
         return nil
     }
 
-    private func develop(_ photo: String, in suggestion: Suggestion) async throws {
+    private func develop(_ photo: String, in suggestion: Suggestion, mayDownload: Bool) async throws {
         do {
             guard let id = localIDs[photo] else { throw PhotoLibraryError.missing }
-            let image = try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: true)
+            let image = try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: mayDownload)
             let picture = try Picture(image), measured = picture.measured
             let scene = try await eyes.scene(in: image)
 
             var recipe = Recipe(
                 balance: Balance(for: measured),
-                style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion),
+                style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion, mayDownload: mayDownload),
                 crop: Cropper.choose(scene)
             )
             // Only one photo in a series may get a touch, and it is the same one every time it's developed.
@@ -247,12 +252,12 @@ actor Darkroom {
     }
 
     /// A series is given its style once, from all its photos.
-    private func style(for photo: String, measured: Measured, hasFaces: Bool, in suggestion: Suggestion) async throws -> Style {
+    private func style(for photo: String, measured: Measured, hasFaces: Bool, in suggestion: Suggestion, mayDownload: Bool) async throws -> Style {
         if let chosen = suggestion.photos.lazy.compactMap(\.recipe).first { return chosen.style }
         var all = [measured]
         for other in suggestion.photos where other.photo != photo {
             guard let id = localIDs[other.photo],
-                  let image = try? await library.picture(of: id, longestSide: Self.glanceSide, mayDownload: true) else { continue }
+                  let image = try? await library.picture(of: id, longestSide: Self.glanceSide, mayDownload: mayDownload) else { continue }
             all.append(try Picture(image).measured)
         }
         return StyleName.choose(all, hasFaces: hasFaces, taste: store.taste).style
@@ -279,7 +284,7 @@ actor Darkroom {
         let asked = earlier ?? Suggestion(id: UUID().uuidString, kind: .asked, photos: [photo], now: seconds, device: store.device)
         if earlier == nil { try store.save(asked) }
         _ = await localID(photo)
-        if asked.photos.contains(where: { $0.photo == photo && $0.recipe == nil }) { try await develop(photo, in: asked) }
+        if asked.photos.contains(where: { $0.photo == photo && $0.recipe == nil }) { try await develop(photo, in: asked, mayDownload: true) }
         guard let developed = store.suggestions[asked.id], developed.photos.contains(where: { $0.photo == photo && $0.recipe != nil }) else {
             if earlier == nil, let failed = store.suggestions[asked.id] { try store.remove(failed) }
             throw PhotoLibraryError.unreadable
@@ -345,7 +350,7 @@ actor Darkroom {
         if !store.isCopySaved(photo.photo, in: suggestion.id) {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
-                let original = try await library.original(of: id)
+                let original = try await library.original(of: id, mayDownload: mayDownload())
                 let copy = try Renderer(Picture(file: original), recipe).picture().file(detailsFrom: original, quality: 0.9)
                 try await library.save(copy, nextTo: id)
             } catch {
