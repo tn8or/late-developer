@@ -1,7 +1,7 @@
 import Rules
 import SwiftUI
 
-/// What doesn't belong in the darkroom: the bin, and the log of when iOS let the app run.
+/// What doesn't belong in the darkroom: the bin, and the log of when the app got to run.
 struct MoreView: View {
     let model: DarkroomModel
     @State private var showsLog = false
@@ -18,13 +18,22 @@ struct MoreView: View {
                 } footer: {
                     Text("Put something back within 30 days and he’ll develop it again.")
                 }
+                #if os(macOS)
+                Section { OpenAtLoginToggle() } footer: { Text("Otherwise he only works after you’ve opened the app yourself.") }
+                #endif
                 Section { Button("When he got to work") { showsLog = true } }
             }
             .navigationTitle("More")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
             .toolbar { Button("Done") { dismiss() } }
             .sheet(isPresented: $showsLog) { LogView(log: .forDisplay, scheduler: .shared) }
         }
+        #if os(macOS)
+        .frame(width: 460, height: 520)
+        .onAppear { LoginItem.shared.refresh() }
+        #endif
     }
 }
 

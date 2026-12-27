@@ -16,7 +16,7 @@ struct LookScreen: View {
     }
 
     var body: some View {
-        Stage(room: .looking, title: isSeries ? "\(verdicts.current + 1) of \(verdicts.photos.count)" : "Before and after") {
+        Stage(room: .looking, title: isSeries ? "\(verdicts.current + 1) of \(verdicts.photos.count)" : "Before and after", isWide: true) {
             if let photo, let recipe = photo.recipe {
                 VStack(alignment: .leading, spacing: 12) {
                     Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position)
@@ -38,8 +38,12 @@ struct LookScreen: View {
         } actions: {
             if isSeries { film }
             HStack(spacing: 12) {
-                Button("Bin it") { answer { await model.judge(keep: false) } }.buttonStyle(BigButton(fill: .white, text: .ink))
-                Button("Keep it") { answer { await model.judge(keep: true) } }.buttonStyle(BigButton(fill: .sunny, text: .ink))
+                Button("Bin it") { answer { await model.judge(keep: false) } }
+                    .buttonStyle(BigButton(fill: .white, text: .ink))
+                    .keyboardShortcut(.delete, modifiers: [])
+                Button("Keep it") { answer { await model.judge(keep: true) } }
+                    .buttonStyle(BigButton(fill: .sunny, text: .ink))
+                    .keyboardShortcut(.return, modifiers: [])
             }
             if isSeries {
                 Button(verdicts.undecided == verdicts.photos.count
@@ -132,12 +136,15 @@ private struct Compare: View {
             .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
         }
         .aspectRatio(shape, contentMode: .fit)
-        .frame(maxWidth: maxHeight * shape)
+        .frame(maxWidth: maxWidth)
         .overlay(alignment: .top) {
-            HStack {
-                tag("Before", fill: .ink, text: .white).opacity(position > 0.25 ? 1 : 0)
-                Spacer()
-                tag("After", fill: .white, text: .ink).opacity(position < 0.75 ? 1 : 0)
+            // One above the other on a photo too narrow for both.
+            ViewThatFits(in: .horizontal) {
+                HStack { beforeTag; Spacer(); afterTag }
+                VStack(spacing: 6) {
+                    beforeTag.frame(maxWidth: .infinity, alignment: .leading)
+                    afterTag.frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
             .padding(12)
         }
@@ -154,8 +161,15 @@ private struct Compare: View {
 
     private var crop: Crop { recipe.crop ?? .whole }
 
-    /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway.
-    private var maxHeight: Double { textSize.isAccessibilitySize ? .infinity : max(stageHeight - 460, 220) }
+    /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway,
+    /// and on a Mac the photo already gets no more than the height that is left.
+    private var maxWidth: CGFloat? {
+        #if os(macOS)
+        return nil
+        #else
+        return textSize.isAccessibilitySize ? nil : CGFloat(max(stageHeight - 460, 220) * shape)
+        #endif
+    }
 
     /// The original's. Until that is here it is worked out from the developed photo.
     private var shape: Double {
@@ -176,8 +190,11 @@ private struct Compare: View {
         }
     }
 
+    private var beforeTag: some View { tag("Before", fill: .ink, text: .white).opacity(position > 0.25 ? 1 : 0) }
+    private var afterTag: some View { tag("After", fill: .white, text: .ink).opacity(position < 0.75 ? 1 : 0) }
+
     private func tag(_ name: String, fill: Color, text: Color) -> some View {
-        Text(name).font(.tag).padding(.horizontal, 10).padding(.vertical, 4)
+        Text(name).font(.tag).lineLimit(1).fixedSize().padding(.horizontal, 10).padding(.vertical, 4)
             .background(fill, in: .rect(cornerRadius: 8)).foregroundStyle(text)
     }
 }
