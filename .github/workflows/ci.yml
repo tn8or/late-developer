@@ -82,6 +82,8 @@ jobs:
         timeout-minutes: 18
         run: ci/run-tests.sh 720
       - name: Screenshots
+        # Pictures for people to look at, not a check. The machine sometimes stands still for minutes in the middle of them.
+        continue-on-error: true
         timeout-minutes: 20
         run: |
           xcrun simctl bootstatus "$UDID" -b
