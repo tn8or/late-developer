@@ -402,6 +402,8 @@ class ScreensTest {
         val five = Review(listOf("a", "b", "c", "d", "e"))
         val strip = five.photos.zip(photos).toMap()
         val some = five.keep().bin()
+        val many = (1..24).map { "$it" }
+        val far = many.take(15).fold(Review(many)) { review, _ -> review.keep() }
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2),
@@ -411,6 +413,7 @@ class ScreensTest {
             "look" to Page.Look(Review(listOf("a")), false, say("Straightened it up."), photos[0], photos[2], Cropped(photos[0], crop)),
             "look-tall" to Page.Look(Review(listOf("a")), false, say("Took the colour out."), photos[1], photos[1]),
             "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), strip),
+            "look-long-series" to Page.Look(far, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), many.associateWith { photos[it.toInt() % 5] }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,

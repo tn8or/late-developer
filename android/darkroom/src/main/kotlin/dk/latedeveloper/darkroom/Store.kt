@@ -76,6 +76,8 @@ data class LookedAt(
     val isScreenshot: Boolean = false,
     /** It could not be opened, so it is never suggested. */
     val isBroken: Boolean = false,
+    /** The model that took it. Not known for photos looked at before the app asked. */
+    val camera: String? = null,
 ) {
     val moment: Moment get() = Moment(taken, offset)
     val light: Measured get() = measured.let { Measured(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7]) }
