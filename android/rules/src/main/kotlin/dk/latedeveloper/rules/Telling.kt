@@ -63,9 +63,11 @@ object Caption {
             recipe.style.saturation == 0.0 -> "Took the colour out." to "Tog farven ud."
             crop != null && crop.angle != 0.0 -> "Straightened it up." to "Rettede det op."
             crop != null -> "Cropped it a little." to "Beskar det lidt."
-            recipe.balance.shadows >= 0.1 -> "Lifted the shadows a bit." to "Løftede skyggerne lidt."
+            recipe.balance.haze >= 0.05 -> "Gave it a little more contrast." to "Gav det lidt mere kontrast."
+            recipe.balance.shadows >= 0.2 -> "Lifted the shadows a bit." to "Løftede skyggerne lidt."
             recipe.balance.exposure >= 0.2 -> "Brightened it a touch." to "Gjorde det en anelse lysere."
             recipe.balance.exposure <= -0.2 -> "Toned it down a touch." to "Gjorde det en anelse mørkere."
+            recipe.style.saturation * recipe.balance.colour > 1 -> "Brought out the colours a bit." to "Fremhævede farverne lidt."
             else -> "Calmed the colours a bit." to "Dæmpede farverne lidt."
         }
         return if (language == Language.DANISH) danish else english
