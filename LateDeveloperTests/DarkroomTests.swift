@@ -155,9 +155,8 @@ struct DarkroomTests {
     }
 }
 
-/// Photos that were shared to the app.
-@Suite(.timeLimit(.minutes(3)))
-struct SharingTests {
+/// Photos that were shared to the app. In the same suite, so that these also run one at a time.
+extension DarkroomTests {
     /// The picture the fake library gives for `id`, as a file that says when it was taken.
     private func file(of id: String, taken: String?) throws -> Data {
         let data = NSMutableData()
