@@ -150,10 +150,11 @@ object Seeing {
     /** Televisions, laptops and phones. */
     private val screens = setOf(62, 63, 67)
     private const val MOST_OF_THE_PHOTO = 0.5
+    private const val SURELY_A_SCREEN = 0.4
 
     /** A photo of what is on a screen, taken to remember something. Better to miss one than to leave out a photo of someone. */
     fun isOfScreen(things: List<Thing>): Boolean {
-        val screen = things.filter { it.kind in screens && it.box.area >= MOST_OF_THE_PHOTO }.maxByOrNull { it.box.area }?.box ?: return false
+        val screen = things.filter { it.kind in screens && it.sureness >= SURELY_A_SCREEN && it.box.area >= MOST_OF_THE_PHOTO }.maxByOrNull { it.box.area }?.box ?: return false
         return things.none { it.kind == Thing.PERSON && !(it.box in screen) }
     }
 

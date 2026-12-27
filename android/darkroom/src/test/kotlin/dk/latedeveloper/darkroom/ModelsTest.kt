@@ -92,6 +92,7 @@ class ModelsTest {
         assertTrue(Seeing.isOfScreen(listOf(laptop, person(Box(0.3, 0.2, 0.2, 0.4)))), "someone on the screen")
         assertFalse(Seeing.isOfScreen(listOf(laptop, person(Box(0.3, 0.4, 0.4, 0.6)))), "someone in front of it")
         assertFalse(Seeing.isOfScreen(listOf(Thing(62, Box(0.2, 0.2, 0.5, 0.6), 0.9))), "a television in a room")
+        assertFalse(Seeing.isOfScreen(listOf(laptop.copy(sureness = 0.3))), "a guess")
         assertFalse(Seeing.isOfScreen(listOf(Thing(60, Box(0.0, 0.0, 1.0, 1.0), 0.9))), "a table")
     }
 }
