@@ -4,6 +4,7 @@ import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.RecipeJson
@@ -223,19 +224,19 @@ class DarkroomTest {
         scattered(5)
         now = NOW - NOW % DAY + 12 * 3_600
         val room = darkroom().apply { run() }
-        assertEquals("Found one from", assertNotNull(room.tell()).title.take(14))
-        assertNull(room.tell())
+        assertEquals("Found one from", assertNotNull(room.tell(Language.ENGLISH)).title.take(14))
+        assertNull(room.tell(Language.ENGLISH))
         now += DAY
-        assertNull(room.tell(), "nobody has looked yet")
+        assertNull(room.tell(Language.ENGLISH), "nobody has looked yet")
         val opened = Front.next(room.shelf.all.value, now)!!
         room.show(opened.id)
         room.decide(opened.id, emptySet())
-        assertNotNull(room.tell())
+        assertNotNull(room.tell(Language.ENGLISH))
         now += DAY + 11 * 3_600
         val next = Front.next(room.shelf.all.value, now)!!
         room.show(next.id)
         room.decide(next.id, emptySet())
-        assertNull(room.tell(), "it is eleven at night")
+        assertNull(room.tell(Language.ENGLISH), "it is eleven at night")
     }
 
     @Test fun `the crop can be undone and put back`() = runBlocking {

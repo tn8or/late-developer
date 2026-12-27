@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The anonymous statistics. Says the same as the Danish privacy policy in site/content/da/privacy.md. -->
+<resources>
+    <string name="statistics_title">Vil du hjælpe Dodge med at blive bedre?</string>
+    <string name="statistics_what">En gang om ugen kan appen sende os tal om hans rettelser: stilen, hvor meget han ændrede lys, farver og beskæring, om det var et enkelt billede eller en serie, og om du gemte det, kasserede det eller fortrød beskæringen. Plus appens version, og at det er en Android-telefon.</string>
+    <string name="statistics_never">Aldrig billeder, steder, datoer, navne eller andet, der kan spores til dig. Du kan slå det fra igen, men vi kan ikke finde og slette det, der er sendt.</string>
+    <string name="policy">Privatlivspolitik</string>
+    <string name="policy_address">https://latedeveloper.dk/da/privatliv/</string>
+    <string name="statistics_yes">Ja, send dem</string>
+    <string name="statistics_no">Nej tak</string>
+
+    <string name="statistics">Statistik</string>
+    <string name="statistics_send">Send anonym statistik</string>
+    <string name="statistics_waiting">Venter på at blive sendt</string>
+    <string name="statistics_none">Der er ikke noget, der venter på at blive sendt.</string>
+    <string name="statistics_with">Bliver sendt med: Android, version %1$s.</string>
+    <plurals name="statistics_photos">
+        <item quantity="one">%1$d billede</item>
+        <item quantity="other">%1$d billeder</item>
+    </plurals>
+    <!-- Style, light, colour cast, crop, one or a series, kept or binned -->
+    <string name="statistics_edit">Stil: %1$s. Lys: %2$s. Farver: %3$s. Beskæring: %4$s. %5$s. %6$s.</string>
+    <string name="statistics_muted">dæmpet</string>
+    <string name="statistics_warm">varm</string>
+    <string name="statistics_cool">kølig</string>
+    <string name="statistics_mono">sort-hvid</string>
+    <string name="statistics_vivid">levende</string>
+    <string name="statistics_darker">mørkere</string>
+    <string name="statistics_little">ændret lidt</string>
+    <string name="statistics_some">ændret noget</string>
+    <string name="statistics_much">ændret meget</string>
+    <string name="statistics_no_crop">ingen</string>
+    <string name="statistics_undone">fortrudt</string>
+    <string name="statistics_single">Et enkelt billede</string>
+    <string name="statistics_series">Del af en serie</string>
+    <string name="statistics_kept">Gemt</string>
+    <string name="statistics_binned">Kasseret</string>
+</resources>
