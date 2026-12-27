@@ -34,11 +34,38 @@ enum Proposed {
 
     static func find(_ photos: [PhotoFacts]) -> [Series] {
         let sorted = photos.filter { !$0.isScreenshot && !$0.isDocument }.sorted { ($0.taken.seconds, $0.id) < ($1.taken.seconds, $1.id) }
-        let trips = trips(sorted)
+        let placed = withPlaces(sorted)
+        let trips = trips(placed, usualFrom: sorted)
         let away = Set(trips.joined().map(\.id))
         let found = trips.map { Series(kind: .trip, photos: $0) }
-            + events(sorted.filter { !away.contains($0.id) }).map { Series(kind: .event, photos: $0) }
+            + events(placed.filter { !away.contains($0.id) }).map { Series(kind: .event, photos: $0) }
         return found.sorted { $0.photos[0].taken.seconds < $1.photos[0].taken.seconds }
+    }
+
+    /// Big cameras rarely know where they are. A photo without a place gets the one of the photo nearest in time, within a day.
+    private static func withPlaces(_ sorted: [PhotoFacts]) -> [PhotoFacts] {
+        var before: [PhotoFacts?] = [], after: [PhotoFacts?] = []
+        var last: PhotoFacts?
+        for photo in sorted {
+            if place(photo) != nil { last = photo }
+            before.append(last)
+        }
+        last = nil
+        for photo in sorted.reversed() {
+            if place(photo) != nil { last = photo }
+            after.append(last)
+        }
+        after.reverse()
+        return sorted.indices.map { index in
+            var photo = sorted[index]
+            func distance(_ other: PhotoFacts) -> Int64 { abs(other.taken.seconds - photo.taken.seconds) }
+            let nearest = [before[index], after[index]].compactMap(\.self).min { distance($0) < distance($1) }
+            if place(photo) == nil, let nearest, distance(nearest) <= 86_400 {
+                photo.latitude = nearest.latitude
+                photo.longitude = nearest.longitude
+            }
+            return photo
+        }
     }
 
     // MARK: Where you usually are
@@ -75,47 +102,29 @@ enum Proposed {
 
     // MARK: Trips
 
-    private static func trips(_ sorted: [PhotoFacts]) -> [[PhotoFacts]] {
+    private static func trips(_ sorted: [PhotoFacts], usualFrom library: [PhotoFacts]) -> [[PhotoFacts]] {
         var usual: [Int64: [Place]] = [:]
         var trips: [[PhotoFacts]] = []
         var isOpen = false
-        /// Since the last photo with a place. Big cameras rarely know where they are.
-        var withoutPlace: [PhotoFacts] = []
-        /// Those from the same day as the last photo of the trip still belong to it.
-        func close() {
-            if isOpen, let last = trips.last?.last {
-                trips[trips.count - 1] += withoutPlace.prefix { $0.taken.day == last.taken.day }
-            }
-            isOpen = false
-        }
         for photo in sorted {
-            guard let here = place(photo) else {
-                withoutPlace.append(photo)
-                continue
-            }
+            guard let here = place(photo) else { continue }
             let fortnight = photo.taken.day / 14
-            let places = usual[fortnight] ?? usualPlaces(sorted, around: photo.taken.seconds)
+            let places = usual[fortnight] ?? usualPlaces(library, around: photo.taken.seconds)
             usual[fortnight] = places
             if places.contains(where: { kilometres(here, $0) <= awayKilometres }) {
-                close()
-            } else if isOpen, goesOn(trips.last!, with: photo, without: withoutPlace) {
-                trips[trips.count - 1] += withoutPlace + [photo]
+                isOpen = false
+            } else if isOpen, goesOn(from: trips.last!.last!, to: photo) {
+                trips[trips.count - 1].append(photo)
             } else {
-                close()
-                let used = Set(trips.last?.map(\.id) ?? [])
-                trips.append(withoutPlace.filter { $0.taken.day == photo.taken.day && !used.contains($0.id) } + [photo])
+                trips.append([photo])
                 isOpen = true
             }
-            withoutPlace = []
         }
-        close()
         return trips.filter { $0.count >= 3 }
     }
 
-    private static func goesOn(_ trip: [PhotoFacts], with photo: PhotoFacts, without: [PhotoFacts]) -> Bool {
-        let last = trip.last { place($0) != nil }!
-        let times = [last.taken.seconds] + without.map(\.taken.seconds) + [photo.taken.seconds]
-        let gap = zip(times, times.dropFirst()).map { $1 - $0 }.max()!
+    private static func goesOn(from last: PhotoFacts, to photo: PhotoFacts) -> Bool {
+        let gap = photo.taken.seconds - last.taken.seconds
         if gap <= gapHours * 3_600 { return true }
         return gap <= quietDays * 86_400 && kilometres(place(last)!, place(photo)!) <= quietKilometres
     }
@@ -141,23 +150,28 @@ enum Proposed {
         func isBusy(_ index: Int, atLeast: Int, times: Double) -> Bool {
             Double(sizes[index].moments) >= max(Double(atLeast), times * usual(index))
         }
-        func belong(_ a: Int, _ b: Int) -> Bool {
-            guard groups[b][0].taken.seconds - groups[a].last!.taken.seconds <= 86_400,
-                  let photo = groups[b].first(where: { place($0) != nil }), groups[a].contains(where: { place($0) != nil }) else { return false }
-            return isNear(photo, groups[a])
-        }
-
         var events: [[PhotoFacts]] = []
         var taken = Set<Int>()
         for index in groups.indices where !taken.contains(index) && groups[index].count >= eventMinPhotos
             && isBusy(index, atLeast: eventMinMoments, times: eventTimesUsual) {
-            // Busy hours just before and after in the same place are the same event.
+            // Busy hours up to a day before and after in the same place are the same event, also with a quiet moment in between.
             var first = index, last = index
-            func joins(_ other: Int) -> Bool { !taken.contains(other) && isBusy(other, atLeast: aroundMinMoments, times: aroundTimesUsual) }
-            while first > 0, joins(first - 1), belong(first - 1, first) { first -= 1 }
-            while last + 1 < groups.count, joins(last + 1), belong(last, last + 1) { last += 1 }
-            taken.formUnion(first...last)
-            events.append(Array(groups[first...last].joined()))
+            func joins(_ other: Int) -> Bool {
+                !taken.contains(other) && isBusy(other, atLeast: aroundMinMoments, times: aroundTimesUsual) && isNear(groups[other][0], groups[index])
+            }
+            var other = index - 1
+            while other >= 0, groups[first][0].taken.seconds - groups[other].last!.taken.seconds <= 86_400 {
+                if joins(other) { first = other }
+                other -= 1
+            }
+            other = index + 1
+            while other < groups.count, groups[other][0].taken.seconds - groups[last].last!.taken.seconds <= 86_400 {
+                if joins(other) { last = other }
+                other += 1
+            }
+            let together = (first...last).filter { !taken.contains($0) && isNear(groups[$0][0], groups[index]) }
+            taken.formUnion(together)
+            events.append(together.flatMap { groups[$0] })
         }
         return events
     }
