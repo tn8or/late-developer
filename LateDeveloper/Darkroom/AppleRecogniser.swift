@@ -31,6 +31,7 @@ actor AppleRecogniser: Recogniser {
     func faces(in image: CGImage, photo: String, folder: URL) async throws -> [SeenFace] {
         // If Vision can't look for faces just now, the tool answers twice, and that stops the whole app.
         // So the same question is asked here first, where a failure is only an error, and the photo is tried again later.
+        // Not with `runnable`, which moves the question to the processor. The tool can't be moved, so it could still fail.
         try VNImageRequestHandler(cgImage: image).perform([VNDetectFaceRectanglesRequest()])
         // The tool only takes files. This one is gone again as soon as it has been read.
         let file = folder.appending(path: "\(UUID().uuidString).jpg")
