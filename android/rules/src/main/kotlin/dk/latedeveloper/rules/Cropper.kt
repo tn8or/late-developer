@@ -36,6 +36,8 @@ data class Scene(
     val subject: Box? = null,
     val people: List<Box> = emptyList(),
     val faces: List<Box> = emptyList(),
+    /** About how long the subject is in real life, if it is something big. */
+    val metres: Double? = null,
 )
 
 object Cropper {
