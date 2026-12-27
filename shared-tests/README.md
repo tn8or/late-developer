@@ -13,7 +13,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `pictures.json` | Whole pictures, from recipe to result |
 | `recipes.json` | The stored format |
 | `buffer.json` | What may happen to a suggestion, and when, and what a decision teaches the app |
-| `telling.json` | When to notify, and the line of text |
+| `telling.json` | When to notify, and the line of text in English (`text`) and Danish (`danish`) |
 | `people.json` | Which group a face or an animal belongs to, what the user's names and corrections do, and who a series is "with" |
 | `statistics.json` | What the anonymous statistics count, when to ask and send, and the exact report. The website checks what it accepts against the same reports |
 

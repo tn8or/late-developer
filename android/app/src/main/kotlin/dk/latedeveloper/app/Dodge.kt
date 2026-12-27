@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
@@ -31,7 +32,8 @@ private val Lid = Color(0xFFFF8D78)
 /** Dodge, the film canister in an apron. Drawn in the 240 by 300 grid of the sketch. [look] moves the eyes, from -7 to 7. */
 @Composable
 fun Dodge(mood: Mood, modifier: Modifier = Modifier, look: Float = when (mood) { Mood.SHRUG -> 5f; Mood.READY -> 6f; else -> 0f }, film: Boolean = true) {
-    Canvas(modifier.aspectRatio(4 / 5f).semantics { contentDescription = "Dodge, a small film canister in an apron" }) {
+    val name = stringResource(R.string.dodge)
+    Canvas(modifier.aspectRatio(4 / 5f).semantics { contentDescription = name }) {
         scale(size.width / 240, pivot = Offset.Zero) {
             drawOval(Ink.copy(alpha = 0.16f), Offset(38f, 277f), Size(164f, 18f))
             if (film) {
