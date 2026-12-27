@@ -33,6 +33,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
@@ -40,11 +41,13 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList as ComposeLocales
@@ -355,6 +358,24 @@ class ScreensTest {
         val shapes = listOf(1.33f, 0.75f, 1.33f, 1.78f, 0.56f)
         val height = frameHeight(shapes, 304.dp, 100.dp)
         assertEquals("a long row fills the width", 304f, height.value * shapes.sum() + 4 * 7, 0.01f)
+    }
+
+    @Test fun aTapOnThePhotosOpensTheFind() {
+        var looks = 0
+        val actions = object : Actions { override fun look() { looks++ } }
+        val photos = List(3) { landscape(it, 400, 300).asImageBitmap() }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun show(pictures: Int) {
+                scenario.onActivity { it.setContent { PhotoPage(Page.Ready(Words("Found one.", ""), photos.take(pictures)), actions) } }
+                compose.waitForIdle()
+            }
+            show(3)
+            compose.onNodeWithTag("film").performTouchInput { click() }
+            compose.runOnIdle { assertEquals(1, looks) }
+            show(1)
+            compose.onNodeWithContentDescription(app.getString(R.string.developed_photo)).performTouchInput { click() }
+            compose.runOnIdle { assertEquals(2, looks) }
+        }
     }
 
     @Test fun everyPageFits() = everyPageFits("en", mapOf())
