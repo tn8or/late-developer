@@ -42,7 +42,14 @@ jobs:
             udid=$(xcrun simctl list devices available -j | jq -r '
               [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           else
-            runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.identifier | contains("iOS-27"))][-1].identifier')
+            # Not every simulator can be every iPhone.
+            xcrun simctl list runtimes available -j | jq '[.runtimes[] | select(.identifier | contains("iOS-27"))]' > runtimes.json
+            runtime=$(jq -r --arg device "$DEVICE" '[.[] | select(any(.supportedDeviceTypes[]?; .name == $device))][-1].identifier // empty' runtimes.json)
+            if [ -z "$runtime" ]; then
+              echo "::error::No simulator here can be an $DEVICE. These are possible:"
+              jq -r '.[] | "\(.identifier): \([.supportedDeviceTypes[]?.name | select(startswith("iPhone"))] | join(", "))"' runtimes.json
+              exit 1
+            fi
             udid=$(xcrun simctl create screenshots "$DEVICE" "$runtime")
           fi
           echo "UDID=$udid" >> "$GITHUB_ENV"
