@@ -4,9 +4,9 @@ import Foundation
 enum WakeSource: String, Codable, CaseIterable {
     case processing   // BGProcessingTask: the long one, only on power
     case refresh      // BGAppRefreshTask: the short one
-    case shortcut     // "Charger connected" automation in Shortcuts
+    case shortcut     // an automation in Shortcuts that is gone, only in old logs
     case mac          // the Mac app, which stays open and works when it can
-    case unplugged    // "Charger disconnected" automation, a marker and not a run
+    case unplugged    // a marker from the same automation, and not a run
 }
 
 enum WakeOutcome: String, Codable {
@@ -89,6 +89,6 @@ struct WakeEntry: Codable, Identifiable, Equatable {
         wasInCar = wasInCar || state.inCar
     }
 
-    /// The battery state can lag behind the automation, so only count a removed charger we have seen.
+    /// The battery state can lag behind the start of a run, so only count a removed charger we have seen.
     var chargerWasRemoved: Bool { wasOnPower && !endState.onPower }
 }
