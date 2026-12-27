@@ -29,6 +29,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Lets people choose the app's language in Android's own settings.
+    androidResources { generateLocaleConfig = true }
+
     buildFeatures {
         compose = true
         buildConfig = true

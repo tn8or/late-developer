@@ -2,20 +2,26 @@ import CoreGraphics
 import Foundation
 import Rules
 
+extension Language {
+    /// The one the app's other texts are in.
+    static var current: Language { Bundle.main.preferredLocalizations.first?.hasPrefix("da") == true ? .danish : .english }
+}
+
 /// How Dodge tells about a suggestion: a headline and a line below it.
 struct Found: Equatable, Sendable {
     var title: String
     var line: String
 
-    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?) {
-        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count) }
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?, in language: Language = .current) {
+        let text = taken.map { Caption.found(kind, taken: $0, now: now, count: count, in: language) }
+        let isDanish = language == .danish
         if !kind.isSeries {
-            title = text ?? "Found one."
-            line = recipe.map(Caption.done) ?? ""
+            title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
+            line = recipe.map { Caption.done($0, in: language) } ?? ""
         } else {
             title = text.flatMap { $0.range(of: ". ", options: .backwards).map { end in text![..<end.lowerBound] + "." } }.map(String.init)
-                ?? "Found a few that belong together."
-            line = "\(Caption.number(count)) of them."
+                ?? (isDanish ? "Fandt nogle, der hører sammen." : "Found a few that belong together.")
+            line = "\(Caption.number(count, in: language)) \(isDanish ? "billeder" : "of them")."
         }
     }
 }
@@ -34,7 +40,7 @@ actor Darkroom {
 
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
-        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes()
+        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here
     )
 
     private static let glanceSide = 512
@@ -50,10 +56,13 @@ actor Darkroom {
 
     private let library: any PhotoLibrary
     private let eyes: any PhotoEyes
+    private let pace: Pace
     private let now: @Sendable () -> Date
     private var store: DarkroomStore
     private var random: SeededRandom
     private var isWorking = false
+    /// When he last began to look through the library.
+    private var turnBegan: Date?
     private var photos: [LibraryPhoto] = []
     /// Local ids for the stable ones in the suggestions.
     private var localIDs: [String: String] = [:]
@@ -61,12 +70,13 @@ actor Darkroom {
     private var failed: Set<String> = []
 
     init(
-        folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes,
+        folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes, pace: Pace = .phone,
         seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now }
     ) throws {
         store = try DarkroomStore(folder: folder)
         self.library = library
         self.eyes = eyes
+        self.pace = pace
         self.now = now
         random = SeededRandom(seed: seed)
     }
@@ -101,7 +111,7 @@ actor Darkroom {
     // MARK: Work
 
     /// Works until there is nothing left to do, the task is cancelled or the phone gets hot.
-    func work(onStep: @Sendable (Step) async -> Void = { _ in }) async {
+    func work(onlyRound: Bool = false, onStep: @Sendable (Step) async -> Void = { _ in }) async {
         // iOS may start a long run while a short one is going on. The long one then takes over when the short one ends.
         while isWorking {
             guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
@@ -113,7 +123,7 @@ actor Darkroom {
             while !Task.isCancelled, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue {
                 let step = try await step()
                 await onStep(step)
-                if step == .idle { return }
+                if step == .idle || onlyRound && round.isOver { return }
             }
         } catch {
             // A file could not be written. Nothing is lost: the next round starts from what is on disk.
@@ -140,20 +150,39 @@ actor Darkroom {
             try await saveCopy(photo)
             return .saved
         }
+        if let step = try await stepOfRound() { return step }
         if let (suggestion, photo) = nextToDevelop() {
             try await develop(photo, in: suggestion)
             return .developed
         }
         let unseen = photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
         let ready = store.suggestions.values.count { $0.isReady(now: seconds) }
+        let mayLook = !unseen.isEmpty && isMyTurn()
         if !unseen.isEmpty, store.surveyed.count < Self.looksBeforePlanning || ready >= Self.readyBeforeLookingOn {
+            guard mayLook else { return .idle }
             return .looked(try await look(at: unseen))
         }
-        if Suggestion.hasRoom(in: Array(store.suggestions.values)), try await plan() { return .planned }
-        if !unseen.isEmpty {
-            return .looked(try await look(at: unseen))
+        if hasRoom, try await plan() { return .planned }
+        guard mayLook else { return .idle }
+        return .looked(try await look(at: unseen))
+    }
+
+    private var hasRoom: Bool {
+        pace.hasRoom(in: Array(store.suggestions.values), today: moment(now()).day) {
+            moment(Date(timeIntervalSince1970: TimeInterval($0))).day
         }
-        return .idle
+    }
+
+    /// Whether he may look through the library now, or should leave it for a while.
+    private func isMyTurn() -> Bool {
+        let time = now()
+        if let began = turnBegan, time >= began {
+            let passed = time.timeIntervalSince(began)
+            if passed < pace.turn { return true }
+            if passed < pace.every { return false }
+        }
+        turnBegan = time
+        return true
     }
 
     /// A few photos, from all over the library, so that ranks mean something early on. Gives how many it could see.
@@ -201,7 +230,8 @@ actor Darkroom {
     }
 
     private func nextToDevelop() -> (Suggestion, String)? {
-        for suggestion in suggestions.reversed() where suggestion.state == .waiting {
+        let oldestFirst = suggestions.reversed()
+        for suggestion in oldestFirst.filter({ round == .developing($0.id) }) + oldestFirst where suggestion.state == .waiting {
             if let photo = suggestion.photos.first(where: { $0.recipe == nil && !failed.contains($0.photo) }) {
                 return (suggestion, photo.photo)
             }
@@ -333,5 +363,64 @@ actor Darkroom {
     /// Photos doesn't tell apps which time zone a photo was taken in, so this uses the phone's own at that date.
     private func moment(_ date: Date) -> Moment {
         Moment(seconds: Int64(date.timeIntervalSince1970), offset: TimeZone.current.secondsFromGMT(for: date))
+    }
+
+    // MARK: One more round, only in test builds (LATE-72)
+
+    enum Round: Equatable, Sendable {
+        case looking, developing(String)
+        case found(String), nothing
+        /// Something was picked, but not every photo in it could be fetched. A later round tries again.
+        case notReady
+        /// The phone got hot, or something went wrong.
+        case stopped
+
+        var isOver: Bool {
+            switch self {
+            case .looking, .developing: false
+            case .found, .nothing, .notReady, .stopped: true
+            }
+        }
+    }
+
+    private var round = Round.stopped
+
+    /// Makes one new suggestion right away, however many there are. Work that is going on makes it on the way.
+    func oneMoreRound(onStep: @Sendable (Step) async -> Void = { _ in }) async -> Round {
+        round = .looking
+        while !round.isOver {
+            if isWorking {
+                if (try? await Task.sleep(for: .milliseconds(200))) == nil { round = .stopped }
+            } else {
+                await work(onlyRound: true, onStep: onStep)
+                if !round.isOver { round = .stopped }
+            }
+        }
+        return round
+    }
+
+    /// Nil if there is no such round, or the next step is to develop what it picked.
+    private func stepOfRound() async throws -> Step? {
+        switch round {
+        case .found, .nothing, .notReady, .stopped: return nil
+        case .developing(let id):
+            let photos = store.suggestions[id]?.photos ?? []
+            if photos.contains(where: { $0.recipe == nil && !failed.contains($0.photo) }) { return nil }
+            round = !photos.isEmpty && photos.allSatisfy { $0.recipe != nil } ? .found(id) : .notReady
+            return .planned
+        case .looking:
+            let unseen = self.photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
+            if unseen.isEmpty || store.surveyed.count >= Self.looksBeforePlanning {
+                let before = Set(store.suggestions.keys)
+                if try await plan() {
+                    let new = store.suggestions.values.first { !before.contains($0.id) && $0.kind != .asked }
+                    if let new { round = .developing(new.id) }
+                    return .planned
+                }
+            }
+            if !unseen.isEmpty { return .looked(try await look(at: unseen)) }
+            round = .nothing
+            return .planned
+        }
     }
 }

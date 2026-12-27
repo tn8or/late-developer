@@ -34,12 +34,12 @@ object Jobs {
             .schedule(charging(context, chargingIds.first { it != currentId }))
     }
 
-    /** What the next run is waiting for, or null if nothing is queued or Android is too old to say. */
+    /** What the next run is waiting for, in the language of [context], or null if nothing is queued or Android is too old to say. */
     fun waitingFor(context: Context): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return null
         val scheduler = context.getSystemService(JobScheduler::class.java)
         val id = scheduler.allPendingJobs.map { it.id }.firstOrNull { it in chargingIds } ?: return null
-        return scheduler.getPendingJobReasons(id).map(::pendingName).distinct().joinToString(", ").ifEmpty { null }
+        return scheduler.getPendingJobReasons(id).map { pendingName(context, it) }.distinct().joinToString(", ").ifEmpty { null }
     }
 
     /** Power is the only thing it needs. Not asking for an idle phone is what lets it run in the car. */
@@ -64,17 +64,17 @@ object Jobs {
         else -> "reason $reason"
     }
 
-    private fun pendingName(reason: Int) = when (reason) {
-        JobScheduler.PENDING_JOB_REASON_EXECUTING -> "running now"
-        JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CHARGING -> "charging"
-        JobScheduler.PENDING_JOB_REASON_CONSTRAINT_MINIMUM_LATENCY -> "a minute's pause"
-        JobScheduler.PENDING_JOB_REASON_APP_STANDBY -> "the app being used more"
-        JobScheduler.PENDING_JOB_REASON_BACKGROUND_RESTRICTION -> "background use being allowed"
-        JobScheduler.PENDING_JOB_REASON_DEVICE_STATE -> "the phone, such as heat or battery saver"
-        JobScheduler.PENDING_JOB_REASON_JOB_SCHEDULER_OPTIMIZATION -> "a better moment"
-        JobScheduler.PENDING_JOB_REASON_QUOTA -> "a new quota"
-        JobScheduler.PENDING_JOB_REASON_USER -> "you, after a forced stop"
-        JobScheduler.PENDING_JOB_REASON_UNDEFINED -> "its turn"
-        else -> "reason $reason"
+    private fun pendingName(context: Context, reason: Int) = when (reason) {
+        JobScheduler.PENDING_JOB_REASON_EXECUTING -> context.getString(R.string.waits_running)
+        JobScheduler.PENDING_JOB_REASON_CONSTRAINT_CHARGING -> context.getString(R.string.waits_charging)
+        JobScheduler.PENDING_JOB_REASON_CONSTRAINT_MINIMUM_LATENCY -> context.getString(R.string.waits_pause)
+        JobScheduler.PENDING_JOB_REASON_APP_STANDBY -> context.getString(R.string.waits_standby)
+        JobScheduler.PENDING_JOB_REASON_BACKGROUND_RESTRICTION -> context.getString(R.string.waits_restriction)
+        JobScheduler.PENDING_JOB_REASON_DEVICE_STATE -> context.getString(R.string.waits_device)
+        JobScheduler.PENDING_JOB_REASON_JOB_SCHEDULER_OPTIMIZATION -> context.getString(R.string.waits_better)
+        JobScheduler.PENDING_JOB_REASON_QUOTA -> context.getString(R.string.waits_quota)
+        JobScheduler.PENDING_JOB_REASON_USER -> context.getString(R.string.waits_user)
+        JobScheduler.PENDING_JOB_REASON_UNDEFINED -> context.getString(R.string.waits_turn)
+        else -> context.getString(R.string.waits_other, reason)
     }
 }
