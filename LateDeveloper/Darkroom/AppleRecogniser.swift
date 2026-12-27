@@ -36,8 +36,9 @@ actor AppleRecogniser: Recogniser {
 
         var faces: [SeenFace] = []
         for try await found in try await analyzer(in: folder).insertOrUpdateAssets([.init(id: .init(photo), kind: .url(file))]) {
+            // Apple counts from the bottom, and the app from the top.
             faces += found.faces.map {
-                SeenFace(id: $0.id.rawValue, box: Box(x: $0.bounds.minX, y: $0.bounds.minY, width: $0.bounds.width, height: $0.bounds.height))
+                SeenFace(id: $0.id.rawValue, box: Box(x: $0.bounds.minX, y: 1 - $0.bounds.maxY, width: $0.bounds.width, height: $0.bounds.height))
             }
         }
         return faces
