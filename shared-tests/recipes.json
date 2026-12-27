@@ -5,7 +5,7 @@
       "photos": [
         {"photo": "cloud-123", "recipe": {
           "version": 1,
-          "balance": {"exposure": 0.25, "shadows": 0.2, "red": 0.98, "green": 1, "blue": 1.02, "haze": 0.05, "colour": 1.1},
+          "balance": {"exposure": 0.25, "shadows": 0.2, "red": 0.98, "green": 1, "blue": 1.02, "haze": 0.05, "colour": 1.1, "clarity": 0.6},
           "style": {"name": "muted", "curve": [0.02, 0.25, 0.5, 0.74, 0.97], "saturation": 0.85, "warmth": 0},
           "crop": {"x": 0.1, "y": 0.1, "width": 0.8, "height": 0.8, "angle": -1.5},
           "touch": {"kind": "light", "strength": 0.35, "x": 0.4, "y": 0.5, "radius": 0.2}
@@ -22,7 +22,7 @@
     }
   ],
   "olderBalance": {"exposure": 0.25, "shadows": 0.2, "red": 0.98, "green": 1, "blue": 1.02},
-  "olderBalanceRead": {"exposure": 0.25, "shadows": 0.2, "red": 0.98, "green": 1, "blue": 1.02, "haze": 0, "colour": 1},
+  "olderBalanceRead": {"exposure": 0.25, "shadows": 0.2, "red": 0.98, "green": 1, "blue": 1.02, "haze": 0, "colour": 1, "clarity": 0},
   "newerField": {"id": "c3", "version": 1, "kind": "single", "state": "waiting", "createdAt": 1, "changedAt": 1, "device": "d", "photos": [], "mood": "unknown to this version"},
   "tooNew": {"id": "d4", "version": 2, "kind": "single", "state": "waiting", "createdAt": 1, "changedAt": 1, "device": "d", "photos": []}
 }

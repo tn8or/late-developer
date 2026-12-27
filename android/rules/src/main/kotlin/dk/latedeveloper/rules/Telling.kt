@@ -68,6 +68,7 @@ object Caption {
             recipe.balance.exposure >= 0.2 -> "Brightened it a touch." to "Gjorde det en anelse lysere."
             recipe.balance.exposure <= -0.2 -> "Toned it down a touch." to "Gjorde det en anelse mørkere."
             recipe.style.saturation * recipe.balance.colour > 1 -> "Brought out the colours a bit." to "Fremhævede farverne lidt."
+            recipe.balance.clarity >= 0.4 -> "Gave it a little more contrast." to "Gav det lidt mere kontrast."
             else -> "Calmed the colours a bit." to "Dæmpede farverne lidt."
         }
         return if (language == Language.DANISH) danish else english

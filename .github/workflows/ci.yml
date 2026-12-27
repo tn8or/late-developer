@@ -55,7 +55,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -87,15 +87,9 @@ jobs:
         run: ci/run-tests.sh 720
       - name: Check that every text has Danish
         run: ci/check-danish.sh
-      - name: Test with the simulator's own photo library
-        timeout-minutes: 15
-        run: |
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl privacy "$UDID" grant photos dk.latedeveloper.app
-          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 540 ApplePhotosTests
 
   # The same app and the same tests, straight on the Mac. ApplePhotosTests are left out, because
-  # nobody can say yes to photos on a CI machine. They run in the simulator, in the job above.
+  # nobody can say yes to photos on a CI machine. They run in iphone-photo-library.yml.
   mac:
     needs: changes
     if: needs.changes.outputs.app == 'true'
