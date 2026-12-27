@@ -78,8 +78,30 @@ fun scene(o: JsonObject): Scene {
     val size = o.at("size")?.numbers ?: listOf(4000.0, 3000.0)
     return Scene(
         width = size[0], height = size[1], horizon = o.number("horizon"), subject = o.at("subject")?.box,
-        people = o.list("people").map { it.box }, faces = o.list("faces").map { it.box },
+        people = o.list("people").map { it.box }, faces = o.list("faces").map { it.box }, metres = o.number("metres"),
     )
+}
+
+/** The picture that pictures.json describes. */
+fun picture(width: Int, height: Int, stripes: Int?) = Picture(width, height, IntArray(width * height) { i ->
+    val dark = stripes != null && i % width / stripes % 2 == 1
+    val red = (i % width) * 255 / (width - 1) * (if (dark) 3 else 4) / 4
+    val green = (i / width) * 255 / (height - 1) * (if (dark) 3 else 4) / 4
+    (255 shl 24) or (red shl 16) or (green shl 8) or 128
+})
+
+/** The depth that touches.json describes, if the case has one. */
+fun depth(o: JsonObject): Depth? {
+    val (top, bottom) = o.at("ground")?.numbers ?: return null
+    val thing = o.obj("thing")
+    val box = thing?.at("box")?.box
+    val near = thing?.at("near")?.numbers
+    return Depth(80, 60, FloatArray(80 * 60) { i ->
+        val x = (i % 80 + 0.5) / 80
+        val y = (i / 80 + 0.5) / 60
+        val away = if (box == null) 1.0 else ((x - box.x) / box.width * 2 - 1).let { it * it } + ((y - box.y) / box.height * 2 - 1).let { it * it }
+        (if (near == null || away >= 1) top + (bottom - top) * y else near[1] + (near[0] - near[1]) * away).toFloat()
+    })
 }
 
 /** Same structure and text, and numbers within 0.0001. */

@@ -28,7 +28,7 @@ fun main() {
     val style = StyleName.choose(photos.map(::measured), false, Taste()).style
     for ((i, photo) in photos.withIndex()) {
         val own = Recipe(
-            balance = Balance.of(measured(photo)), style = style,
+            balance = Balance.of(measured(photo), hasFaces = false), style = style,
             crop = Cropper.choose(Scene(photo.width.toDouble(), photo.height.toDouble(), horizon = Horizon.of(photo))),
         )
         println("trip ${i + 1} ${trip[i]}: $own")
@@ -37,7 +37,7 @@ fun main() {
     }
 }
 
-/** What the Android app does with a photo on its own: the same models, rules and dice as in Darkroom.kt. */
+/** What the Android app does with a photo on its own: the same models and rules as in Darkroom.kt, except that depth is not measured. */
 private fun recipe(photo: Picture): Recipe {
     val seen = photo.resized(SEE_AT * photo.width / maxOf(photo.width, photo.height), SEE_AT * photo.height / maxOf(photo.width, photo.height))
     val faces = Letterbox.fit(seen, YuNet.SIZE, padding = 0).let { box ->
@@ -48,8 +48,10 @@ private fun recipe(photo: Picture): Recipe {
     val scene = Seeing.scene(seen, faces, Seeing.things(seen, ::things))
     val light = measured(photo)
     return Recipe(
-        balance = Balance.of(light), style = StyleName.choose(listOf(light), faces.isNotEmpty(), Taste()).style,
-        crop = Cropper.choose(scene, Seeing.turned(seen, scene, ::things)), touch = Touch.choose(scene, SeededRandom(Look.of(photo))),
+        balance = Balance.of(light, faces.isNotEmpty()), style = StyleName.choose(listOf(light), faces.isNotEmpty(), Taste()).style,
+        crop = Cropper.choose(scene, Seeing.turned(seen, scene, ::things)),
+        // Without the model that measures depth no photo gets an extra, see README.md.
+        touch = Touch.choose(scene, seen, depth = null),
     )
 }
 
