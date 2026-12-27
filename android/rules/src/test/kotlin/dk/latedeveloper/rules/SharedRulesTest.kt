@@ -80,7 +80,7 @@ class SharedRulesTest {
             val share = plans.count { it.kind.key == kind } / seeds.toDouble()
             assertTrue("$name: $kind $share", share in range.numbers[0]..range.numbers[1])
         }
-        plans.forEach { assertTrue("$name: $it", if (it.kind == Kind.SINGLE) it.photos.size == 1 else it.photos.size in 3..7) }
+        plans.forEach { assertTrue("$name: $it", if (it.kind == Kind.SINGLE) it.photos.size == 1 else it.photos.size >= 3) }
     }
 
     @Test fun seriesShare() = Shared.cases("picking.json", "seriesShare").forEach { case ->
@@ -107,14 +107,21 @@ class SharedRulesTest {
 
     @Test fun choosesTheSeriesPhotos() = Shared.cases("series.json", "choose").forEach { case ->
         val name = case.text("name")
-        val chosen = SeriesFinder.choose(photos(case.list("photos")))?.map { it.id }
-        val count = case.number("count")
-        if (count == null) {
+        val chosen = SeriesFinder.choose(photos(case.list("photos")), likeness(case))?.map { it.id }
+        case.number("count")?.let { assertEquals(name, it.toInt(), chosen?.size) }
+        if (case.at("includes") == null) {
             assertEquals(name, case.at("chosen")?.let { ids -> (ids as JsonArray).map { it.text } }, chosen)
         } else {
-            assertEquals(name, count.toInt(), chosen!!.size)
-            assertTrue("$name: $chosen", chosen.containsAll(case.list("includes").map { it.text }))
+            assertTrue("$name: $chosen", chosen!!.containsAll(case.list("includes").map { it.text }))
+            assertTrue("$name: $chosen", case.list("excludes").none { it.text in chosen })
         }
+    }
+
+    @Test fun measuresWhatIsAlike() = Shared.cases("series.json", "limit").forEach { case ->
+        // One number for each photo, a day and a bit apart.
+        val described = case.list("numbers").mapIndexed { i, n -> Moment(i * 90_000L, 0) to floatArrayOf(n.number.toFloat()) }
+        val limit = Likeness.limitOf(described)
+        assertEquals(case.text("name"), case.number("limit") ?: -1.0, limit ?: -1.0, 1e-4)
     }
 
     // developing.json

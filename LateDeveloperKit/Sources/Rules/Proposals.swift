@@ -1,16 +1,22 @@
 /// The starting values from the design. shared-tests/proposals.json must say the same.
 public enum Proposals {
     public static let seriesMin = 3
-    public static let seriesMax = 7
-    public static let seriesGoodEnough = 0.4
+    /// What a photo must be worth to join a series, and how good it must be if the series has fewer than `seriesMin`.
+    public static let seriesBar = 0.3
+    public static let seriesFair = 0.2
     public static let seriesWaitDays = 7
     public static let awayKilometres = 50.0
-    public static let tripGapHours = 36
-    public static let tripMaxDays = 30
+    /// A trip goes on after this long without photos, and longer if the next one is taken near the last.
+    public static let tripGapHours = 24
+    public static let tripQuietDays = 3
+    public static let tripQuietKilometres = 25.0
     public static let eventGapHours = 3
-    public static let eventMaxHours = 24
     public static let eventKilometres = 5.0
     public static let eventMinPhotos = 8
+    /// Photos within this long count as one moment, and an event has many more of them than usual.
+    public static let momentMinutes = 10
+    public static let eventMinMoments = 4
+    public static let eventTimesUsual = 3.0
     /// A trip or an event is left alone this long after it ends.
     public static let restDays = 7
     public static let cropMinArea = 0.6
@@ -34,10 +40,11 @@ public enum Proposals {
     public static let statisticsDays = 7
 
     static let all: [String: Double] = [
-        "seriesMin": Double(seriesMin), "seriesMax": Double(seriesMax), "seriesGoodEnough": seriesGoodEnough,
+        "seriesMin": Double(seriesMin), "seriesBar": seriesBar, "seriesFair": seriesFair,
         "seriesWaitDays": Double(seriesWaitDays), "awayKilometres": awayKilometres, "tripGapHours": Double(tripGapHours),
-        "tripMaxDays": Double(tripMaxDays), "eventGapHours": Double(eventGapHours), "eventMaxHours": Double(eventMaxHours),
-        "eventKilometres": eventKilometres, "eventMinPhotos": Double(eventMinPhotos), "restDays": Double(restDays),
+        "tripQuietDays": Double(tripQuietDays), "tripQuietKilometres": tripQuietKilometres, "eventGapHours": Double(eventGapHours),
+        "eventKilometres": eventKilometres, "eventMinPhotos": Double(eventMinPhotos), "momentMinutes": Double(momentMinutes),
+        "eventMinMoments": Double(eventMinMoments), "eventTimesUsual": eventTimesUsual, "restDays": Double(restDays),
         "cropMinArea": cropMinArea,
         "cropMinAreaLost": cropMinAreaLost, "cropMinGain": cropMinGain,
         "straightenMin": straightenMin, "straightenMax": straightenMax,
