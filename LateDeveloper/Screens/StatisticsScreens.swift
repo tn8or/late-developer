@@ -1,7 +1,7 @@
 import Rules
 import SwiftUI
 
-private let neverSent: LocalizedStringKey = "Never photos, places, dates, names or anything that can be traced to you. You can turn it off again, but we can’t find and delete what has been sent."
+private let neverSent: LocalizedStringResource = "Never photos, places, dates, names or anything that can be traced to you. You can turn it off again, but we can’t find and delete what has been sent."
 
 /// Asked once. Everything that is sent is in the text, so it scrolls if it has to, and the answers stay where they are.
 /// They look the same on purpose.
@@ -88,7 +88,7 @@ struct StatisticsView: View {
 
 private struct PolicyLink: View {
     var body: some View {
-        if let policy = URL(string: "https://latedeveloper.dk/privacy/") { Link("Privacy policy", destination: policy) }
+        if let policy = URL(string: String(localized: "https://latedeveloper.dk/privacy/")) { Link("Privacy policy", destination: policy) }
     }
 }
 

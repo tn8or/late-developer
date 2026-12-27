@@ -5,6 +5,12 @@ name: iPhone screenshots
 # stands still in the middle of them and then holds a Mac until the job is stopped.
 on:
   workflow_dispatch:
+    inputs:
+      language:
+        description: The language of the app
+        type: choice
+        options: [en, da]
+        default: en
 
 permissions:
   contents: read
@@ -34,6 +40,9 @@ jobs:
             -configuration Debug -destination "id=$UDID" -derivedDataPath build -quiet
       - name: Screenshots
         timeout-minutes: 20
+        env:
+          APP_LANGUAGE: ${{ inputs.language }}
+          APP_LOCALE: ${{ inputs.language == 'da' && 'da_DK' || 'en_US' }}
         run: |
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
@@ -41,7 +50,8 @@ jobs:
           trap 'xcrun simctl ui "$UDID" content_size large' EXIT
           shoot() {  # name, seconds to wait, launch arguments
             local name=$1 wait=$2; shift 2
-            xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app "$@"
+            xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app \
+              -AppleLanguages "($APP_LANGUAGE)" -AppleLocale "$APP_LOCALE" "$@"
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
             # A small copy in the log, for readers who can't reach the artifact.
