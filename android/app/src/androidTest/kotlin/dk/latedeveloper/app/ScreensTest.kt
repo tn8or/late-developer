@@ -113,10 +113,10 @@ class ScreensTest {
      * When the app opens, the page it had last is there for a moment before the current one. A tap in that moment is lost,
      * so this taps again. [inside] is only on the log's own page.
      */
-    private fun openLog(log: String = "Log", inside: String = "Share log") {
+    private fun openLog(inside: String = "Share log") {
         for (triesLeft in 5 downTo 0) {
-            waitFor(log)
-            tap(log)
+            waitFor("Log")
+            tap("Log")
             try {
                 return waitFor(inside, 10_000)
             } catch (e: AssertionError) {
