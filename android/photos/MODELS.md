@@ -13,6 +13,10 @@ They run on the phone and are part of the app. The build fetches each file from 
 
 `who.tflite` was converted with LiteRT Torch and its weights stored as whole numbers, from 88 MB to 23. On 592 photos of dogs the small one was as good at telling them apart as the original. It takes a picture of 224 by 224 in RGB from 0 to 255 and answers with 384 numbers.
 
-The emulator test also runs them on a public domain portrait from NASA and a CC0 picture of a cat, which the build fetches and only puts in the test.
+The emulator test also runs them on a portrait and a cat, see below.
 
 The licences cover the models. None of the pages says which photos they were trained on, which has to be looked into before the app goes to others. The licence texts are in the app, on the page *Licences* under *Log*. YuNet's author has published it under MIT in OpenCV Zoo and under BSD 3-Clause in libfacedetection, so both texts are there.
+
+## Pictures for the tests
+
+`portrait.jpg` is a portrait from NASA, in the public domain, and `cat.jpg` is a cat, given to the public domain (CC0). Both come from [scikit-image](https://github.com/scikit-image/scikit-image/tree/v0.25.0/skimage/data) and are the same files as in `LateDeveloperTests/`. They are kept here because the server was busy so often that the tests failed.

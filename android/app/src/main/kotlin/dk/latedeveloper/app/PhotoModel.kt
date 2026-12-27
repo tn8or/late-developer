@@ -13,6 +13,8 @@ import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.Sighting
+import dk.latedeveloper.rules.Someone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -82,7 +84,45 @@ class PhotoModel(
             Place.Question -> emit(Page.Question)
             Place.Statistics -> room.tally.all.collect { emit(Page.Statistics(it)) }
             Place.HowFar -> darkroom.choice.all.collect { emit(Page.HowFar(it)) }
+            Place.People -> room.people.all.collect { all ->
+                emit(if (!all.isOn) Page.MayHeKnow else Page.People(all.known.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).map { known(it) }, all.toAskAbout(room.today) != null))
+            }
+            is Place.Who -> {
+                val all = room.people.all.value
+                val faces = room.people.unnamed(place.group)
+                val animals = if (faces.firstOrNull()?.kind != Sighting.Kind.ANIMAL) null else
+                    Page.Who.Animals(portraits(faces.filter { it.id in place.faces }), place.leftOut, all.likely(place.group).map { Page.Who.Named(it.id, it.name) })
+                emit(Page.Who(place.group, portrait(faces), photosIn(faces), all.choices(place.group).isNotEmpty(), animals))
+            }
+            is Place.WhichOne -> emit(Page.WhichOne(
+                portrait(room.people.unnamed(place.who.group).filter { it.id in place.who.agreed }),
+                room.people.all.value.choices(place.who.group).map { known(it) },
+            ))
+            is Place.Met -> room.people.all.value.known.find { it.id == place.id }?.let { someone ->
+                val (new, before) = room.people.faces(someone.id).partition { it.group == place.who.group && (it.kind == Sighting.Kind.PERSON || it.id in place.who.agreed) }
+                emit(Page.Met(someone.name, place.isNew, listOfNotNull(portrait(before), portrait(new))))
+            }
+            is Place.Someone -> room.people.all.collect { all ->
+                val someone = all.known.find { it.id == place.id } ?: return@collect
+                // Only some are shown. When one is taken away, the next takes its place.
+                emit(Page.Someone(known(someone), portraits(room.people.faces(someone.id).take(MOST_FACES))))
+            }
+            is Place.Forget -> emit(Page.Forget(room.people.all.value.known.find { it.id == place.id }?.name))
         }
+    }
+
+    private suspend fun known(someone: Someone): Known {
+        val faces = room.people.faces(someone.id)
+        return Known(someone.id, someone.name, photosIn(faces), portrait(faces), someone.isHidden)
+    }
+
+    private fun photosIn(faces: List<Sighting>) = faces.distinctBy { it.photo }.size
+
+    private suspend fun portraits(faces: List<Sighting>) = faces.mapNotNull { face -> portrait(listOf(face))?.let { face.id to it } }.toMap()
+
+    /** The first one is the best one. */
+    private suspend fun portrait(faces: List<Sighting>): ImageBitmap? = faces.firstOrNull()?.let { face ->
+        picture("face ${face.id}", small) { room.portrait(face.id)?.toBitmap()?.asImageBitmap() }
     }
 
     private fun front(now: Now): Page {
@@ -141,8 +181,8 @@ class PhotoModel(
         return synchronized(from) { from[name] ?: load(darkroom.previews.file(key), longest)?.also { from[name] = it } }
     }
 
-    private inline fun picture(name: String, make: () -> ImageBitmap?): ImageBitmap? =
-        synchronized(pictures) { pictures[name] } ?: make()?.also { synchronized(pictures) { pictures[name] = it } }
+    private inline fun picture(name: String, among: Recent = pictures, make: () -> ImageBitmap?): ImageBitmap? =
+        synchronized(among) { among[name] } ?: make()?.also { synchronized(among) { among[name] = it } }
 
     // Taps
 
@@ -154,6 +194,23 @@ class PhotoModel(
     override fun allowStatistics(yes: Boolean) = tap { it.allowStatistics(yes) }
     override fun openHowFar() = tap { it.openHowFar() }
     override fun choose(freedom: Freedom) = tap { darkroom.choice.choose(freedom); wake() }
+    override fun openPeople() = tap { it.openPeople() }
+    override fun meetPeople() = tap { it.meetPeople(); wake() }
+    override fun openSomeone(id: String) = tap { it.openSomeone(id) }
+    override fun openForget(id: String?) = tap { it.openForget(id) }
+    override fun forget() = tap { it.forget(); synchronized(small) { small.clear() } }
+    override fun ask() = tap { it.ask() }
+    override fun leaveOut(face: String) = tap { it.leaveOut(face) }
+    override fun name(name: String) = tap { it.name(name) }
+    override fun knowThem() = tap { it.knowThem() }
+    override fun join(id: String) = tap { it.join(id) }
+    override fun undoMeeting() = tap { it.undoMeeting() }
+    override fun notNow() = tap { it.notNow() }
+    override fun neverAsk() = tap { it.neverAsk() }
+    override fun rename(id: String, name: String) = tap { it.rename(id, name) }
+    override fun notThem(face: String, id: String) = tap { it.notThem(face, id) }
+    /** Photos can be suggested again, so there may be more to do. */
+    override fun hide(id: String, hidden: Boolean) = tap { it.hide(id, hidden); wake() }
     override fun openBin() = tap { it.openBin() }
     override fun look() = tap { it.look() }
     /** Straight to one that was just made. */
@@ -183,6 +240,7 @@ class PhotoModel(
         private const val ON_FRONT = 10
         /** The longest side of a photo in the strip. */
         private const val STRIP_AT = 200
+        private const val MOST_FACES = 30
 
         /** Null if the file is gone, or can't be read. */
         fun load(file: File, longest: Int): ImageBitmap? = try {

@@ -134,6 +134,10 @@ class Darkroom(
     private val seed: () -> ULong,
     /** How far the user lets the app go. */
     private val freedom: () -> Freedom = { Freedom.CLASSIC },
+    /** Who is in the photos, once the user has said yes. On a phone it has to be in a folder that is left out of backups. */
+    val people: AddressBook = AddressBook(File(folder, "people")),
+    /** Only made once the user has said yes, and closed after each run. */
+    private val recogniser: () -> Recogniser = { Recogniser { emptyList() } },
 ) {
     val shelf = Shelf(File(folder, "buffer"))
     val notes = Notes(File(folder, "notes.json"))
@@ -211,9 +215,60 @@ class Darkroom(
             if (workOnRound(random, hasSeenAll = unseen.isEmpty(), onStep) && onlyRound) return
             if (onlyRound) continue
             val developed = developNext(random, hasSeenAll = unseen.isEmpty(), onStep)
-            if (!developed && unseen.isEmpty()) return
+            if (!developed && unseen.isEmpty()) break
+        }
+        meet(photos)
+    }
+
+    // The people and animals
+
+    /** Finds out who is in the photos, if the user has said yes. */
+    private suspend fun meet(photos: List<LibraryPhoto>) {
+        if (!people.isOn) return
+        people.keepOnly(looked.all.mapTo(HashSet()) { it.key })
+        val unmet = photos.mapNotNull { photo ->
+            val seen = looked[photo.mediaId]?.takeIf { !it.isBroken && !it.isScreenshot && !it.isOfScreen } ?: return@mapNotNull null
+            if (people.hasSeen(seen.key, photo.modified)) null else seen.key to photo
+        }.distinctBy { it.first }
+        if (unmet.isEmpty()) return
+        try {
+            recogniser().use { recogniser ->
+                for ((key, photo) in unmet) {
+                    currentCoroutineContext().ensureActive()
+                    // False once the user has changed their mind.
+                    if (!people.look(key, photo.modified, recogniser) { library.picture(photo, PREVIEW_AT) }) break
+                }
+            }
+        } finally {
+            people.save()
+        }
+        leaveOutHidden()
+    }
+
+    /** Takes what is waiting out of the buffer if someone the user doesn't want to see is in it. What the user asked for stays. */
+    private fun leaveOutHidden() {
+        val hidden = people.all.value.hiddenPhotos
+        if (hidden.isEmpty()) return
+        for (item in shelf.all.value) if (item.state == State.WAITING && item.kind != Kind.ASKED) {
+            for (photo in item.photos) if (photo.photo in hidden) drop(item.id, photo.photo)
         }
     }
+
+    /** "Don't show me this one." */
+    fun hide(id: String, hidden: Boolean) {
+        people.change { it.hide(id, hidden) }
+        leaveOutHidden()
+    }
+
+    /** A square picture of a face or an animal, or null if its photo can't be opened. */
+    suspend fun portrait(sighting: String): Picture? {
+        val photo = people.all.value.sightings.find { it.id == sighting }?.photo ?: return null
+        val box = people.place(sighting) ?: return null
+        return library.picture(original(photo) ?: return null, PREVIEW_AT)?.portrait(box)?.shrunk(PORTRAIT_AT)
+    }
+
+    /** Local days since 1970. */
+    val today: Long get() = clock().day
 
     /** The buffer's photo in the library, if it is still there. */
     suspend fun original(key: String): LibraryPhoto? {
@@ -551,6 +606,7 @@ class Darkroom(
         val decidedOrOpen = shelf.all.value.filter { item ->
             !item.maySuggestAgain(now, freedom, isClearlyDifferent = item.photos.any { looked.withKey(it.photo)?.sharper != null })
         }
+        val hidden = people.all.value.hiddenPhotos
         val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && !it.isOfScreen && it.mediaId >= 0 }.distinctBy { it.key }
@@ -560,7 +616,7 @@ class Darkroom(
         return photos.mapIndexed { i, photo ->
             PhotoFacts(
                 photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16), photo.camera,
-                isUnavailable = photo.key in taken, wasInSeries = photo.key in inSeries,
+                isUnavailable = photo.key in taken || photo.key in hidden, wasInSeries = photo.key in inSeries,
             )
         }
     }
@@ -624,6 +680,7 @@ class Darkroom(
     companion object {
         /** The longer side in pixels of a preview, and of the copy the models see. */
         const val PREVIEW_AT = 1600
+        const val PORTRAIT_AT = 480
         const val SEE_AT = 640
         private val UNTOUCHED = Style("none", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)
         private const val MEASURE_AT = 128

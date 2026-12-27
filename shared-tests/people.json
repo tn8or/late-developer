@@ -152,6 +152,70 @@
       "seen": {"g1": ["person", "p1", "p2"]},
       "steps": [["name", "g1", "Tom"], ["hide", "Tom"], ["show", "Tom"], ["rename", "Tom", "Thomas"]],
       "with": {"photos": ["p1", "p2"], "names": ["Thomas"]}, "hidden": []
+    },
+    {
+      "name": "an animal seen later gets no name by itself, but the name is offered",
+      "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5", "p6", "p7"]},
+      "steps": [["name", "g1", "Nougat", ["g1-1", "g1-2"]]],
+      "ask": "g1", "askByItself": "g1", "who": {"g1-1": "Nougat", "g1-2": "Nougat", "g1-3": null},
+      "likely": {"g1": ["Nougat"]}, "unnamed": {"g1": ["g1-3", "g1-4", "g1-5", "g1-6", "g1-7"]}
+    },
+    {
+      "name": "without a name to suggest, an animal is left until the user looks, but a person isn't",
+      "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5", "p6"], "g2": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [],
+      "ask": "g1", "askByItself": "g2"
+    },
+    {
+      "name": "and it isn't asked about until there are five new photos",
+      "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5", "p6"]},
+      "steps": [["name", "g1", "Nougat", ["g1-1", "g1-2"]]],
+      "ask": null
+    },
+    {
+      "name": "a person seen later does get the name",
+      "seen": {"g1": ["person", "p1", "p2", "p3"]},
+      "steps": [["name", "g1", "Ida", ["g1-1"]]],
+      "ask": null, "who": {"g1-3": "Ida"}
+    },
+    {
+      "name": "animals that look the same share a group, and three likely names are enough",
+      "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"]},
+      "steps": [
+        ["name", "g1", "A", ["g1-1"]], ["name", "g1", "B", ["g1-2", "g1-3"]], ["name", "g1", "C", ["g1-4"]], ["name", "g1", "D", ["g1-5"]],
+        ["join", "g1", "B", ["g1-1", "g1-6"]]
+      ],
+      "who": {"g1-1": "A", "g1-3": "B", "g1-6": "B", "g1-7": null}, "likely": {"g1": ["B", "A", "C"]}, "choices": {"g1": ["A", "B", "C", "D"]}
+    },
+    {
+      "name": "joining some can be undone without touching the others",
+      "seen": {"g1": ["animal", "p1", "p2", "p3"]},
+      "steps": [["name", "g1", "A", ["g1-1"]], ["join", "g1", "A", ["g1-2"]], ["leave", "g1", ["g1-2"]]],
+      "who": {"g1-1": "A", "g1-2": null}
+    },
+    {
+      "name": "that's not Nougat, so it can be asked about again",
+      "seen": {"g1": ["animal", "p1", "p2"]},
+      "steps": [["name", "g1", "Nougat"], ["wrong", "g1-2", "Nougat"]],
+      "who": {"g1-1": "Nougat", "g1-2": null}, "unnamed": {"g1": ["g1-2"]}
+    },
+    {
+      "name": "an animal keeps its name when the groups are made again, and gives it to nobody else",
+      "seen": {"g1": ["animal", "p1", "p2"], "g2": ["animal", "p3"]},
+      "steps": [["name", "g1", "Nougat"], ["regroup", "animal", {"g1-1": "x", "g1-2": "x", "g2-1": "x"}]],
+      "who": {"g1-1": "Nougat", "g1-2": "Nougat", "g2-1": null}, "likely": {"x": ["Nougat"]}
+    },
+    {
+      "name": "a forgotten animal is asked about again",
+      "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Nougat"], ["forget", "Nougat"]],
+      "ask": "g1", "who": {"g1-1": null}
+    },
+    {
+      "name": "unless it is for good",
+      "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Nougat"], ["forgetForGood", "Nougat"]],
+      "ask": null
     }
   ]
 }
