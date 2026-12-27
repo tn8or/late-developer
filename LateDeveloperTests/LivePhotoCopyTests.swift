@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 extension ApplePhotosTests {
     @Test func aLivePhotoStaysOneAndCanBeBroughtBack() async throws {
         let (id, photo, video) = try await addLivePhoto()
-        try await ApplePhotos().save(try developed(), nextTo: id, recipe: upperPart, mayDownload: false)
+        try await ApplePhotos().save(try developed(photo), nextTo: id, recipe: upperPart, mayDownload: false)
 
         let copy = try #require(newest(besides: id))
         #expect(copy.mediaSubtypes.contains(.photoLive))
@@ -34,34 +34,59 @@ extension ApplePhotosTests {
 
     /// Photos keeps the video when the user turns Live off, so the copy does too.
     @Test func aLivePhotoThatIsTurnedOffStaysAStillAndKeepsItsVideo() async throws {
-        let (id, _, video) = try await addLivePhoto(isOff: true)
-        try await ApplePhotos().save(try developed(), nextTo: id, recipe: upperPart, mayDownload: false)
+        let (id, photo, video) = try await addLivePhoto(isOff: true)
+        try await ApplePhotos().save(try developed(photo), nextTo: id, recipe: upperPart, mayDownload: false)
         let copy = try #require(newest(besides: id))
         #expect(!copy.mediaSubtypes.contains(.photoLive))
         #expect(copy.pixelHeight == 480)
         #expect(try await part(.pairedVideo, of: copy) == Data(contentsOf: video))
     }
 
+    /// With a real pair from a camera: TEST_RUNNER_LIVE_PHOTO is the path of the photo, and the video beside it has the same name.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIVE_PHOTO"] != nil))
+    func aRealLivePhotoStaysOneWithItsHDR() async throws {
+        let photo = URL(filePath: try #require(ProcessInfo.processInfo.environment["LIVE_PHOTO"])), name = photo.deletingPathExtension()
+        let video = try #require(["MOV", "mov"].map { name.appendingPathExtension($0) }.first { FileManager.default.fileExists(atPath: $0.path) })
+        let id = try await add(photo, video)
+        let clock = ContinuousClock(), start = clock.now
+        let still = try developed(photo), between = clock.now
+        try await ApplePhotos().save(still, nextTo: id, recipe: upperPart, mayDownload: false)
+        print("➜ photo \(between - start), video and saving \(clock.now - between)")
+
+        let copy = try #require(newest(besides: id))
+        #expect(copy.mediaSubtypes.contains(.photoLive))
+        #expect(await livePhoto(copy) != nil, "Photos can play it")
+        #expect(try await part(.photo, of: copy) == Data(contentsOf: photo))
+        #expect(try await part(.pairedVideo, of: copy) == Data(contentsOf: video))
+        let before = try #require(CGImageSourceCreateWithURL(photo as CFURL, nil))
+        let after = try #require(CGImageSourceCreateWithData(try await part(.fullSizePhoto, of: copy) as CFData, nil))
+        print("➜ HDR layers before \(HDRLayer.layers(of: before).count), after \(HDRLayer.layers(of: after).count)")
+        #expect(HDRLayer.layers(of: before).isEmpty == HDRLayer.layers(of: after).isEmpty)
+    }
+
     private var upperPart: Recipe { Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 1, height: 0.75, angle: 0)) }
 
-    /// The still of the last Live Photo that was added, developed the way the app does it.
-    private func developed() throws -> Data {
-        let original = try Data(contentsOf: Self.still)
+    /// The way the app does it.
+    private func developed(_ photo: URL) throws -> Data {
+        let original = try Data(contentsOf: photo)
         return try Renderer(Picture(file: original), upperPart).picture().file(detailsFrom: original, recipe: upperPart, quality: 0.9)
     }
 
-    private static let still = URL.temporaryDirectory.appending(path: "live-still.heic")
-
     private func addLivePhoto(isOff: Bool = false) async throws -> (id: String, photo: URL, video: URL) {
         let identifier = UUID().uuidString, video = try await makeLiveVideo(identifier: identifier)
-        let picture = Picture(width: 480, height: 640, rgba: (0..<480 * 640).flatMap { [UInt8($0 / 480 * 200 / 640), 90, 120, 255] })
+        var pixels: [UInt8] = []
+        for y in 0..<640 { for _ in 0..<480 { pixels += [UInt8(y * 200 / 640), 90, 120, 255] } }
+        let picture = Picture(width: 480, height: 640, rgba: pixels)
         let data = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, try picture.image(), [kCGImagePropertyMakerAppleDictionary: ["17": identifier]] as CFDictionary)
         #expect(CGImageDestinationFinalize(destination))
-        let photo = Self.still
+        let photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
         try (data as Data).write(to: photo)
+        return (try await add(photo, video, isOff: isOff), photo, video)
+    }
 
+    private func add(_ photo: URL, _ video: URL, isOff: Bool = false) async throws -> String {
         nonisolated(unsafe) var created: String?
         nonisolated(unsafe) var problem: (any Error)?
         try await PHPhotoLibrary.shared().performChanges {
@@ -79,7 +104,7 @@ extension ApplePhotosTests {
             } catch { problem = error }
         }
         if let problem { throw problem }
-        return (try #require(created), photo, video)
+        return try #require(created)
     }
 
     private func newest(besides id: String) -> PHAsset? {
