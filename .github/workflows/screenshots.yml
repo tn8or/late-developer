@@ -61,7 +61,7 @@ jobs:
         run: design/screenshots/take.sh raw/android
       - name: What went wrong
         if: failure()
-        run: adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E ActivityManager:E TestRunner:E | tail -80; tail -20 emulator.log
+        run: adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E | tail -80; tail -20 emulator.log
       - name: Frame them
         if: ${{ !cancelled() && hashFiles('raw/android/*/*.png') != '' }}
         run: |

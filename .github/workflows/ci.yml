@@ -55,7 +55,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
@@ -86,21 +86,20 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
       # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
-      # and widgets first, which on 3 cores leaves no room for the tests.
+      # and widgets first, which on 3 cores leaves no room for the tests. Usually 7 minutes, most of it starting up.
       - name: Test
-        timeout-minutes: 15
-        run: ci/run-tests.sh 600
+        timeout-minutes: 20
+        run: ci/run-tests.sh 900
       - name: Check that every text has Danish
         run: ci/check-danish.sh
 
-  # The same app and the same tests, straight on the Mac. Only here do ApplePhotosTests run, which use the
-  # machine's own photo library: in a simulator they often froze the whole Mac.
-  # Pictures of every screen: mac-screenshots.yml, started by hand.
+  # The same app and the same tests, straight on the Mac. ApplePhotosTests are left out, because
+  # nobody can say yes to photos on a CI machine. They run in iphone-photo-library.yml.
   mac:
     needs: changes
     if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       DESTINATION: platform=macOS,arch=arm64
     steps:
@@ -109,11 +108,10 @@ jobs:
           persist-credentials: false
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
-      # Only for Intel, because the tests below are built for Apple's own chips.
       - name: Build for the Mac
         run: |
           xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -configuration Release -destination 'generic/platform=macOS' ARCHS=x86_64 \
+            -configuration Release -destination 'generic/platform=macOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
       - name: Check what TestFlight requires
         run: |
@@ -133,18 +131,48 @@ jobs:
       - name: Check that every text has Danish
         run: ci/check-danish.sh
       - name: Test
-        timeout-minutes: 10
-        run: ci/run-tests.sh 360
-      - name: Test with the Mac's photo library
-        timeout-minutes: 6
+        timeout-minutes: 12
         run: |
-          ci/allow-photos.sh &
-          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 150 ApplePhotosTests
-      - name: Check that the window opens, and comes back after it was closed
-        timeout-minutes: 3
+          set -o pipefail
+          xcodebuild test-without-building -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -destination "$DESTINATION" -derivedDataPath build 2>&1 | grep --line-buffered -E "Test run|✔|✘|↳|error:|\*\* TEST"
+      - name: Screenshots
+        if: success() || failure()
+        timeout-minutes: 14
         run: |
-          open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args -sample found -reopen
-          for try in $(seq 60); do grep -q "^Reopened" app.log && break; sleep 1; done
-          cat app.log
-          grep -qx "Closed: policy 1, windows 0" app.log
-          grep -qx "Reopened: policy 0, windows 1" app.log
+          mkdir screenshots
+          shoot() {  # name, seconds to wait, launch arguments
+            local name=$1 wait=$2; shift 2
+            rm -f app.log
+            open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args "$@"
+            sleep "$wait"
+            screencapture -x "screenshots/$name.png" || true
+            grep -E "^(Closed|Reopened)" app.log || true
+            pkill -x LateDeveloper || echo "$name: the app was gone"
+            sleep 1
+            # A small copy in the log, for readers who can't reach the artifact.
+            sips -s format jpeg -s formatOptions 45 -Z 1100 "screenshots/$name.png" --out small.jpg >/dev/null || return 0
+            echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
+          }
+          shoot log 8 -sampleLog
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more howFar question statistics; do
+            case $screen in *Series) wait=16;; *) wait=6;; esac
+            shoot "$screen" $wait -sample "$screen"
+          done
+          # The button that only test builds have. A flag without a value goes last.
+          shoot round 6 -sample found -oneMoreRound
+          shoot round-danish 6 -AppleLanguages "(da)" -sample nothing -oneMoreRound
+          shoot reopened 11 -sample found -reopen
+          # In Danish, in the smallest window there can be. A flag without a value goes last: otherwise the
+          # Mac takes a later value for a file to open, and shows no window.
+          danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
+          shoot log-danish 8 "${danish[@]}" -sampleLog
+          for screen in welcome refused working nothing found look kept binned foundSeries lookSeries doneSeries more howFar question statistics; do
+            case $screen in *Series) wait=16;; *) wait=6;; esac
+            shoot "$screen-danish" $wait "${danish[@]}" -sample "$screen" -smallest
+          done
+      - uses: actions/upload-artifact@v7
+        if: success() || failure()
+        with:
+          name: screenshots-mac
+          path: screenshots

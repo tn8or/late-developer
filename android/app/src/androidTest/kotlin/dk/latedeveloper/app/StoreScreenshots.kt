@@ -134,17 +134,9 @@ class StoreScreenshots {
         val end = SystemClock.uptimeMillis() + 120_000
         while (true) {
             look()?.let { return it }
-            check(SystemClock.uptimeMillis() < end) { "Waited in vain for $what. On screen: ${onScreen()}" }
+            check(SystemClock.uptimeMillis() < end) { "Waited in vain for $what" }
             Thread.sleep(100)
         }
-    }
-
-    /** Which app is in front, what it says, and a picture of it that take.sh brings home with the others. */
-    private fun onScreen(): String {
-        shell("screencap -p $folder/stuck.png")
-        val window = instrumentation.uiAutomation.rootInActiveWindow ?: return "no window that can be read"
-        val words = everything(window).mapNotNull { it.text ?: it.contentDescription }.joinToString(" | ")
-        return "${window.packageName}: $words"
     }
 
     private fun find(text: String): AccessibilityNodeInfo? =

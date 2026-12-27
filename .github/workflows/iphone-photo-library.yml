@@ -1,10 +1,19 @@
 name: iPhone photo library
 
-# ApplePhotosTests in the simulator, with its own photo library. The same tests run on the Mac in CI (ci.yml),
-# where they take seconds. Here they need a simulator that is started beforehand, and that can overload the
-# Mac until it stops answering. So this is started by hand, before a release or after a change to what only the
-# iPhone does with its library: Actions > iPhone photo library > Run workflow.
+# The one test that uses the simulator's own photo library (ApplePhotosTests). It needs a simulator that
+# is started beforehand, and that can overload the Mac until it stops answering. So it is not part of CI,
+# and runs only on main, when the code that talks to the photo library has changed. On a branch, or after a
+# change to the test itself, start it by hand: Actions > iPhone photo library > Run workflow.
 on:
+  push:
+    branches: [main]
+    paths:
+      - LateDeveloper/Darkroom/ApplePhotos.swift
+      - LateDeveloper/Darkroom/PhotoCopy.swift
+      - LateDeveloper/Darkroom/LiveVideo.swift
+      - LateDeveloper/Darkroom/PhotoLibrary.swift
+      - ci/run-tests.sh
+      - .github/workflows/iphone-photo-library.yml
   workflow_dispatch:
 
 permissions:
