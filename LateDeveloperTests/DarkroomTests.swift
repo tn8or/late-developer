@@ -577,6 +577,81 @@ struct DarkroomTests {
     }
 }
 
+/// From an answer on screen to a stored decision. In the same suite, so that these also run one at a time.
+@MainActor extension DarkroomTests {
+    /// Opens the trip, which has several photos.
+    private func openTrip() async throws -> (DarkroomModel, Darkroom, Suggestion) {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        await model.refresh()
+        let trip = try #require(model.suggestions.first { $0.kind == .trip })
+        await model.open(trip)
+        return (model, darkroom, trip)
+    }
+
+    /// A final answer starts work that nobody waits for. It must be over before the next test.
+    private func rest(_ model: DarkroomModel) async throws {
+        repeat { try await Task.sleep(for: .seconds(0.3)) } while model.isWorking
+    }
+
+    private func stored(_ trip: Suggestion, in darkroom: Darkroom) async throws -> Suggestion {
+        try #require(await darkroom.suggestions.first { $0.id == trip.id })
+    }
+
+    @Test func keepingAllIsDecidedRightAway() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        await model.judge(keep: true)
+        #expect(try await stored(trip, in: darkroom).state == .shown)
+        await model.keepTheRest()
+        #expect(model.isFinal)
+        let decided = try await stored(trip, in: darkroom)
+        #expect([.kept, .saved].contains(decided.state))
+        #expect(decided.photos.allSatisfy { $0.kept == true })
+        try await rest(model)
+        #expect(try await stored(trip, in: darkroom).state == .saved)
+    }
+
+    @Test func aBinnedPhotoIsDecidedOnceWhenTheUserMovesOn() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        await model.judge(keep: false)
+        await model.keepTheRest()
+        #expect(!model.isFinal)
+        #expect(try await stored(trip, in: darkroom).state == .shown, "it can still be put back")
+
+        await model.settle()
+        let decided = try await stored(trip, in: darkroom)
+        #expect(decided.photos.map(\.kept) == [false] + Array(repeating: true, count: trip.photos.count - 1))
+        try await rest(model)
+        let saved = try await stored(trip, in: darkroom)
+        await model.settle()
+        await model.close()
+        #expect(try await stored(trip, in: darkroom) == saved, "asking again changes nothing")
+        try await rest(model)
+    }
+
+    @Test func closingWithoutAllAnswersDecidesNothing() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        await model.judge(keep: false)
+        await model.close()
+        let left = try await stored(trip, in: darkroom)
+        #expect(left.state == .shown)
+        #expect(left.photos.allSatisfy { $0.kept == nil })
+    }
+
+    @Test func whatWasBinnedCanBeTakenBack() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        for _ in trip.photos { await model.judge(keep: false) }
+        await model.close()
+        try await rest(model)
+        let binned = try await stored(trip, in: darkroom)
+        #expect(binned.state == .rejected)
+        await model.undo(binned)
+        #expect(try await stored(trip, in: darkroom).state == .waiting)
+        try await rest(model)
+    }
+}
+
 /// Photos that were shared to the app. In the same suite, so that these also run one at a time.
 extension DarkroomTests {
     /// The picture the fake library gives for `id`, as a file that says when it was taken.
