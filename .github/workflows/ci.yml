@@ -90,6 +90,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/LateDeveloper.app
           mkdir screenshots
+          trap 'xcrun simctl ui "$UDID" content_size large' EXIT
           shoot() {  # name, seconds to wait, launch arguments
             local name=$1 wait=$2; shift 2
             xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app "$@"
@@ -109,7 +110,6 @@ jobs:
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
           for screen in welcome found look question; do shoot "$screen-large-text" 6 -sample "$screen"; done
           shoot lookSeries-large-text 15 -sample lookSeries
-          xcrun simctl ui "$UDID" content_size large
       - uses: actions/upload-artifact@v7
         with:
           name: screenshots
