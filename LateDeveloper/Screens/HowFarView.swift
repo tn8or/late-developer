@@ -12,7 +12,7 @@ struct HowFarView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("How far may he go?").asHeadline()
-                Text("This is for the next photos. He never touches the original.").font(.reading).padding(.bottom, 8)
+                Text("He never touches the original.").font(.reading).padding(.bottom, 8)
                 ForEach(Freedom.allCases, id: \.self) { step in
                     if step.isReady {
                         Button { model.choose(step) } label: { StepCard(step: step, isChosen: step == model.freedom) }
@@ -80,9 +80,9 @@ private struct StepCard: View {
 
     private var line: LocalizedStringResource {
         switch step {
-        case .classic: "Dodge gets going with the cropping scissors, perks up the colours and keeps the focus on your subject."
-        case .steady: "All of that. If a Live Photo is shaken, Dodge finds a sharper moment in its video. It has fewer pixels than the original, but nothing is guesswork."
-        case .wild: "Full creativity. Santa hats, sunshine on a grey day, and whatever else we come up with."
+        case .classic: "Cropping scissors, lively colours and focus on your subject."
+        case .steady: "Also finds a sharper moment in shaken Live Photos."
+        case .wild: "Santa hats and sunshine on a grey day."
         }
     }
 }

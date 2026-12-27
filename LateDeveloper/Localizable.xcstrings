@@ -71,12 +71,12 @@
         }
       }
     },
-    "All of that. If a Live Photo is shaken, Dodge finds a sharper moment in its video. It has fewer pixels than the original, but nothing is guesswork." : {
+    "Also finds a sharper moment in shaken Live Photos." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det hele fra før. Er et Live Photo rystet, finder Dodge et skarpere øjeblik i videoen. Det får færre pixels end originalen, men intet er gættet."
+            "value" : "Finder også et skarpere øjeblik i rystede Live Photos."
           }
         }
       }
@@ -221,22 +221,22 @@
         }
       }
     },
+    "Cropping scissors, lively colours and focus on your subject." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beskærersaks, friske farver og fokus på dit motiv."
+          }
+        }
+      }
+    },
     "Days with 10+ minutes" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dage med 10+ minutter"
-          }
-        }
-      }
-    },
-    "Dodge gets going with the cropping scissors, perks up the colours and keeps the focus on your subject." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dodge går til den med beskærersaksen, pifter farverne op og holder fokus på dit motiv."
           }
         }
       }
@@ -301,16 +301,6 @@
         }
       }
     },
-    "Full creativity. Santa hats, sunshine on a grey day, and whatever else we come up with." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fuld kreativitet. Nissehuer, solskin på en gråvejrsdag, og hvad vi ellers kan finde på."
-          }
-        }
-      }
-    },
     "Have a look" : {
       "localizations" : {
         "da" : {
@@ -367,6 +357,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Han kigger forbi cirka hver halve time, når din Mac er på strøm."
+          }
+        }
+      }
+    },
+    "He never touches the original." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalen rører han aldrig."
           }
         }
       }
@@ -944,6 +944,16 @@
         }
       }
     },
+    "Santa hats and sunshine on a grey day." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nissehuer og solskin på en gråvejrsdag."
+          }
+        }
+      }
+    },
     "Saved." : {
       "localizations" : {
         "da" : {
@@ -1050,16 +1060,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det her er Dodge. Han leder efter billeder, du har glemt, og fremkalder en kopi."
-          }
-        }
-      }
-    },
-    "This is for the next photos. He never touches the original." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det gælder de næste billeder. Originalen rører han aldrig."
           }
         }
       }
