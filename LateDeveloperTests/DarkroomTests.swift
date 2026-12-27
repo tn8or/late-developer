@@ -8,6 +8,7 @@ import Rules
 import Synchronization
 import Testing
 import UniformTypeIdentifiers
+import Vision
 @testable import LateDeveloper
 
 private let noon = Date(timeIntervalSince1970: 1_798_286_400)   // 26 December 2026, 12:00 UTC
@@ -31,6 +32,14 @@ private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> 
     return Picture(width: width, height: height, rgba: pixels)
 }
 
+/// Small squares, light and dark in turn.
+private func untidyPicture() -> Picture {
+    Picture(width: 400, height: 300, rgba: (0..<400 * 300).flatMap { i -> [UInt8] in
+        let grey: UInt8 = (i % 400 / 4 + i / 400 / 4) % 2 == 0 ? 80 : 160
+        return [grey, grey, grey, 255]
+    })
+}
+
 private actor FakeLibrary: PhotoLibrary {
     var all: [LibraryPhoto]
     var unreadable: Set<String> = []
@@ -42,7 +51,12 @@ private actor FakeLibrary: PhotoLibrary {
     /// Runs once, while the darkroom waits for the next lookup of ids.
     private var duringLookup: (@Sendable () async -> Void)?
 
-    init(_ all: [LibraryPhoto]) { self.all = all }
+    let isUntidy: Bool
+
+    init(_ all: [LibraryPhoto], isUntidy: Bool = false) {
+        self.all = all
+        self.isUntidy = isUntidy
+    }
 
     func set(unreadable: Set<String>) { self.unreadable = unreadable }
     func set(inCloud: Set<String>) { self.inCloud = inCloud }
@@ -53,7 +67,7 @@ private actor FakeLibrary: PhotoLibrary {
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
         if longestSide > 512 { try fetch(id, mayDownload) }
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
-        return try testPicture(seed: Int(fingerprint(id) % 50)).image()
+        return try (isUntidy ? untidyPicture() : testPicture(seed: Int(fingerprint(id) % 50))).image()
     }
     private func fetch(_ id: String, _ mayDownload: Bool) throws {
         guard inCloud.contains(id) else { return }
@@ -63,7 +77,7 @@ private actor FakeLibrary: PhotoLibrary {
     func original(of id: String, mayDownload: Bool) throws -> Data {
         try fetch(id, mayDownload)
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
-        return try testPicture(width: 800, height: 600).file(quality: 0.9)
+        return try (isUntidy ? untidyPicture() : testPicture(width: 800, height: 600)).file(quality: 0.9)
     }
     func save(_ copy: Data, nextTo id: String) { saved.append((copy, id)) }
     func add(_ copy: Data, taken: Date) { added.append((copy, taken)) }
@@ -86,6 +100,20 @@ private struct FakeEyes: PhotoEyes {
     var horizon: Double?
     func glance(at image: CGImage) -> Glance { Glance(score: 0.5, isDocument: false) }
     func scene(in image: CGImage) -> SceneFacts { SceneFacts(width: Double(image.width), height: Double(image.height), horizon: horizon) }
+    func depth(in image: CGImage) -> Depth? { nil }
+}
+
+/// Sees a pet in the middle of every photo, with a garden far behind it.
+private struct PetEyes: PhotoEyes {
+    func glance(at image: CGImage) -> Glance { Glance(score: 0.5, isDocument: false) }
+    func scene(in image: CGImage) -> SceneFacts {
+        SceneFacts(width: Double(image.width), height: Double(image.height), subject: Box(x: 0.3, y: 0.35, width: 0.4, height: 0.5))
+    }
+    func depth(in image: CGImage) -> Depth? {
+        Depth(width: 80, height: 60, answer: (0..<80 * 60).map { i in
+            (24...55).contains(i % 80) && (21...50).contains(i / 80) ? 1 : Float(i / 80) * 0.4 / 60
+        })
+    }
 }
 
 private final class TestClock: Sendable {
@@ -106,6 +134,7 @@ private struct SlowEyes: PhotoEyes {
         return FakeEyes().glance(at: image)
     }
     func scene(in image: CGImage) -> SceneFacts { FakeEyes().scene(in: image) }
+    func depth(in image: CGImage) -> Depth? { nil }
 }
 
 /// Twenty days at home and a trip with six photos.
@@ -337,6 +366,35 @@ struct DarkroomTests {
         await darkroom.work()
         #expect(await library.saved.count == trip.photos.count)
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+    }
+
+    @Test func aBlurredBackgroundIsInThePreviewAndTheCopy() async throws {
+        let library = FakeLibrary(library(), isUntidy: true)
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: PetEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        let touched = trip.photos.filter { $0.recipe?.touch != nil }
+        #expect(touched.count == 1, "one extra in a series is plenty")
+        let photo = try #require(touched.first)
+        #expect(photo.recipe?.touch?.kind == .bokeh)
+        try await darkroom.show(trip.id)
+        let preview = try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: trip)))
+        try await darkroom.crop(photo.photo, in: trip.id, to: .whole)
+        let cropped = try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: trip)))
+        try await darkroom.decide(trip.id, keep: [photo.photo])
+        await darkroom.work()
+
+        /// How much neighbours differ along a line across the photo.
+        func unrest(_ picture: Picture, _ columns: Range<Double>, row: Double) -> Int {
+            let start = Int(row * Double(picture.height)) * picture.width
+            return (Int(columns.lowerBound * Double(picture.width))..<Int(columns.upperBound * Double(picture.width)))
+                .reduce(0) { $0 + abs(Int(picture.rgba[(start + $1) * 4]) - Int(picture.rgba[(start + $1 + 1) * 4])) }
+        }
+        let copy = try Picture(file: try #require(await library.saved.first).copy)
+        for picture in [preview, cropped, copy] {
+            let pet = unrest(picture, 0.4..<0.6, row: 0.6), garden = unrest(picture, 0.4..<0.6, row: 0.1)
+            #expect(garden * 3 < pet, "\(garden) and \(pet)")
+        }
     }
 
     @Test func onMobileDataNothingIsFetchedUntilTheUserAsks() async throws {
@@ -692,6 +750,39 @@ struct VisionTests {
         let horizon = try #require(scene.horizon, "Vision found no horizon")
         #expect(abs(horizon - 4) < 1, "\(horizon)")
         #expect(scene.faces.isEmpty)
+    }
+
+    /// Sky over a chequered floor that goes away from the camera.
+    @Test func theFloorAtOurFeetIsNearerThanTheSky() async throws {
+        let width = 800, height = 600
+        var pixels: [UInt8] = []
+        for y in 0..<height {
+            for x in 0..<width {
+                let below = Double(y - 250)
+                if below <= 0 { pixels += [150, 190, 235, 255]; continue }
+                let away = 60 / below, across = Double(x - 400) / below
+                let isLight = (Int((away * 8).rounded(.down)) + Int((across * 2).rounded(.down))) % 2 == 0
+                pixels += isLight ? [200, 190, 170, 255] : [90, 70, 60, 255]
+            }
+        }
+        let depth = try #require(await VisionEyes().depth(in: Picture(width: width, height: height, rgba: pixels).image()), "the model didn't answer")
+        #expect(depth.width == 518 && depth.height == 392)
+        let feet = depth.at(0.5, 0.95), middle = depth.at(0.5, 0.6), sky = depth.at(0.5, 0.1)
+        #expect(feet > middle + 0.1 && middle > sky, "\(feet), \(middle), \(sky)")
+    }
+
+    @Test func visionKnowsTheNamesOfBigThings() {
+        let known = Set(ClassifyImageRequest().supportedIdentifiers)
+        #expect(BigThings.metres.keys.filter { !known.contains($0) }.sorted() == [])
+        #expect(BigThings.metres([("vehicle", 0.9), ("motorcycle", 0.8), ("wheel", 0.7)]) == 2.1)
+        #expect(BigThings.metres([("vehicle_toy", 0.6), ("car", 0.8)]) == nil)
+        #expect(BigThings.metres([("rabbit", 0.9), ("horse", 0.1)]) == nil)
+    }
+
+    @Test func aHerdIsLongerThanEachOfTheCows() {
+        let cow = Box(x: 0.1, y: 0.4, width: 0.2, height: 0.2), herd = Box(x: 0.1, y: 0.4, width: 0.8, height: 0.2)
+        #expect(abs(BigThings.metres(across: herd, largest: cow, metres: 2.4, shape: 4.0 / 3) - 9.6) < 1e-9)
+        #expect(abs(BigThings.metres(across: cow, largest: cow, metres: nil, shape: 4.0 / 3) - 0.4) < 1e-9)
     }
 }
 
