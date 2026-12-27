@@ -34,28 +34,52 @@ private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> 
 private actor FakeLibrary: PhotoLibrary {
     var all: [LibraryPhoto]
     var unreadable: Set<String> = []
+    /// Only a small version of these is on the phone.
+    var inCloud: Set<String> = []
+    var downloads = 0
     var saved: [(copy: Data, id: String)] = []
+    var added: [(copy: Data, taken: Date)] = []
+    /// Runs once, while the darkroom waits for the next lookup of ids.
+    private var duringLookup: (@Sendable () async -> Void)?
 
     init(_ all: [LibraryPhoto]) { self.all = all }
 
     func set(unreadable: Set<String>) { self.unreadable = unreadable }
+    func set(inCloud: Set<String>) { self.inCloud = inCloud }
+    func set(duringLookup: @escaping @Sendable () async -> Void) { self.duringLookup = duringLookup }
     func delete(_ ids: Set<String>) { all.removeAll { ids.contains($0.id) } }
 
     func photos() -> [LibraryPhoto] { all }
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
+        if longestSide > 512 { try fetch(id, mayDownload) }
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try testPicture(seed: Int(fingerprint(id) % 50)).image()
     }
-    func original(of id: String) throws -> Data {
+    private func fetch(_ id: String, _ mayDownload: Bool) throws {
+        guard inCloud.contains(id) else { return }
+        if !mayDownload { throw PhotoLibraryError.unreadable }
+        downloads += 1
+    }
+    func original(of id: String, mayDownload: Bool) throws -> Data {
+        try fetch(id, mayDownload)
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try testPicture(width: 800, height: 600).file(quality: 0.9)
     }
     func save(_ copy: Data, nextTo id: String) { saved.append((copy, id)) }
+    func add(_ copy: Data, taken: Date) { added.append((copy, taken)) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, "cloud:\($0)") }) }
-    func ids(forStable stableIDs: [String]) -> [String: String] {
+    func ids(forStable stableIDs: [String]) async -> [String: String] {
+        let run = duringLookup
+        duringLookup = nil
+        await run?()
         let here = Set(all.map(\.id))
         return Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, String($0.dropFirst(6))) }.filter { here.contains($0.1) })
     }
+}
+
+private actor FakeConnection {
+    var isFree = false
+    func set(isFree: Bool) { self.isFree = isFree }
 }
 
 private struct FakeEyes: PhotoEyes {
@@ -158,7 +182,7 @@ struct DarkroomTests {
         await darkroom.work()
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isExcludedFromBackupKey])
         let backedUp = try files.filter { try !isLeftOutOfBackup($0) }
-        #expect(Set(files.map(\.lastPathComponent)) == ["notes.json", "previews", "suggestions", "survey.jsonl"])
+        #expect(Set(files.map(\.lastPathComponent)) == ["notes.json", "previews", "shared", "suggestions", "survey.jsonl"])
         #expect(Set(backedUp.map(\.lastPathComponent)) == ["notes.json", "suggestions"])
     }
 
@@ -315,6 +339,37 @@ struct DarkroomTests {
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
     }
 
+    @Test func onMobileDataNothingIsFetchedUntilTheUserAsks() async throws {
+        let library = FakeLibrary(library()), connection = FakeConnection()
+        let all = await library.all.map(\.id)
+        await library.set(inCloud: Set(all))
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, mayDownload: { await connection.isFree }
+        )
+        await darkroom.work()
+        #expect(await library.downloads == 0)
+        #expect(await darkroom.suggestions.allSatisfy { $0.photos.allSatisfy { $0.recipe == nil } })
+
+        await connection.set(isFree: true)
+        await darkroom.work()
+        let single = try #require(await darkroom.suggestions.first { $0.kind == .single })
+        #expect(single.isReady(now: Int64(noon.timeIntervalSince1970)))
+
+        await connection.set(isFree: false)
+        let before = await library.downloads
+        #expect(try await darkroom.before(single.photos[0].photo).width == 400, "the user is looking at it")
+        #expect(await library.downloads == before + 1)
+        try await darkroom.show(single.id)
+        try await darkroom.decide(single.id, keep: Set(single.photos.map(\.photo)))
+        await darkroom.work()
+        #expect(await library.saved.isEmpty)
+        #expect(await darkroom.suggestions.first { $0.id == single.id }?.state == .kept, "it waits")
+
+        await connection.set(isFree: true)
+        await darkroom.work()
+        #expect(await library.saved.count == 1)
+    }
+
     @Test func aDeletedPhotoIsNoLongerSuggested() async throws {
         let library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
@@ -323,6 +378,81 @@ struct DarkroomTests {
         await library.delete([String(single.photos[0].photo.dropFirst(6))])
         await darkroom.work()
         #expect(await !darkroom.suggestions.contains { $0.id == single.id })
+    }
+}
+
+/// Photos that were shared to the app. In the same suite, so that these also run one at a time.
+extension DarkroomTests {
+    /// The picture the fake library gives for `id`, as a file that says when it was taken.
+    private func file(of id: String, taken: String?) throws -> Data {
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
+        var exif: [CFString: Any] = [:]
+        if let taken { exif = [kCGImagePropertyExifDateTimeOriginal: taken, kCGImagePropertyExifOffsetTimeOriginal: "+00:00"] }
+        CGImageDestinationAddImage(
+            destination, try testPicture(seed: Int(fingerprint(id) % 50)).image(), [kCGImagePropertyExifDictionary: exif] as CFDictionary
+        )
+        #expect(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    private func darkroom(_ library: FakeLibrary) throws -> Darkroom {
+        try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+    }
+
+    @Test func readsWhenAPhotoWasTaken() throws {
+        #expect(dateTaken(of: try file(of: "a", taken: "2026:12:26 12:00:00")) == noon)
+        #expect(dateTaken(of: try file(of: "a", taken: nil)) == nil)
+    }
+
+    @Test func aPhotoFromElsewhereIsDevelopedAndSavedWithItsDate() async throws {
+        let library = FakeLibrary([]), darkroom = try darkroom(library)
+        let asked = try await darkroom.ask(for: file(of: "a", taken: "2026:07:14 12:00:00"))
+        #expect(asked.kind == .asked)
+        #expect(asked.isReady(now: Int64(noon.timeIntervalSince1970)))
+        #expect(try await darkroom.before(asked.photos[0].photo).width == 400)
+        #expect(await darkroom.found(asked).title == "This one was your idea.")
+
+        try await darkroom.show(asked.id)
+        try await darkroom.decide(asked.id, keep: [asked.photos[0].photo])
+        await darkroom.work()
+        #expect(await library.added.map(\.taken) == [Date(timeIntervalSince1970: 1_784_030_400)])
+        #expect(await darkroom.suggestions.first?.state == .saved)
+
+        await darkroom.work()
+        await #expect(throws: PhotoLibraryError.self, "the private copy is gone") { try await darkroom.before(asked.photos[0].photo) }
+    }
+
+    @Test func theOriginalIsUsedWhenItIsInTheLibrary() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon), LibraryPhoto(id: "b", taken: noon - 60)])
+        let darkroom = try darkroom(library)
+        let asked = try await darkroom.ask(for: file(of: "a", taken: "2026:12:26 12:00:00"))
+        #expect(asked.photos.map(\.photo) == ["cloud:a"])
+        let again = try await darkroom.ask(for: file(of: "a", taken: "2026:12:26 12:00:00"))
+        #expect(again.id == asked.id, "it is waiting already")
+    }
+
+    @Test func ifThereIsAnyDoubtItIsANewPhoto() async throws {
+        // Two from the same second, which look alike.
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon), LibraryPhoto(id: "a2", taken: noon)])
+        let asked = try await darkroom(library).ask(for: file(of: "a", taken: "2026:12:26 12:00:00"))
+        #expect(asked.photos[0].photo.hasPrefix("shared:"))
+    }
+
+    @Test func aPhotoSharedWhileTheWorkStartsIsNotTakenForDeleted() async throws {
+        let library = FakeLibrary([]), darkroom = try darkroom(library)
+        let photo = try file(of: "a", taken: nil)
+        await library.set(duringLookup: { _ = try? await darkroom.ask(for: photo) })
+        await darkroom.work()
+        let asked = try #require(await darkroom.suggestions.first)
+        #expect(asked.isReady(now: Int64(noon.timeIntervalSince1970)))
+        #expect(try await darkroom.before(asked.photos[0].photo).width == 400)
+    }
+
+    @Test func whatIsNotAPhotoLeavesNothingBehind() async throws {
+        let darkroom = try darkroom(FakeLibrary([]))
+        await #expect(throws: PhotoLibraryError.self) { try await darkroom.ask(for: Data("not a photo".utf8)) }
+        #expect(await darkroom.suggestions.isEmpty)
     }
 }
 
@@ -452,8 +582,9 @@ private struct PlainLibrary: PhotoLibrary {
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage {
         try await library.picture(of: id, longestSide: longestSide, mayDownload: mayDownload)
     }
-    func original(of id: String) async throws -> Data { try await library.original(of: id) }
+    func original(of id: String, mayDownload: Bool) async throws -> Data { try await library.original(of: id, mayDownload: mayDownload) }
     func save(_ copy: Data, nextTo id: String) async { await library.save(copy, nextTo: id) }
+    func add(_ copy: Data, taken: Date) async { await library.add(copy, taken: taken) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
     func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
 }
@@ -590,7 +721,7 @@ struct ApplePhotosTests {
         #expect(await library.ids(forStable: [stable])[stable] == id)
 
         let before = await library.photos().count
-        try await library.save(try await library.original(of: id), nextTo: id)
+        try await library.save(try await library.original(of: id, mayDownload: true), nextTo: id)
         #expect(await library.photos().count == before, "the app's own copies are left out")
         let copies = PHAsset.fetchAssets(with: .image, options: nil)
         let sameDate = copies.objects(at: IndexSet(integersIn: 0..<copies.count)).filter { $0.creationDate == taken }
