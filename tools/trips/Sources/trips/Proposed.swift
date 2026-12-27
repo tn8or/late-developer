@@ -27,6 +27,9 @@ enum Proposed {
     static let momentSeconds: Int64 = 600
     static let bar = 0.3
     static let sameSeries = 0.08
+    /// From this many on the bar rises faster, so a trip with a thousand photos is still something to look through.
+    static let plenty = 30
+    static let steepRise = 0.01
     static let sameMoment = 0.35
     static let sameThing = 0.35
     /// One shot, when nothing tells how alike the pictures are.
@@ -231,6 +234,7 @@ enum Proposed {
             // So do the people, as long as the choice has fewer of them than the series.
             let missed = hasPeople(photos[index]) && share(chosen.map { photos[$0] }) < people
             return worths[index] - seen + newPart * far + (missed ? morePeople : 0) - sameSeries * log(1 + Double(chosen.count))
+                - steepRise * Double(max(chosen.count - plenty, 0))
         }
         while true {
             left.removeAll { index in chosen.contains { isSameShot(photos[$0], photos[index], likeness) } }
