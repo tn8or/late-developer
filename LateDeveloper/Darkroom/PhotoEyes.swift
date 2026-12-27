@@ -27,6 +27,8 @@ protocol PhotoEyes: Sendable {
     func closerLook(at image: CGImage) async -> CloserLook
     /// A closer look at a photo that is about to be developed. Where the faces are is used there and then, and never stored.
     func scene(in image: CGImage) async throws -> SceneFacts
+    /// How near everything is. Nil if it can't be told.
+    func depth(in image: CGImage) async -> Depth?
 }
 
 struct VisionEyes: PhotoEyes {
@@ -78,7 +80,8 @@ struct VisionEyes: PhotoEyes {
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.map { Self.lean($0) },
-            subject: found.subject, people: people, faces: faces, things: animals, clutter: found.clutter
+            subject: found.subject, people: people, faces: faces, things: animals, clutter: found.clutter,
+            metres: await Self.metres(of: found.subject, people: people, others: animals + (foreground.map(Self.boxes) ?? []), in: image)
         )
     }
 
@@ -174,6 +177,22 @@ struct VisionEyes: PhotoEyes {
         )
     }
 
+    func depth(in image: CGImage) async -> Depth? { seenDepth(in: image) }
+
+    /// About how long the subject is, going by the largest in it.
+    private static func metres(of subject: Box?, people: [Box], others: [Box], in image: CGImage) async -> Double? {
+        guard let subject else { return nil }
+        let largest = (people.isEmpty ? others : people).max { $0.width * $0.height < $1.width * $1.height } ?? subject
+        var known: Double? = BigThings.person
+        if people.isEmpty {
+            var request = ClassifyImageRequest()
+            request.regionOfInterest = NormalizedRect(x: largest.x, y: 1 - largest.y - largest.height, width: largest.width, height: largest.height)
+            let names = try? await request.runnable.perform(on: image)
+            known = BigThings.metres((names ?? []).map { ($0.identifier, $0.confidence) })
+        }
+        return BigThings.metres(across: subject, largest: largest, metres: known, shape: Double(image.width) / Double(image.height))
+    }
+
     /// Degrees clockwise, which is also how Vision counts here, although its boxes have their origin at the bottom left.
     private static func lean(_ horizon: HorizonObservation) -> Double {
         horizon.angle.converted(to: .degrees).value
@@ -188,7 +207,7 @@ struct VisionEyes: PhotoEyes {
 
 /// Every iPhone the app runs on has one, and so does every Mac with Apple silicon.
 /// A virtual Mac doesn't, and neither does a simulator on one.
-private let hasNeuralEngine = MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
+let hasNeuralEngine = MLComputeDevice.allComputeDevices.contains { if case .neuralEngine = $0 { true } else { false } }
 
 private extension VisionRequest {
     /// Without a Neural Engine some requests ask for it anyway and fail or never answer. They get the processor instead.
