@@ -5,6 +5,7 @@ import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Edit
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
@@ -15,6 +16,7 @@ import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Proposals
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.Renderer
+import dk.latedeveloper.rules.Report
 import dk.latedeveloper.rules.SeededRandom
 import dk.latedeveloper.rules.SeriesFinder
 import dk.latedeveloper.rules.State
@@ -102,6 +104,7 @@ class Darkroom(
 ) {
     val shelf = Shelf(File(folder, "buffer"))
     val notes = Notes(File(folder, "notes.json"))
+    val tally = Tally(File(folder, "statistics.json"))
     private val looked = LookBook(File(folder, "looked.jsonl"))
     private val saving = Mutex()
     private val running = Mutex()
@@ -164,17 +167,27 @@ class Darkroom(
         return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
     }
 
+    /** The photos whose crop the user has undone. */
+    fun uncropped(id: String): Set<String> = notes.current.uncropped[id].orEmpty()
+
+    /** Whether it is time to ask about the anonymous statistics. */
+    fun shouldAskAboutStatistics(): Boolean = tally.current.shouldAsk(shelf.all.value.count { it.state in DECIDED })
+
+    /** Sends the anonymous statistics if the user said yes and a week has passed. [app] is the app's version. */
+    suspend fun sendStatistics(app: String, post: suspend (Report) -> Boolean) = tally.send(app, { now }, post)
+
     fun show(id: String): Suggestion? = shelf.change(id) { it.shown(now) }
 
     /** Keeps all, some or none of a suggestion's photos. Follow it with [saveKept]. */
     fun decide(id: String, keep: Set<String>): Suggestion? {
         val shown = shelf[id] ?: return null
         val decided = shelf.change(id) { it.decided(keep, now) } ?: return null
+        tally.count(Edit.decided(shown, keep, uncropped(id)), now)
         val kept = decided.state == State.KEPT
         val reason = notes.current.reasons[id]
         val style = shown.photos.firstNotNullOfOrNull { it.recipe?.style?.name }
         notes.change { noted ->
-            noted.copy(taste = Taste.keys(shown.kind, style, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id)
+            noted.copy(taste = Taste.keys(shown.kind, style, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id, uncropped = noted.uncropped - id)
         }
         return decided
     }
@@ -230,7 +243,9 @@ class Darkroom(
         val crop = if (on) recipe(shown, key, original)?.crop else null
         val new = old.copy(crop = crop)
         previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new).picture())
-        shelf.change(id) { it.cropped(key, crop, now) }
+        shelf.change(id) { it.cropped(key, crop, now) } ?: return
+        if (on) forgetUncropped(id, key)
+        else if (old.crop != null) notes.change { it.copy(uncropped = it.uncropped + (id to it.uncropped[id].orEmpty() + key)) }
     }
 
     /** What to notify the user of now, or null. Asking counts as telling. */
@@ -274,6 +289,8 @@ class Darkroom(
     private suspend fun tidy(photos: List<LibraryPhoto>) {
         val there = photos.mapTo(HashSet()) { it.mediaId }
         looked.keepOnly { it in there || it < 0 }
+        val stale = notes.current.uncropped.keys.filter { shelf[it]?.state != State.SHOWN }
+        if (stale.isNotEmpty()) notes.change { it.copy(uncropped = it.uncropped - stale.toSet()) }
 
         val byId = photos.associateBy { it.mediaId }
         val open = shelf.all.value.filter { it.state in OPEN }
@@ -315,8 +332,18 @@ class Darkroom(
 
     /** Back to waiting, until the photo is developed again. */
     private fun redevelop(id: String, key: String) {
+        forgetUncropped(id, key)
         shelf.change(id) { old ->
             old.copy(state = State.WAITING, shownAt = null, changedAt = now, photos = old.photos.map { if (it.photo == key) it.copy(recipe = null) else it })
+        }
+    }
+
+    /** The photo has its crop again. */
+    private fun forgetUncropped(id: String, key: String) {
+        if (key !in uncropped(id)) return
+        notes.change { noted ->
+            val left = noted.uncropped[id].orEmpty() - key
+            noted.copy(uncropped = if (left.isEmpty()) noted.uncropped - id else noted.uncropped + (id to left))
         }
     }
 
@@ -477,6 +504,7 @@ class Darkroom(
         private const val EARLY = 3
         /** Seconds that a private copy is left alone after it came in. */
         private const val HANDED_FOR = 3600L
+        private val DECIDED = setOf(State.KEPT, State.SAVED, State.REJECTED)
         private val OPEN = setOf(State.WAITING, State.SHOWN, State.KEPT)
     }
 }

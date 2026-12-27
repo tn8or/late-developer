@@ -27,6 +27,10 @@ sealed interface Place {
     data object Bin : Place
     data object Log : Place
     data object Licences : Place
+    /** Whether the app may send anonymous statistics. Asked once, never on top of a photo. */
+    data object Question : Place
+    /** Where the statistics are turned on and off. */
+    data object Statistics : Place
 }
 
 /** What each tap does, one at a time. [check] can be called from anywhere. */
@@ -40,13 +44,13 @@ class Visit(private val room: Darkroom) {
     }
 
     private fun open(item: Suggestion, photo: String = item.photos.first().photo) {
-        now.value = Place.Look(item.id, Review(item.photos.map { it.photo }, current = photo))
+        now.value = Place.Look(item.id, Review(item.photos.map { it.photo }, current = photo), room.uncropped(item.id))
     }
 
     /** Develops a photo that was shared to the app. [hand] fetches the private copy, or gives null if it can't be read. */
     suspend fun ask(hand: suspend () -> LibraryPhoto?) {
         // A series that was gone through counts.
-        moveOn()
+        finish()
         now.value = Place.Developing
         val asked = hand()?.let { room.ask(it) }
         // The user may have moved on in the meantime. Then it waits on the front.
@@ -57,11 +61,20 @@ class Visit(private val room: Darkroom) {
     fun openBin() { now.value = Place.Bin }
     fun openLog() { now.value = Place.Log }
     fun openLicences() { now.value = Place.Licences }
+    fun openStatistics() { now.value = Place.Statistics }
 
-    /** To the front, or from the licences to the log they were opened from. False if already at the front, so the phone's own back leaves the app. */
+    /** Whether the app may send anonymous statistics. Can be changed at any time. */
+    fun allowStatistics(yes: Boolean) {
+        room.tally.choose(yes)
+        now.compareAndSet(Place.Question, Place.Front)
+    }
+
+    /** To the front, or to the log from the pages that are opened there. False if already at the front, so the phone's own back leaves the app. */
     suspend fun back(): Boolean {
         if (now.value == Place.Front) return false
-        if (now.value == Place.Licences) { openLog(); return true }
+        if (now.value == Place.Licences || now.value == Place.Statistics) { openLog(); return true }
+        // Closing the question is a no.
+        if (now.value == Place.Question) { allowStatistics(false); return true }
         moveOn()
         return true
     }
@@ -73,7 +86,7 @@ class Visit(private val room: Darkroom) {
 
     fun putOneBack() {
         val done = now.value as? Place.Done ?: return
-        now.value = Place.Look(done.id, done.review.putOneBack())
+        now.value = Place.Look(done.id, done.review.putOneBack(), room.uncropped(done.id))
     }
 
     private fun review(step: (Review) -> Review) {
@@ -100,7 +113,7 @@ class Visit(private val room: Darkroom) {
         val isBack = photo in at.uncropped
         room.crop(at.id, photo, on = isBack)
         val still = now.value as? Place.Look ?: return
-        if (still.id == at.id) now.value = still.copy(uncropped = if (isBack) still.uncropped - photo else still.uncropped + photo)
+        if (still.id == at.id) now.value = still.copy(uncropped = room.uncropped(at.id))
     }
 
     suspend fun putBack(id: String) {
@@ -111,6 +124,14 @@ class Visit(private val room: Darkroom) {
     }
 
     suspend fun moveOn() {
+        val from = now.value
+        finish()
+        val hasDecided = from is Place.Done || from is Place.Binned || from == Place.Kept || from == Place.NotSaved
+        if (hasDecided && room.shouldAskAboutStatistics()) now.compareAndSet(Place.Front, Place.Question)
+    }
+
+    /** To the front. */
+    private suspend fun finish() {
         val done = now.value as? Place.Done
         now.value = Place.Front
         if (done == null) return
@@ -120,7 +141,7 @@ class Visit(private val room: Darkroom) {
 
     /** The app is out of sight. A series that was gone through counts. */
     suspend fun leave() {
-        if (now.value is Place.Done) moveOn()
+        if (now.value is Place.Done) finish()
     }
 
     /** Back to the front if what is being looked at is no longer there. */

@@ -40,9 +40,11 @@ object Caption {
             recipe.style.saturation == 0.0 -> "Took the colour out."
             crop != null && crop.angle != 0.0 -> "Levelled the horizon."
             crop != null -> "Cropped it a little."
-            recipe.balance.shadows >= 0.1 -> "Lifted the shadows a bit."
+            recipe.balance.haze >= 0.05 -> "Gave it a little more contrast."
+            recipe.balance.shadows >= 0.2 -> "Lifted the shadows a bit."
             recipe.balance.exposure >= 0.2 -> "Brightened it a touch."
             recipe.balance.exposure <= -0.2 -> "Toned it down a touch."
+            recipe.style.saturation * recipe.balance.colour > 1 -> "Brought out the colours a bit."
             else -> "Calmed the colours a bit."
         }
     }

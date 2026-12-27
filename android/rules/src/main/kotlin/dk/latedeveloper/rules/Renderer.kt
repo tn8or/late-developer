@@ -95,7 +95,7 @@ internal class ColourTable(developer: Developer) {
 
     private fun between(i: Int, x: Float, y: Float, z: Float): Int {
         val near = side(i, y, z)
-        return (near + (side(i + SIZE * SIZE * 3, y, z) - near) * x + 0.5f).toInt()
+        return (near + (side(i + SIZE * SIZE * 3, y, z) - near) * x + 0.5f).toInt().coerceIn(0, 255)
     }
 
     private fun side(i: Int, y: Float, z: Float): Float {

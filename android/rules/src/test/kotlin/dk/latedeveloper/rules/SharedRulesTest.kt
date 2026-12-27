@@ -209,8 +209,10 @@ class SharedRulesTest {
 
     @Test fun theColourTableIsCloseToTheExactColours() {
         val random = SeededRandom(1uL)
-        for (style in StyleName.entries) {
-            val developer = Developer(Balance(0.5, 0.25, 0.95, 1.0, 1.05), style.style)
+        // A dark photo, and the haziest a photo can be. Haze that thick leaves no more shadows than this.
+        val balances = listOf(Balance(0.5, 0.6, 0.95, 1.0, 1.05), Balance(0.5, 0.36, 0.95, 1.0, 1.05, haze = 0.08, colour = 1.35))
+        for (style in StyleName.entries) for (balance in balances) {
+            val developer = Developer(balance, style.style)
             val table = ColourTable(developer)
             repeat(5_000) {
                 val colour = Colour(random.nextIndex(256), random.nextIndex(256), random.nextIndex(256))
@@ -270,6 +272,11 @@ class SharedRulesTest {
     @Test fun storesAndReadsSuggestions() = Shared.cases("recipes.json", "roundTrip").forEach { stored ->
         val read = RecipeJson.decode(stored.toString())
         assertSameJson("stored", stored, Json.parseToJsonElement(RecipeJson.encode(read!!)))
+    }
+
+    @Test fun readsRecipesFromBeforeHazeAndColour() = Shared.read("recipes.json").let { file ->
+        val read = RecipeJson.json.decodeFromJsonElement(Balance.serializer(), file.obj("olderBalance")!!)
+        assertSameJson("older", file.obj("olderBalanceRead"), RecipeJson.json.encodeToJsonElement(Balance.serializer(), read))
     }
 
     @Test fun readsPastFieldsItDoesNotKnow() =
@@ -349,7 +356,7 @@ class SharedRulesTest {
         val r = case.obj("recipe")!!
         val side = Math.sqrt(r.number("area") ?: 1.0)
         val recipe = Recipe(
-            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0),
+            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0, r.number("haze") ?: 0.0),
             style = StyleName.of(r.text("style") ?: "muted")!!.style,
             crop = r.number("angle")?.let { Crop(0.0, 0.0, side, side, it) },
             touch = r.text("touch")?.let { Touch(it, 0.3) },
