@@ -129,7 +129,7 @@ class SharedRulesTest {
     }
 
     @Test fun balances() = Shared.cases("developing.json", "balance").forEach { case ->
-        val actual = Balance.of(measured(case.obj("measured")!!))
+        val actual = Balance.of(measured(case.obj("measured")!!), case.flag("faces"))
         assertSameJson(case.text("name")!!, case.obj("balance"), RecipeJson.json.encodeToJsonElement(Balance.serializer(), actual))
     }
 
@@ -177,18 +177,14 @@ class SharedRulesTest {
         Shared.cases("pictures.json", "pictures").forEach { case ->
             val name = case.text("name")!!
             val (width, height) = case.at("size")!!.numbers.map { it.toInt() }
-            val picture = Picture(width, height, IntArray(width * height) { i ->
-                val red = (i % width) * 255 / (width - 1)
-                val green = (i / width) * 255 / (height - 1)
-                (255 shl 24) or (red shl 16) or (green shl 8) or 128
-            })
+            val stripes = case.number("stripes")?.toInt()
             val neutral = Style("neutral", listOf(0.0, 0.25, 0.5, 0.75, 1.0), 1.0, 0.0)
-            val renderer = Renderer(picture, Recipe(
+            val renderer = Renderer(picture(width, height, stripes), Recipe(
                 balance = case.obj("balance")?.let { RecipeJson.json.decodeFromJsonElement(Balance.serializer(), it) } ?: Balance.none,
                 style = StyleName.of(case.text("style")!!)?.style ?: neutral,
                 crop = case.obj("crop")?.let { RecipeJson.json.decodeFromJsonElement(Crop.serializer(), it) },
                 touch = case.obj("touch")?.let { RecipeJson.json.decodeFromJsonElement(Touch.serializer(), it) },
-            ))
+            ), depth(case))
             val result = renderer.picture()
             assertArrayEquals("$name in strips", result.argb, renderer.rows(0, 10) + renderer.rows(10, renderer.height))
             assertEquals(name, case.at("out")!!.numbers.map { it.toInt() }, listOf(result.width, result.height))
@@ -238,12 +234,6 @@ class SharedRulesTest {
         case.list("excludes").forEach { assertFalse("$name: $crop", frame.overlaps(it.box)) }
     }
 
-    @Test fun addsATouchNowAndThen() = Shared.cases("cropping.json", "touch").forEach { case ->
-        val touches = (1..2000).mapNotNull { Touch.choose(scene(case), SeededRandom(it.toULong())) }
-        assertTrue(case.text("name"), touches.all { it.kind == case.text("kind") })
-        assertEquals(case.text("name"), case.number("share")!!, touches.size / 2000.0, 0.03)
-    }
-
     @Test fun knowsWhereEachPointComesFrom() = Shared.cases("cropping.json", "source").forEach { case ->
         val size = case.at("size")!!.numbers
         val crop = case.obj("crop")?.let { RecipeJson.json.decodeFromJsonElement(Crop.serializer(), it) }
@@ -266,6 +256,19 @@ class SharedRulesTest {
             assertEquals("$point", stops.number, geometry.extraStops(Point(point.numbers[0], point.numbers[1])), 1e-4)
         }
     }
+
+    // touches.json
+
+    @Test fun givesATouchOnlyWhereItSuits() {
+        val wrong = Shared.cases("touches.json", "choose").mapNotNull { case ->
+            val touch = Touch.choose(scene(case), picture(160, 120, case.number("stripes")?.toInt()), depth(case))
+            val actual = touch?.let { RecipeJson.json.encodeToJsonElement(Touch.serializer(), it) }
+            runCatching { assertSameJson(case.text("name")!!, case.obj("touch"), actual) }.exceptionOrNull()?.let { "${it.message}: $actual" }
+        }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    @Test fun aFlatAnswerIsNoDepth() = assertNull(Depth.of(2, 1, floatArrayOf(0f, 0f)))
 
     // recipes.json
 
@@ -357,7 +360,7 @@ class SharedRulesTest {
         val r = case.obj("recipe")!!
         val side = Math.sqrt(r.number("area") ?: 1.0)
         val recipe = Recipe(
-            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0, r.number("haze") ?: 0.0),
+            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0, r.number("haze") ?: 0.0, clarity = r.number("clarity") ?: 0.0),
             style = StyleName.of(r.text("style") ?: "muted")!!.style,
             crop = r.number("angle")?.let { Crop(0.0, 0.0, side, side, it) },
             touch = r.text("touch")?.let { Touch(it, 0.3) },

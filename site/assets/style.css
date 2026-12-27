@@ -46,9 +46,9 @@ a{color:inherit;text-underline-offset:3px}
 .blue{background:var(--blue);color:#fff}
 .blue .wrap{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:40px 72px;align-items:center;padding-block:80px}
 .small{font-size:16px}
-.compare{--pos:50%;position:relative;aspect-ratio:5/6;border:5px solid var(--ink);border-radius:20px;overflow:hidden;background:var(--ink)}
+.compare{--pos:50%;position:relative;aspect-ratio:3/4;border:5px solid var(--ink);border-radius:20px;overflow:hidden;background:var(--ink)}
 .compare>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.compare .before{filter:brightness(.66) saturate(.55) contrast(.92);clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+.compare .before{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
 .compare .bar{position:absolute;inset:0 auto 0 var(--pos);width:4px;margin-left:-2px;background:#fff}
 .compare .bar::after{content:"";position:absolute;left:50%;top:50%;width:48px;height:48px;transform:translate(-50%,-50%);border-radius:50%;border:4px solid var(--ink);background:var(--yellow) url("/img/arrows.svg") center/24px no-repeat}
 .compare input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
