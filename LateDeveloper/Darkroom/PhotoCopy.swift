@@ -1,5 +1,6 @@
 import CoreLocation
 import Photos
+import UniformTypeIdentifiers
 
 /// A developed copy that has all that the original has, so the user can delete the original without missing anything.
 extension ApplePhotos {
@@ -55,7 +56,9 @@ extension ApplePhotos {
         for resource in resources {
             let request = PHAssetResourceRequestOptions()
             request.isNetworkAccessAllowed = mayDownload
-            let url = folder.appending(path: "\(resource.type.rawValue)")
+            // Photos goes by the end of the name, and turns down a file without one.
+            let ending = UTType(resource.uniformTypeIdentifier)?.preferredFilenameExtension ?? URL(filePath: resource.originalFilename).pathExtension
+            let url = folder.appending(path: "\(resource.type.rawValue).\(ending)")
             do {
                 try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: request)
             } catch {

@@ -782,17 +782,6 @@ struct ApplePhotosTests {
         #expect(copy.pixelWidth == 1_200 && copy.pixelHeight == 900, "Photos shows the developed picture")
         #expect(try Picture(file: await library.original(of: copy.localIdentifier, mayDownload: false)).width == 1_200)
         let resources = PHAssetResource.assetResources(for: copy)
-        print("➜ PROBE in the copy", resources.map(\.type.rawValue))
-        // PROBE for LATE-97, to be removed.
-        for types in [[1, 9], [1, 5, 7], [1, 9, 5, 7], [1, 9, 5, 10, 7], [1, 9, 5, 10], [1, 9, 10, 7], [1, 4, 5, 7], [1, 4, 9, 5, 10, 7]] {
-            print("➜ PROBE supports", types, PHAssetCreationRequest.supportsAssetResourceTypes(types.map { NSNumber(value: $0) }))
-        }
-        if let note = resources.first(where: { $0.type == .adjustmentData }) {
-            let url = URL.temporaryDirectory.appending(path: UUID().uuidString)
-            try await PHAssetResourceManager.default().writeData(for: note, toFile: url, options: nil)
-            let plist = try? PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
-            print("➜ PROBE note", note.originalFilename, "\(plist ?? "no plist")".replacingOccurrences(of: "\n", with: " "))
-        }
         let inside = try #require(resources.first { $0.type == .photo })
         let untouched = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try await PHAssetResourceManager.default().writeData(for: inside, toFile: untouched, options: nil)
