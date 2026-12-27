@@ -295,7 +295,8 @@ extension DarkroomTests {
         let new = try #require(model.suggestions.first { $0.id == "new" })
         await model.open(new)
         await model.judge(keep: false)
-        guard case .done = model.screen else { return Issue.record("\(model.screen)") }
+        let opened = try #require(model.suggestions.first { $0.id == "new" })
+        #expect(model.screen == .done(opened))
         await model.close()
         #expect(model.screen == .question)
         await model.allowStatistics(true)
