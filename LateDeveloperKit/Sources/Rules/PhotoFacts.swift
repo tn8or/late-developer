@@ -19,13 +19,15 @@ public struct PhotoFacts: Equatable, Sendable {
     /// In the buffer, or decided on already.
     public var isUnavailable: Bool
     public var wasInSeries: Bool
+    /// Unavailable, but only because it was shown on its own. A trip or an event may still have it. See `Suggestion.mayJoinSeries`.
+    public var mayJoinSeries: Bool
     /// False until it has been looked at. Then only its time and place count.
     public var isSeen: Bool
 
     public init(
         id: String, taken: Moment, latitude: Double? = nil, longitude: Double? = nil, rank: Double = 0.5, look: UInt64? = nil,
         camera: String? = nil, faces: [Double] = [], isScreenshot: Bool = false, isDocument: Bool = false, isUnavailable: Bool = false,
-        wasInSeries: Bool = false, isSeen: Bool = true
+        wasInSeries: Bool = false, mayJoinSeries: Bool = false, isSeen: Bool = true
     ) {
         self.id = id
         self.taken = taken
@@ -39,6 +41,7 @@ public struct PhotoFacts: Equatable, Sendable {
         self.isDocument = isDocument
         self.isUnavailable = isUnavailable
         self.wasInSeries = wasInSeries
+        self.mayJoinSeries = mayJoinSeries
         self.isSeen = isSeen
     }
 

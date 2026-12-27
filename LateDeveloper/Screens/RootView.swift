@@ -37,7 +37,7 @@ struct RootView: View {
         .onVisit {
             await model.start()
         } leave: {
-            await model.settle()
+            await model.leave()
             await Teller.shared.tell(from: Darkroom.shared)
         }
     }

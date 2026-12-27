@@ -46,6 +46,25 @@ class VisitTest {
         assertIs<Place.Look>(visit.place.value)
     }
 
+    @Test fun `the find on the front page stays until the next visit, also when one with newer photos gets ready`() = runBlocking {
+        for (i in 0L until 60) library.add(1 + i, NOW - (400 + i * 9) * DAY)
+        room.run()
+        room.next()!!.let { room.show(it.id); room.decide(it.id, emptySet()) }
+        now += 2 * DAY
+        val first = visit.front()!!.id
+        library.add(200, now - 3_600, shade = 40)
+        room.run()
+        val newer = room.next()!!.id
+        assertNotEquals(first, newer)
+        assertEquals(first, visit.front()!!.id)
+
+        visit.leave()
+        visit.arrive()
+        assertEquals(newer, visit.front()!!.id)
+        visit.look()
+        assertEquals(newer, assertIs<Place.Look>(visit.place.value).id)
+    }
+
     @Test fun `with nothing ready, looking goes nowhere`() {
         visit.look()
         assertEquals(Place.Front, visit.place.value)

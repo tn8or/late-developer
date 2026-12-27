@@ -39,7 +39,9 @@ object SeriesFinder {
         if (group.any { it.wasInSeries }) return null
         if (group.count { it.isSeen } * 10 < group.size * 9) return null
         val free = group.filter { !it.isUnavailable && it.isSeen }
-        return if (free.size >= Proposals.SERIES_MIN) FoundSeries(kind, free) else null
+        if (free.size < Proposals.SERIES_MIN) return null
+        // Those shown on their own only come along. They don't make a series by themselves.
+        return FoundSeries(kind, if (kind == Kind.EARLIER_YEAR) free else group.filter { (!it.isUnavailable || it.mayJoinSeries) && it.isSeen })
     }
 
     /**

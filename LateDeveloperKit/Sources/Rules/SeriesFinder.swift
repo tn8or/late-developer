@@ -63,7 +63,10 @@ public enum SeriesFinder {
         if group.contains(where: \.wasInSeries) { return nil }
         if !isSeen(group) { return nil }
         let free = group.filter { !$0.isUnavailable && $0.isSeen }
-        return free.count >= Proposals.seriesMin ? FoundSeries(kind: kind, photos: free) : nil
+        if free.count < Proposals.seriesMin { return nil }
+        // Those shown on their own only come along. They don't make a series by themselves.
+        let photos = kind == .earlierYear ? free : group.filter { (!$0.isUnavailable || $0.mayJoinSeries) && $0.isSeen }
+        return FoundSeries(kind: kind, photos: photos)
     }
 
     // MARK: Photos without a place

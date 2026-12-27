@@ -135,7 +135,7 @@ class PhotoModel(
         val hasAccess = now.access == Access.ALLOWED
         val inBin = room.binned().size
         // A photo that was shared to the app can be looked at without access to the rest.
-        val next = room.next()?.takeIf { hasAccess || it.kind == Kind.ASKED }
+        val next = visit.front()?.takeIf { hasAccess || it.kind == Kind.ASKED }
         val words = next?.let { room.words(it, now.language) }
         return when {
             next != null && words != null ->
@@ -250,6 +250,9 @@ class PhotoModel(
 
     /** A photo was shared to the app. */
     fun develop(shared: Uri?) = tap { visit -> visit.ask { shared?.let { darkroom.library.hand(it) } } }
+
+    /** The app is in sight. */
+    fun arrive() = tap { it.arrive() }
 
     /** The app is out of sight. */
     fun leave() {

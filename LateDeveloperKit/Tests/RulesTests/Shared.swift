@@ -112,6 +112,7 @@ func photos(_ items: JSON) throws -> [PhotoFacts] {
                 isDocument: flags.contains("document"),
                 isUnavailable: flags.contains("unavailable"),
                 wasInSeries: flags.contains("inSeries"),
+                mayJoinSeries: flags.contains("shownAlone"),
                 isSeen: !flags.contains("unseen")
             )
         }

@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        app.withPhotos { it.arrive() }
         checkAccess()
         Telling.clear(this)
         app.sendStatistics()

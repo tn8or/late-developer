@@ -382,6 +382,30 @@ struct DarkroomTests {
         #expect(await darkroom.suggestions.count { $0.photos.contains { $0.photo.contains("new-") } } == 1, "one is enough")
     }
 
+    @Test @MainActor func theFindOnTheFirstScreenStaysWhenOneWithNewerPhotosGetsReady() async throws {
+        let clock = TestClock(noon), library = FakeLibrary(library())
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { clock.time })
+        await darkroom.work()
+        let answered = try #require(await darkroom.upcoming()).suggestion
+        try await darkroom.show(answered.id)
+        try await darkroom.decide(answered.id, keep: [])
+        clock.time = noon + 2 * 86_400
+
+        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        await model.refresh()
+        guard case .found(let first) = model.screen else { Issue.record("\(model.screen)"); return }
+        await library.take([LibraryPhoto(id: "new", taken: noon + 86_400)])
+        await darkroom.work()
+        await model.refresh()
+        let newer = try #require(await darkroom.upcoming()).suggestion
+        #expect(newer.id != first.id)
+        #expect(model.screen == .found(first))
+
+        await model.leave()
+        await model.start()
+        #expect(model.screen == .found(newer))
+    }
+
     @Test @MainActor func theScreenSaysThatTheNextFindIsDrying() async throws {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
         await darkroom.work()
@@ -578,6 +602,29 @@ struct DarkroomTests {
 
         await darkroom.work()
         #expect(await library.saved.count == 2, "never saved twice")
+    }
+
+    @Test func aPhotoKeptDuringATripIsInItsSeriesTooAndIsNotSavedTwice() async throws {
+        let library = FakeLibrary(library()), folder = tempFolder()
+        // The user kept one of the trip's photos when it was shown on its own.
+        let store = try DarkroomStore(folder: folder), time = Int64(noon.timeIntervalSince1970) - 90 * 86_400, photo = "cloud:trip-2"
+        let recipe = Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 0.9, height: 0.9, angle: 0))
+        let alone = try #require(
+            Suggestion(id: "alone", kind: .single, photos: [photo], now: time, device: store.device)
+                .developed(photo, recipe: recipe, now: time)?.shown(now: time)?.decided(keep: [photo], now: time)?.saved(now: time)
+        )
+        try store.save(alone)
+        let darkroom = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        let again = try #require(trip.photos.first { $0.photo == photo })
+        #expect(again.recipe == recipe)
+        try await darkroom.show(trip.id)
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.work()
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+        #expect(await Set(library.saved.map { "cloud:\($0.id)" }) == Set(trip.photos.map(\.photo)).subtracting([photo]))
     }
 
     @Test func looksAgainAtAPhotoThatLeansOnceItIsLevel() async throws {

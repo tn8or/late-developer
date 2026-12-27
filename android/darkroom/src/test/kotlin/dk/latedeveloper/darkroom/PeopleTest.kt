@@ -150,6 +150,7 @@ class PeopleTest {
         val kiks = people.known.single()
         assertEquals(asked.faces.take(2).toSet(), room.people.faces(kiks.id).map { it.id }.toSet())
         visit.back()
+        now += DAY   // for the next find
         decide()
         val again = assertIs<Place.Who>(visit.place.value)
         assertEquals(listOf(kiks), people.likely(again.group))

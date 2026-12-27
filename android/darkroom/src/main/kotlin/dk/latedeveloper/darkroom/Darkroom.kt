@@ -287,6 +287,9 @@ class Darkroom(
     /** What the user meets first, if anything is ready. */
     fun next(): Suggestion? = Front.next(shelf.all.value, clock(), ::takenAt)
 
+    /** This one, if it can still be on the front page. */
+    fun still(id: String): Suggestion? = shelf[id]?.takeIf { it.state == State.SHOWN || it.isReady(now) }
+
     /** Whether the next find is ready, but has to wait for its time. */
     val isDrying: Boolean get() = DarkroomTime.next(shelf.all.value, clock(), ::takenAt)?.let { it.opens > now } == true
 
@@ -421,6 +424,8 @@ class Darkroom(
                 val recipe = photo.recipe
                 // An original that is gone is dealt with by tidy, which knows if the library can be read at all.
                 if (original == null || recipe == null) { done = false; continue }
+                // The very same copy is in the album from when it was shown on its own.
+                if (alone(suggestion, photo.photo)?.state == State.SAVED && keptBefore(suggestion, original, photo.photo) == recipe) continue
                 val current = if (looked[original.mediaId]?.isCurrent(original) == true) recipe else {
                     looked.add(listOf(lookAt(original)))
                     recipe(suggestion, photo.photo, original, sharper(photo.photo, freedom())) ?: recipe
@@ -621,7 +626,7 @@ class Darkroom(
             if (found.isEmpty()) return null
             val group = found[random.nextIndex(found.size)]
             // Too few good ones for a series: the best of them on its own.
-            return SeriesFinder.choose(group.photos)?.let { new(group.kind, it) } ?: new(Kind.SINGLE, listOf(group.photos.maxBy { it.rank }))
+            return SeriesFinder.choose(group.photos)?.let { new(group.kind, it) } ?: new(Kind.SINGLE, listOf(group.photos.filter { !it.isUnavailable }.maxBy { it.rank }))
         }
 
         fun single(): Suggestion? {
@@ -642,6 +647,7 @@ class Darkroom(
         val hidden = people.all.value.hiddenPhotos
         val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
+        val notForSeries = decidedOrOpen.filter { !it.mayJoinSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && !it.isOfScreen && it.mediaId >= 0 }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
         val better = photos.map { it.sharper?.takeIf { freedom.mayRepair } }
@@ -650,6 +656,7 @@ class Darkroom(
             PhotoFacts(
                 photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16), photo.camera,
                 isUnavailable = photo.key in taken || photo.key in hidden, wasInSeries = photo.key in inSeries,
+                mayJoinSeries = photo.key in taken && photo.key !in notForSeries && photo.key !in hidden,
             )
         }
     }
@@ -663,7 +670,7 @@ class Darkroom(
             return false
         }
         val freedom = freedom()
-        val recipe = original?.let { recipe(suggestion, key, it, sharper(key, freedom)) }
+        val recipe = original?.let { keptBefore(suggestion, it, key) ?: recipe(suggestion, key, it, sharper(key, freedom)) }
         val picture = recipe?.let { picture(original, PREVIEW_AT, it.moment) }
         if (picture == null) {
             looked.withKey(key)?.let { looked.add(listOf(it.copy(isBroken = true))) }
@@ -674,6 +681,18 @@ class Darkroom(
         previews.save(key, Renderer(picture, recipe, depth(recipe, original)).picture())
         currentCoroutineContext().ensureActive()
         return shelf.change(suggestion.id) { it.developed(key, recipe, now, freedom) } != null
+    }
+
+    /**
+     * The recipe of a photo that was kept on its own before it came along in a series. It looks the same there, so it isn't saved twice.
+     * Null if the photo has been edited since.
+     */
+    private fun keptBefore(series: Suggestion, original: LibraryPhoto, key: String): Recipe? = alone(series, key)
+        ?.takeIf { original.modified <= (it.decidedAt ?: 0) && (it.freedom ?: Freedom.CLASSIC.key) == freedom().key }
+        ?.photos?.find { it.photo == key }?.recipe
+
+    private fun alone(series: Suggestion, key: String): Suggestion? = if (!series.kind.isSeries) null else shelf.all.value.find { item ->
+        !item.kind.isSeries && (item.state == State.KEPT || item.state == State.SAVED) && item.photos.any { it.photo == key && it.kept == true }
     }
 
     private suspend fun isOfScreen(photo: LibraryPhoto): Boolean =
@@ -687,10 +706,11 @@ class Darkroom(
         val faces = eyes.faces(picture)
         val scene = Seeing.scene(picture, faces, Seeing.things(picture, eyes::things))
         val others = suggestion.photos.filter { it.photo != key }
-        val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, light, faces.isNotEmpty())
+        // One that was kept before has its own.
+        val style = others.firstNotNullOfOrNull { other -> other.recipe?.takeIf { alone(suggestion, other.photo) == null } }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, light, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
         // One extra in a series is plenty.
-        val touch = if (scene.subject == null || others.any { it.recipe?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
+        val touch = if (scene.subject == null || others.any { other -> (other.recipe ?: alone(suggestion, other.photo)?.photos?.find { it.photo == other.photo }?.recipe)?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
         // A bend is made to fit the whole photo.
         val crop = if (touch?.kind == Touch.FISHEYE) null else Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things))
         return Recipe(balance = Balance.of(light, faces.isNotEmpty()), style = style, crop = crop, touch = touch, moment = moment?.seconds)
