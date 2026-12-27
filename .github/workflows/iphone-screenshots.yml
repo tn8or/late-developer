@@ -60,7 +60,7 @@ jobs:
           }
           # The first launch after an install is slow.
           shoot log 10 -sampleLog
-          for screen in welcome refused working nothing found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries doneSeries more question statistics; do
+          for screen in welcome refused working nothing found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries doneSeries more question statistics libraryShape; do
             # Five photos take longer to develop than one.
             case $screen in *LongSeries) wait=45 ;; *Series) wait=15 ;; *) wait=6 ;; esac
             shoot "$screen" $wait -sample "$screen"
