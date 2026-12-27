@@ -13,6 +13,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `freedom.json` | How far the app may go with a photo, which steps are ready, what a stored choice means, and when a photo comes back after a change |
 | `developing.json` | Measuring, style, balance, and the colours that come out |
 | `cropping.json` | Straightening, cropping, and where each point in the result comes from |
+| `level.json` | How much a photo leans, read from its posts and walls, and when that can't be told |
 | `touches.json` | Which photos get a blurred background or a bulge, and how much |
 | `pictures.json` | Whole pictures, from recipe to result |
 | `recipes.json` | The stored format |
