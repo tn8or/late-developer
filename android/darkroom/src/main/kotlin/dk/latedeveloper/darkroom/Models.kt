@@ -186,7 +186,23 @@ object Seeing {
                 if (found.none { it.isSure && it.kind in rare && sharedPart(it.box, placed) > 0.3 }) found += thing.copy(box = placed)
             }
         }
-        return found
+        return withoutDoubles(found)
+    }
+
+    /**
+     * A rabbit, which the model doesn't know, is often a little like a cat, a dog and a bear at once. That is one animal,
+     * and as sure as they are together. Doubles have rougher boxes, which mustn't get in the way.
+     */
+    private fun withoutDoubles(found: List<Thing>): List<Thing> {
+        val (alive, others) = found.partition { it.kind in animals }
+        val kept = mutableListOf<Thing>()
+        for (thing in alive.sortedByDescending { it.sureness }) {
+            if (kept.any { sharedPart(it.box, thing.box) > 0.5 }) continue
+            val alike = alive.filter { sharedPart(it.box, thing.box) > 0.5 }.groupBy { it.kind }.values
+            kept += thing.copy(sureness = min(1.0, alike.sumOf { kind -> kind.maxOf { it.sureness } }))
+        }
+        kept += others
+        return kept.filter { thing -> thing.isSure || kept.none { it.isSure && sharedPart(it.box, thing.box) > 0.5 } }
     }
 
     fun scene(picture: Picture, faces: List<Box>, things: List<Thing>): Scene {
