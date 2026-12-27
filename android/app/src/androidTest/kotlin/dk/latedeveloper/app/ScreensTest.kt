@@ -399,6 +399,8 @@ class ScreensTest {
         assertEquals("what is under the finger stays there", Offset(200f, 0f), Zoom().by(3f, Offset(100f, 400f)).offset)
         assertEquals("not past the left edge", Offset(400f, 50f), Zoom().by(3f).by(1f, pan = Offset(900f, 900f)).offset)
         assertEquals("back in the middle when zoomed out", Zoom(), Zoom().by(3f, Offset.Zero).by(0.1f, Offset.Zero))
+    }
+
     @Test fun aTapOnThePhotosOpensTheFind() {
         var looks = 0
         val actions = object : Actions { override fun look() { looks++ } }
