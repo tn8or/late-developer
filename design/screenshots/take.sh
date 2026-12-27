@@ -23,8 +23,14 @@ adb install -r "$APKS/androidTest/debug/app-debug-androidTest.apk"
 adb shell rm -rf $FOLDER
 
 # A tidy status bar: ten o'clock and nobody else's icons.
-adb root > /dev/null
-adb wait-for-device
+# The emulator sometimes drops the connection when asked for root, so ask until it answers as root.
+for try in 1 2 3 4 5; do
+  adb root > /dev/null || true
+  adb wait-for-device
+  if [ "$(adb shell id -u)" = 0 ]; then break; fi
+  [ "$try" -lt 5 ]
+  sleep 3
+done
 adb shell settings put global auto_time 0
 adb shell date "$(date -u +%m%d)1000$(date -u +%Y).00"
 adb shell cmd statusbar send-disable-flag notification-icons
