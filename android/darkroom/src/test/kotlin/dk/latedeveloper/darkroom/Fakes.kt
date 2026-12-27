@@ -48,10 +48,11 @@ internal class FakeLibrary : Library {
 }
 
 internal class FakeEyes : Eyes {
+    /** Each belongs to a person of the same size. */
     var faces = emptyList<Box>()
     override fun score(picture: Picture) = picture.argb.sumOf { (it and 255).toDouble() } / picture.argb.size
     override fun faces(picture: Picture) = faces
-    override fun things(picture: Picture) = emptyList<Thing>()
+    override fun things(picture: Picture) = faces.map { Thing(Thing.PERSON, it, 0.9) }
 }
 
 internal class FakeAlbum : Album {
