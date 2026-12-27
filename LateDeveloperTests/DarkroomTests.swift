@@ -125,6 +125,75 @@ struct DarkroomTests {
         #expect(await darkroom.suggestions.count == Proposals.maxWaiting)
     }
 
+    @Test func oneMoreRoundGivesOneNewSuggestionHoweverManyAreWaiting() async throws {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let before = await Set(darkroom.suggestions.map(\.id))
+        #expect(before.count == Proposals.maxWaiting)
+        guard case .found(let id) = await darkroom.oneMoreRound() else { Issue.record("found nothing"); return }
+        #expect(await Set(darkroom.suggestions.map(\.id)) == before.union([id]))
+        #expect(!before.contains(id))
+        #expect(await darkroom.suggestions.first { $0.id == id }?.isReady(now: Int64(noon.timeIntervalSince1970)) == true)
+        await darkroom.work()
+        #expect(await darkroom.suggestions.count == before.count + 1, "ordinary rounds keep their limit")
+    }
+
+    @Test func oneMoreRoundStopsAfterOneAndSaysWhenNothingIsLeft() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        guard case .found = await darkroom.oneMoreRound() else { Issue.record("found nothing"); return }
+        #expect(await darkroom.oneMoreRound() == .nothing)
+        #expect(await darkroom.suggestions.count == 1)
+
+        let many = try Darkroom(folder: tempFolder(), library: FakeLibrary(LateDeveloperTests.library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        _ = await many.oneMoreRound()
+        #expect(await many.suggestions.count == 1)
+    }
+
+    @Test func oneMoreRoundSaysWhenThePhotoCannotBeFetched() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
+        let folder = tempFolder()
+        var store = try DarkroomStore(folder: folder)
+        try store.add([Surveyed(id: "a", score: 0.5, look: 0, isDocument: false)])   // seen before it was only in iCloud
+        await library.set(unreadable: ["a"])
+        let darkroom = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        #expect(await darkroom.oneMoreRound() == .notReady)
+        await library.set(unreadable: [])
+        await darkroom.work()
+        #expect(await darkroom.suggestions.first?.isReady(now: Int64(noon.timeIntervalSince1970)) == true)
+    }
+
+    @Test func oneMoreRoundFitsIntoAnOrdinaryOne() async throws {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        async let ordinary: Void = darkroom.work()
+        async let asked = darkroom.oneMoreRound()
+        let round = await asked
+        await ordinary
+        guard case .found(let id) = round else { Issue.record("\(round)"); return }
+        #expect(await darkroom.suggestions.contains { $0.id == id })
+        #expect(await darkroom.suggestions.count >= Proposals.maxWaiting)
+    }
+
+    @Test @MainActor func theScreenFollowsOneMoreRound() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1)
+        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        let asked = Task { await model.oneMoreRound() }
+        while model.round == nil { await Task.yield() }
+        #expect(model.screen == .working)
+        await asked.value
+        guard case .found(let suggestion) = model.screen else { Issue.record("\(model.screen)"); return }
+        #expect(model.round == .found(suggestion.id))
+        await model.oneMoreRound()
+        #expect(model.round == .nothing)
+        model.forgetRound()
+        #expect(model.round == nil)
+
+        let refused = DarkroomModel(darkroom: darkroom, access: { .denied })
+        await refused.oneMoreRound()
+        #expect(refused.round == nil)
+    }
+
     @Test func savesACopyOfWhatIsKeptAndLearns() async throws {
         let library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })

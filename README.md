@@ -53,6 +53,10 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
 
+## One more round
+
+Builds from Xcode and TestFlight have a button in the top corner that makes one new suggestion right away, also on battery and when enough is waiting. A version from the App Store doesn't show it: the app checks at launch how it was installed. It goes away when the app leaves TestFlight (LATE-72).
+
 ## Try the background task without waiting
 
 With the app running from Xcode on a real iPhone, pause it and enter:
