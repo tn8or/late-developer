@@ -61,7 +61,8 @@ jobs:
         run: |
           git config user.name CI; git config user.email ci@localhost
           git fetch -q origin "$HEAD"
-          if ! git merge -q --no-edit "$HEAD"; then
+          # Always a merge commit, also when the branch has all of main, so that HEAD^1 below is main.
+          if ! git merge -q --no-ff --no-edit "$HEAD"; then
             echo "It has a conflict with main, which GitHub shows on the pull request."
             exit 0
           fi
