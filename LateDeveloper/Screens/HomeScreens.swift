@@ -122,7 +122,7 @@ private struct Tray: View {
 struct FoundScreen: View {
     let suggestion: Suggestion
     let model: DarkroomModel
-    @State private var words: Found?
+    @State var words: Found?
 
     private var photos: [String] { suggestion.photos.filter { $0.recipe != nil }.map(\.photo) }
 
@@ -132,7 +132,7 @@ struct FoundScreen: View {
         } actions: {
             Button("Have a look") { Task { await model.open(suggestion) } }.buttonStyle(BigButton(text: .sunny))
         }
-        .task { words = await model.found(suggestion) }
+        .task { if let found = await model.found(suggestion) { words = found } }
     }
 
     private var print: some View {
@@ -200,14 +200,59 @@ struct FilmStrip: View {
     let model: DarkroomModel
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(photos, id: \.self) { FrameView(photo: $0, suggestion: suggestion, model: model) }
+        FilmRow {
+            ForEach(photos, id: \.self) { WholeFrame(photo: $0, suggestion: suggestion, model: model) }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: 64)
         .padding(.vertical, 20)
         .background { FilmBase().padding(.horizontal, -60) }
         .accessibilityHidden(true)
+    }
+}
+
+/// Frames side by side, all the same height, each as wide as its photo needs. So nobody loses their head.
+struct FilmRow: Layout {
+    private static let gap: CGFloat = 8
+
+    /// As high as there is room for, but low enough for all the photos to fit in the width.
+    static func height(shapes: [CGFloat], width: CGFloat, offered: CGFloat) -> CGFloat {
+        let room = width - gap * CGFloat(max(shapes.count - 1, 0))
+        return min(max(room, 0) / max(shapes.reduce(0, +), 0.1), min(max(offered, 64), 100))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 100)).width
+        return CGSize(width: width, height: Self.height(shapes: shapes(subviews), width: width, offered: proposal.height ?? 100))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let shapes = shapes(subviews)
+        let widths = shapes.map { $0 * bounds.height }
+        var x = bounds.midX - (widths.reduce(0, +) + Self.gap * CGFloat(max(widths.count - 1, 0))) / 2
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width + Self.gap
+        }
+    }
+
+    /// Width divided by height.
+    private func shapes(_ subviews: Subviews) -> [CGFloat] {
+        subviews.map { $0.sizeThatFits(ProposedViewSize(width: .infinity, height: 100)).width / 100 }
+    }
+}
+
+/// One frame of the film, in the shape of its photo.
+private struct WholeFrame: View {
+    let photo: String
+    let suggestion: Suggestion
+    let model: DarkroomModel
+    @State private var image: CGImage?
+
+    var body: some View {
+        Color.ink
+            .overlay { if let image { Image(decorative: image, scale: 1).resizable() } }
+            .aspectRatio(image.map { CGFloat($0.width) / CGFloat($0.height) } ?? 4 / 3, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: 6))
+            .task(id: photo) { image = await model.after(photo, in: suggestion, side: 400) }
     }
 }
 

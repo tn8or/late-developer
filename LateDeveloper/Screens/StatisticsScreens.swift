@@ -13,7 +13,7 @@ struct QuestionScreen: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Help Dodge get better?").font(.headline1).lineSpacing(-4).accessibilityAddTraits(.isHeader)
+                    Text("Help Dodge get better?").asHeadline()
                     Text(Here.whatIsSent)
                     Text(neverSent)
                     PolicyLink().underline()
