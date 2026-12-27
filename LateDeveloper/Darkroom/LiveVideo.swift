@@ -1,5 +1,6 @@
 import AVFoundation
 import Rules
+import Synchronization
 
 /// Develops the short video of a Live Photo with the same recipe as the photo. The sound follows along untouched,
 /// and so do the marks that tie the video to its photo.
@@ -58,12 +59,13 @@ enum LiveVideo {
         writer.startSession(atSourceTime: .zero)
         // Each is used by one task only, and the writer may be asked from anywhere how it is doing.
         nonisolated(unsafe) let target = writer, inputs = untouched
+        let progress = Progress()
         async let others: Void = withTaskGroup { group in
             for (output, input) in inputs {
-                group.addTask { await feed(input, of: target) { output.copyNextSampleBuffer().map(input.append) } }
+                group.addTask { await feed(input, of: target, progress) { output.copyNextSampleBuffer().map(input.append) } }
             }
         }
-        await feed(framesIn, of: writer) {
+        await feed(framesIn, of: writer, progress) {
             guard let sample = frames.copyNextSampleBuffer() else { return nil }
             guard let frame = sample.imageBuffer, let pool = buffers.pixelBufferPool else { return true }   // a mark without a picture
             var result: CVPixelBuffer?
@@ -85,15 +87,26 @@ enum LiveVideo {
 
     /// Hands over one piece at a time, as fast as they can be written, until `next` has no more or fails.
     /// It asks now and then instead of waiting to be told, since a writer that has failed tells nobody.
-    private static func feed(_ input: AVAssetWriterInput, of writer: AVAssetWriter, next: () -> Bool?) async {
+    /// If nothing has moved for a minute it gives up, so one video can't stop the darkroom.
+    private static func feed(_ input: AVAssetWriterInput, of writer: AVAssetWriter, _ progress: Progress, next: () -> Bool?) async {
         while writer.status == .writing, !Task.isCancelled {
             if !input.isReadyForMoreMediaData {
+                if progress.hasStopped { return writer.cancelWriting() }
                 try? await Task.sleep(for: .milliseconds(5))
             } else if next() != true {
                 break
+            } else {
+                progress.moved()
             }
         }
         if writer.status == .writing { input.markAsFinished() }
+    }
+
+    /// When any of the tracks last got further. One may well wait long for another.
+    private final class Progress: Sendable {
+        private let last = Mutex(SuspendingClock.now)
+        var hasStopped: Bool { last.withLock { SuspendingClock.now - $0 > .seconds(60) } }
+        func moved() { last.withLock { $0 = .now } }
     }
 
     private static func draw(_ renderer: Renderer, into buffer: CVPixelBuffer) {

@@ -85,8 +85,8 @@ func makeLiveVideo(identifier: String) async throws -> URL {
     return file
 }
 
-@Suite(.serialized, .timeLimit(.minutes(2)))
-struct LiveVideoTests {
+/// Among the darkroom's tests, since they run one at a time: pictures and videos are written by the same HEVC codec.
+extension DarkroomTests {
     @Test func theVideoIsDevelopedLikeThePhotoAndKeepsItsSound() async throws {
         let original = try await makeLiveVideo(identifier: "together")
         let copy = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
