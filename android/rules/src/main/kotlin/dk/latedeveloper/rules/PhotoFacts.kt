@@ -13,7 +13,7 @@ data class PhotoFacts(
     val taken: Moment,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    /** Where its score sits in this library, from 0 (worst) to 1 (best). See [ranks]. */
+    /** Where its score sits in this library, from 0 (worst) to 1 (best), less if it is shaken. See [ranks]. */
     val rank: Double = 0.5,
     /** A 64-bit difference hash of a tiny grey copy. Alike photos have nearly the same bits. */
     val look: ULong? = null,
@@ -65,3 +65,6 @@ fun ranks(scores: List<Double>): List<Double> {
     }
     return result.toList()
 }
+
+/** A photo that is probably [shaken] sinks. So of several alike the sharp one wins, and a soft but good one still has a chance. */
+fun ranks(scores: List<Double>, shaken: List<Double>): List<Double> = ranks(scores).zip(shaken) { rank, chance -> rank * (1 - chance) }

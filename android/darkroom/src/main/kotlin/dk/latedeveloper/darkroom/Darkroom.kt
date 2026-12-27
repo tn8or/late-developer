@@ -5,7 +5,9 @@ import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.Edit
 import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Notifier
@@ -15,8 +17,10 @@ import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Proposals
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.Renderer
+import dk.latedeveloper.rules.Report
 import dk.latedeveloper.rules.SeededRandom
 import dk.latedeveloper.rules.SeriesFinder
+import dk.latedeveloper.rules.Shaken
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Style
 import dk.latedeveloper.rules.StyleName
@@ -26,8 +30,11 @@ import dk.latedeveloper.rules.Touch
 import dk.latedeveloper.rules.choose
 import dk.latedeveloper.rules.of
 import dk.latedeveloper.rules.ranks
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -87,6 +94,14 @@ interface Album {
 /** A suggestion, and the photo in it that the user asked for. */
 class Asked(val item: Suggestion, val photo: String)
 
+/** How a round that a tester asked for ended. */
+sealed interface Round {
+    data class Found(val id: String) : Round
+    data object Nothing : Round
+    /** Without access, or something went wrong. */
+    data object Stopped : Round
+}
+
 /**
  * From photo library to buffer to saved copy, in steps so small that a run can be stopped at any time
  * and the next one carries on.
@@ -102,6 +117,7 @@ class Darkroom(
 ) {
     val shelf = Shelf(File(folder, "buffer"))
     val notes = Notes(File(folder, "notes.json"))
+    val tally = Tally(File(folder, "statistics.json"))
     private val looked = LookBook(File(folder, "looked.jsonl"))
     private val saving = Mutex()
     private val running = Mutex()
@@ -114,7 +130,44 @@ class Darkroom(
     /** Works until there is nothing left to do. One run at a time. */
     suspend fun run(onStep: (Step) -> Unit = {}) = running.withLock { work(onStep) }
 
-    private suspend fun work(onStep: (Step) -> Unit) {
+    // For test builds only, and goes away with the button (LATE-72).
+    private val rounds = Mutex()
+    @Volatile private var askedRound: CompletableDeferred<Round>? = null
+    internal val isRoundWanted get() = askedRound != null
+
+    /** Makes one new suggestion right away, however many are waiting. A run that is going on makes it on the way. */
+    suspend fun oneMoreRound(): Round = rounds.withLock {
+        val round = CompletableDeferred<Round>()
+        askedRound = round
+        try {
+            coroutineScope {
+                val own = launch { running.withLock { if (round.isActive) work(onStep = {}, onlyRound = true) }; round.complete(Round.Stopped) }
+                round.await().also { own.cancel() }
+            }
+        } finally {
+            askedRound = null
+        }
+    }
+
+    /** False if it has to see more photos first. */
+    private suspend fun workOnRound(random: SeededRandom, hasSeenAll: Boolean, onStep: (Step) -> Unit): Boolean {
+        val round = askedRound?.takeIf { it.isActive } ?: return true
+        if (!hasSeenAll && looked.all.size < ENOUGH) return false
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val next = pick(random, hasSeenAll)
+            if (next == null) {
+                if (hasSeenAll) round.complete(Round.Nothing)
+                return hasSeenAll
+            }
+            shelf.add(next)
+            for (photo in next.photos) if (develop(shelf[next.id] ?: break, photo.photo)) onStep(Step.DEVELOPED)
+            // Without any photo that could be developed it is gone, and there may be another.
+            if (shelf[next.id]?.isReady(now) == true) { round.complete(Round.Found(next.id)); return true }
+        }
+    }
+
+    private suspend fun work(onStep: (Step) -> Unit, onlyRound: Boolean = false) {
         val photos = library.photos()
         // What was shared to the app needs no access to the library.
         saveKept()
@@ -122,11 +175,11 @@ class Darkroom(
         letGo()
         if (photos == null) return
         // An empty library is more likely one that can't be seen right now. Nothing is thrown away because of it.
-        if (photos.isEmpty()) return
+        if (photos.isEmpty()) { askedRound?.complete(Round.Nothing); return }
         tidy(photos)
         val seed = seed()
         // In a mixed order, so the first ranks say something about the whole library.
-        val unseen = ArrayDeque(photos.filter { looked[it.mediaId]?.isCurrent(it) != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
+        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null } != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
         val random = SeededRandom(seed)
         while (true) {
             repeat(minOf(BATCH, unseen.size)) {
@@ -135,6 +188,8 @@ class Darkroom(
                 onStep(Step.LOOKED)
             }
             currentCoroutineContext().ensureActive()
+            if (workOnRound(random, hasSeenAll = unseen.isEmpty(), onStep) && onlyRound) return
+            if (onlyRound) continue
             val developed = developNext(random, hasSeenAll = unseen.isEmpty(), onStep)
             if (!developed && unseen.isEmpty()) return
         }
@@ -152,7 +207,7 @@ class Darkroom(
     fun next(): Suggestion? = Front.next(shelf.all.value, now)
 
     /** The title and line for a suggestion. */
-    fun words(item: Suggestion): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock()) }
+    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language) }
 
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
@@ -164,17 +219,27 @@ class Darkroom(
         return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
     }
 
+    /** The photos whose crop the user has undone. */
+    fun uncropped(id: String): Set<String> = notes.current.uncropped[id].orEmpty()
+
+    /** Whether it is time to ask about the anonymous statistics. */
+    fun shouldAskAboutStatistics(): Boolean = tally.current.shouldAsk(shelf.all.value.count { it.state in DECIDED })
+
+    /** Sends the anonymous statistics if the user said yes and a week has passed. [app] is the app's version. */
+    suspend fun sendStatistics(app: String, post: suspend (Report) -> Boolean) = tally.send(app, { now }, post)
+
     fun show(id: String): Suggestion? = shelf.change(id) { it.shown(now) }
 
     /** Keeps all, some or none of a suggestion's photos. Follow it with [saveKept]. */
     fun decide(id: String, keep: Set<String>): Suggestion? {
         val shown = shelf[id] ?: return null
         val decided = shelf.change(id) { it.decided(keep, now) } ?: return null
+        tally.count(Edit.decided(shown, keep, uncropped(id)), now)
         val kept = decided.state == State.KEPT
         val reason = notes.current.reasons[id]
         val style = shown.photos.firstNotNullOfOrNull { it.recipe?.style?.name }
         notes.change { noted ->
-            noted.copy(taste = Taste.keys(shown.kind, style, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id)
+            noted.copy(taste = Taste.keys(shown.kind, style, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id, uncropped = noted.uncropped - id)
         }
         return decided
     }
@@ -230,11 +295,13 @@ class Darkroom(
         val crop = if (on) recipe(shown, key, original)?.crop else null
         val new = old.copy(crop = crop)
         previews.save(key, Renderer(library.picture(original, PREVIEW_AT) ?: return, new).picture())
-        shelf.change(id) { it.cropped(key, crop, now) }
+        shelf.change(id) { it.cropped(key, crop, now) } ?: return
+        if (on) forgetUncropped(id, key)
+        else if (old.crop != null) notes.change { it.copy(uncropped = it.uncropped + (id to it.uncropped[id].orEmpty() + key)) }
     }
 
     /** What to notify the user of now, or null. Asking counts as telling. */
-    fun tell(): Words? {
+    fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
         val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, now) ?: return null
         val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
@@ -242,7 +309,7 @@ class Darkroom(
         if (time == null || time > now) return null
         val taken = taken(next.photos.first().photo) ?: return null
         notes.change { it.copy(lastNotified = now, lastTold = next.id) }
-        return Front.words(next, taken, clock())
+        return Front.words(next, taken, clock(), language)
     }
 
     /** Saves the full version of everything that was kept. What fails is tried again next time. */
@@ -274,6 +341,8 @@ class Darkroom(
     private suspend fun tidy(photos: List<LibraryPhoto>) {
         val there = photos.mapTo(HashSet()) { it.mediaId }
         looked.keepOnly { it in there || it < 0 }
+        val stale = notes.current.uncropped.keys.filter { shelf[it]?.state != State.SHOWN }
+        if (stale.isNotEmpty()) notes.change { it.copy(uncropped = it.uncropped - stale.toSet()) }
 
         val byId = photos.associateBy { it.mediaId }
         val open = shelf.all.value.filter { it.state in OPEN }
@@ -315,8 +384,18 @@ class Darkroom(
 
     /** Back to waiting, until the photo is developed again. */
     private fun redevelop(id: String, key: String) {
+        forgetUncropped(id, key)
         shelf.change(id) { old ->
             old.copy(state = State.WAITING, shownAt = null, changedAt = now, photos = old.photos.map { if (it.photo == key) it.copy(recipe = null) else it })
+        }
+    }
+
+    /** The photo has its crop again. */
+    private fun forgetUncropped(id: String, key: String) {
+        if (key !in uncropped(id)) return
+        notes.change { noted ->
+            val left = noted.uncropped[id].orEmpty() - key
+            noted.copy(uncropped = if (left.isEmpty()) noted.uncropped - id else noted.uncropped + (id to left))
         }
     }
 
@@ -332,7 +411,7 @@ class Darkroom(
         val known = looked[photo.mediaId]
         val sighting = library.look(photo) ?: return LookedAt(
             photo.mediaId, photo.modified, photo.size, known?.key ?: "broken-${photo.mediaId}", photo.addedAt, 0,
-            score = 0.0, look = "0", measured = List(8) { 0.0 }, isBroken = true,
+            score = 0.0, shaken = 0.0, look = "0", measured = List(8) { 0.0 }, isBroken = true,
         )
         val look = Look.of(sighting.picture)
         val takenLocal = sighting.takenLocal
@@ -345,6 +424,7 @@ class Darkroom(
             taken = if (takenLocal != null) takenLocal - sighting.offset else photo.addedAt, offset = sighting.offset,
             latitude = sighting.latitude, longitude = sighting.longitude,
             score = if (photo.isScreenshot || photo.isHanded) 0.0 else eyes.score(sighting.picture),
+            shaken = if (photo.isScreenshot || photo.isHanded) 0.0 else Shaken.chance(sighting.picture),
             look = look.toString(16), measured = measure(sighting.picture).values, isScreenshot = photo.isScreenshot,
         )
     }
@@ -409,7 +489,7 @@ class Darkroom(
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && it.mediaId >= 0 }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
-        val ranks = ranks(photos.map { it.score })
+        val ranks = ranks(photos.map { it.score }, photos.map { it.shaken ?: 0.0 })
         return photos.mapIndexed { i, photo ->
             PhotoFacts(
                 photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16),
@@ -469,6 +549,7 @@ class Darkroom(
         private const val EARLY = 3
         /** Seconds that a private copy is left alone after it came in. */
         private const val HANDED_FOR = 3600L
+        private val DECIDED = setOf(State.KEPT, State.SAVED, State.REJECTED)
         private val OPEN = setOf(State.WAITING, State.SHOWN, State.KEPT)
     }
 }

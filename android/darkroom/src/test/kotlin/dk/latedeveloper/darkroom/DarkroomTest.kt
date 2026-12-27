@@ -3,6 +3,7 @@ package dk.latedeveloper.darkroom
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.RecipeJson
@@ -60,6 +61,32 @@ class DarkroomTest {
         darkroom().run()
         assertEquals(3, buffer().size)
         assertEquals(setOf(1L, 2L, 3L), buffer().map { darkroom().original(it.photos.single().photo)!!.mediaId }.toSet())
+    }
+
+    @Test fun `of two photos of the same thing the sharp one is suggested`() = runBlocking {
+        fun picture(steps: Int, shade: Int) = drawn(512, 384) { x, y ->
+            grey((0 until steps).sumOf { ((x + 2 * it) / 12 * 31 + (y + it) / 12 * 17) * 2654435 ushr 8 and 127 } / steps + shade)
+        }
+        // Without a look at how shaken they are, the brighter ones would win.
+        for (i in 0L until 30) {
+            library.add(1 + i, NOW - (100 + i * 9) * DAY)
+            library.entries[1 + i]!!.sighting = Sighting(NOW - (100 + i * 9) * DAY, 0, "Pixel", null, null, picture(if (i < 15) 16 else 1, if (i < 15) 90 else 20))
+        }
+        darkroom().run()
+        val suggested = buffer().map { darkroom().original(it.photos.single().photo)!!.mediaId }
+        assertEquals(14, suggested.size)
+        assertTrue(suggested.all { it > 15 }, "$suggested")
+    }
+
+    @Test fun `a photo looked at before shaken photos were told apart is looked at again, and its suggestion stays`() = runBlocking {
+        scattered(5)
+        darkroom().run()
+        val before = buffer()
+        val looked = File(folder, "looked.jsonl")
+        looked.writeText(looked.readText().replace(Regex(""","shaken":[^,}]+"""), ""))
+        darkroom().run()
+        assertEquals(10, library.looks)
+        assertEquals(before, buffer())
     }
 
     @Test fun `without access to photos nothing is thrown away`() = runBlocking {
@@ -195,19 +222,19 @@ class DarkroomTest {
         scattered(5)
         now = NOW - NOW % DAY + 12 * 3_600
         val room = darkroom().apply { run() }
-        assertEquals("Found one from", assertNotNull(room.tell()).title.take(14))
-        assertNull(room.tell())
+        assertEquals("Found one from", assertNotNull(room.tell(Language.ENGLISH)).title.take(14))
+        assertNull(room.tell(Language.ENGLISH))
         now += DAY
-        assertNull(room.tell(), "nobody has looked yet")
+        assertNull(room.tell(Language.ENGLISH), "nobody has looked yet")
         val opened = Front.next(room.shelf.all.value, now)!!
         room.show(opened.id)
         room.decide(opened.id, emptySet())
-        assertNotNull(room.tell())
+        assertNotNull(room.tell(Language.ENGLISH))
         now += DAY + 11 * 3_600
         val next = Front.next(room.shelf.all.value, now)!!
         room.show(next.id)
         room.decide(next.id, emptySet())
-        assertNull(room.tell(), "it is eleven at night")
+        assertNull(room.tell(Language.ENGLISH), "it is eleven at night")
     }
 
     @Test fun `the crop can be undone and put back`() = runBlocking {

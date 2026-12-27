@@ -1,0 +1,23 @@
+{
+  "sourceLanguage" : "en-GB",
+  "strings" : {
+    "NSPhotoLibraryUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Late Developer leder efter billeder, du har glemt, og fremkalder en kopi. Alt sker på din egen enhed, og originalerne bliver aldrig ændret."
+          }
+        },
+        "en-GB" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Late Developer looks for photos you'd forgotten about and develops a copy, all on this device. Your originals are never changed."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

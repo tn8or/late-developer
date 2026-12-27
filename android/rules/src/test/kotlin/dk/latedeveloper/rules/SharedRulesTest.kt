@@ -41,6 +41,8 @@ class SharedRulesTest {
         assertEquals(case.at("ranks")!!.numbers, ranks(case.at("scores")!!.numbers))
     }
 
+    @Test fun shakenPhotosSink() = assertEquals(listOf(0.0, 0.375, 0.0), ranks(listOf(0.0, 5.0, 9.0), listOf(0.0, 0.25, 1.0)))
+
     @Test fun nearDuplicates() = Shared.cases("basics.json", "duplicates").forEach { case ->
         fun photo(key: String) = case.list(key).let { PhotoFacts(key, moment(it[0].text), look = it[1].text.toULongOrNull(16)) }
         assertEquals(case.text("name"), case.flag("same"), photo("a").isNearDuplicate(photo("b")))
@@ -209,8 +211,10 @@ class SharedRulesTest {
 
     @Test fun theColourTableIsCloseToTheExactColours() {
         val random = SeededRandom(1uL)
-        for (style in StyleName.entries) {
-            val developer = Developer(Balance(0.5, 0.25, 0.95, 1.0, 1.05), style.style)
+        // A dark photo, and the haziest a photo can be. Haze that thick leaves no more shadows than this.
+        val balances = listOf(Balance(0.5, 0.6, 0.95, 1.0, 1.05), Balance(0.5, 0.36, 0.95, 1.0, 1.05, haze = 0.08, colour = 1.35))
+        for (style in StyleName.entries) for (balance in balances) {
+            val developer = Developer(balance, style.style)
             val table = ColourTable(developer)
             repeat(5_000) {
                 val colour = Colour(random.nextIndex(256), random.nextIndex(256), random.nextIndex(256))
@@ -270,6 +274,11 @@ class SharedRulesTest {
     @Test fun storesAndReadsSuggestions() = Shared.cases("recipes.json", "roundTrip").forEach { stored ->
         val read = RecipeJson.decode(stored.toString())
         assertSameJson("stored", stored, Json.parseToJsonElement(RecipeJson.encode(read!!)))
+    }
+
+    @Test fun readsRecipesFromBeforeHazeAndColour() = Shared.read("recipes.json").let { file ->
+        val read = RecipeJson.json.decodeFromJsonElement(Balance.serializer(), file.obj("olderBalance")!!)
+        assertSameJson("older", file.obj("olderBalanceRead"), RecipeJson.json.encodeToJsonElement(Balance.serializer(), read))
     }
 
     @Test fun readsPastFieldsItDoesNotKnow() =
@@ -337,28 +346,30 @@ class SharedRulesTest {
         assertEquals(case.text("name"), case.text("at")?.let { moment(it).seconds }, time)
     }
 
+    private val languages = listOf(Language.ENGLISH to "text", Language.DANISH to "danish")
+
     @Test fun saysWhatItFound() = Shared.cases("telling.json", "found").forEach { case ->
-        val text = Caption.found(
+        for ((language, expected) in languages) assertEquals(case.text(expected)!!, Caption.found(
             Kind.of(case.text("kind")!!)!!, moment(case.text("taken")!!), moment(case.text("now")!!),
-            case.number("count")!!.toInt(), case.text("place"), case.text("person"),
-        )
-        assertEquals(case.text("text"), text)
+            case.number("count")!!.toInt(), case.text("place"), case.text("person"), language,
+        ))
     }
 
     @Test fun saysWhatItDid() = Shared.cases("telling.json", "done").forEach { case ->
         val r = case.obj("recipe")!!
         val side = Math.sqrt(r.number("area") ?: 1.0)
         val recipe = Recipe(
-            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0),
+            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0, r.number("haze") ?: 0.0),
             style = StyleName.of(r.text("style") ?: "muted")!!.style,
             crop = r.number("angle")?.let { Crop(0.0, 0.0, side, side, it) },
             touch = r.text("touch")?.let { Touch(it, 0.3) },
         )
-        assertEquals(case.text("name"), case.text("text"), Caption.done(recipe))
+        for ((language, expected) in languages) assertEquals(case.text("name"), case.text(expected)!!, Caption.done(recipe, language))
     }
 
     @Test fun saysHowManyAreReady() = Shared.read("telling.json").list("ready").forEach { pair ->
-        val (count, text) = pair as JsonArray
-        assertEquals(text.text, Caption.ready(count.number.toInt()))
+        val (count, english, danish) = pair as JsonArray
+        assertEquals(english.text, Caption.ready(count.number.toInt(), Language.ENGLISH))
+        assertEquals(danish.text, Caption.ready(count.number.toInt(), Language.DANISH))
     }
 }

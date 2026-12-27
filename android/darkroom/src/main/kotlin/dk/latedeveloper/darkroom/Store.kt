@@ -3,6 +3,7 @@ package dk.latedeveloper.darkroom
 import dk.latedeveloper.rules.Measured
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.RecipeJson
+import dk.latedeveloper.rules.Shaken
 import dk.latedeveloper.rules.Suggestion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,7 @@ import kotlin.math.abs
 private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
 
 /** The old file or the new one, never half of it. */
-private fun File.replaceWith(text: String) {
+internal fun File.replaceWith(text: String) {
     parentFile.mkdirs()
     val next = File(parentFile, "$name.next")
     next.writeText(text)
@@ -71,6 +72,8 @@ data class LookedAt(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val score: Double,
+    /** See [Shaken]. Null if the photo was looked at before this was measured. */
+    val shaken: Double? = null,
     val look: String,
     val measured: List<Double>,
     val isScreenshot: Boolean = false,
@@ -137,6 +140,8 @@ data class Noted(
     val taste: Map<String, Double> = emptyMap(),
     /** Why each single photo was picked, until it is decided on. */
     val reasons: Map<String, String> = emptyMap(),
+    /** The photos in each suggestion whose crop the user has undone, until it is decided on. */
+    val uncropped: Map<String, Set<String>> = emptyMap(),
     val lastNotified: Long? = null,
     /** The suggestion it was about. */
     val lastTold: String? = null,

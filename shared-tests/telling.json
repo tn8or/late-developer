@@ -8,28 +8,31 @@
     {"name": "a new day", "now": "2026-12-26T09:00:00+01:00", "last": "2026-12-25T21:00:00+01:00", "ready": true, "at": "2026-12-26T09:00:00+01:00"}
   ],
   "found": [
-    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "text": "Found one from last July."},
-    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-02T12:00:00+01:00", "count": 1, "text": "Found one from this month."},
-    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-11-02T12:00:00+01:00", "count": 1, "text": "Found one from last month."},
-    {"kind": "single", "now": "2027-01-05T12:00:00+01:00", "taken": "2026-12-02T12:00:00+01:00", "count": 1, "text": "Found one from last month."},
-    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2025-12-27T12:00:00+01:00", "count": 1, "text": "Found one from December 2025."},
-    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2019-03-02T12:00:00+01:00", "count": 1, "text": "Found one from March 2019."},
-    {"kind": "trip", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 5, "text": "Found that trip from last July. Five of them."},
-    {"kind": "trip", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 5, "place": "Skagen", "person": "Anna", "text": "Found that trip to Skagen with Anna from last July. Five of them."},
-    {"kind": "event", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 3, "place": "Skagen", "text": "Found that day in Skagen from last July. Three of them."},
-    {"kind": "earlierYear", "now": "2026-12-26T12:00:00+01:00", "taken": "2024-12-25T12:00:00+01:00", "count": 7, "text": "Found this week in 2024. Seven of them."},
-    {"kind": "asked", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "place": "Skagen", "text": "This one was your idea."}
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "text": "Found one from last July.", "danish": "Fandt et billede fra sidste juli."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-02T12:00:00+01:00", "count": 1, "text": "Found one from this month.", "danish": "Fandt et billede fra denne måned."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-11-02T12:00:00+01:00", "count": 1, "text": "Found one from last month.", "danish": "Fandt et billede fra sidste måned."},
+    {"kind": "single", "now": "2027-01-05T12:00:00+01:00", "taken": "2026-12-02T12:00:00+01:00", "count": 1, "text": "Found one from last month.", "danish": "Fandt et billede fra sidste måned."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2025-12-27T12:00:00+01:00", "count": 1, "text": "Found one from December 2025.", "danish": "Fandt et billede fra december 2025."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2019-03-02T12:00:00+01:00", "count": 1, "text": "Found one from March 2019.", "danish": "Fandt et billede fra marts 2019."},
+    {"kind": "trip", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 5, "text": "Found that trip from last July. Five of them.", "danish": "Fandt den der tur fra sidste juli. Fem billeder."},
+    {"kind": "trip", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 5, "place": "Skagen", "person": "Anna", "text": "Found that trip to Skagen with Anna from last July. Five of them.", "danish": "Fandt den der tur til Skagen med Anna fra sidste juli. Fem billeder."},
+    {"kind": "event", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 3, "place": "Skagen", "text": "Found that day in Skagen from last July. Three of them.", "danish": "Fandt den der dag i Skagen fra sidste juli. Tre billeder."},
+    {"kind": "earlierYear", "now": "2026-12-26T12:00:00+01:00", "taken": "2024-12-25T12:00:00+01:00", "count": 7, "text": "Found this week in 2024. Seven of them.", "danish": "Fandt den her uge i 2024. Syv billeder."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "person": "Anna", "text": "Found one with Anna from last July.", "danish": "Fandt et billede med Anna fra sidste juli."},
+    {"kind": "asked", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "place": "Skagen", "text": "This one was your idea.", "danish": "Det her var din idé."}
   ],
   "done": [
-    {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Gave it a slight bulge."},
-    {"name": "light", "recipe": {"touch": "light"}, "text": "Put a little light on the subject."},
-    {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out."},
-    {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Levelled the horizon."},
-    {"name": "crop", "recipe": {"angle": 0, "area": 0.7, "shadows": 0.3}, "text": "Cropped it a little."},
-    {"name": "shadows", "recipe": {"shadows": 0.25, "exposure": 0.5}, "text": "Lifted the shadows a bit."},
-    {"name": "brighter", "recipe": {"exposure": 0.3}, "text": "Brightened it a touch."},
-    {"name": "darker", "recipe": {"exposure": -0.3}, "text": "Toned it down a touch."},
-    {"name": "hardly anything", "recipe": {"exposure": 0.05}, "text": "Calmed the colours a bit."}
+    {"name": "touch first", "recipe": {"touch": "fisheye", "style": "mono", "angle": 2}, "text": "Gave it a slight bulge.", "danish": "Gav det en lille bule."},
+    {"name": "light", "recipe": {"touch": "light"}, "text": "Put a little light on the subject.", "danish": "Satte lidt lys på motivet."},
+    {"name": "mono", "recipe": {"style": "mono", "shadows": 0.3}, "text": "Took the colour out.", "danish": "Tog farven ud."},
+    {"name": "level", "recipe": {"angle": -2, "area": 0.9}, "text": "Straightened it up.", "danish": "Rettede det op."},
+    {"name": "crop", "recipe": {"angle": 0, "area": 0.7, "shadows": 0.3}, "text": "Cropped it a little.", "danish": "Beskar det lidt."},
+    {"name": "haze", "recipe": {"haze": 0.08, "shadows": 0.25}, "text": "Gave it a little more contrast.", "danish": "Gav det lidt mere kontrast."},
+    {"name": "shadows", "recipe": {"shadows": 0.25, "exposure": 0.5}, "text": "Lifted the shadows a bit.", "danish": "Løftede skyggerne lidt."},
+    {"name": "brighter", "recipe": {"exposure": 0.3}, "text": "Brightened it a touch.", "danish": "Gjorde det en anelse lysere."},
+    {"name": "darker", "recipe": {"exposure": -0.3}, "text": "Toned it down a touch.", "danish": "Gjorde det en anelse mørkere."},
+    {"name": "hardly anything", "recipe": {"exposure": 0.05}, "text": "Calmed the colours a bit.", "danish": "Dæmpede farverne lidt."},
+    {"name": "more colour", "recipe": {"style": "vivid", "exposure": 0.05}, "text": "Brought out the colours a bit.", "danish": "Fremhævede farverne lidt."}
   ],
-  "ready": [[1, "One photo ready."], [2, "Two photos ready."], [12, "Twelve photos ready."], [13, "13 photos ready."]]
+  "ready": [[1, "One photo ready.", "Ét billede klar."], [2, "Two photos ready.", "To billeder klar."], [12, "Twelve photos ready.", "Tolv billeder klar."], [13, "13 photos ready.", "13 billeder klar."]]
 }

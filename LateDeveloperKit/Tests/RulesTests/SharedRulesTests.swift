@@ -211,8 +211,13 @@ struct SharedRulesTests {
 
     @Test func theColourTableIsCloseToTheExactColours() {
         var random = SeededRandom(seed: 1)
-        for style in StyleName.allCases {
-            let developer = Developer(balance: Balance(exposure: 0.5, shadows: 0.25, red: 0.95, green: 1, blue: 1.05), style: style.style)
+        // A dark photo, and the haziest a photo can be. Haze that thick leaves no more shadows than this.
+        let balances = [
+            Balance(exposure: 0.5, shadows: 0.6, red: 0.95, green: 1, blue: 1.05),
+            Balance(exposure: 0.5, shadows: 0.36, red: 0.95, green: 1, blue: 1.05, haze: 0.08, colour: 1.35),
+        ]
+        for (style, balance) in StyleName.allCases.flatMap({ style in balances.map { (style, $0) } }) {
+            let developer = Developer(balance: balance, style: style.style)
             let table = ColourTable(developer)
             for _ in 0..<5_000 {
                 let colour = Colour(red: random.nextIndex(256), green: random.nextIndex(256), blue: random.nextIndex(256))
@@ -283,6 +288,12 @@ struct SharedRulesTests {
             let written = try JSONDecoder().decode(JSON.self, from: read.encoded())
             #expect(stored.isSame(as: written), "\(written)")
         }
+    }
+
+    @Test func readsRecipesFromBeforeHazeAndColour() throws {
+        let file = try Shared.read("recipes.json")
+        let read = try file["olderBalance"].decoded(Balance.self)
+        #expect(try file["olderBalanceRead"].isSame(as: JSON(encoding: read)))
     }
 
     @Test func readsPastFieldsItDoesNotKnow() throws {
@@ -364,13 +375,17 @@ struct SharedRulesTests {
         }
     }
 
+    private let languages: [(Language, String)] = [(.english, "text"), (.danish, "danish")]
+
     @Test func saysWhatItFound() throws {
         for item in try Shared.cases("telling.json", "found") {
-            let text = Caption.found(
-                try #require(item["kind"].text.flatMap(Suggestion.Kind.init)), taken: try #require(item["taken"].moment), now: try #require(item["now"].moment),
-                count: Int(item["count"].number!), place: item["place"].text, person: item["person"].text
-            )
-            #expect(text == item["text"].text)
+            for (language, expected) in languages {
+                let text = Caption.found(
+                    try #require(item["kind"].text.flatMap(Suggestion.Kind.init)), taken: try #require(item["taken"].moment), now: try #require(item["now"].moment),
+                    count: Int(item["count"].number!), place: item["place"].text, person: item["person"].text, in: language
+                )
+                #expect(text == item[expected].text)
+            }
         }
     }
 
@@ -379,18 +394,21 @@ struct SharedRulesTests {
             let r = item["recipe"]
             let side = (r["area"].number ?? 1).squareRoot()
             let recipe = Recipe(
-                balance: Balance(exposure: r["exposure"].number ?? 0, shadows: r["shadows"].number ?? 0, red: 1, green: 1, blue: 1),
+                balance: Balance(exposure: r["exposure"].number ?? 0, shadows: r["shadows"].number ?? 0, red: 1, green: 1, blue: 1, haze: r["haze"].number ?? 0),
                 style: try #require(StyleName(rawValue: r["style"].text ?? "muted")).style,
                 crop: r["angle"].number.map { Crop(x: 0, y: 0, width: side, height: side, angle: $0) },
                 touch: r["touch"].text.flatMap(Touch.Kind.init).map { Touch(kind: $0, strength: 0.3) }
             )
-            #expect(Caption.done(recipe) == item["text"].text, "\(item["name"])")
+            for (language, expected) in languages {
+                #expect(Caption.done(recipe, in: language) == item[expected].text, "\(item["name"])")
+            }
         }
     }
 
     @Test func saysHowManyAreReady() throws {
         for pair in try Shared.cases("telling.json", "ready") {
-            #expect(Caption.ready(Int(pair[0].number!)) == pair[1].text)
+            #expect(Caption.ready(Int(pair[0].number!), in: .english) == pair[1].text)
+            #expect(Caption.ready(Int(pair[0].number!), in: .danish) == pair[2].text)
         }
     }
 }
