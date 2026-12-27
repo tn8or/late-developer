@@ -18,7 +18,7 @@ class StatisticsTest {
 
     @Test fun roundsOffTheEdits() {
         cases("light").forEach { assertEquals("$it", it.text("light"), Edit.Light.of(Balance(it.number("exposure")!!, it.number("shadows")!!, 1.0, 1.0, 1.0)).key) }
-        cases("colour").forEach { assertEquals("$it", it.text("colour"), Edit.Colour.of(Balance(0.0, 0.0, it.number("red")!!, 1.0, it.number("blue")!!)).key) }
+        cases("colour").forEach { assertEquals("$it", it.text("colour"), Edit.Colour.of(Balance(0.0, 0.0, it.number("red")!!, 1.0, it.number("blue")!!, colour = it.number("broughtOut")!!)).key) }
         cases("crop").forEach { case ->
             val crop = case.at("size")?.numbers?.let { Crop(0.0, 0.0, it[0], it[1], 0.0) }
             assertEquals("$case", case.text("crop"), Edit.Crop.of(crop, case.flag("undone")).key)
@@ -72,5 +72,11 @@ class StatisticsTest {
         cases("reports").forEach { assertEquals(it, json.encodeToJsonElement(json.decodeFromJsonElement<Report>(it))) }
         val statistics = Statistics().choosing(true).counting(listOf(edit), now = 0)
         assertEquals(cases("reports")[0], json.encodeToJsonElement(Report(platform = "iphone", app = "1.0", edits = statistics.edits)))
+    }
+
+    /** The website is tested with these reports, and refuses a whole report with a style it doesn't know. */
+    @Test fun reportsHoldEveryStyle() {
+        val styles = cases("reports").flatMap { json.decodeFromJsonElement<Report>(it).edits }.map { it.style }
+        assertEquals(StyleName.entries.map { it.key }.toSet(), styles.toSet())
     }
 }
