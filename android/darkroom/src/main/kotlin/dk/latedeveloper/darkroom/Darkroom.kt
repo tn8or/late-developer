@@ -5,6 +5,7 @@ import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Edit
 import dk.latedeveloper.rules.Freedom
@@ -175,7 +176,7 @@ class Darkroom(
         if (!hasSeenAll && looked.all.size < ENOUGH) return false
         while (true) {
             currentCoroutineContext().ensureActive()
-            val next = pick(random, hasSeenAll)
+            val next = pickNew() ?: pick(random, hasSeenAll)
             if (next == null) {
                 if (hasSeenAll) round.complete(Round.Nothing)
                 return hasSeenAll
@@ -198,8 +199,10 @@ class Darkroom(
         if (photos.isEmpty()) { askedRound?.complete(Round.Nothing); return }
         tidy(photos)
         val seed = seed()
-        // In a mixed order, so the first ranks say something about the whole library.
-        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null && !shouldSeek(it) } != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
+        mayHaveNew = true
+        val since = newSince() ?: Long.MAX_VALUE
+        // What is new first, and the rest in a mixed order, so the first ranks say something about the whole library.
+        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null && !shouldSeek(it) } != true }.sortedWith(compareBy({ it.addedAt <= since }, { SeededRandom(seed + it.mediaId.toULong()).nextBits() })))
         val random = SeededRandom(seed)
         while (true) {
             repeat(minOf(BATCH, unseen.size)) {
@@ -210,7 +213,7 @@ class Darkroom(
             currentCoroutineContext().ensureActive()
             if (workOnRound(random, hasSeenAll = unseen.isEmpty(), onStep) && onlyRound) return
             if (onlyRound) continue
-            val developed = developNext(random, hasSeenAll = unseen.isEmpty(), onStep)
+            val developed = developNext(random, hasSeenAll = unseen.isEmpty(), hasSeenNew = unseen.none { it.addedAt > since }, onStep)
             if (!developed && unseen.isEmpty()) return
         }
     }
@@ -227,7 +230,16 @@ class Darkroom(
     val hasStarted: Boolean get() = looked.all.any { it.mediaId >= 0 }
 
     /** What the user meets first, if anything is ready. */
-    fun next(): Suggestion? = Front.next(shelf.all.value, now)
+    fun next(): Suggestion? = Front.next(shelf.all.value, clock(), ::takenAt)
+
+    /** Whether the next find is ready, but has to wait for its time. */
+    val isDrying: Boolean get() = DarkroomTime.next(shelf.all.value, clock(), ::takenAt)?.let { it.opens > now } == true
+
+    /** When the first photo was taken, in seconds since 1970. Null if it hasn't been found again after a move. */
+    private fun takenAt(item: Suggestion): Long? = item.photos.firstOrNull()?.let { taken(it.photo) }?.seconds
+
+    /** Photos taken after this are new. Null if there is no last time, or one of them is waiting already. */
+    private fun newSince(): Long? = DarkroomTime.newSince(shelf.all.value, ::takenAt)
 
     /** The title and line for a suggestion. */
     fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language) }
@@ -328,7 +340,7 @@ class Darkroom(
     /** What to notify the user of now, or null. Asking counts as telling. */
     fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
-        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, now) ?: return null
+        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, clock(), ::takenAt) ?: return null
         val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
         val time = Notifier.time(clock(), notes.current.lastNotified, isNews)
         if (time == null || time > now) return null
@@ -507,7 +519,7 @@ class Darkroom(
     // Picking and developing
 
     /** One photo. False if there is nothing to do. */
-    private suspend fun developNext(random: SeededRandom, hasSeenAll: Boolean, onStep: (Step) -> Unit): Boolean {
+    private suspend fun developNext(random: SeededRandom, hasSeenAll: Boolean, hasSeenNew: Boolean, onStep: (Step) -> Unit): Boolean {
         val open = shelf.all.value.filter { it.state == State.WAITING }
         // A photo that hasn't been found again after a move waits until everything has been seen.
         val started = open.firstNotNullOfOrNull { s -> s.photos.find { it.recipe == null && looked.withKey(it.photo) != null }?.let { s to it.photo } }
@@ -516,10 +528,24 @@ class Darkroom(
             return true
         }
         val hasRoom = if (hasSeenAll) Suggestion.hasRoom(shelf.all.value) else open.size < EARLY && looked.all.size >= ENOUGH
-        if (!hasRoom) return false
-        val next = pick(random, hasSeenAll) ?: return false
+        // The new ones go first, so one of them is made also when enough is waiting.
+        val new = if (mayHaveNew && hasSeenNew && (hasSeenAll || looked.all.size >= ENOUGH)) pickNew() else null
+        val next = new ?: (if (hasRoom) pick(random, hasSeenAll) else null) ?: return false
         shelf.add(next)
         return true
+    }
+
+    /** False once this run has found nothing worth showing among the photos taken since last time. */
+    private var mayHaveNew = true
+
+    /** The best photo taken since last time. */
+    private fun pickNew(): Suggestion? {
+        val since = newSince() ?: return null
+        val pick = Picker.new(facts(), since, clock())
+        if (pick == null) { mayHaveNew = false; return null }
+        return Suggestion.new(UUID.randomUUID().toString(), Kind.SINGLE, listOf(pick.photo), now, notes.current.device).also { made ->
+            notes.change { it.copy(reasons = it.reasons + (made.id to pick.reason.key)) }
+        }
     }
 
     private fun pick(random: SeededRandom, hasSeenAll: Boolean): Suggestion? {

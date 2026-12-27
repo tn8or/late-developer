@@ -18,6 +18,8 @@ final class DarkroomModel {
         /// Whether the app may send anonymous statistics.
         case question
         case working, nothing
+        /// The next find is ready, but its time hasn't come.
+        case drying
     }
 
     /// The one behind the app's window.
@@ -41,6 +43,9 @@ final class DarkroomModel {
     private var isAllowed: Bool
     private var wasAsked: Bool
     private var openID: String?
+    private var upcoming: Darkroom.Upcoming?
+    /// Taken back from the bin or made by one more round, so it doesn't have to wait for its time.
+    private var wantedID: String?
     private var isTaking = false
     private var couldNotRead = false
     private var hasMoreWork = false
@@ -66,8 +71,15 @@ final class DarkroomModel {
         if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
         guard isAllowed else { return wasAsked ? .refused : .welcome }
         if asksAboutStatistics { return .question }
-        if let next = suggestions.next(at: .now) { return .found(next) }
-        return isWorking || round?.isOver == false ? .working : .nothing
+        if let wanted = suggestions.first(where: { $0.id == wantedID }), wanted.isReady(now: Int64(Date.now.timeIntervalSince1970)) {
+            return .found(wanted)
+        }
+        if let upcoming, upcoming.isOpen { return .found(upcoming.suggestion) }
+        // One that was seen but not answered waits until there is nothing new.
+        if let seen = suggestions.first(where: { $0.state == .shown }) { return .found(seen) }
+        if round?.isOver == false { return .working }
+        if upcoming != nil { return .drying }
+        return isWorking ? .working : .nothing
     }
 
     /// Turned down lately enough to take back, newest first.
@@ -121,9 +133,13 @@ final class DarkroomModel {
     /// Someone else may have worked in the darkroom.
     func refresh() async {
         guard let darkroom else { return }
+        let upcoming = await darkroom.upcoming()
+        let suggestions = await darkroom.suggestions
         progress = await darkroom.progress
-        suggestions = await darkroom.suggestions
         statistics = await darkroom.statistics
+        // Together, so the screen never shows one that was just answered.
+        self.suggestions = suggestions
+        self.upcoming = upcoming.flatMap { next in suggestions.contains(next.suggestion) ? next : nil }
     }
 
     // MARK: A photo that was shared to the app
@@ -231,6 +247,7 @@ final class DarkroomModel {
     }
 
     func undo(_ suggestion: Suggestion) async {
+        wantedID = suggestion.id
         try? await darkroom?.undo(suggestion.id)
         await refresh()
         Task { await work() }
@@ -250,6 +267,7 @@ final class DarkroomModel {
         guard isAllowed, let darkroom, round?.isOver != false else { return }
         round = .looking
         let ended = await darkroom.oneMoreRound { _ in await self.refresh() }
+        if case .found(let id) = ended { wantedID = id }
         await refresh()
         round = ended
     }
@@ -278,12 +296,4 @@ extension Freedom {
 
     static func chosen(in defaults: UserDefaults) -> Freedom { chosen(defaults.string(forKey: key)) }
     func choose(in defaults: UserDefaults) { defaults.set(rawValue, forKey: Self.key) }
-}
-
-extension [Suggestion] {
-    /// The newest that is ready and hasn't been seen.
-    func unseen(at date: Date) -> Suggestion? { first { $0.isReady(now: Int64(date.timeIntervalSince1970)) } }
-
-    /// The one to show next. One that was seen but not answered waits until there is nothing new.
-    func next(at date: Date) -> Suggestion? { unseen(at: date) ?? first { $0.state == .shown } }
 }

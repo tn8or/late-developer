@@ -27,6 +27,7 @@
   "uprightMin": 1.5,
   "uprightMax": 10,
   "maxWaiting": 14,
+  "darkroomHours": 8,
   "expireDays": 30,
   "undoDays": 30,
   "returnDays": 365,

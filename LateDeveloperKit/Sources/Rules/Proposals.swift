@@ -36,6 +36,8 @@ public enum Proposals {
     public static let uprightMin = 1.5
     public static let uprightMax = 10.0
     public static let maxWaiting = 14
+    /// At least this long from one find to the next, also when a new day begins.
+    public static let darkroomHours = 8
     public static let expireDays = 30
     public static let undoDays = 30
     public static let returnDays = 365
@@ -57,7 +59,7 @@ public enum Proposals {
         "cropMinAreaLost": cropMinAreaLost, "cropMinGain": cropMinGain,
         "straightenMin": straightenMin, "straightenMax": straightenMax,
         "uprightMin": uprightMin, "uprightMax": uprightMax, "maxWaiting": Double(maxWaiting),
-        "expireDays": Double(expireDays), "undoDays": Double(undoDays), "returnDays": Double(returnDays),
+        "darkroomHours": Double(darkroomHours), "expireDays": Double(expireDays), "undoDays": Double(undoDays), "returnDays": Double(returnDays),
         "quietFromHour": Double(quietFromHour), "quietToHour": Double(quietToHour),
         "statisticsAskAfter": Double(statisticsAskAfter), "statisticsDays": Double(statisticsDays),
     ]

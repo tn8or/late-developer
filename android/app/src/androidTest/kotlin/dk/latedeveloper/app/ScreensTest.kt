@@ -154,6 +154,11 @@ class ScreensTest {
         app.darkroom.room.run()
     }
 
+    /** As if what was shown today was shown the day before yesterday, so the next find doesn't have to wait. */
+    private fun waitTwoDays() = app.darkroom.room.shelf.run {
+        for (item in all.value) change(item.id) { old -> old.shownAt?.let { old.copy(shownAt = it - 2 * 86_400) } }
+    }
+
     @Test fun fromHaveALookToSavedAndBackFromTheBin() {
         shoot(1, 4)
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -167,6 +172,9 @@ class ScreensTest {
             assertEquals(1, copies().size)
 
             tap("Back to the darkroom")
+            waitFor("The next one is hanging up to dry.")
+            note("real-drying", picture())
+            waitTwoDays()
             waitFor("Have a look")
             tap("Have a look")
             waitFor("Bin it")
@@ -451,7 +459,7 @@ class ScreensTest {
         val far = many.take(15).fold(Review(many)) { review, _ -> review.keep() }
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val pages = mapOf(
-            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "not-started" to Page.Nothing(hasStarted = false),
+            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "drying" to Page.Drying(2), "not-started" to Page.Nothing(hasStarted = false),
             "ready" to Page.Ready(Words(say("Found one from last July."), say("Put a little light on the subject.")), photos.take(1), 1),
             "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Straightened it up.")), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),

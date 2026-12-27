@@ -34,6 +34,36 @@
       "share": {"best": [0.5, 0.7], "earlierYear": [0.17, 0.33], "wildCard": [0.09, 0.21]}
     }
   ],
+  "new": [
+    {
+      "name": "the best of the photos taken since last time",
+      "now": "2026-12-26T12:00:00+01:00", "since": "2026-12-25T02:00:00+01:00",
+      "photos": [
+        {"id": "old", "at": "2026-05-01T12:00:00+02:00", "rank": 1},
+        {"id": "good", "at": "2026-12-25T18:00:00+01:00", "rank": 0.6},
+        {"id": "newest", "at": "2026-12-26T10:00:00+01:00", "rank": 0.5}
+      ],
+      "pick": "good"
+    },
+    {
+      "name": "nothing taken since then",
+      "now": "2026-12-26T12:00:00+01:00", "since": "2026-12-25T02:00:00+01:00",
+      "photos": [{"id": "old", "at": "2026-12-24T12:00:00+01:00", "rank": 1}],
+      "pick": null
+    },
+    {
+      "name": "a poor one, a used one, a screenshot, an unseen one and one from the future don't count",
+      "now": "2026-12-26T12:00:00+01:00", "since": "2026-12-25T02:00:00+01:00",
+      "photos": [
+        {"id": "poor", "at": "2026-12-25T12:00:00+01:00", "rank": 0.2},
+        {"id": "used", "at": "2026-12-25T13:00:00+01:00", "rank": 1, "flags": ["unavailable"]},
+        {"id": "screenshot", "at": "2026-12-25T14:00:00+01:00", "rank": 1, "flags": ["screenshot"]},
+        {"id": "unseen", "at": "2026-12-25T15:00:00+01:00", "rank": 1, "flags": ["unseen"]},
+        {"id": "future", "at": "2027-12-25T15:00:00+01:00", "rank": 1}
+      ],
+      "pick": null
+    }
+  ],
   "next": [
     {"name": "nothing left", "now": "2026-12-26T12:00:00+01:00", "seeds": 20, "photos": [], "kinds": {}},
     {
