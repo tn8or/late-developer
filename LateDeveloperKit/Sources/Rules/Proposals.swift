@@ -1,5 +1,11 @@
 /// The starting values from the design. shared-tests/proposals.json must say the same.
 public enum Proposals {
+    /// How alike two have to look to be the same one. The numbers belong to the models.
+    public static let personAlike = 0.38
+    public static let animalAlike = 0.75
+    public static let alikeMargin = 0.05
+    public static let askAfterPhotos = 5
+    public static let askAgainDays = 30
     public static let seriesMin = 3
     public static let seriesMax = 7
     public static let seriesGoodEnough = 0.4
@@ -30,6 +36,8 @@ public enum Proposals {
     public static let statisticsDays = 7
 
     static let all: [String: Double] = [
+        "personAlike": personAlike, "animalAlike": animalAlike, "alikeMargin": alikeMargin,
+        "askAfterPhotos": Double(askAfterPhotos), "askAgainDays": Double(askAgainDays),
         "seriesMin": Double(seriesMin), "seriesMax": Double(seriesMax), "seriesGoodEnough": seriesGoodEnough,
         "seriesWaitDays": Double(seriesWaitDays), "awayKilometres": awayKilometres, "tripGapHours": Double(tripGapHours),
         "tripMaxDays": Double(tripMaxDays), "eventGapHours": Double(eventGapHours), "eventMaxHours": Double(eventMaxHours),
