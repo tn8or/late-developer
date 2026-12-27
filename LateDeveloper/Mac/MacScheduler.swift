@@ -9,8 +9,8 @@ final class BackgroundScheduler {
 
     private(set) var isRunning = false
 
-    /// Far more than a full library should need. A run ends when there is nothing left to do.
-    private static let limit: TimeInterval = 6 * 60 * 60
+    /// Far more than he needs: a run ends when `Pace` says that it's enough for now.
+    private static let limit: TimeInterval = 60 * 60
 
     @ObservationIgnored private let activity = NSBackgroundActivityScheduler(identifier: "dk.latedeveloper.app.developing")
 

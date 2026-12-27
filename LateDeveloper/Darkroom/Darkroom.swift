@@ -34,7 +34,7 @@ actor Darkroom {
 
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
-        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes()
+        folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here
     )
 
     private static let glanceSide = 512
@@ -50,10 +50,13 @@ actor Darkroom {
 
     private let library: any PhotoLibrary
     private let eyes: any PhotoEyes
+    private let pace: Pace
     private let now: @Sendable () -> Date
     private var store: DarkroomStore
     private var random: SeededRandom
     private var isWorking = false
+    /// When he last began to look through the library.
+    private var turnBegan: Date?
     private var photos: [LibraryPhoto] = []
     /// Local ids for the stable ones in the suggestions.
     private var localIDs: [String: String] = [:]
@@ -61,12 +64,13 @@ actor Darkroom {
     private var failed: Set<String> = []
 
     init(
-        folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes,
+        folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes, pace: Pace = .phone,
         seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now }
     ) throws {
         store = try DarkroomStore(folder: folder)
         self.library = library
         self.eyes = eyes
+        self.pace = pace
         self.now = now
         random = SeededRandom(seed: seed)
     }
@@ -147,14 +151,32 @@ actor Darkroom {
         }
         let unseen = photos.filter { store.surveyed[$0.id] == nil && !failed.contains($0.id) }
         let ready = store.suggestions.values.count { $0.isReady(now: seconds) }
+        let mayLook = !unseen.isEmpty && isMyTurn()
         if !unseen.isEmpty, store.surveyed.count < Self.looksBeforePlanning || ready >= Self.readyBeforeLookingOn {
+            guard mayLook else { return .idle }
             return .looked(try await look(at: unseen))
         }
-        if Suggestion.hasRoom(in: Array(store.suggestions.values)), try await plan() { return .planned }
-        if !unseen.isEmpty {
-            return .looked(try await look(at: unseen))
+        if hasRoom, try await plan() { return .planned }
+        guard mayLook else { return .idle }
+        return .looked(try await look(at: unseen))
+    }
+
+    private var hasRoom: Bool {
+        pace.hasRoom(in: Array(store.suggestions.values), today: moment(now()).day) {
+            moment(Date(timeIntervalSince1970: TimeInterval($0))).day
         }
-        return .idle
+    }
+
+    /// Whether he may look through the library now, or should leave it for a while.
+    private func isMyTurn() -> Bool {
+        let time = now()
+        if let began = turnBegan, time >= began {
+            let passed = time.timeIntervalSince(began)
+            if passed < pace.turn { return true }
+            if passed < pace.every { return false }
+        }
+        turnBegan = time
+        return true
     }
 
     /// A few photos, from all over the library, so that ranks mean something early on. Gives how many it could see.
