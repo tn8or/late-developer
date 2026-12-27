@@ -3,7 +3,7 @@
     pip install numpy pandas pillow pyarrow scipy scikit-learn
     python3 train.py FOLDER
 
-FOLDER holds coco.parquet, openimages/, faces.txt, realblur/ and check/, see README.md.
+FOLDER holds coco.parquet, openimages/, faces.txt, realblur/ and scenes/, see README.md.
 """
 import io
 import re
@@ -20,7 +20,7 @@ from scipy.signal import fftconvolve
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 READ_AT, LONGEST, FIELDS, REACH = 1024, 512, 8, 4
-SHAKEN = {"shaken", "unfocused", "real shaken", "check motion", "check defocused"}
+SHAKEN = {"shaken", "unfocused", "real shaken", "scene motion", "scene defocused"}
 RESAMPLERS = [Image.BILINEAR, Image.LANCZOS, Image.BOX, Image.BICUBIC, Image.HAMMING]
 
 
@@ -47,10 +47,11 @@ def measure(pixels):
         telling = np.argsort(-contrast, kind="stable")[:3]
     sharpness = (near / (far + 4))[:, telling]
     least, most = sharpness.min(0), sharpness.max(0)
+    least_over_two = (middle / (far + 4))[:, telling].min(0)
     over_one = (near.sum(0) / (far.sum(0) + 16))[telling]
     over_two = (middle.sum(0) / (far.sum(0) + 16))[telling]
     uneven = (most + 0.01) / (least + 0.01)
-    shares = [np.percentile(values, [10, 50, 80, 95]) for values in (least, most, over_one, over_two)]
+    shares = [np.percentile(values, [10, 50, 80, 95]) for values in (least, most, over_one, over_two, least_over_two)]
     return [*np.concatenate(shares), np.median(uneven), share, contrast.mean()]
 
 
@@ -156,10 +157,10 @@ def items(folder):
         scene = file.parent.parent.name
         yield str(file), "real shaken", scene, None, None
         yield str(file.parent.parent / "gt" / file.name.replace("blur", "gt")), "real sharp", scene, None, None
-    for file in sorted((folder / "check").glob("*.parquet")):
+    for file in sorted((folder / "scenes").glob("*.parquet")):
         for row in pd.read_parquet(file).itertuples():
             name = row.image["path"]
-            yield name, "check " + name.split("_")[0], re.search(r"_(\d+)_", name)[1], row.image["bytes"], None
+            yield name, "scene " + name.split("_")[0], re.search(r"_(\d+)_", name)[1], row.image["bytes"], None
 
 
 def judge():
@@ -178,18 +179,20 @@ if __name__ == "__main__":
         table = pd.DataFrame([e for some in pool.map(examples, items(Path(sys.argv[1])), chunksize=8) for e in some])
     kinds, groups, numbers = table[0], table[1], table.iloc[:, 2:].to_numpy(float)
     answers = kinds.isin(SHAKEN).to_numpy()
-    is_check = kinds.str.startswith("check").to_numpy()
+    is_scene = kinds.str.startswith("scene").to_numpy()
     folds = np.array([zlib.crc32(group.encode()) % 5 for group in groups])
+    # Photos that really were shaken teach more than made ones, and there are few of them.
+    weights = np.where(is_scene | kinds.str.startswith("real").to_numpy(), 5.0, 1.0)
 
-    # The check photos never take part in the training. The others are judged by a judge that hasn't seen their scene.
-    final = judge().fit(numbers[~is_check], answers[~is_check])
-    chance = final.predict_proba(numbers)[:, 1]
+    # Each photo is judged by a judge that hasn't seen its scene. The one in the apps has seen them all.
+    chance = np.zeros(len(answers))
     for fold in range(5):
-        others, own = ~is_check & (folds != fold), ~is_check & (folds == fold)
-        chance[own] = judge().fit(numbers[others], answers[others]).predict_proba(numbers[own])[:, 1]
+        others, own = folds != fold, folds == fold
+        chance[own] = judge().fit(numbers[others], answers[others], weights[others]).predict_proba(numbers[own])[:, 1]
+    final = judge().fit(numbers, answers, weights)
     print(pd.DataFrame({"kind": kinds, "called shaken": chance > 0.5}).groupby("kind").agg(["size", "mean"]).round(3))
-    scenes = pd.DataFrame({"scene": groups, "kind": kinds, "chance": chance})[is_check].pivot_table(index="scene", columns="kind", values="chance").dropna()
-    print("the sharp one of three wins:", (scenes["check sharp"] < scenes[["check motion", "check defocused"]].min(axis=1)).mean().round(3))
+    scenes = pd.DataFrame({"scene": groups, "kind": kinds, "chance": chance})[is_scene].pivot_table(index="scene", columns="kind", values="chance").dropna()
+    print("the sharp one of three wins:", (scenes["scene sharp"] < scenes[["scene motion", "scene defocused"]].min(axis=1)).mean().round(3))
 
     print("start =", f"{final._baseline_prediction.item():.4g}")
     Path("trees.txt").write_text("\n".join(" ".join(words(step[0].nodes)) for step in final._predictors) + "\n")

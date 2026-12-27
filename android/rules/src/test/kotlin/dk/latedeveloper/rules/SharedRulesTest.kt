@@ -41,9 +41,7 @@ class SharedRulesTest {
         assertEquals(case.at("ranks")!!.numbers, ranks(case.at("scores")!!.numbers))
     }
 
-    @Test fun shakenPhotosSink() = Shared.cases("basics.json", "shakenRanks").forEach { case ->
-        assertEquals(case.at("ranks")!!.numbers, ranks(case.at("scores")!!.numbers, case.at("shaken")!!.numbers))
-    }
+    @Test fun shakenPhotosSink() = assertEquals(listOf(0.0, 0.375, 0.0), ranks(listOf(0.0, 5.0, 9.0), listOf(0.0, 0.25, 1.0)))
 
     @Test fun nearDuplicates() = Shared.cases("basics.json", "duplicates").forEach { case ->
         fun photo(key: String) = case.list(key).let { PhotoFacts(key, moment(it[0].text), look = it[1].text.toULongOrNull(16)) }

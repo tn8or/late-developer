@@ -165,10 +165,7 @@ actor Darkroom {
                 continue
             }
             let glance = await eyes.glance(at: image)
-            let shaken = (try? Picture(image)).map(Shaken.chance) ?? 0
-            found.append(Surveyed(
-                id: photo.id, score: glance.score, shaken: shaken, look: differenceHash(of: image), isDocument: glance.isDocument
-            ))
+            found.append(Surveyed(id: photo.id, score: glance.score, look: differenceHash(of: image), isDocument: glance.isDocument))
         }
         try store.add(found)
         return found.count
@@ -176,7 +173,7 @@ actor Darkroom {
 
     private func plan() async throws -> Bool {
         let seen = photos.compactMap { photo in store.surveyed[photo.id].map { (photo, $0) } }.filter { !failed.contains($0.0.id) }
-        let places = ranks(seen.map { $0.1.score ?? 0 }, shaken: seen.map(\.1.shaken))
+        let places = ranks(seen.map { $0.1.score ?? 0 })
         var used: Set<String> = [], usedInSeries: Set<String> = []
         for suggestion in store.suggestions.values where !suggestion.maySuggestAgain(now: seconds) {
             let ids = suggestion.photos.compactMap { localIDs[$0.photo] }

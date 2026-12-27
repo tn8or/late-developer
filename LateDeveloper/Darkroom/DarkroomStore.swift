@@ -5,8 +5,6 @@ import Rules
 struct Surveyed: Codable, Equatable, Sendable {
     var id: String
     var score: Double?
-    /// See `Shaken`. A photo surveyed before this was measured can't be read, so it is looked at again.
-    var shaken: Double
     var look: UInt64?
     var isDocument: Bool
 }

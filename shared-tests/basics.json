@@ -24,10 +24,6 @@
     {"scores": [-0.2, 0.9, 0.1], "ranks": [0, 1, 0.5]},
     {"scores": [5, 5, 1, 9], "ranks": [0.5, 0.5, 0, 1]}
   ],
-  "shakenRanks": [
-    {"scores": [0, 5, 9], "shaken": [0, 0, 0], "ranks": [0, 0.5, 1]},
-    {"scores": [0, 5, 9], "shaken": [0, 0.25, 1], "ranks": [0, 0.375, 0]}
-  ],
   "duplicates": [
     {"name": "same look, seconds apart", "a": ["2026-07-14T12:00:00+02:00", "ffff0000ffff0000"], "b": ["2026-07-14T12:00:20+02:00", "ffff0000ffff0001"], "same": true},
     {"name": "same look, an hour apart", "a": ["2026-07-14T12:00:00+02:00", "ffff0000ffff0000"], "b": ["2026-07-14T13:00:00+02:00", "ffff0000ffff0000"], "same": false},

@@ -5,6 +5,8 @@ import Foundation
 /// Sharp edges change a lot from one pixel to the next, smeared ones only over a longer way. That is measured in each
 /// of 64 fields and four directions, and a small judge weighs the measurements. A photo with one sharp part, such as
 /// a face in front of a blurred background, is not shaken. `tools/shaken` tells how the judge was made.
+///
+/// Not used for picking here: Apple's own judge already puts shaken photos last. Android's doesn't.
 public enum Shaken {
     /// The longer side in pixels. A smear too short to see here doesn't show on a screen either.
     static let measuredAt = 512
@@ -70,10 +72,11 @@ public enum Shaken {
 
         let sharpness = telling.map { field in zip(near[field], far[field]).map { $0 / ($1 + 4) } }
         let least = sharpness.map { $0.min()! }, most = sharpness.map { $0.max()! }
+        let leastOverTwo = telling.map { field in zip(middle[field], far[field]).map { $0 / ($1 + 4) }.min()! }
         let overOne = telling.map { near[$0].reduce(0, +) / (far[$0].reduce(0, +) + 16) }
         let overTwo = telling.map { middle[$0].reduce(0, +) / (far[$0].reduce(0, +) + 16) }
         let uneven = zip(least, most).map { ($1 + 0.01) / ($0 + 0.01) }
-        return [least, most, overOne, overTwo].flatMap { values in [0.1, 0.5, 0.8, 0.95].map { share in at(share, of: values) } }
+        return [least, most, overOne, overTwo, leastOverTwo].flatMap { values in [0.1, 0.5, 0.8, 0.95].map { share in at(share, of: values) } }
             + [at(0.5, of: uneven), share, contrast.reduce(0, +) / Double(contrast.count)]
     }
 
@@ -109,7 +112,7 @@ public enum Shaken {
         }
     }
 
-    private static let start = -0.5567
+    private static let start = -0.3936
     private static let trees = shakenTrees.split(separator: "\n").map { line in
         var words = line.split(separator: " ")[...]
         return Tree(&words)

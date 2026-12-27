@@ -72,10 +72,11 @@ object Shaken {
         val sharpness = telling.map { field -> near[field].zip(far[field]) { a, b -> a / (b + 4) } }
         val least = sharpness.map { it.min() }
         val most = sharpness.map { it.max() }
+        val leastOverTwo = telling.map { field -> middle[field].zip(far[field]) { a, b -> a / (b + 4) }.min() }
         val overOne = telling.map { near[it].sum() / (far[it].sum() + 16) }
         val overTwo = telling.map { middle[it].sum() / (far[it].sum() + 16) }
         val uneven = least.zip(most) { a, b -> (b + 0.01) / (a + 0.01) }
-        return listOf(least, most, overOne, overTwo).flatMap { values -> listOf(0.1, 0.5, 0.8, 0.95).map { at(it, values) } } +
+        return listOf(least, most, overOne, overTwo, leastOverTwo).flatMap { values -> listOf(0.1, 0.5, 0.8, 0.95).map { at(it, values) } } +
             listOf(at(0.5, uneven), clear.size.toDouble() / contrast.size, contrast.sum() / contrast.size)
     }
 
@@ -108,7 +109,7 @@ object Shaken {
         return Split(measurement.toInt(), limit.toDouble(), tree(words), tree(words))
     }
 
-    private const val START = -0.5567
+    private const val START = -0.3936
     private val trees = SHAKEN_TREES.trim().lines().map { tree(it.trim().split(" ").iterator()) }
 }
 
