@@ -185,20 +185,16 @@ class VisitTest {
         assertTrue(album.saved.isEmpty())
     }
 
-    @Test fun `before shows the same part of the photo without the development`() = runBlocking {
+    @Test fun `before is the whole photo when it was cropped`() = runBlocking {
         eyes.faces = listOf(Box(0.76, 0.72, 0.2, 0.25))
         val id = single()
-        val key = room.shelf[id]!!.photos.single().photo
-        val before = assertNotNull(room.before(id, key))
+        val photo = room.shelf[id]!!.photos.single()
+        assertNotNull(photo.recipe!!.crop)
+        val before = assertNotNull(room.before(id, photo.photo))
         val whole = library.entries.getValue(1).sighting!!.picture
-        val crop = room.shelf[id]!!.photos.single().recipe!!.crop!!
-        assertTrue(before.width < whole.width)
-        assertEquals(before.width.toDouble(), whole.width * crop.width, 1.0)
-        // Straight crops keep the colours exactly as they were, give or take the blend between pixels.
-        val shades = whole.argb.map { it and 255 }
-        assertTrue(before.argb.all { (it and 255) in shades.min() - 1..shades.max() + 1 })
-        assertNotEquals(0, before.argb.size)
-        assertNull(room.before("nothing", key))
+        assertEquals(whole.width to whole.height, before.width to before.height)
+        assertContentEquals(whole.argb, before.argb)
+        assertNull(room.before("nothing", photo.photo))
     }
 
     @Test fun `before is the whole crooked photo when it was turned`() = runBlocking {

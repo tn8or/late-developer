@@ -3,7 +3,6 @@ package dk.latedeveloper.app
 import androidx.compose.ui.graphics.ImageBitmap
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
-import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.Freedom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -25,10 +24,11 @@ sealed interface Page {
         val review: Review,
         val isSeries: Boolean,
         val line: String,
-        /** The same part of the photo before and after, or all of it before if it was turned. Null while they are fetched. */
+        /** All of the photo before, and what was made of it after. Null while they are fetched. */
         val before: ImageBitmap?,
         val after: ImageBitmap?,
-        val crop: Cropped? = null,
+        /** False once the user has undone the crop. Null when there never was one. */
+        val isCropped: Boolean? = null,
         val strip: Map<String, ImageBitmap> = emptyMap(),
     ) : Page
     /** The end of a series. Nothing is saved or binned until the user moves on. */
@@ -75,9 +75,6 @@ sealed interface Page {
 
 /** A person or an animal with a name. */
 data class Known(val id: String, val name: String, val photos: Int, val picture: ImageBitmap?, val isHidden: Boolean = false)
-
-/** The whole photo, small, and the part that was kept. No [crop] once the user has undone it. */
-data class Cropped(val whole: ImageBitmap, val crop: Crop?)
 
 /** Everything a page can ask for. */
 interface Actions {

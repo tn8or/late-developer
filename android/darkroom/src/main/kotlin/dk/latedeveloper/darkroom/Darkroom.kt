@@ -312,12 +312,10 @@ class Darkroom(
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
 
-    /** The part of the photo that the recipe keeps, as the camera took it. All of it if it was turned, so it can be seen that it leaned. */
+    /** All of the photo as the camera took it, so it can be seen what was cropped away and whether it leaned. */
     suspend fun before(id: String, key: String, longest: Int = PREVIEW_AT): Picture? {
-        val crop = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe?.crop
-        val picture = library.picture(original(key) ?: return null, longest) ?: return null
-        if (crop != null && crop.angle != 0.0) return picture
-        return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
+        if (shelf[id] == null) return null
+        return library.picture(original(key) ?: return null, longest)
     }
 
     /** Draws the developed photo from the original, large enough to zoom in on. Null if the original can't be opened. */
@@ -752,7 +750,6 @@ class Darkroom(
         const val CLOSE_UP_AT = 4096
         const val PORTRAIT_AT = 480
         const val SEE_AT = 640
-        private val UNTOUCHED = Style("none", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)
         private const val MEASURE_AT = 128
         private const val BATCH = 25
         /** Photos to look at before the first is picked, and how many may wait until all are looked at. */

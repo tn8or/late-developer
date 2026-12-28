@@ -1,2 +1,2 @@
-da: Når Dodge har beskåret et billede, viser et lille kort nu hele billedet med en ramme om det, der blev beholdt.
-en: When Dodge has cropped a photo, a small map now shows the whole photo with a frame around what was kept.
+da: "Før" viser nu hele billedet, så du kan se, hvad Dodge har beskåret. Knappen, der fortryder beskæringen, hedder "Brug hele".
+en: Before now shows the whole photo, so you can see what Dodge cropped away.

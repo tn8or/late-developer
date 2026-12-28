@@ -24,10 +24,9 @@ struct LookScreen: View {
         Stage(room: .looking, title: title, isWide: true) {
             if let photo, let recipe = photo.recipe {
                 VStack(alignment: .leading, spacing: 12) {
-                    Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position) { closeUp = $0 } toggleCrop: {
-                        Task { await model.toggleCrop(of: photo) }
-                    }
+                    Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position) { closeUp = $0 }
                         .id(photo.photo)
+                        .overlay(alignment: .bottomLeading) { cropButton(photo).padding(12) }
                         .overlay(alignment: .topTrailing) {
                             ZStack {
                                 // With very large text the title needs the room.
@@ -69,6 +68,15 @@ struct LookScreen: View {
                 .padding(.leading, 8)
         }
         .closeUp(of: $closeUp, model: model)
+    }
+
+    @ViewBuilder private func cropButton(_ photo: SuggestedPhoto) -> some View {
+        let isCropped = photo.recipe?.crop != nil
+        if isCropped || model.undoneCrops[photo.photo] != nil {
+            Button { Task { await model.toggleCrop(of: photo) } } label: { isCropped ? Text("Undo crop") : Text("Crop again") }
+                .buttonStyle(TagButton())
+                .disabled(model.isCropping)
+        }
     }
 
     private func answer(_ action: @escaping () async -> Void) {
@@ -146,20 +154,17 @@ private struct Compare: View {
     let model: DarkroomModel
     @Binding var position: Double
     let open: (CloseUp.Photo) -> Void
-    let toggleCrop: () -> Void
     @Environment(\.stageHeight) private var stageHeight
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var before: CGImage?
     @State private var after: CGImage?
-    /// Belongs to the picture on screen, which changes a moment later than the recipe.
-    @State private var crop = Crop.whole
 
     var body: some View {
         GeometryReader { space in
             let size = space.size
             ZStack(alignment: .topLeading) {
                 Color.ink
-                BeforeAndAfter(before: before, after: after, crop: crop, position: position)
+                BeforeAndAfter(before: before, after: after, position: position)
                 if before != nil { handle.position(x: size.width * position, y: size.height / 2) }
             }
             .contentShape(.rect)
@@ -185,35 +190,15 @@ private struct Compare: View {
             Slider(value: $position, in: 0...1) { Text("Compare before and after") }
         }
         .accessibilityAction(named: Text("See it on the whole screen"), openCloseUp)
-        .overlay(alignment: .bottomLeading) { cropButton.padding(12) }
         .task(id: recipe.crop) {
             after = await model.after(photo, in: suggestion, side: 2_048)
-            crop = recipe.crop ?? .whole
             if before == nil { before = await model.before(photo) }
-        }
-    }
-
-    /// Before shows the same part as After when the photo was only cropped, so the map is what tells how much went.
-    @ViewBuilder private var cropButton: some View {
-        if recipe.crop != nil || model.undoneCrops[photo] != nil {
-            Button(action: toggleCrop) {
-                VStack(spacing: 4) {
-                    if let before {
-                        let shape = Double(before.width) / Double(before.height), width = min(84, 80 * shape)
-                        CropMap(whole: before, crop: recipe.crop).frame(width: width, height: width / shape)
-                    }
-                    recipe.crop != nil ? Text("Undo crop") : Text("Crop again")
-                }
-                .fixedSize()
-            }
-            .buttonStyle(TagButton())
-            .disabled(model.isCropping)
         }
     }
 
     private func openCloseUp() {
         guard let after else { return }
-        open(CloseUp.Photo(id: photo, suggestion: suggestion, before: before, after: after, crop: crop))
+        open(CloseUp.Photo(id: photo, suggestion: suggestion, before: before, after: after))
     }
 
     /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway,
@@ -253,24 +238,20 @@ private struct Compare: View {
     }
 }
 
-/// The developed photo fills the frame, just as it is saved. The original covers it from the left as far as `position`:
-/// the same part of it, or all of it if the photo was turned, so it can be seen how it leaned.
+/// The developed photo fills the frame, just as it is saved. All of the original covers it from the left as far as `position`,
+/// so it can be seen how it leaned and what was cropped away. A crop keeps the shape, so both fit.
 struct BeforeAndAfter: View {
     let before: CGImage?
     let after: CGImage?
-    let crop: Crop
     let position: Double
 
     var body: some View {
         GeometryReader { space in
-            let size = space.size, part = crop.toCompare
-            let whole = CGSize(width: size.width / part.width, height: size.height / part.height)
+            let size = space.size
             ZStack(alignment: .topLeading) {
                 if let after { filling(size, with: after) }
                 if let before {
-                    filling(whole, with: before)
-                        .offset(x: -part.x * whole.width, y: -part.y * whole.height)
-                        .frame(width: size.width, height: size.height, alignment: .topLeading)
+                    filling(size, with: before)
                         .mask(alignment: .leading) { Rectangle().frame(width: size.width * position) }
                 }
             }
@@ -279,48 +260,5 @@ struct BeforeAndAfter: View {
 
     private func filling(_ size: CGSize, with image: CGImage) -> some View {
         Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
-    }
-}
-
-/// The whole photo, darkened outside a frame around what was kept.
-struct CropMap: View {
-    let whole: CGImage
-    let crop: Crop?
-
-    var body: some View {
-        Image(decorative: whole, scale: 1).resizable().interpolation(.high)
-            .overlay {
-                if let crop {
-                    Canvas { context, size in
-                        // The photo was turned, so seen from the photo the frame turns the other way.
-                        context.translateBy(x: size.width / 2, y: size.height / 2)
-                        context.rotate(by: .degrees(-crop.angle))
-                        let frame = CGRect(
-                            x: (crop.x - 0.5) * size.width, y: (crop.y - 0.5) * size.height,
-                            width: crop.width * size.width, height: crop.height * size.height
-                        )
-                        var outside = Path(CGRect(x: -1.5 * size.width, y: -1.5 * size.height, width: 3 * size.width, height: 3 * size.height))
-                        outside.addRect(frame)
-                        context.fill(outside, with: .color(.ink.opacity(0.6)), style: FillStyle(eoFill: true))
-                        context.stroke(Path(frame), with: .color(.sunny), lineWidth: 2)
-                    }
-                }
-            }
-            .clipped()
-    }
-}
-
-extension Crop {
-    /// The part of the original to show beside the developed photo.
-    var toCompare: Crop { angle == 0 ? self : .whole }
-
-    /// Shares its pixels with the original, so it takes no more memory.
-    func partToCompare(of original: CGImage) -> CGImage {
-        let part = toCompare, width = Double(original.width), height = Double(original.height)
-        guard part != .whole else { return original }
-        return original.cropping(to: CGRect(
-            x: (part.x * width).rounded(), y: (part.y * height).rounded(),
-            width: (part.width * width).rounded(), height: (part.height * height).rounded()
-        )) ?? original
     }
 }

@@ -173,14 +173,11 @@ class PhotoModel(
         // While the crop is undone the old pictures stay until the new ones are there. Another photo starts empty.
         val shown = page.value as? Page.Look
         if (shown?.review?.current != key) emit(look)
-        else emit(look.copy(before = shown.before, after = shown.after, crop = shown.crop))
+        else emit(look.copy(before = shown.before, after = shown.after, isCropped = shown.isCropped))
 
-        val before = picture("before $key ${recipe.crop}") { room.before(place.id, key)?.toBitmap()?.asImageBitmap() }
-        val hasCrop = recipe.crop != null || key in place.uncropped
-        val whole = if (!hasCrop) null else picture("whole $key") {
-            room.original(key)?.let { darkroom.library.picture(it, 320) }?.toBitmap()?.asImageBitmap()
-        }
-        emit(look.copy(before = before, after = developed(key, recipe, 1600), crop = whole?.let { Cropped(it, recipe.crop) }))
+        val before = picture("before $key") { room.before(place.id, key)?.toBitmap()?.asImageBitmap() }
+        val isCropped = if (recipe.crop != null) true else if (key in place.uncropped) false else null
+        emit(look.copy(before = before, after = developed(key, recipe, 1600), isCropped = isCropped))
     }
 
     private suspend fun binned(language: Language) = Page.Bin(room.binned().mapNotNull { item ->

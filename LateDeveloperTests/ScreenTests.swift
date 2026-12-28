@@ -153,8 +153,8 @@ struct BeforeAndAfterTests {
         })
     }
 
-    private func shown(_ crop: Crop, _ after: Picture, position: Double) throws -> Picture {
-        let view = try BeforeAndAfter(before: Self.leaning.image(), after: after.image(), crop: crop, position: position)
+    private func shown(_ after: Picture, position: Double) throws -> Picture {
+        let view = try BeforeAndAfter(before: Self.leaning.image(), after: after.image(), position: position)
         let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height).background(.black))
         return try Picture(#require(renderer.cgImage))
     }
@@ -181,50 +181,24 @@ struct BeforeAndAfterTests {
     }
 
     @Test func afterIsStraightAndFillsTheFrame() throws {
-        try Self.expectStraight(shown(Self.crop, Self.developed(), position: 0))
+        try Self.expectStraight(shown(Self.developed(), position: 0))
     }
 
     @Test func beforeLeansWhenThePhotoWasTurned() throws {
-        let before = try shown(Self.crop, Self.leaning, position: 1)
+        let before = try shown(Self.leaning, position: 1)
         #expect(Self.horizon(before, before.width - 3) - Self.horizon(before, 2) > 10)
         for x in [2, before.width - 3] { #expect(Self.green(before, x, 2) > 150 && Self.green(before, x, before.height - 3) > 150) }
     }
 
-    @Test func beforeIsTheSamePartWhenThePhotoWasOnlyCropped() throws {
+    @Test func beforeIsTheWholePhotoWhenItWasOnlyCropped() throws {
         let crop = Crop(x: 0.1, y: 0.3, width: 0.5, height: 0.5, angle: 0)
         let part = Renderer(Self.leaning, Recipe(balance: .none, style: .none, crop: crop)).picture()
-        let before = try shown(crop, part, position: 1), after = try shown(crop, part, position: 0)
-        for x in [2, before.width / 2, before.width - 3] { #expect(abs(Self.horizon(before, x) - Self.horizon(after, x)) <= 2) }
-        let upClose = try Picture(crop.partToCompare(of: Self.leaning.image()))
-        #expect(upClose.width == part.width && upClose.height == part.height)
-        for x in [2, part.width / 2, part.width - 3] { #expect(abs(Self.horizon(upClose, x) - Self.horizon(part, x)) <= 1) }
-    }
-}
-
-@MainActor
-struct CropMapTests {
-    /// How green the map of a light photo is at each spot.
-    private func map(_ crop: Crop?) throws -> (Int, Int) -> Int {
-        let photo = Picture(width: 400, height: 300, rgba: (0..<400 * 300).flatMap { _ -> [UInt8] in [200, 220, 250, 255] })
-        let view = try CropMap(whole: photo.image(), crop: crop).frame(width: 200, height: 150)
-        let picture = try Picture(#require(ImageRenderer(content: view).cgImage))
-        return { x, y in Int(picture.rgba[(y * picture.width + x) * 4 + 1]) }
-    }
-
-    @Test func whatWasCroppedAwayIsDark() throws {
-        let green = try map(Crop(x: 0.1, y: 0.3, width: 0.5, height: 0.5, angle: 0))
-        for (x, y) in [(25, 50), (115, 115), (70, 80)] { #expect(green(x, y) > 200, "kept") }
-        for (x, y) in [(10, 80), (130, 80), (70, 35), (70, 130)] { #expect(green(x, y) < 140, "cropped away") }
-    }
-
-    @Test func theFrameTurnsTheOtherWay() throws {
-        let green = try map(Crop(x: 0.1, y: 0.1, width: 0.8, height: 0.8, angle: -5))
-        #expect(green(40, 13) > 200 && green(160, 16) < 140, "higher on the left")
-    }
-
-    @Test func nothingIsDarkWhenTheCropIsUndone() throws {
-        let green = try map(nil)
-        for (x, y) in [(3, 3), (196, 146), (100, 75)] { #expect(green(x, y) > 200) }
+        let before = try shown(part, position: 1), after = try shown(part, position: 0)
+        // The grass begins halfway down the photo, and higher up in the part that was kept.
+        for x in [2, before.width / 2, before.width - 3] {
+            #expect(abs(Self.horizon(before, x) - Int(75 + (Double(x) - 100) * 0.0875)) <= 2)
+            #expect(Self.horizon(before, x) - Self.horizon(after, x) > 10)
+        }
     }
 }
 
@@ -295,7 +269,7 @@ struct ClosedPhotoTests {
         for opening in 1...12 {
             let small = try #require(thumbnail(of: file, longestSide: Darkroom.previewSide))
             shown.sharpened = 0
-            shown.photo = CloseUp.Photo(id: "a", suggestion: suggestion, before: small, after: small, crop: .whole)
+            shown.photo = CloseUp.Photo(id: "a", suggestion: suggestion, before: small, after: small)
             try await wait(until: "photo \(opening) is on the screen") { shown.sharpened >= 2 && window.contentView.flatMap(zoomView) != nil }
             // Time for the sharper one to be drawn.
             try await Task.sleep(for: .milliseconds(500))

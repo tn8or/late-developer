@@ -1,7 +1,7 @@
 import Rules
 import SwiftUI
 
-/// One photo on the whole screen, to zoom in on. Before and after take each other's place, so the same spot can be compared.
+/// One photo on the whole screen, to zoom in on. Before and after take each other's place.
 struct CloseUp: View {
     struct Photo: Identifiable {
         var id: String
@@ -9,7 +9,6 @@ struct CloseUp: View {
         /// What is on screen already, until the sharper ones are ready.
         var before: CGImage?
         var after: CGImage
-        var crop: Crop
     }
 
     /// Fetches the sharper ones.
@@ -78,7 +77,7 @@ struct CloseUp: View {
 
     private var shown: CGImage {
         guard showsBefore, let before = sharp.before ?? photo.before else { return sharp.after ?? photo.after }
-        return photo.crop.partToCompare(of: before)
+        return before
     }
 
     private func choice(_ name: LocalizedStringResource, isChosen: Bool, choose: @escaping () -> Void) -> some View {
