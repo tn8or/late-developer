@@ -5,6 +5,8 @@ import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.Freedom
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** What is on screen. Plain values, so every page can be drawn in a test. */
 sealed interface Page {
@@ -13,6 +15,8 @@ sealed interface Page {
     data class Working(val inBin: Int = 0) : Page
     /** [hasStarted] when at least one photo in the library has been looked at. */
     data class Nothing(val inBin: Int = 0, val hasStarted: Boolean = true) : Page
+    /** The next find is ready, but has to wait for its time. */
+    data class Drying(val inBin: Int = 0) : Page
     data class Ready(val words: Words, val pictures: List<ImageBitmap>, val inBin: Int = 0) : Page
     data class Look(
         val review: Review,
@@ -105,6 +109,8 @@ interface Actions {
     fun bin() = Unit
     fun keepRest() = Unit
     fun toggleCrop() = Unit
+    /** Sharper pictures of the photo being looked at, for as long as they are collected. */
+    fun closeUp(photo: String): Flow<CloseUp> = emptyFlow()
     fun putBack(id: String) = Unit
     fun putOneBack() = Unit
     fun moveOn() = Unit

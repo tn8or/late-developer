@@ -25,7 +25,8 @@ class VisitTest {
     private val eyes = FakeEyes()
     private val album = FakeAlbum()
     private var now = NOW
-    private val room = Darkroom(library, eyes, album, FakePreviews(), folder, clock = { Moment(now, 0) }, seed = { 7uL })
+    private val previews = FakePreviews()
+    private val room = Darkroom(library, eyes, album, previews, folder, clock = { Moment(now, 0) }, seed = { 7uL })
     private val visit = Visit(room)
     @AfterTest fun clean() { folder.deleteRecursively() }
 
@@ -43,6 +44,25 @@ class VisitTest {
         for (other in room.shelf.all.value.filter { it.kind != Kind.TRIP }) room.shelf.remove(other.id)
         visit.look()
         assertIs<Place.Look>(visit.place.value)
+    }
+
+    @Test fun `the find on the front page stays until the next visit, also when one with newer photos gets ready`() = runBlocking {
+        for (i in 0L until 60) library.add(1 + i, NOW - (400 + i * 9) * DAY)
+        room.run()
+        room.next()!!.let { room.show(it.id); room.decide(it.id, emptySet()) }
+        now += 2 * DAY
+        val first = visit.front()!!.id
+        library.add(200, now - 3_600, shade = 40)
+        room.run()
+        val newer = room.next()!!.id
+        assertNotEquals(first, newer)
+        assertEquals(first, visit.front()!!.id)
+
+        visit.leave()
+        visit.arrive()
+        assertEquals(newer, visit.front()!!.id)
+        visit.look()
+        assertEquals(newer, assertIs<Place.Look>(visit.place.value).id)
     }
 
     @Test fun `with nothing ready, looking goes nowhere`() {
@@ -190,5 +210,16 @@ class VisitTest {
         val whole = library.entries.getValue(1).sighting!!.picture
         assertEquals(whole.width to whole.height, before.width to before.height)
         assertContentEquals(whole.argb, before.argb)
+    }
+
+    @Test fun `up close it is the developed photo that is on screen`() = runBlocking {
+        eyes.faces = listOf(Box(0.76, 0.72, 0.2, 0.25))
+        val id = single()
+        val key = room.shelf[id]!!.photos.single().photo
+        val close = assertNotNull(room.closeUp(id, key)).picture()
+        val preview = previews.kept.getValue(key)
+        assertEquals(preview.width to preview.height, close.width to close.height)
+        assertContentEquals(preview.argb, close.argb)
+        assertNull(room.closeUp("nothing", key))
     }
 }

@@ -19,7 +19,6 @@ extension ApplePhotos {
         for resource in resources where [.photo, .alternatePhoto, .pairedVideo].contains(resource.type) {
             parts.append(try await Self.part(resource, in: folder, mayDownload: mayDownload))
         }
-        let hasTwoOriginals = parts.contains { $0.type == .alternatePhoto }
         // The video as it plays now, which the user may have edited. A Live Photo that is turned off keeps only the untouched one.
         let video = resources.first { $0.type == .fullSizePairedVideo } ?? resources.first { $0.type == .pairedVideo }
         let isLive = original.mediaSubtypes.contains(.photoLive) && video != nil
@@ -32,12 +31,23 @@ extension ApplePhotos {
         let canKeepAll = PHAssetCreationRequest.supportsAssetResourceTypes(parts.map { NSNumber(value: $0.type.rawValue) })
         // Better to say that it wasn't saved than to make a still of a Live Photo.
         if isLive, !canKeepAll { throw PhotoLibraryError.notSaved }
+        do {
+            try await Self.add(canKeepAll ? parts : [], copy, like: original)
+        } catch where isLive && recipe.moment != nil {
+            // Photos may not take a still from another moment of the video. Then the copy is an ordinary photo, with the untouched
+            // Live Photo inside. The failed change left nothing behind.
+            try await Self.add(parts.filter { $0.type != .fullSizePairedVideo }, copy, like: original)
+        }
+    }
+
+    /// Adds the copy to the library, with what the user has noted about the original. Without parts it is only the developed photo.
+    private static func add(_ parts: [Part], _ copy: Data, like original: PHAsset) async throws {
+        let hasTwoOriginals = parts.contains { $0.type == .alternatePhoto }
         let albums = Self.albums(with: original)
         let details = original.extendedMetadata
-
-        try await PHPhotoLibrary.shared().performChanges { [parts] in
+        try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
-            if canKeepAll {
+            if !parts.isEmpty {
                 for part in parts { request.addResource(with: part.type, fileURL: part.url, options: part.options) }
                 if hasTwoOriginals { request.originalResourceChoice = original.originalResourceChoice }
             } else {

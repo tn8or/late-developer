@@ -108,6 +108,49 @@ struct SharedRulesTests {
         }
     }
 
+    @Test func startsFromTheNewPhotos() throws {
+        for item in try Shared.cases("picking.json", "new") {
+            let library = try photos(item["photos"]), now = try #require(item["now"].moment), since = try #require(item["since"].moment).seconds
+            #expect(Picker.new(library, since: since, now: now)?.photo == item["pick"].text, "\(item["name"])")
+            var random = SeededRandom(seed: 1)
+            let plan = Picker.next(library, now: now, since: since, taste: Taste(), random: &random)
+            if let pick = item["pick"].text { #expect(plan?.photos == [pick]) }
+        }
+    }
+
+    // darkroom-time.json
+
+    @Test func givesEachFindItsTime() throws {
+        for item in try Shared.cases("darkroom-time.json", "next") {
+            let (finds, taken) = try finds(item["finds"])
+            let next = DarkroomTime.next(finds, now: try #require(item["now"].moment)) { taken[$0.id] }
+            #expect(next?.suggestion.id == item["next"].text, "\(item["name"])")
+            #expect(next?.opens == item["opens"].moment?.seconds, "\(item["name"])")
+        }
+    }
+
+    @Test func knowsWhichPhotosAreNew() throws {
+        for item in try Shared.cases("darkroom-time.json", "newSince") {
+            let (finds, taken) = try finds(item["finds"])
+            #expect(DarkroomTime.newSince(finds) { taken[$0.id] } == item["since"].moment?.seconds, "\(item["name"])")
+        }
+    }
+
+    private func finds(_ items: JSON) throws -> ([Suggestion], [String: Int64]) {
+        var taken: [String: Int64] = [:]
+        let finds = try items.array.map { item in
+            let id = try #require(item["id"].text), made = try #require(item["made"].moment).seconds
+            taken[id] = item["taken"].moment?.seconds
+            var find = Suggestion(id: id, kind: item["kind"].text.flatMap(Suggestion.Kind.init) ?? .single, photos: [id], now: made, device: "phone")
+            if item["state"].text == "undeveloped" { return find }
+            find = try #require(find.developed(id, recipe: Recipe(balance: .none, style: StyleName.muted.style), now: made))
+            if let shown = item["shown"].moment?.seconds { find = try #require(find.shown(now: shown)) }
+            if item["state"].text == "rejected" { find = try #require(find.decided(keep: [], now: find.shownAt!)) }
+            return find
+        }
+        return (finds, taken)
+    }
+
     // series.json
 
     @Test func findsSeries() throws {
@@ -412,19 +455,55 @@ struct SharedRulesTests {
 
     @Test func saysWhatItDid() throws {
         for item in try Shared.cases("telling.json", "done") {
-            let r = item["recipe"]
-            let side = (r["area"].number ?? 1).squareRoot()
-            let recipe = Recipe(
-                balance: Balance(exposure: r["exposure"].number ?? 0, shadows: r["shadows"].number ?? 0, red: 1, green: 1, blue: 1, haze: r["haze"].number ?? 0, clarity: r["clarity"].number ?? 0),
-                style: try #require(StyleName(rawValue: r["style"].text ?? "muted")).style,
-                crop: r["angle"].number.map { Crop(x: 0, y: 0, width: side, height: side, angle: $0) },
-                touch: r["touch"].text.flatMap(Touch.Kind.init).map { Touch(kind: $0, strength: 0.3) },
-                moment: r["moment"].number
-            )
+            let recipe = try toldRecipe(item["recipe"])
             for (language, expected) in languages {
                 #expect(Caption.done(recipe, in: language) == item[expected].text, "\(item["name"])")
             }
         }
+    }
+
+    @Test func saysTheSameInSeveralWays() throws {
+        for item in try Shared.cases("telling.json", "wordings") {
+            let recipe = try toldRecipe(item["recipe"])
+            for (language, expected) in languages {
+                let wordings = item[expected].texts
+                #expect(Set(wordings).count == wordings.count)
+                for (turn, text) in wordings.enumerated() { #expect(Caption.done(recipe, turn: turn, in: language) == text) }
+                #expect(Caption.done(recipe, turn: wordings.count, in: language) != wordings.last)
+            }
+        }
+    }
+
+    @Test func takesTurnsInTheOrderPhotosAreShown() throws {
+        let recipe = Recipe(balance: .none, style: StyleName.muted.style)
+        for item in try Shared.cases("telling.json", "turns") {
+            let ids = ["a", "b", "c", "d"]
+            var all: [Suggestion] = []
+            for each in item["suggestions"].array {
+                let photos = (1...Int(each["photos"].number!)).map(String.init)
+                var suggestion = Suggestion(id: try #require(each["id"].text), kind: .trip, photos: photos, now: 0, device: "phone")
+                for photo in photos { suggestion = try #require(suggestion.developed(photo, recipe: recipe, now: 0)) }
+                if let shown = each["shown"].number { suggestion = try #require(suggestion.shown(now: Int64(shown))) }
+                all.append(suggestion)
+            }
+            for id in ids {
+                let turns = item["turns"][id].array.map { Int($0.number!) }
+                if turns.isEmpty { continue }
+                let suggestion = try #require(all.first { $0.id == id })
+                #expect(suggestion.photos.map { Caption.turn(of: $0.photo, in: suggestion, among: all) } == turns, "\(item["name"])")
+            }
+        }
+    }
+
+    private func toldRecipe(_ r: JSON) throws -> Recipe {
+        let side = (r["area"].number ?? 1).squareRoot()
+        return Recipe(
+            balance: Balance(exposure: r["exposure"].number ?? 0, shadows: r["shadows"].number ?? 0, red: 1, green: 1, blue: 1, haze: r["haze"].number ?? 0, clarity: r["clarity"].number ?? 0),
+            style: try #require(StyleName(rawValue: r["style"].text ?? "muted")).style,
+            crop: r["angle"].number.map { Crop(x: 0, y: 0, width: side, height: side, angle: $0) },
+            touch: r["touch"].text.flatMap(Touch.Kind.init).map { Touch(kind: $0, strength: 0.3) },
+            moment: r["moment"].number
+        )
     }
 
     @Test func saysHowManyAreReady() throws {

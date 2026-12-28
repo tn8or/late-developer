@@ -125,6 +125,12 @@ data class Suggestion(
         return isOver && isClearlyDifferent && freedom.key != (this.freedom ?: Freedom.CLASSIC.key)
     }
 
+    /**
+     * Whether a trip or an event may have the photo too. Otherwise a trip would lose the best photo of each day that was shown on its own.
+     * Not if it was turned down, or is still waiting for an answer.
+     */
+    val mayJoinSeries: Boolean get() = !kind.isSeries && (state == State.KEPT || state == State.SAVED || state == State.EXPIRED)
+
     companion object {
         fun new(id: String, kind: Kind, photos: List<String>, now: Long, device: String) = Suggestion(
             id, RecipeJson.VERSION, kind, State.WAITING, photos.map { SuggestedPhoto(it) }, createdAt = now, changedAt = now, device = device,

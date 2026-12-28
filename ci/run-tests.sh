@@ -55,11 +55,17 @@ else
   while kill -0 $sampler 2>/dev/null && [ $SECONDS -lt 150 ]; do sleep 2; done
   kill -9 $sampler 2>/dev/null
 fi
-# xcodebuild doesn't stop when it is asked nicely. Without its launchd the whole simulator is gone at once,
-# which leaves the Mac free for the next step.
+# xcodebuild doesn't stop when it is asked nicely.
 kill -9 $tests 2>/dev/null
-pkill -9 -x LateDeveloper
-[ -n "${UDID:-}" ] && pkill -9 -x launchd_sim
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  # Nobody else uses this machine. Without its launchd the whole simulator is gone at once, which leaves the
+  # Mac free for the next step.
+  pkill -9 -x LateDeveloper
+  [ -n "${UDID:-}" ] && pkill -9 -x launchd_sim
+elif [ -n "${UDID:-}" ]; then
+  # On somebody's own Mac, only the simulator that the tests ran in.
+  xcrun simctl shutdown "$UDID" 2>/dev/null
+fi
 kill $follower 2>/dev/null
 
 if [ $status -ne 0 ]; then
@@ -68,6 +74,7 @@ if [ $status -ne 0 ]; then
     grep -qF -e "✔ $name" -e "✘ $name" -e "➜ $name" "$log" || echo "  $name"
   done
   echo "The last lines:"; tail -40 "$log"
-  [ -f "$log.stuck" ] && grep -vE "^ *$" "$log.stuck" | cut -c1-180 | head -500
 fi
+# Also when the test got going again by itself.
+[ -f "$log.stuck" ] && grep -vE "^ *$" "$log.stuck" | cut -c1-180 | head -500
 exit $status

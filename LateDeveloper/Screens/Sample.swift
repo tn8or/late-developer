@@ -55,7 +55,7 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0)
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0, hasJustShown: screen == "drying")
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
@@ -64,7 +64,7 @@ private struct SampleView: View {
             guard let darkroom = try? await library.darkroom() else { return }
             let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, access: { access })
             self.model = model
-            if ["welcome", "refused", "working", "nothing", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
+            if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
 
             if screen == "statistics" { await model.allowStatistics(true) }
             await model.start()
@@ -103,6 +103,8 @@ private struct SampleLibrary: PhotoLibrary {
     var isTilted: Bool
     /// How many the user has answered already.
     var decided: Int
+    /// Whether the user has seen one today, so the next has to wait.
+    var hasJustShown = false
 
     /// With one suggestion made already, so that chance has no say in what is shown.
     func darkroom() async throws -> Darkroom {
@@ -114,7 +116,8 @@ private struct SampleLibrary: PhotoLibrary {
                 id: "sample", kind: ids.count == 1 ? .single : .trip, photos: ids, now: Int64(Date.now.timeIntervalSince1970), device: "sample"
             ))
         }
-        for number in 0..<decided { if let old = Suggestion.binned("old-\(number)") { try store.save(old) } }
+        for number in 0..<decided { if let old = Suggestion.binned("old-\(number)", now: .now - 2 * 86_400) { try store.save(old) } }
+        if hasJustShown, let shown = Suggestion.binned("today") { try store.save(shown) }
         return try Darkroom(folder: folder, library: self, eyes: VisionEyes(), seed: 1)
     }
 

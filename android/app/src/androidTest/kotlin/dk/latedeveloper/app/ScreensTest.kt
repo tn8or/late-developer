@@ -13,6 +13,8 @@ import android.provider.MediaStore.Images.Media
 import android.security.NetworkSecurityPolicy
 import android.util.Log
 import androidx.activity.compose.setContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -33,6 +35,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
@@ -41,12 +45,14 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList as ComposeLocales
@@ -160,6 +166,11 @@ class ScreensTest {
         app.darkroom.room.run()
     }
 
+    /** As if what was shown today was shown the day before yesterday, so the next find doesn't have to wait. */
+    private fun waitTwoDays() = app.darkroom.room.shelf.run {
+        for (item in all.value) change(item.id) { old -> old.shownAt?.let { old.copy(shownAt = it - 2 * 86_400) } }
+    }
+
     @Test fun fromHaveALookToSavedAndBackFromTheBin() {
         shoot(1, 4)
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -168,11 +179,24 @@ class ScreensTest {
             tap("Have a look")
             compose.waitUntil("both pictures", 60_000) { compose.onAllNodes(hasText("After")).fetchSemanticsNodes().isNotEmpty() }
             note("real-look", picture())
+            compose.onNodeWithContentDescription("Compare before and after").performTouchInput { click() }
+            compose.onNodeWithContentDescription("After").assertIsDisplayed()
+            val whole = picture()
+            compose.onNodeWithContentDescription("After").performTouchInput { doubleClick() }
+            compose.waitForIdle()
+            assertFalse("a double tap zooms in", whole.sameAs(picture()))
+            tap("Before")
+            compose.onNodeWithContentDescription("Before").assertIsDisplayed()
+            note("real-close-up", picture())
+            compose.onNodeWithContentDescription("Back").performClick()
             tap("Keep it")
             waitFor("Saved.")
             assertEquals(1, copies().size)
 
             tap("Back to the darkroom")
+            waitFor("The next one is hanging up to dry.")
+            note("real-drying", picture())
+            waitTwoDays()
             waitFor("Have a look")
             tap("Have a look")
             waitFor("Bin it")
@@ -363,6 +387,38 @@ class ScreensTest {
         assertEquals("a long row fills the width", 304f, height.value * shapes.sum() + 4 * 7, 0.01f)
     }
 
+    @Test fun aPhotoStaysOnTheScreenHoweverItIsZoomed() {
+        val screen = Size(400f, 800f)
+        val photo = Zoom.fitted(4f / 3, screen)
+        assertEquals(Size(400f, 300f), photo)
+        val middle = Offset(200f, 400f)
+        fun Zoom.by(by: Float, around: Offset = middle, pan: Offset = Offset.Zero) = changed(by, around, pan, photo, screen)
+        assertEquals("can't be moved when all of it is there", Zoom(), Zoom().by(1f, pan = Offset(50f, 50f)))
+        assertEquals("never smaller", 1f, Zoom().by(0.5f).scale)
+        assertEquals("never closer than this", Zoom.MOST, Zoom().by(20f).scale)
+        assertEquals("what is under the finger stays there", Offset(200f, 0f), Zoom().by(3f, Offset(100f, 400f)).offset)
+        assertEquals("not past the left edge", Offset(400f, 50f), Zoom().by(3f).by(1f, pan = Offset(900f, 900f)).offset)
+        assertEquals("back in the middle when zoomed out", Zoom(), Zoom().by(3f, Offset.Zero).by(0.1f, Offset.Zero))
+    }
+
+    @Test fun aTapOnThePhotosOpensTheFind() {
+        var looks = 0
+        val actions = object : Actions { override fun look() { looks++ } }
+        val photos = List(3) { landscape(it, 400, 300).asImageBitmap() }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun show(pictures: Int) {
+                scenario.onActivity { it.setContent { PhotoPage(Page.Ready(Words("Found one.", ""), photos.take(pictures)), actions) } }
+                compose.waitForIdle()
+            }
+            show(3)
+            compose.onNodeWithTag("film").performTouchInput { click() }
+            compose.runOnIdle { assertEquals(1, looks) }
+            show(1)
+            compose.onNodeWithContentDescription(app.getString(R.string.developed_photo)).performTouchInput { click() }
+            compose.runOnIdle { assertEquals(2, looks) }
+        }
+    }
+
     @Test fun everyPageFits() = everyPageFits("en", mapOf())
 
     @Test fun everyPageFitsInDanish() = everyPageFits("da", mapOf(
@@ -530,7 +586,7 @@ class ScreensTest {
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val known = listOf("Kiks", "Pelle", "Nougat", "Ida").mapIndexed { i, name -> Known("$i", name, 1 + i * 11, photos[i], isHidden = i == 1) }
         val pages = mapOf(
-            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "not-started" to Page.Nothing(hasStarted = false),
+            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "drying" to Page.Drying(2), "not-started" to Page.Nothing(hasStarted = false),
             "ready" to Page.Ready(Words(say("Found one from last July."), say("Put a little light on the subject.")), photos.take(1), 1),
             "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Straightened it up.")), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),

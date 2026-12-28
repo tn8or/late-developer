@@ -14,6 +14,7 @@ struct RootView: View {
             case .unreadable: UnreadableScreen(model: model)
             case .working: WorkingScreen(model: model)
             case .nothing: NothingScreen(model: model)
+            case .drying: DryingScreen(model: model)
             case .found(let suggestion): FoundScreen(suggestion: suggestion, model: model).id(suggestion.id)
             case .look(let suggestion): LookScreen(suggestion: suggestion, model: model)
             case .done(let suggestion): DoneScreen(suggestion: suggestion, model: model)
@@ -36,7 +37,7 @@ struct RootView: View {
         .onVisit {
             await model.start()
         } leave: {
-            await model.settle()
+            await model.leave()
             await Teller.shared.tell(from: Darkroom.shared)
         }
     }

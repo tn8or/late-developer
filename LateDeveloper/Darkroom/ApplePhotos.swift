@@ -35,6 +35,13 @@ struct ApplePhotos: PhotoLibrary {
         }
     }
 
+    func edited(_ ids: [String]) async -> [String: Date] {
+        guard isAllowed, !ids.isEmpty else { return [:] }
+        // The date also moves when a photo becomes a favourite, so on its own it doesn't say that the picture has changed.
+        let changed = Self.list(PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)).filter(\.hasAdjustments)
+        return Dictionary(changed.compactMap { asset in asset.modificationDate.map { (asset.localIdentifier, $0) } }) { first, _ in first }
+    }
+
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage {
         let asset = try Self.asset(id)
         let options = PHImageRequestOptions()
@@ -48,20 +55,22 @@ struct ApplePhotos: PhotoLibrary {
         }
         #if os(macOS)
         // Comes upright already.
-        let image: CGImage? = await withCheckedContinuation { continuation in
-            PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { image, _ in
-                continuation.resume(returning: image?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let answer: Answer<CGImage> = await Self.answer(inTime: mayDownload) { once in
+            PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { image, info in
+                once.resume(Answer(image: image?.cgImage(forProposedRect: nil, context: nil, hints: nil), isInCloud: Self.isInCloud(info)))
             }
         }
-        guard let image, isEnough(image.width, image.height) else { throw PhotoLibraryError.unreadable }
+        guard let image = answer.image else { throw answer.isInCloud ? PhotoLibraryError.inCloud : .unreadable }
+        guard isEnough(image.width, image.height) else { throw PhotoLibraryError.inCloud }
         return image
         #else
-        let image: UIImage? = await withCheckedContinuation { continuation in
-            PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { image, _ in
-                continuation.resume(returning: image)
+        let answer: Answer<UIImage> = await Self.answer(inTime: mayDownload) { once in
+            PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFit, options: options) { image, info in
+                once.resume(Answer(image: image, isInCloud: Self.isInCloud(info)))
             }
         }
-        guard let image, isEnough(Int(image.size.width * image.scale), Int(image.size.height * image.scale)) else { throw PhotoLibraryError.unreadable }
+        guard let image = answer.image else { throw answer.isInCloud ? PhotoLibraryError.inCloud : .unreadable }
+        guard isEnough(Int(image.size.width * image.scale), Int(image.size.height * image.scale)) else { throw PhotoLibraryError.inCloud }
         if image.imageOrientation == .up, let upright = image.cgImage { return upright }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -69,6 +78,26 @@ struct ApplePhotos: PhotoLibrary {
         guard let result = upright.cgImage else { throw PhotoLibraryError.unreadable }
         return result
         #endif
+    }
+
+    private struct Answer<Image: Sendable>: Sendable {
+        var image: Image?
+        var isInCloud: Bool
+    }
+
+    private static func isInCloud(_ info: [AnyHashable: Any]?) -> Bool { info?[PHImageResultIsInCloudKey] as? Bool ?? false }
+
+    /// What Photos answers. Now and then it never does when it has to fetch a photo, and then this gives up after a while.
+    private static func answer<Image: Sendable>(inTime: Bool, _ ask: (Once<Answer<Image>>) -> PHImageRequestID) async -> Answer<Image> {
+        await withCheckedContinuation { continuation in
+            let once = Once(continuation)
+            let request = ask(once)
+            guard inTime else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(60))
+                if once.resume(Answer(image: nil, isInCloud: true)) { PHImageManager.default().cancelImageRequest(request) }
+            }
+        }
     }
 
     func original(of id: String, mayDownload: Bool) async throws -> Data {

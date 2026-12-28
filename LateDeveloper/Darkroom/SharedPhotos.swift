@@ -38,6 +38,7 @@ struct SharedPhotos: PhotoLibrary {
 
     var isAllowed: Bool { library.isAllowed }
     func photos() async -> [LibraryPhoto] { await library.photos() }
+    func edited(_ ids: [String]) async -> [String: Date] { await library.edited(ids.filter { !isShared($0) }) }
 
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage {
         guard isShared(id) else { return try await library.picture(of: id, longestSide: longestSide, mayDownload: mayDownload) }

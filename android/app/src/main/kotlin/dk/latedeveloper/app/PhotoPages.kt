@@ -47,9 +47,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +79,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -85,6 +89,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -119,6 +124,10 @@ fun PhotoPage(page: Page, actions: Actions) {
             Mint, Color(0xFF6FC4BA),
             stringResource(if (page.hasStarted) R.string.nothing_title else R.string.not_started_title),
             stringResource(if (page.hasStarted) R.string.nothing_line else R.string.not_started_line),
+            Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) },
+        ) {}
+        is Page.Drying -> Scene(
+            Mint, Color(0xFF6FC4BA), stringResource(R.string.drying_title), stringResource(R.string.drying_line),
             Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) },
         ) {}
         is Page.Ready -> ReadyPage(page, actions)
@@ -203,6 +212,8 @@ private fun WorkingPage(page: Page.Working, actions: Actions) {
 @Composable
 private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color(0xFFF5A81C), { Corner(page.inBin, Ink, actions) }) {
     Heading(page.words.title, page.words.line, Ink)
+    // The photos open the find too. Only for fingers, as a screen reader has the button.
+    val opens = Modifier.pointerInput(actions) { detectTapGestures { actions.look() } }
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp)) {
         if (page.pictures.size == 1) {
             val picture = page.pictures.single()
@@ -211,11 +222,11 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
             Canvas(Modifier.fillMaxWidth().height(24.dp)) {
                 drawPath(Path().apply { moveTo(0f, 0f); quadraticTo(size.width / 2, size.height * 1.4f, size.width, 0f) }, Ink, style = Stroke(4.dp.toPx()))
             }
-            Print(picture, shape, Modifier.padding(start = 28.dp, top = 14.dp).width(width).rotate(-3f))
+            Print(picture, shape, Modifier.padding(start = 28.dp, top = 14.dp).width(width).rotate(-3f).then(opens))
             Dodge(Mood.READY, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp).width(minOf(178.dp, maxHeight * 0.36f)))
         } else {
             val frames = frameHeight(page.pictures.map { it.width.toFloat() / it.height }, maxWidth - FilmEdge * 2, maxHeight * 0.5f - FilmHoles)
-            Film(page.pictures, frames, Modifier.padding(top = 8.dp))
+            Film(page.pictures, frames, Modifier.padding(top = 8.dp).testTag("film").then(opens))
             // He is a quarter taller than he is wide, and stands clear of the film.
             Dodge(Mood.IDLE, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, maxHeight * 0.5f, (maxHeight - frames - FilmHoles - 16.dp) * 0.8f)), look = -4f, film = false)
         }
@@ -224,8 +235,19 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
 }
 
 @Composable
-private fun LookPage(page: Page.Look, actions: Actions) = Box(Modifier.fillMaxSize().background(Blue)) {
-    var position by remember(page.review.current) { mutableFloatStateOf(0.5f) }
+private fun LookPage(page: Page.Look, actions: Actions) {
+    val position = remember(page.review.current) { mutableFloatStateOf(0.5f) }
+    var isLarge by rememberSaveable(page.review.current) { mutableStateOf(false) }
+    if (isLarge && page.before != null && page.after != null) {
+        CloseUpPage(page.review.current, page.before, page.after, actions) { isLarge = false }
+    } else {
+        SideBySide(page, position, actions) { isLarge = true }
+    }
+}
+
+@Composable
+private fun SideBySide(page: Page.Look, at: MutableFloatState, actions: Actions, onOpen: () -> Unit) = Box(Modifier.fillMaxSize().background(Blue)) {
+    var position by at
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(end = 20.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
@@ -242,7 +264,7 @@ private fun LookPage(page: Page.Look, actions: Actions) = Box(Modifier.fillMaxSi
             val shape = if (after == null) 0.8f else after.width.toFloat() / after.height
             val width = minOf(maxWidth, maxHeight * shape)
             Box(Modifier.size(width, width / shape).background(Ink, RoundedCornerShape(18.dp)).padding(4.dp).clip(RoundedCornerShape(14.dp))) {
-                if (after != null && page.before != null) Compare(page.before, after, position) { position = it }
+                if (after != null && page.before != null) Compare(page.before, after, position, onOpen = onOpen) { position = it }
                 page.crop?.let { CropMap(it, Modifier.align(Alignment.BottomStart).padding(10.dp), actions::toggleCrop) }
             }
         }
@@ -545,16 +567,17 @@ private fun Mark(kept: Boolean, modifier: Modifier) = Canvas(modifier.size(22.dp
     drawPath(sign, Ink, style = Stroke(3.dp.toPx()))
 }
 
-/** Before on the left of the handle, after on the right. */
+/** Before on the left of the handle, after on the right. A tap opens the photo on the whole screen. */
 @Composable
-private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, name: String = stringResource(R.string.compare), onMove: (Float) -> Unit) = BoxWithConstraints(
+private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, name: String = stringResource(R.string.compare), open: String = stringResource(R.string.full_screen), onOpen: () -> Unit, onMove: (Float) -> Unit) = BoxWithConstraints(
     Modifier.fillMaxSize()
-        .pointerInput(Unit) { detectTapGestures { onMove((it.x / size.width).coerceIn(0f, 1f)) } }
+        .pointerInput(Unit) { detectTapGestures { onOpen() } }
         .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> change.consume(); onMove((change.position.x / size.width).coerceIn(0f, 1f)) } }
         .semantics {
             contentDescription = name
             progressBarRangeInfo = ProgressBarRangeInfo(position, 0f..1f)
             setProgress { onMove(it.coerceIn(0f, 1f)); true }
+            onClick(open) { onOpen(); true }
         },
 ) {
     Image(after, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

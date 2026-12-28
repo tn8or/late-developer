@@ -38,7 +38,9 @@ class TallyTest {
         room.run()
     }
 
+    /** One a day. */
     private fun decide(keep: Boolean) = runBlocking {
+        now += DAY
         visit.look()
         if (keep) visit.keep() else visit.bin()
     }

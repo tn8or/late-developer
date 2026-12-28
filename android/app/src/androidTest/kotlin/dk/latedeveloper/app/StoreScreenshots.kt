@@ -81,6 +81,8 @@ class StoreScreenshots {
             take("06-saved")
             tap(R.string.back_to_darkroom)
             waitFor(R.string.nothing_title)
+            // The next find would otherwise wait until tomorrow.
+            app.darkroom.room.shelf.run { for (item in all.value) change(item.id) { old -> old.shownAt?.let { old.copy(shownAt = it - 2 * 86_400) } } }
 
             // A day at the beach is a trip only for someone who lives somewhere else.
             // At home they mostly photograph the inside of a pocket, which the app has no wish to show anyone.
@@ -134,9 +136,17 @@ class StoreScreenshots {
         val end = SystemClock.uptimeMillis() + 120_000
         while (true) {
             look()?.let { return it }
-            check(SystemClock.uptimeMillis() < end) { "Waited in vain for $what" }
+            check(SystemClock.uptimeMillis() < end) { "Waited in vain for $what. On screen: ${onScreen()}" }
             Thread.sleep(100)
         }
+    }
+
+    /** Which app is in front, what it says, and a picture of it that take.sh brings home with the others. */
+    private fun onScreen(): String {
+        shell("screencap -p $folder/stuck.png")
+        val window = instrumentation.uiAutomation.rootInActiveWindow ?: return "no window that can be read"
+        val words = everything(window).mapNotNull { it.text ?: it.contentDescription }.joinToString(" | ")
+        return "${window.packageName}: $words"
     }
 
     private fun find(text: String): AccessibilityNodeInfo? =

@@ -9,6 +9,8 @@
     <string name="open_log">Log</string>
     <string name="nothing_title">Ikke noget at vække dig for.</string>
     <string name="nothing_line">Han prøver igen, næste gang du lader.</string>
+    <string name="drying_title">Det næste hænger til tørre.</string>
+    <string name="drying_line">Ét om dagen. Han lader sig ikke skynde på.</string>
     <!-- Before the first time on the charger -->
     <string name="not_started_title">Han er ikke gået i gang endnu.</string>
     <string name="not_started_line">Sæt laderen til, så kigger han dine billeder igennem.</string>
@@ -35,6 +37,7 @@
     <string name="original_stays">Originalen bliver, som den var.</string>
     <string name="undo_crop">Vis hele</string>
     <string name="crop_again">Beskær igen</string>
+    <string name="full_screen">Vis i fuld skærm</string>
 
     <!-- After a decision -->
     <string name="saving_title">Laver en kopi.</string>
@@ -75,13 +78,13 @@
 
     <!-- How far he may go -->
     <string name="far_title">Hvor langt må han gå?</string>
-    <string name="far_line">Det gælder de næste billeder. Originalen rører han aldrig.</string>
+    <string name="far_line">Originalen rører han aldrig.</string>
     <string name="far_classic">Klassisk fremkaldelse</string>
-    <string name="far_classic_line">Dodge går til den med beskærersaksen, pifter farverne op og holder fokus på dit motiv.</string>
+    <string name="far_classic_line">Beskærersaks, friske farver og fokus på dit motiv.</string>
     <string name="far_steady">Hold kameraet stille</string>
-    <string name="far_steady_line">Det hele fra før. Er et Motion Photo rystet, finder Dodge et skarpere øjeblik i videoen. Det får færre pixels end originalen, men intet er gættet.</string>
+    <string name="far_steady_line">Finder også et skarpere øjeblik i rystede Motion Photos.</string>
     <string name="far_wild">AI-Balalejka</string>
-    <string name="far_wild_line">Fuld kreativitet. Nissehuer, solskin på en gråvejrsdag, og hvad vi ellers kan finde på.</string>
+    <string name="far_wild_line">Nissehuer og solskin på en gråvejrsdag.</string>
     <string name="far_not_yet">Ikke fremkaldt endnu.</string>
 
     <!-- The licences -->

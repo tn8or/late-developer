@@ -59,8 +59,14 @@ class Visit(private val room: Darkroom) {
     private val now = MutableStateFlow<Place>(Place.Front)
     val place: StateFlow<Place> = now.asStateFlow()
 
+    @Volatile private var onFront: String? = null
+    @Volatile private var isAway = false
+
+    /** The find on the front page. It stays until it is answered or the user leaves the app, also if one with newer photos gets ready. */
+    fun front(): Suggestion? = onFront?.let(room::still) ?: room.next().also { onFront = if (isAway) null else it?.id }
+
     fun look() {
-        val next = room.next() ?: return
+        val next = front() ?: return
         open(room.show(next.id) ?: next)
     }
 
@@ -266,8 +272,13 @@ class Visit(private val room: Darkroom) {
         const val MOST_ASKED = 12
     }
 
-    /** The app is out of sight. A series that was gone through counts. */
+    /** The app is in sight. */
+    fun arrive() { isAway = false }
+
+    /** The app is out of sight. A series that was gone through counts. The next visit may begin with another find. */
     suspend fun leave() {
+        isAway = true
+        onFront = null
         if (now.value is Place.Done) finish()
     }
 

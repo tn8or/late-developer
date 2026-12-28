@@ -3,7 +3,7 @@ import Rules
 import Synchronization
 
 /// Develops the short video of a Live Photo with the same recipe as the photo. The sound follows along untouched,
-/// and so do the marks that tie the video to its photo.
+/// and so do the marks that tie the video to its photo. If the photo is now another moment of the video, that moment is marked.
 enum LiveVideo {
     private static let stillTime = "mdta/com.apple.quicktime.still-image-time"
 
@@ -40,32 +40,36 @@ enum LiveVideo {
         writer.add(framesIn)
 
         // Sound, and the mark of when the photo was taken
-        var untouched: [(AVAssetReaderTrackOutput, AVAssetWriterInput)] = []
+        var untouched: [(input: AVAssetWriterInput, next: () -> Bool?)] = []
         for type in [AVMediaType.audio, .metadata] {
             for track in try await video.loadTracks(withMediaType: type) {
                 guard let format = try await track.load(.formatDescriptions).first else { continue }
                 // The other notes the iPhone makes are about the pictures as they were.
-                if type == .metadata, !marksThePhoto(format) { continue }
+                if type == .metadata, recipe.moment != nil || !marksThePhoto(format) { continue }
                 let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
                 let input = AVAssetWriterInput(mediaType: type, outputSettings: nil, sourceFormatHint: format)
                 guard reader.canAdd(output), writer.canAdd(input) else { throw PhotoLibraryError.notSaved }
                 reader.add(output)
                 writer.add(input)
-                untouched.append((output, input))
+                untouched.append((input, { output.copyNextSampleBuffer().map(input.append) }))
             }
+        }
+        if let moment = recipe.moment {
+            let (input, group) = try mark(at: moment)
+            guard writer.canAdd(input) else { throw PhotoLibraryError.notSaved }
+            let marks = AVAssetWriterInputMetadataAdaptor(assetWriterInput: input)
+            writer.add(input)
+            var isMarked = false
+            untouched.append((input, {
+                if isMarked { return nil }
+                isMarked = true
+                return marks.append(group)
+            }))
         }
 
         guard reader.startReading(), writer.startWriting() else { throw reader.error ?? writer.error ?? PhotoLibraryError.unreadable }
         writer.startSession(atSourceTime: .zero)
-        // Each is used by one task only, and the writer may be asked from anywhere how it is doing.
-        nonisolated(unsafe) let target = writer, inputs = untouched
-        let progress = Progress()
-        async let others: Void = withTaskGroup { group in
-            for (output, input) in inputs {
-                group.addTask { await feed(input, of: target, progress) { output.copyNextSampleBuffer().map(input.append) } }
-            }
-        }
-        await feed(framesIn, of: writer, progress) {
+        let developed: () -> Bool? = {
             guard let sample = frames.copyNextSampleBuffer() else { return nil }
             guard let frame = sample.imageBuffer, let pool = buffers.pixelBufferPool else { return true }   // a mark without a picture
             var result: CVPixelBuffer?
@@ -74,9 +78,10 @@ enum LiveVideo {
             draw(Renderer(Picture(frame, quarterTurns: turns), recipe), into: result)
             return buffers.append(result, withPresentationTime: sample.presentationTimeStamp)
         }
-        await others
-
-        if reader.status == .completed, writer.status == .writing, !Task.isCancelled { await writer.finishWriting() }
+        guard await transfer([(input: framesIn, next: developed)] + untouched, from: reader, to: writer) else {
+            try Task.checkCancellation()
+            throw PhotoLibraryError.notSaved
+        }
         guard writer.status == .completed else {
             let error = writer.error ?? reader.error ?? PhotoLibraryError.notSaved
             reader.cancelReading()
@@ -85,28 +90,95 @@ enum LiveVideo {
         }
     }
 
+    /// Writes all the tracks and finishes the file. Each track has a thread of its own, since the reader may keep one waiting,
+    /// and Swift has few to share. `next` hands over one piece, and returns nil when there are no more, or false if it failed.
+    ///
+    /// False if the task was cancelled, or nothing has moved for as long as `patience`. Then the reader and the writer must be left alone:
+    /// a thread that waits for an answer can't be stopped, so it is left behind, and the last one to come back tidies up.
+    static func transfer(
+        _ tracks: [(input: AVAssetWriterInput, next: () -> Bool?)], from reader: AVAssetReader, to writer: AVAssetWriter,
+        patience: Duration = .seconds(60)
+    ) async -> Bool {
+        // Each track is used by one thread only, and the writer may be asked from anywhere how it is doing.
+        nonisolated(unsafe) let tracks = tracks, reader = reader, writer = writer
+        let progress = Progress(), threads = DispatchGroup(), watch = DispatchQueue(label: "dk.latedeveloper.video.watch")
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { answer in
+                progress.begin(answer)
+                for number in tracks.indices {
+                    DispatchQueue(label: "dk.latedeveloper.video.\(number)").async(group: threads) {
+                        feed(tracks[number].input, of: writer, progress, next: tracks[number].next)
+                    }
+                }
+                threads.notify(queue: watch) {
+                    if progress.isOver {
+                        reader.cancelReading()
+                        writer.cancelWriting()
+                    } else if reader.status == .completed, writer.status == .writing {
+                        progress.moved()
+                        writer.finishWriting { progress.end(true) }
+                    } else {
+                        progress.end(true)
+                    }
+                }
+                progress.giveUp(after: patience, on: watch)
+            }
+        } onCancel: {
+            progress.end(false)
+        }
+    }
+
     /// Hands over one piece at a time, as fast as they can be written, until `next` has no more or fails.
     /// It asks now and then instead of waiting to be told, since a writer that has failed tells nobody.
-    /// If nothing has moved for a minute it gives up, so one video can't stop the darkroom.
-    private static func feed(_ input: AVAssetWriterInput, of writer: AVAssetWriter, _ progress: Progress, next: () -> Bool?) async {
-        while writer.status == .writing, !Task.isCancelled {
+    private static func feed(_ input: AVAssetWriterInput, of writer: AVAssetWriter, _ progress: Progress, next: () -> Bool?) {
+        while writer.status == .writing, !progress.isOver {
             if !input.isReadyForMoreMediaData {
-                if progress.hasStopped { return writer.cancelWriting() }
-                try? await Task.sleep(for: .milliseconds(5))
-            } else if next() != true {
+                Thread.sleep(forTimeInterval: 0.005)
+            } else if autoreleasepool(invoking: next) != true {
                 break
             } else {
                 progress.moved()
             }
         }
-        if writer.status == .writing { input.markAsFinished() }
+        if writer.status == .writing, !progress.isOver { input.markAsFinished() }
     }
 
-    /// When any of the tracks last got further. One may well wait long for another.
+    /// When any of the tracks last got further, since one may well wait long for another, and who waits for the result.
     private final class Progress: Sendable {
-        private let last = Mutex(SuspendingClock.now)
-        var hasStopped: Bool { last.withLock { SuspendingClock.now - $0 > .seconds(60) } }
-        func moved() { last.withLock { $0 = .now } }
+        private struct State {
+            var last = SuspendingClock.now
+            var isOver = false
+            var answer: CheckedContinuation<Bool, Never>?
+        }
+        private let state = Mutex(State())
+
+        var isOver: Bool { state.withLock { $0.isOver } }
+        func moved() { state.withLock { $0.last = .now } }
+
+        func begin(_ answer: CheckedContinuation<Bool, Never>) {
+            let isLate = state.withLock { state in
+                if !state.isOver { state.answer = answer }
+                return state.isOver
+            }
+            if isLate { answer.resume(returning: false) }   // cancelled before it began
+        }
+
+        /// Only the first answer counts.
+        func end(_ isDone: Bool) {
+            let answer = state.withLock { state in
+                defer { state.answer = nil }
+                state.isOver = true
+                return state.answer
+            }
+            answer?.resume(returning: isDone)
+        }
+
+        func giveUp(after patience: Duration, on queue: DispatchQueue) {
+            queue.asyncAfter(deadline: .now() + 1) { [self] in
+                if isOver { return }
+                if state.withLock({ SuspendingClock.now - $0.last > patience }) { end(false) } else { giveUp(after: patience, on: queue) }
+            }
+        }
     }
 
     private static func draw(_ renderer: Renderer, into buffer: CVPixelBuffer) {
@@ -138,6 +210,27 @@ enum LiveVideo {
     /// How many quarter turns clockwise bring the stored pictures upright.
     private static func quarterTurns(_ transform: CGAffineTransform) -> Int {
         (Int((atan2(transform.b, transform.a) / (.pi / 2)).rounded()) + 4) % 4
+    }
+
+    /// The mark that the camera makes, at another time.
+    private static func mark(at seconds: Double) throws -> (AVAssetWriterInput, AVTimedMetadataGroup) {
+        let type = kCMMetadataBaseDataType_SInt8 as String
+        let item = AVMutableMetadataItem()
+        item.identifier = AVMetadataIdentifier(stillTime)
+        item.dataType = type
+        item.value = 0 as NSNumber
+        var format: CMFormatDescription?
+        CMMetadataFormatDescriptionCreateWithMetadataSpecifications(
+            allocator: nil, metadataType: kCMMetadataFormatType_Boxed, metadataSpecifications: [[
+                kCMMetadataFormatDescriptionMetadataSpecificationKey_Identifier: stillTime,
+                kCMMetadataFormatDescriptionMetadataSpecificationKey_DataType: type,
+            ] as [CFString: Any]] as CFArray, formatDescriptionOut: &format)
+        guard let format else { throw PhotoLibraryError.notSaved }
+        let start = CMTime(seconds: seconds, preferredTimescale: 600)
+        return (
+            AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: format),
+            AVTimedMetadataGroup(items: [item], timeRange: CMTimeRange(start: start, duration: CMTime(value: 1, timescale: 600)))
+        )
     }
 
     private static func marksThePhoto(_ format: CMFormatDescription) -> Bool {

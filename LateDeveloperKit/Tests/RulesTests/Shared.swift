@@ -112,6 +112,7 @@ func photos(_ items: JSON) throws -> [PhotoFacts] {
                 isDocument: flags.contains("document"),
                 isUnavailable: flags.contains("unavailable"),
                 wasInSeries: flags.contains("inSeries"),
+                mayJoinSeries: flags.contains("shownAlone"),
                 isSeen: !flags.contains("unseen")
             )
         }
@@ -141,7 +142,8 @@ func scene(_ json: JSON) -> SceneFacts {
         width: size[0], height: size[1], horizon: json["horizon"].number, subject: json["subject"].box,
         people: json["people"].array.compactMap(\.box), faces: json["faces"].array.compactMap(\.box),
         upright: json["upright"].number, things: json["things"].array.compactMap(\.box),
-        clutter: json["clutter"].array.compactMap(\.box), metres: json["metres"].number
+        clutter: json["clutter"].array.compactMap(\.box), metres: json["metres"].number,
+        isExact: json["exact"].number == 1
     )
 }
 
