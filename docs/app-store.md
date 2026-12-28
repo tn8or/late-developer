@@ -1,6 +1,6 @@
 # The App Store page
 
-The texts for App Store Connect (LATE-87), written in December 2026. For the App Store page of the first version, 2 March 2027. A draft until it is approved. The plan with dates is in LATE-85.
+The texts for App Store Connect (LATE-87), written in December 2026. For the App Store page of the first version, 2 March 2027. A draft until it is approved. They are written in the voice of the app's maker, so keep it that way: plain, a little dry, and no slogans. The plan with dates is in LATE-85.
 
 It only says what the iPhone and Mac app on main does now. Read it again when the launch version is settled:
 
@@ -32,16 +32,16 @@ iPhone and Mac have a page each, with the same texts.
 Late Developer
 ```
 
-**Subtitle** (27 of 30)
+**Subtitle** (25 of 30)
 
 ```
-Forgotten photos, developed
+Photos you forgot you had
 ```
 
-**Promotional text** (143 of 170)
+**Promotional text** (145 of 170)
 
 ```
-You have thousands of photos you never look at. Dodge goes through them while your phone is charging, and develops the ones worth another look.
+Your phone is full of photos you never got back to. Dodge goes through them while it's charging anyway, and develops the ones worth another look.
 ```
 
 **Keywords** (100 of 100)
@@ -50,38 +50,32 @@ You have thousands of photos you never look at. Dodge goes through them while yo
 darkroom,camera roll,library,edit,enhance,straighten,crop,light,colour,memories,holiday,trip,private
 ```
 
-**Description** (1522 of 4000)
+**Description** (1634 of 4,000)
 
 ```
-Most of us have thousands of photos we never look at again. Late Developer goes and finds them.
+Your phone is full of photos you meant to look at again. You probably won't.
 
-While your iPhone is charging, or your Mac is on power, it goes through your library. It picks a photo or a small series worth another look and develops a copy. You compare before and after, and keep it or bin it. That’s all there is to do.
+So Late Developer does it for you. While your iPhone is charging, or your Mac is on power, it goes through your library and picks a photo (or a small series) worth another look. It develops a copy, and you get a before and after. Keep it or bin it. That's about it.
 
-MEET DODGE
-Dodge is a small film canister in an apron, and he does the work. He sorts out the light and the colours, puts a crooked horizon straight and crops when it helps. Then he tells you what he did, in plain words. He’s rarely excited about it.
+The one doing the work is Dodge. He's a small film canister in an apron. He sorts out the light and colours, straightens the horizon if it needs it, and crops when that helps. Then he tells you what he did, without making a fuss about it.
 
-WHAT HE FINDS
-• Single photos you’d forgotten about.
-• Trips and busy days, picked out and given one look, so they belong together.
-• The sharper moment in a shaken Live Photo, if you let him look for it.
+He can also spot a trip or a busy day, pick out the photos and give them the same look, so they belong together. And if you let him, he'll go through the video in a shaken Live Photo to find a sharper moment.
 
-YOU DECIDE
-• Your original is never changed. What you keep is saved as a copy next to it.
-• Undo his crop if you liked it better before.
-• Changed your mind about one you binned? You have 30 days.
+You're still the one deciding:
+
+• The original is left alone. What you keep is saved as a copy next to it.
+• Not a fan of the crop? Undo it.
+• Binned one by mistake? You've got 30 days to change your mind.
 • He learns from what you keep and what you bin.
-• Choose how far he may go.
+• You choose how far he can go.
 
-IN A HURRY?
-Share a photo to the app, and it jumps the queue.
+If you already have a photo in mind, share it to the app and it jumps the queue.
 
-YOUR PHOTOS STAY YOURS
-Everything is developed on your own device, and the app never uploads your photos. No account, no ads and no tracking. You can choose to send anonymous statistics about his edits. That’s off until you say yes.
+The photos are developed on your own device, and the app never uploads them. No account, no ads, no tracking. You can say yes to sending anonymous statistics about his edits, so I can make them better. It's off until you do.
 
-ON THE MAC
-Dodge sits in the menu bar and carries on when you close the window, as long as the Mac is on power.
+On the Mac, Dodge lives in the menu bar. You can close the window, and he'll carry on as long as the Mac is on power.
 
-Late Developer is in English and Danish.
+It's made by one developer in Denmark (me), so you can have it in English or Danish. Dodge isn't thrilled in either of them.
 ```
 
 ## Danish
@@ -92,16 +86,16 @@ Late Developer is in English and Danish.
 Late Developer
 ```
 
-**Subtitle** (26 of 30)
+**Subtitle** (24 of 30)
 
 ```
-Glemte billeder, fremkaldt
+Billeder, du havde glemt
 ```
 
-**Promotional text** (141 of 170)
+**Promotional text** (147 of 170)
 
 ```
-Du har tusindvis af billeder, du aldrig kigger på. Dodge går dem igennem, mens telefonen lader, og fremkalder dem, der fortjener et kig mere.
+Telefonen er fuld af billeder, du aldrig fik kigget på igen. Dodge går dem igennem, mens den alligevel lader, og fremkalder dem, der er værd at se.
 ```
 
 **Keywords** (100 of 100)
@@ -110,38 +104,32 @@ Du har tusindvis af billeder, du aldrig kigger på. Dodge går dem igennem, mens
 mørkekammer,foto,kamerarulle,redigering,ret op,beskær,lys,farver,minder,ferie,tur,bibliotek,privat
 ```
 
-**Description** (1620 of 4000)
+**Description** (1817 of 4,000)
 
 ```
-De fleste af os har tusindvis af billeder, vi aldrig kigger på igen. Late Developer finder dem frem.
+Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
 
-Mens din iPhone lader, eller din Mac er på strøm, går appen dit fotobibliotek igennem. Den finder et billede eller en lille serie, der fortjener et kig mere, og fremkalder en kopi. Du sammenligner før og efter, og så gemmer eller kasserer du. Mere er der ikke i det.
+Så det gør Late Developer for dig. Mens din iPhone lader, eller din Mac er på strøm, går den dit bibliotek igennem og finder et billede (eller en lille serie), der er værd at kigge på en gang til. Den fremkalder en kopi, og så får du et før og efter. Gem det eller kassér det. Det er sådan set det.
 
-MØD DODGE
-Dodge er en lille filmrulle i forklæde, og det er ham, der laver arbejdet. Han får styr på lyset og farverne, retter en skæv horisont op og beskærer, når det hjælper. Bagefter fortæller han ligeud, hvad han har gjort. Han er sjældent oppe at køre over det.
+Det er Dodge, der laver arbejdet. Han er en lille filmrulle i forklæde. Han får styr på lys og farver, retter horisonten op, hvis den trænger til det, og beskærer, når det hjælper. Bagefter fortæller han, hvad han har gjort - uden at gøre det store nummer ud af det.
 
-DET FINDER HAN
-• Enkelte billeder, du havde glemt.
-• Ture og travle dage, udvalgt og med samme udtryk, så de hører sammen.
-• Det skarpere øjeblik i et rystet Live Photo, hvis han må lede efter det.
+Han kan også få øje på en tur eller en travl dag, finde billederne frem og give dem samme udtryk, så de passer sammen. Og hvis han må for dig, leder han videoen i et rystet Live Photo igennem efter et skarpere øjeblik.
 
-DU BESTEMMER
-• Originalen bliver aldrig ændret. Det, du gemmer, bliver lagt som en kopi ved siden af.
-• Fortryd hans beskæring, hvis du bedre kunne lide det hele.
-• Har du kasseret et billede, har du 30 dage til at fortryde.
+Det er stadig dig, der bestemmer:
+
+• Originalen rører han ikke. Det, du gemmer, bliver lagt som en kopi ved siden af.
+• Er du ikke vild med beskæringen, så fortryder du den bare.
+• Kom du til at kassere et billede? Du har 30 dage til at fortryde.
 • Han lærer af, hvad du gemmer, og hvad du kasserer.
-• Vælg selv, hvor langt han må gå.
+• Du vælger selv, hvor langt han må gå.
 
-HAR DU TRAVLT?
-Del et billede til appen, så kommer det foran i køen.
+Har du allerede et billede i tankerne, så del det til appen. Så kommer det foran i køen.
 
-DINE BILLEDER ER DINE
-Alt bliver fremkaldt på din egen enhed, og appen lægger aldrig dine billeder på nettet. Ingen konto, ingen reklamer og ingen sporing. Du kan vælge at sende anonym statistik om hans rettelser. Den er slået fra, til du siger ja.
+Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Ingen konto, ingen reklamer og ingen sporing. Du kan sige ja til at sende anonym statistik om hans rettelser, så jeg kan gøre dem bedre. Det er slået fra, til du siger ja.
 
-PÅ MAC
-Dodge sidder i menulinjen og arbejder videre, når du lukker vinduet, så længe din Mac er på strøm.
+På din Mac bor Dodge i menulinjen. Du kan godt lukke vinduet - han arbejder videre, så længe din Mac er på strøm.
 
-Late Developer findes på dansk og engelsk.
+Appen er lavet af én udvikler i Danmark (mig), så du kan få den på både dansk og engelsk. Dodge er ikke ellevild på nogen af dem.
 ```
 
 ## Notes for App Review
@@ -149,15 +137,15 @@ Late Developer findes på dansk og engelsk.
 The app normally works in the background and takes its time, so the reviewer needs a quick way to see it. Test this on the launch version before it is sent, and correct the times if they are wrong.
 
 ```
-Late Developer needs no account.
+There's no account and no login.
 
-The quickest way to see it work: open any photo in the Photos app, tap Share and choose Late Developer. The app develops it at once. You can then compare before and after, and keep or bin it. On a Mac, open a photo file with Late Developer.
+The quickest way to see it work: open any photo in the Photos app, tap Share and choose Late Developer. It's developed at once, and you can compare before and after, and keep or bin it. On a Mac, open a photo file with Late Developer.
 
-To see it find photos by itself: allow access to the photo library and keep the app open. It looks through the library first, and shows a find when it has seen enough. With a large library this can take several minutes.
+To see it find photos by itself, give it access to the photo library and keep the app open. It looks through the library first, and shows something when it has seen enough. With a large library that can take several minutes.
 
-After that it works in the background with BGProcessingTask while the iPhone is charging, and on a Mac from the menu bar while the Mac is on power.
+After that it works in the background with BGProcessingTask while the iPhone is charging. On a Mac it works from the menu bar while the Mac is on power.
 
-All photo work is done on the device. The original is never changed. The app only sends anonymous counts of edits, and only if the user says yes when asked.
+All the photo work is done on the device, and the original is never changed. The only thing the app sends is anonymous counts of edits, and only if the user has said yes.
 ```
 
 ## Pictures
@@ -165,6 +153,118 @@ All photo work is done on the device. The original is never changed. The app onl
 Six per language, for iPhone and Mac. See [the pictures](../design/screenshots/README.md). The final ones must be taken from the version that goes to the App Store.
 
 From April 2027 Apple also asks for iPhone Duo pictures from apps built with the iOS 27.1 SDK or later, so the first update after launch may need them.
+
+## Nomination for featuring
+
+Tommy submits it by 4 January. The other fields and the plan are in LATE-85.
+
+**Name** (50 of 60)
+
+```
+Late Developer: photos developed while you're busy
+```
+
+**Type**
+
+```
+App Launch
+```
+
+**Description** (980 of 1,000)
+
+```
+Your phone is full of photos you meant to look at again. You probably won't.
+
+So Late Developer does it for you. While your iPhone or Mac is on power, it goes through the library, picks a photo (or a small series) worth another look, and develops a copy. Light, colour, crop, and it straightens the horizon if it needs it. When there's something to see, it tells you. Never at night, though. You get a before and after, and you keep it or bin it. That's about it.
+
+The one doing the work is Dodge, a small film canister in an apron. He tells you what he did, and he rarely gets excited about it. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video.
+
+The photos are developed on your own device, and the app never uploads them. The original is left alone. No account, no ads, no tracking.
+
+This is the first release, for iPhone and Mac on the same day, in English and Danish. On the Mac, Dodge lives in the menu bar.
+```
+
+**Helpful details** (376 of 500)
+
+```
+Most photo apps wait for you to open them and do the work. This one does the work while the phone is charging anyway, and only needs a few seconds of yours.
+
+It picks photos with Apple's Vision framework and its own rules, on the device, so it doesn't need the newest iPhone. It learns from what you keep and bin.
+
+It's made by one independent developer in Denmark. That's me.
+```
+
+Only after the accessibility test is passed (LATE-88), this can be added to the helpful details:
+
+**Extra sentence**
+
+```
+Text follows Dynamic Type, and before and after works with VoiceOver.
+```
+
+## TestFlight
+
+For the test versions, while the button for one more round is there (LATE-72).
+
+**Beta App Description, English** (556 of 4,000)
+
+```
+Your phone is full of photos you meant to look at again. You probably won't.
+
+So Late Developer does it for you. While your iPhone or Mac is on power, it picks a photo (or a small series) worth another look and develops a copy: light, colour and crop, and a straighter horizon if it needs one. You get a before and after, and you keep it or bin it.
+
+The one doing the work is Dodge, a small film canister in an apron. He rarely gets excited about it.
+
+The photos are developed on your own device, and the app never uploads them. The original is left alone.
+```
+
+**Beta App Description, Danish** (613 of 4,000)
+
+```
+Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
+
+Så det gør Late Developer for dig. Mens din iPhone eller Mac er på strøm, finder den et billede (eller en lille serie), der er værd at kigge på en gang til, og fremkalder en kopi: lys, farver og beskæring, og en lige horisont, hvis den trænger til det. Du får et før og efter, og så gemmer eller kasserer du.
+
+Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde. Han bliver sjældent ellevild.
+
+Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Originalen rører han ikke.
+```
+
+**Review Notes** (551 of 4,000)
+
+```
+There's no account and no login. The app asks for access to the photo library, because it needs it to find photos and save the developed copies.
+
+Normally it works by itself while the device is on power. To see it right away, use the button at the top left, "One more round". It's only there in test versions. The device needs some photos in its library.
+
+The photos never leave the device. A page under More can send an anonymous summary of how the library is grouped, with no photos, places or names. It's only sent if the tester presses the button.
+```
+
+**What to Test, English** (484 of 4,000)
+
+```
+Let Dodge find a few photos, or press "One more round" at the top left if you can't wait. Then I'd like to know:
+
+- Were they photos you were glad to see again?
+- Is the copy better than the original? If not, what went wrong?
+- If he found a trip or a day out, did he pick the right photos?
+- Did anything look odd, feel slow or stop working?
+
+Please hang on to your originals for now, especially Live Photos. It's a test version, after all. A screenshot and a line of text is plenty.
+```
+
+**What to Test, Danish** (534 of 4,000)
+
+```
+Lad Dodge finde et par billeder, eller tryk på "Kør en runde mere" øverst til venstre, hvis du ikke kan vente. Så vil jeg rigtig gerne vide:
+
+- Var det billeder, du var glad for at se igen?
+- Er kopien bedre end originalen? Hvis ikke, hvad gik der så galt?
+- Hvis han fandt en tur eller en særlig dag, var det så de rigtige billeder?
+- Var der noget, der så mærkeligt ud, var langsomt eller gik i stå?
+
+Behold lige dine originaler lidt endnu, især Live Photos - det er jo en testversion. Et skærmbillede og en linje tekst er rigeligt.
+```
 
 ## Limits, checked 2026-12-28
 

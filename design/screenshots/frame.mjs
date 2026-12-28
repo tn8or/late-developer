@@ -22,13 +22,13 @@ const DEVICES = {
 const INK = "#23121B";
 // In the order they stand in the store. The ground is never the colour of the screen on it.
 const SCREENS = {
-  "01-found": { en: "Found while you were busy", da: "Fundet, mens du lavede noget andet", ground: "#FF8D78" },
-  "02-before-and-after": { en: "A gentle polish.<br>See the difference.", da: "Nænsomt fremkaldt.<br>Se forskellen.", ground: "#FFC629" },
-  "03-trip": { en: "Trips you’d forgotten about", da: "Ture, du havde glemt", ground: "#9ADBD3" },
-  "04-one-by-one": { en: "Keep it or bin it.<br>You decide.", da: "Gem eller kassér.<br>Du bestemmer.", ground: "#FFB3CB" },
-  "05-working": { en: "All on your phone, while it charges", da: "Alt på telefonen,<br>mens den lader", ground: "#FFF6EA",
-    mac: { en: "All on your Mac, while it’s on power", da: "Alt på din Mac,<br>mens den er på strøm" } },
-  "06-saved": { en: "Your original stays as it was", da: "Originalen bliver, som den var", ground: "#2F5BEA", text: "#fff" },
+  "01-found": { en: "Found this while<br>you were busy", da: "Fandt det her, mens<br>du havde travlt", ground: "#FF8D78" },
+  "02-before-and-after": { en: "A bit of a polish.<br>Nothing dramatic.", da: "Lige pudset af.<br>Ikke noget drama.", ground: "#FFC629" },
+  "03-trip": { en: "The trip you never<br>got back to", da: "Turen, du aldrig<br>fik kigget på", ground: "#9ADBD3" },
+  "04-one-by-one": { en: "Keep it or bin it.<br>He won’t mind.", da: "Gem eller kassér.<br>Han tager det pænt.", ground: "#FFB3CB" },
+  "05-working": { en: "On your own phone.<br>It’s only charging.", da: "Alt på telefonen.<br>Den lader jo alligevel.", ground: "#FFF6EA",
+    mac: { en: "All on your Mac.<br>It’s plugged in.", da: "Alt på din Mac.<br>Den er jo på strøm." } },
+  "06-saved": { en: "The original?<br>He leaves it alone.", da: "Originalen?<br>Den rører han ikke.", ground: "#2F5BEA", text: "#fff" },
 };
 const NAMES = Object.keys(SCREENS);
 
