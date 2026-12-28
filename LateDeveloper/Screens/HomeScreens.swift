@@ -110,6 +110,7 @@ struct DryingScreen: View {
 /// The next few finds on a sagging line, the next one first and the clearest.
 private struct DryingLine: View {
     let model: DarkroomModel
+    @Environment(\.stageWidth) private var stageWidth
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
@@ -125,7 +126,8 @@ private struct DryingLine: View {
         .padding(.top, 12)
         .frame(maxWidth: .infinity)
         .background(alignment: .top) {
-            Sag().stroke(Color.ink, style: StrokeStyle(lineWidth: 4, lineJoin: .round)).frame(height: 22)
+            // One curve from side to side, also in a window that is wider than the photos have room for.
+            Sag().stroke(Color.ink, lineWidth: 4).frame(width: stageWidth, height: 22)
         }
         .accessibilityHidden(true)
     }
@@ -133,11 +135,8 @@ private struct DryingLine: View {
     private struct Sag: Shape {
         func path(in rect: CGRect) -> Path {
             Path {
-                // It goes on past both sides, for a wide window.
-                $0.move(to: CGPoint(x: rect.minX - 2_000, y: rect.minY))
-                $0.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+                $0.move(to: CGPoint(x: rect.minX, y: rect.minY))
                 $0.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.maxY * 2))
-                $0.addLine(to: CGPoint(x: rect.maxX + 2_000, y: rect.minY))
             }
         }
     }

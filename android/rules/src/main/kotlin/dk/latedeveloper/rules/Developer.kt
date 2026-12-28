@@ -47,17 +47,40 @@ private fun likeSkin(red: Double, green: Double, blue: Double, strong: Double): 
  */
 private const val MOST_FOR_FACES = 0.5
 
-/** How much of the light and the shadows can be given before a face gets too much, from 0 to 1. */
-private fun shareOf(stops: Double, shadows: Double, haze: Double, curve: Curve, faces: List<Double>): Double {
-    fun isGentle(share: Double) = faces.all { face ->
-        toLight(curve.at(lifted(face, haze, 2.0.pow(stops * share), shadows * share))) <= toLight(face) * 2.0.pow(MOST_FOR_FACES)
+private const val MOST_SHADOWS = 1.5
+
+/**
+ * The stops, the shadows and the haze that the faces allow. Takes the light and the shadows down until no face gets too much,
+ * and then lifts the shadows until no dark face ends up darker than in the original, as it would in front of a bright window.
+ * If both can't be had, the first counts.
+ */
+private fun fitted(stops: Double, shadows: Double, haze: Double, curve: Curve, faces: List<Double>): Triple<Double, Double, Double> {
+    /** How much lighter a face gets, in stops. */
+    fun gain(brightness: Double, stops: Double, shadows: Double, haze: Double): Double {
+        val face = brightness.coerceAtLeast(0.02)
+        return log2(toLight(curve.at(lifted(face, haze, 2.0.pow(stops), shadows))) / toLight(face))
     }
-    if (isGentle(1.0)) return 1.0
-    var least = 0.0
-    var most = 1.0
+    fun isTooLight(stops: Double, shadows: Double, haze: Double) = faces.any { gain(it, stops, shadows, haze) > MOST_FOR_FACES }
+    // A light face may come down with a photo that is too bright.
+    fun isTooDark(stops: Double, shadows: Double, haze: Double) = faces.any { gain(it, stops, shadows, haze) < -0.25 * ramp(it, 0.4, 0.6) }
+
+    // Clearing haze takes the most from what is dark, more than the shadows can always give back.
+    val clear = lastWhere(0.0, haze) { !isTooDark(stops.coerceAtMost(0.0), MOST_SHADOWS, it) }
+    val share = lastWhere(0.0, 1.0) { !isTooLight(stops.coerceAtLeast(0.0) * it, shadows * it, clear) }
+    val given = if (stops > 0) stops * share else stops
+    val lift = shadows * share
+    val needed = lastWhere(lift, MOST_SHADOWS) { isTooDark(given, it, clear) }
+    return Triple(given, minOf(needed, lastWhere(lift, MOST_SHADOWS) { !isTooLight(given.coerceAtLeast(0.0), it, clear) }), clear)
+}
+
+/** The last value where [isTrue], if it is true up to some point and false from there. [start] if it never is. */
+private fun lastWhere(start: Double, end: Double, isTrue: (Double) -> Boolean): Double {
+    if (isTrue(end)) return end
+    var least = start
+    var most = end
     repeat(30) {
         val middle = (least + most) / 2
-        if (isGentle(middle)) least = middle else most = middle
+        if (isTrue(middle)) least = middle else most = middle
     }
     return least
 }
@@ -87,11 +110,9 @@ fun Balance.Companion.of(m: Measured, faces: List<Double>, style: Style): Balanc
     if (stops > 0) stops *= 1 - mood
     stops = stops.coerceIn(-0.25, 1.0)
     // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
-    var shadows = (6 * (1 - mood) * (0.38 - cleared(m.p25))).coerceIn(0.0, 1.5)
-    // A photo that comes down has light faces, or shadows that may still be lifted too much.
-    val share = shareOf(stops.coerceAtLeast(0.0), shadows, haze.rounded(), Curve(style.curve), faces)
-    if (stops > 0) stops *= share
-    shadows *= share
+    val lift = (6 * (1 - mood) * (0.38 - cleared(m.p25))).coerceIn(0.0, MOST_SHADOWS)
+    val (given, shadows, clear) = fitted(stops, lift, haze, Curve(style.curve), faces)
+    stops = given
     val colour = 1 + 0.35 * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
     // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
@@ -102,7 +123,7 @@ fun Balance.Companion.of(m: Measured, faces: List<Double>, style: Style): Balanc
         if (m.saturation > 0.45 || channel <= 0 || m.green <= 0) 1.0 else (m.green / channel).pow(0.3).coerceIn(0.92, 1.08)
     return Balance(
         stops.rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded(),
-        haze.rounded(), colour.rounded(), clarity.rounded(),
+        clear.rounded(), colour.rounded(), clarity.rounded(),
         skin = if (faces.isNotEmpty()) 1.0 else 0.0, // More colour would make people pink.
     )
 }

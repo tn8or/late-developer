@@ -52,7 +52,8 @@ jobs:
           python3 ci/changes.py < /tmp/changed.txt >> "$GITHUB_OUTPUT"
 
   # The iPhone app. Its tests are not here, because TestFlight waits for this workflow, and GitHub's Macs are too
-  # small for the simulator: now and then the whole Mac freezes. The same tests run on the Mac below.
+  # small for the simulator: now and then the whole Mac freezes. They run in iphone-tests.yml on a Mac of the
+  # project's own, and the same tests run on the Mac below.
   build:
     needs: changes
     if: needs.changes.outputs.app == 'true'

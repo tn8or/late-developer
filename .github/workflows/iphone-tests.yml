@@ -1,16 +1,18 @@
 name: iPhone tests
 
-# The app's tests in the iPhone simulator. A warning only: TestFlight doesn't wait for it, because the simulator
-# sends the load on GitHub's 3-core Macs to 400 or more, and now and then the whole Mac freezes. The same tests
-# also run on the Mac in ci.yml, and there they must pass. So when this is red, look at why:
+# The app's tests in the iPhone simulator, on a Mac of the project's own (docs/mac-runner.md). A warning only:
+# TestFlight doesn't wait for it. The same tests also run on GitHub's Mac in ci.yml, and there they must pass.
+# So when this is red, look at why:
 # - A test failed (✘ in the log): the iPhone does something else than the Mac. Fix it.
-# - No answer, or the job was cut off: the Mac froze. Re-run the job, or let it be.
-# These made no difference to the load: a smaller iPhone, a newer iOS, updating the simulator's shared cache, fewer
-# background programs, no logging, and a simulator that had been started before (LATE-108).
+# - It waits: that Mac is asleep or switched off. It starts when the Mac is back.
+# Not on GitHub's own Macs: the simulator's own programs take every processor of their three, and about one run
+# in four froze the whole Mac. Giving those programs the lowest priority kept the Mac awake, but then the
+# simulator took 11 to 19 minutes to start (LATE-128, LATE-108). ci/watch-mac.sh measured it.
+# Only on push, never on pull_request: a pull request from a fork must not run on that Mac, where the runner
+# is its owner. For a branch in this repository the run shows on its pull request all the same.
 on:
   push:
-    branches: [main]
-    paths: &app
+    paths:
       # The same as in ci/changes.py.
       - "**"
       - "!site/**"
@@ -20,21 +22,21 @@ on:
       - "!README.md"
       - "!.github/workflows/**"
       - .github/workflows/iphone-tests.yml
-  pull_request:
-    paths: *app
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # Nothing waits for an older run, so it never holds up a newer one, also when it is frozen.
+  # Nothing waits for an older run, so it never holds up a newer one.
   group: iphone-tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   simulator:
-    runs-on: xcode-27
+    # A copy of this repository has no such Mac.
+    if: github.repository == 'tn8or/late-developer'
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -42,19 +44,25 @@ jobs:
           persist-credentials: false
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
+      # One of this runner's own, so a simulator that somebody is using on that Mac is left alone, and two
+      # runners on the same Mac don't share one.
       - name: Pick a simulator
         run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          name="Late Developer tests ($RUNNER_NAME)"
+          udid=$(xcrun simctl list devices -j | jq -r --arg name "$name" '
+            [.devices[][] | select(.name == $name and .isAvailable)][0].udid // empty')
+          if [ -z "$udid" ]; then
+            read -r runtime phone < <(xcrun simctl list runtimes -j | jq -r '
+              [.runtimes[] | select(.isAvailable and (.identifier | contains("iOS-27")))] | last
+              | "\(.identifier) \([.supportedDeviceTypes[] | select(.name | startswith("iPhone"))][0].identifier)"')
+            udid=$(xcrun simctl create "$name" "$phone" "$runtime")
+          fi
           echo "UDID=$udid" >> "$GITHUB_ENV"
-      # Before the simulator starts, so the two don't fight over the machine.
       - name: Build the tests
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
-      # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
-      # and widgets first, which leaves no room for the tests. Usually 7 minutes, most of it starting up.
-      # Last, because the simulator can leave the Mac too busy to do anything afterwards.
+      # xcodebuild starts the simulator itself.
       - name: Test
         timeout-minutes: 18
         run: ci/run-tests.sh 780
