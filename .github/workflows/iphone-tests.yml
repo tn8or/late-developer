@@ -37,7 +37,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,11 +55,13 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
       # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
-      # and widgets first, which leaves no room for the tests. Usually 13 minutes, 11 of them starting up.
+      # and widgets first, which leaves no room for the tests. Usually 13 to 17 minutes, all but 2 of them starting up.
       # Last, because the simulator can leave the Mac too busy to do anything afterwards.
       - name: Test
-        timeout-minutes: 22
+        timeout-minutes: 25
         run: |
+          # The Mac's own search index, which otherwise reads every file the simulator writes.
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
           ci/watch-mac.sh 30 &
           ci/quiet-simulator.sh &
-          ci/run-tests.sh 1080
+          ci/run-tests.sh 1260
