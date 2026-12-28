@@ -28,7 +28,7 @@ fun main() {
     val style = StyleName.choose(photos.map(::measured), false, Taste()).style
     for ((i, photo) in photos.withIndex()) {
         val own = Recipe(
-            balance = Balance.of(measured(photo), hasFaces = false), style = style,
+            balance = Balance.of(measured(photo), faces = emptyList(), style), style = style,
             crop = Cropper.choose(Scene(photo.width.toDouble(), photo.height.toDouble(), horizon = Horizon.of(photo))),
         )
         println("trip ${i + 1} ${trip[i]}: $own")
@@ -47,8 +47,9 @@ private fun recipe(photo: Picture): Recipe {
     }
     val scene = Seeing.scene(seen, faces, Seeing.things(seen, ::things))
     val light = measured(photo)
+    val style = StyleName.choose(listOf(light), faces.isNotEmpty(), Taste()).style
     return Recipe(
-        balance = Balance.of(light, faces.isNotEmpty()), style = StyleName.choose(listOf(light), faces.isNotEmpty(), Taste()).style,
+        balance = Balance.of(light, faces.map(seen::lightOfFace), style), style = style,
         crop = Cropper.choose(scene, Seeing.turned(seen, scene, ::things)),
         // Without the model that measures depth no photo gets an extra, see README.md.
         touch = Touch.choose(scene, seen, depth = null),
