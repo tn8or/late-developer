@@ -1,8 +1,9 @@
+import ImageIO
 import Photos
 import Rules
 import SwiftUI
-import Synchronization
 import Testing
+import UniformTypeIdentifiers
 @testable import LateDeveloper
 
 private typealias Picture = Rules.Picture   // the Mac has an old type of the same name
@@ -231,89 +232,110 @@ struct ZoomTests {
 #if os(macOS)
 /// Two pictures of 50 MB are in memory while a photo is on the whole screen, so nothing may hold on to them afterwards.
 @MainActor
+@Suite(.timeLimit(.minutes(3)))
 struct ClosedPhotoTests {
-    @Observable final class Shown { var photo: CloseUp.Photo? }
+    @Observable final class Shown {
+        var photo: CloseUp.Photo?
+        @ObservationIgnored var sharpened = 0
+    }
 
     private struct Room: View {
         @Bindable var shown: Shown
-        let pixels: Pixels
+        let file: URL
         var body: some View {
-            Color.black.closeUp(of: $shown.photo) { _ in
-                CloseUp.Sharper { try? pixels.image() } before: { try? pixels.image() }
-            }
+            Color.black.closeUp(of: $shown.photo) { _ in CloseUp.Sharper { sharp() } before: { sharp() } }
+        }
+
+        private func sharp() -> CGImage? {
+            shown.sharpened += 1
+            return thumbnail(of: file, longestSide: Darkroom.closeUpSide)
         }
     }
 
-    private struct Seen { weak var view: ZoomScrollView? }
-
-    @Test func aClosedPhotoIsGoneFromMemory() async throws {
-        let shown = Shown(), pixels = Pixels()
+    /// Closed with a click on Back, because the photos were let go of anyway when they were closed from code or with Escape.
+    @Test func memoryStopsGrowingWhenPhotosAreClosed() async throws {
+        let file = try Self.photo()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let shown = Shown()
         let suggestion = Suggestion(id: "a", kind: .single, photos: ["a"], now: 0, device: "test")
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 600, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: Room(shown: shown, pixels: pixels))
+        window.contentView = NSHostingView(rootView: Room(shown: shown, file: file))
         window.orderFront(nil)
         defer { window.close() }
 
-        var seen: [Seen] = [], left: [Int] = [], megabytes: [Int] = []
-        for _ in 0..<6 {
-            shown.photo = CloseUp.Photo(id: "a", suggestion: suggestion, before: try pixels.image(), after: try pixels.image(), crop: .whole)
+        var megabytes: [Int] = []
+        for opening in 1...12 {
+            let small = try #require(thumbnail(of: file, longestSide: Darkroom.previewSide))
+            shown.sharpened = 0
+            shown.photo = CloseUp.Photo(id: "a", suggestion: suggestion, before: small, after: small, crop: .whole)
+            try await wait(until: "photo \(opening) is on the screen") { shown.sharpened >= 2 && window.contentView.flatMap(zoomView) != nil }
+            // Time for the sharper one to be drawn.
             try await Task.sleep(for: .milliseconds(500))
             let view = try #require(window.contentView.flatMap(zoomView))
             view.magnification = 4
-            seen.append(Seen(view: view))
             try await Task.sleep(for: .milliseconds(300))
-            shown.photo = nil
+            try await clickBack(in: window)
+            try await wait(until: "the click has closed photo \(opening)") { shown.photo == nil }
             try await Task.sleep(for: .milliseconds(700))
-            left.append(pixels.count)
-            megabytes.append(footprint())
+            megabytes.append(try footprint())
         }
-        let views = seen.count { $0.view != nil }
-        #expect(views <= 1, "views \(views), pictures \(left), MB \(megabytes)")
-        #expect(pixels.made == 24, "the sharper ones came too")
-        // The last one closed may stay until something else is drawn.
-        #expect(left.last! <= 4, "views \(views), pictures \(left), MB \(megabytes)")
+        // Only memory counts: the emptied views themselves have been seen to stay on GitHub's Mac, without their pictures.
+        // It goes up and down at first, and other tests use memory at the same time, so the lowest of a few are compared.
+        // The seven openings between them left almost 700 MB behind when the photos weren't let go of.
+        let early = try #require(megabytes[2..<5].min()), late = try #require(megabytes[9..<12].min())
+        #expect(late - early < 300, "MB after each closing: \(megabytes)")
+    }
+
+    /// On a busy Mac the screen can be seconds behind.
+    private func wait(until what: Comment, at place: SourceLocation = #_sourceLocation, _ isSo: () -> Bool) async throws {
+        for _ in 0..<200 where !isSo() { try await Task.sleep(for: .milliseconds(50)) }
+        let isDone = isSo()
+        try #require(isDone, what, sourceLocation: place)
+    }
+
+    /// Through the queue, as from a mouse. Sent straight to the window, it doesn't show the fault.
+    private func clickBack(in window: NSWindow) async throws {
+        let back = CGPoint(x: 30, y: try #require(window.contentView).bounds.height - 26)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try #require(NSEvent.mouseEvent(
+                with: type, location: back, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+            NSApp.postEvent(event, atStart: false)
+            try await Task.sleep(for: .milliseconds(60))
+        }
+    }
+
+    /// As large as the sharpest one the app shows.
+    private static func photo() throws -> URL {
+        let width = Darkroom.closeUpSide, height = width * 3 / 4, space = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let context = try #require(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        let colours = [CGColor(red: 1, green: 0.8, blue: 0.2, alpha: 1), CGColor(red: 0.1, green: 0.2, blue: 0.6, alpha: 1)]
+        let gradient = try #require(CGGradient(colorsSpace: space, colors: colours as CFArray, locations: nil))
+        context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: width, y: height), options: [])
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        let destination = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.heic.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try #require(context.makeImage()), nil)
+        try #require(CGImageDestinationFinalize(destination))
+        return file
     }
 
     private func zoomView(in view: NSView) -> ZoomScrollView? {
         view as? ZoomScrollView ?? view.subviews.lazy.compactMap(zoomView).first
     }
 
-    private func footprint() -> Int {
+    private func footprint() throws -> Int {
         var info = task_vm_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
         let isRead = withUnsafeMutablePointer(to: &info) {
             $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
         }
-        return isRead == KERN_SUCCESS ? Int(info.phys_footprint >> 20) : -1
-    }
-}
-
-/// Makes large pictures, and knows how many of them are still in memory.
-private final class Pixels: Sendable {
-    private let living = Mutex(0), all = Mutex(0)
-    var made: Int { all.withLock { $0 } }
-    var count: Int { living.withLock { $0 } }
-
-    func image() throws -> CGImage {
-        let width = 4_096, height = 3_072, size = width * height * 4
-        let bytes = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
-        memset(bytes, 200, size)
-        living.withLock { $0 += 1 }
-        all.withLock { $0 += 1 }
-        let made = CGDataProvider(
-            dataInfo: Unmanaged.passRetained(self).toOpaque(), data: bytes, size: size,
-            releaseData: { owner, data, _ in
-                UnsafeMutableRawPointer(mutating: data).deallocate()
-                Unmanaged<Pixels>.fromOpaque(owner!).takeRetainedValue().living.withLock { $0 -= 1 }
-            }
-        )
-        let provider = try #require(made)
-        return try #require(CGImage(
-            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-            space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
-        ))
+        try #require(isRead == KERN_SUCCESS)
+        return Int(info.phys_footprint >> 20)
     }
 }
 #endif
