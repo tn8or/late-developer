@@ -253,7 +253,10 @@ class SharedRulesTest {
     @Test fun theColourTableIsCloseToTheExactColours() {
         val random = SeededRandom(1uL)
         // A dark photo, and the haziest a photo can be. Haze that thick leaves no more shadows than this.
-        val balances = listOf(Balance(0.5, 0.6, 0.95, 1.0, 1.05), Balance(0.5, 0.36, 0.95, 1.0, 1.05, haze = 0.08, colour = 1.35))
+        val balances = listOf(
+            Balance(0.5, 0.6, 0.95, 1.0, 1.05), Balance(0.5, 0.36, 0.95, 1.0, 1.05, haze = 0.08, colour = 1.35),
+            Balance(0.5, 0.6, 0.95, 1.0, 1.05, colour = 1.35, skin = 1.0),
+        )
         for (style in StyleName.entries) for (balance in balances) {
             val developer = Developer(balance, style.style)
             val table = ColourTable(developer)
