@@ -219,8 +219,12 @@ struct ClosedPhotoTests {
 
     private struct Room: View {
         @Bindable var shown: Shown
-        let model: DarkroomModel
-        var body: some View { Color.black.closeUp(of: $shown.photo, model: model) }
+        let pixels: Pixels
+        var body: some View {
+            Color.black.closeUp(of: $shown.photo) { _ in
+                CloseUp.Sharper { try? pixels.image() } before: { try? pixels.image() }
+            }
+        }
     }
 
     private struct Seen { weak var view: ZoomScrollView? }
@@ -230,7 +234,7 @@ struct ClosedPhotoTests {
         let suggestion = Suggestion(id: "a", kind: .single, photos: ["a"], now: 0, device: "test")
         let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 600, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: Room(shown: shown, model: DarkroomModel(darkroom: nil, access: { .denied })))
+        window.contentView = NSHostingView(rootView: Room(shown: shown, pixels: pixels))
         window.orderFront(nil)
         defer { window.close() }
 
@@ -249,7 +253,9 @@ struct ClosedPhotoTests {
         }
         let views = seen.count { $0.view != nil }
         #expect(views <= 1, "views \(views), pictures \(left), MB \(megabytes)")
-        #expect(left.last! <= 2, "views \(views), pictures \(left), MB \(megabytes)")
+        #expect(pixels.made == 24, "the sharper ones came too")
+        // The last one closed may stay until something else is drawn.
+        #expect(left.last! <= 4, "views \(views), pictures \(left), MB \(megabytes)")
     }
 
     private func zoomView(in view: NSView) -> ZoomScrollView? {
@@ -268,7 +274,8 @@ struct ClosedPhotoTests {
 
 /// Makes large pictures, and knows how many of them are still in memory.
 private final class Pixels: Sendable {
-    private let living = Mutex(0)
+    private let living = Mutex(0), all = Mutex(0)
+    var made: Int { all.withLock { $0 } }
     var count: Int { living.withLock { $0 } }
 
     func image() throws -> CGImage {
@@ -276,6 +283,7 @@ private final class Pixels: Sendable {
         let bytes = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
         memset(bytes, 200, size)
         living.withLock { $0 += 1 }
+        all.withLock { $0 += 1 }
         let made = CGDataProvider(
             dataInfo: Unmanaged.passRetained(self).toOpaque(), data: bytes, size: size,
             releaseData: { owner, data, _ in

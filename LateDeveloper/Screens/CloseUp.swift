@@ -12,8 +12,14 @@ struct CloseUp: View {
         var crop: Crop
     }
 
+    /// Fetches the sharper ones.
+    struct Sharper {
+        var after: () async -> CGImage?
+        var before: () async -> CGImage?
+    }
+
     let photo: Photo
-    let model: DarkroomModel
+    let sharper: Sharper
     let close: () -> Void
     @State private var showsBefore = false
     @State private var before: CGImage?
@@ -53,9 +59,9 @@ struct CloseUp: View {
         .accessibilityAddTraits(.isModal)
         // One at a time, because each takes a lot of memory. After is seen first.
         .task {
-            after = await model.closeUp(photo.id, in: photo.suggestion)
+            after = await sharper.after()
             guard !Task.isCancelled else { return }
-            before = await model.before(photo.id, side: Darkroom.closeUpSide)
+            before = await sharper.before()
         }
     }
 
@@ -74,16 +80,26 @@ struct CloseUp: View {
 extension View {
     /// Over the whole screen, or on a Mac the whole window.
     func closeUp(of photo: Binding<CloseUp.Photo?>, model: DarkroomModel) -> some View {
+        closeUp(of: photo) { shown in
+            CloseUp.Sharper {
+                await model.closeUp(shown.id, in: shown.suggestion)
+            } before: {
+                await model.before(shown.id, side: Darkroom.closeUpSide)
+            }
+        }
+    }
+
+    func closeUp(of photo: Binding<CloseUp.Photo?>, sharper: @escaping (CloseUp.Photo) -> CloseUp.Sharper) -> some View {
         #if os(macOS)
         // Disabled, so the keys for keeping and binning don't reach the buttons below.
         disabled(photo.wrappedValue != nil)
             .accessibilityHidden(photo.wrappedValue != nil)
             .overlay {
-                if let shown = photo.wrappedValue { CloseUp(photo: shown, model: model) { photo.wrappedValue = nil } }
+                if let shown = photo.wrappedValue { CloseUp(photo: shown, sharper: sharper(shown)) { photo.wrappedValue = nil } }
             }
         #else
         fullScreenCover(item: photo) { shown in
-            CloseUp(photo: shown, model: model) { photo.wrappedValue = nil }.statusBarHidden()
+            CloseUp(photo: shown, sharper: sharper(shown)) { photo.wrappedValue = nil }.statusBarHidden()
         }
         #endif
     }
