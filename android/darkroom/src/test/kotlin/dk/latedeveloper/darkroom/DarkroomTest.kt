@@ -9,6 +9,7 @@ import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.RecipeJson
 import dk.latedeveloper.rules.State
+import dk.latedeveloper.rules.Suggestion
 import dk.latedeveloper.rules.Touch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -143,6 +144,35 @@ class DarkroomTest {
         assertTrue(trip.photos.size >= 3)
         assertEquals(1, trip.photos.map { it.recipe!!.style.name }.distinct().size)
         assertTrue(trip.photos.count { it.recipe!!.touch != null } <= 1)
+    }
+
+    @Test fun `a photo kept during a trip is in its series too, and isn't saved twice`() = runBlocking {
+        for (i in 0L until 30) library.add(1 + i, NOW - (100 + i * 5) * DAY, place = 55.68 to 12.57)
+        for (i in 0L until 12) library.add(100 + i, NOW - 3 * DAY + i * 7_200, place = 38.72 to -9.14, shade = 60)
+        val room = darkroom().apply { run() }
+        assertTrue(buffer().none { it.kind == Kind.TRIP })
+        // Every other photo was shown on its own while the trip went on.
+        val shown = (100L until 112 step 2).map { LookBook(File(folder, "looked.jsonl"))[it]!!.key }
+        for (item in buffer()) room.shelf.remove(item.id)
+        for (key in shown) room.shelf.add(Suggestion.new("alone-$key", Kind.SINGLE, listOf(key), now, "test"))
+        room.run()
+        for (key in shown) { room.show("alone-$key"); room.decide("alone-$key", setOf(key)) }
+        room.saveKept()
+        val before = album.saved.size
+        assertEquals(shown.size, before)
+
+        now += 20 * DAY
+        for (item in buffer()) if (item.state == State.WAITING) room.shelf.remove(item.id)   // makes room
+        room.run()
+        val trip = buffer().single { it.kind == Kind.TRIP }
+        val again = trip.photos.filter { it.photo in shown }
+        assertTrue(again.isNotEmpty() && again.size < trip.photos.size)
+        for (photo in again) assertEquals(room.shelf["alone-${photo.photo}"]!!.photos.single().recipe, photo.recipe)
+        room.show(trip.id)
+        room.decide(trip.id, trip.photos.map { it.photo }.toSet())
+        room.saveKept()
+        assertEquals(State.SAVED, room.shelf[trip.id]!!.state)
+        assertEquals(before + trip.photos.size - again.size, album.saved.size)
     }
 
     @Test fun `a long trip gives more than a handful`() = runBlocking {
@@ -306,15 +336,41 @@ class DarkroomTest {
         assertNull(room.tell(Language.ENGLISH))
         now += DAY
         assertNull(room.tell(Language.ENGLISH), "nobody has looked yet")
-        val opened = Front.next(room.shelf.all.value, now)!!
+        val opened = room.next()!!
         room.show(opened.id)
         room.decide(opened.id, emptySet())
+        assertNull(room.tell(Language.ENGLISH), "the next one is still drying")
+        assertTrue(room.isDrying)
+        assertNull(room.next())
+        now += DAY
         assertNotNull(room.tell(Language.ENGLISH))
         now += DAY + 11 * 3_600
-        val next = Front.next(room.shelf.all.value, now)!!
+        val next = room.next()!!
         room.show(next.id)
         room.decide(next.id, emptySet())
         assertNull(room.tell(Language.ENGLISH), "it is eleven at night")
+    }
+
+    @Test fun `a photo taken since last time goes first, also when enough is waiting`() = runBlocking {
+        scattered(60)
+        val room = darkroom().apply { run() }
+        assertEquals(14, buffer().size)
+        val first = room.next()!!
+        room.show(first.id)
+        room.decide(first.id, emptySet())
+        room.run()
+        assertEquals(14, room.shelf.all.value.count { it.state == State.WAITING })
+
+        for (i in 1L..3) library.add(200 + i, now + i * 3_600, shade = 40)
+        now += DAY
+        room.run()
+        assertEquals(15, room.shelf.all.value.count { it.state == State.WAITING }, "one of the new ones is enough")
+        fun id() = runBlocking { room.original(room.next()!!.photos.single().photo) }!!.mediaId
+        assertTrue(id() in 201..203)
+        room.next()!!.let { room.show(it.id); room.decide(it.id, emptySet()) }
+        room.run()
+        now += DAY
+        assertTrue(id() < 200, "nothing new since then, so back to the older ones")
     }
 
     @Test fun `the crop can be undone and put back`() = runBlocking {

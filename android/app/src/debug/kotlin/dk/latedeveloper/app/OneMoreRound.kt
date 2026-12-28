@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun OneMoreRoundButton(page: Page) {
-    if (page !is Page.Working && page !is Page.Nothing && page !is Page.Ready) return
+    if (page !is Page.Working && page !is Page.Nothing && page !is Page.Drying && page !is Page.Ready) return
     val app = LocalContext.current.applicationContext as LateDeveloperApp
     val label by Rounds.label.collectAsState()
     Box(

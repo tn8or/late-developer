@@ -32,7 +32,7 @@ To measure on two phones, install the app on both and share one file from each, 
 
 The Mac app is built from the same target as the iPhone app, so a new screen or rule is in both. You need macOS 27. In Xcode, choose *My Mac* and run it.
 
-Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power, and takes it easy: at most one new suggestion a day, never more than three waiting, and five minutes at a time with a big library (`Darkroom/Pace.swift`). Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
+Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power, and takes it easy: at most one new suggestion a day, never more than three waiting (four if one has a photo taken since last time), and five minutes at a time with a big library (`Darkroom/Pace.swift`). When a find is shown is the same on all devices: one a day, and what was photographed since last time first (`DarkroomTime` in the shared rules). Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
 
 What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Screens/Here.swift`. Code that only works on the iPhone needs `#if os(iOS)`, because CI builds and tests both.
 
@@ -72,6 +72,17 @@ Under *More* on iPhone and Mac, and under *Log* on Android, you choose between t
 - **AI Balalaika** can be seen, but not chosen, because it isn't built.
 
 The choice stays on the device and counts for the next photos. After a change, photos that would look clearly different can come back as new suggestions. The rules are in `Freedom`, in Swift and Kotlin, with their cases in `shared-tests/freedom.json`.
+
+## People and animals
+
+On Android the app can learn who is in the photos, under *People and animals* in the *Log*. Nothing is looked for before you say yes there. Faces and names stay on the phone and are left out of backups, and *Forget everyone* deletes them at once.
+
+- **People:** a name goes for everyone who looks like the same one, also in photos found later.
+- **Animals:** they look too much alike for that. He asks about a few at a time, with the names it may be, and only the ones you agree to get the name.
+- **You know them already** joins a new look to someone who has a name.
+- Photos with someone you don't want to see are not suggested.
+
+The rules are shared (`people.json` in `shared-tests/`). The iPhone and Mac app doesn't have the pages yet.
 
 ## One more round
 

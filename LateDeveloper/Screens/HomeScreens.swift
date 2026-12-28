@@ -84,6 +84,19 @@ struct NothingScreen: View {
     }
 }
 
+/// The next find is ready, but he only brings out one a day.
+struct DryingScreen: View {
+    let model: DarkroomModel
+
+    var body: some View {
+        Stage(room: .quiet, title: Text("The next one is hanging up to dry."), line: Text("One a day. He won’t be rushed.")) {
+            Dodge(mood: .asleep).frame(maxHeight: 360)
+        } actions: {
+            if model.mayAskToNotify { TellMeButton(model: model) }
+        }
+    }
+}
+
 private struct TellMeButton: View {
     let model: DarkroomModel
 
@@ -130,15 +143,18 @@ struct FoundScreen: View {
         Stage(room: .found, title: Text(words?.title ?? " "), line: Text(words?.line ?? " ")) {
             if photos.count == 1 { print } else { strips }
         } actions: {
-            Button("Have a look") { Task { await model.open(suggestion) } }.buttonStyle(BigButton(text: .sunny))
+            Button("Have a look", action: look).buttonStyle(BigButton(text: .sunny))
         }
         .task { if let found = await model.found(suggestion) { words = found } }
     }
+
+    private func look() { Task { await model.open(suggestion) } }
 
     private var print: some View {
         VStack(spacing: -24) {
             PrintView(photo: photos[0], suggestion: suggestion, model: model)
                 .frame(maxHeight: 300)
+                .onTapGesture(perform: look)
                 .rotationEffect(.degrees(-3))
                 .frame(maxWidth: .infinity, alignment: .leading)
             Dodge(mood: .ready).frame(maxHeight: 210).frame(maxWidth: .infinity, alignment: .trailing)
@@ -150,8 +166,10 @@ struct FoundScreen: View {
         let some = photos.count <= 10 ? photos : (0..<10).map { photos[$0 * (photos.count - 1) / 9] }
         let half = (some.count + 1) / 2
         return VStack(spacing: -10) {
-            FilmStrip(photos: Array(some[..<half]), suggestion: suggestion, model: model).rotationEffect(.degrees(-3))
-            FilmStrip(photos: Array(some[half...]), suggestion: suggestion, model: model).rotationEffect(.degrees(2))
+            FilmStrip(photos: Array(some[..<half]), suggestion: suggestion, model: model)
+                .padding(.horizontal, overhang).contentShape(.rect).onTapGesture(perform: look).padding(.horizontal, -overhang).rotationEffect(.degrees(-3))
+            FilmStrip(photos: Array(some[half...]), suggestion: suggestion, model: model)
+                .padding(.horizontal, overhang).contentShape(.rect).onTapGesture(perform: look).padding(.horizontal, -overhang).rotationEffect(.degrees(2))
             Dodge(mood: .ready, hasFilm: false).frame(maxHeight: 250).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
@@ -195,6 +213,9 @@ private struct PrintView: View {
     }
 }
 
+/// How far the film goes on past its photos on each side. A tap there counts too.
+private let overhang: CGFloat = 60
+
 /// A length of film that runs off both sides of the screen.
 struct FilmStrip: View {
     let photos: [String]
@@ -206,7 +227,7 @@ struct FilmStrip: View {
             ForEach(photos, id: \.self) { WholeFrame(photo: $0, suggestion: suggestion, model: model) }
         }
         .padding(.vertical, 20)
-        .background { FilmBase().padding(.horizontal, -60) }
+        .background { FilmBase().padding(.horizontal, -overhang) }
         .accessibilityHidden(true)
     }
 }

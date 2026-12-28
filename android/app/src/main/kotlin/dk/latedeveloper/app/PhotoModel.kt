@@ -1,25 +1,33 @@
 package dk.latedeveloper.app
 
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import dk.latedeveloper.darkroom.Darkroom
 import dk.latedeveloper.darkroom.Place
 import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
+import dk.latedeveloper.photos.draw
 import dk.latedeveloper.photos.toBitmap
 import dk.latedeveloper.rules.Caption
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Recipe
+import dk.latedeveloper.rules.Sighting
+import dk.latedeveloper.rules.Someone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -82,19 +90,58 @@ class PhotoModel(
             Place.Question -> emit(Page.Question)
             Place.Statistics -> room.tally.all.collect { emit(Page.Statistics(it)) }
             Place.HowFar -> darkroom.choice.all.collect { emit(Page.HowFar(it)) }
+            Place.People -> room.people.all.collect { all ->
+                emit(if (!all.isOn) Page.MayHeKnow else Page.People(all.known.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).map { known(it) }, all.toAskAbout(room.today) != null))
+            }
+            is Place.Who -> {
+                val all = room.people.all.value
+                val faces = room.people.unnamed(place.group)
+                val animals = if (faces.firstOrNull()?.kind != Sighting.Kind.ANIMAL) null else
+                    Page.Who.Animals(portraits(faces.filter { it.id in place.faces }), place.leftOut, all.likely(place.group).map { Page.Who.Named(it.id, it.name) })
+                emit(Page.Who(place.group, portrait(faces), photosIn(faces), all.choices(place.group).isNotEmpty(), animals))
+            }
+            is Place.WhichOne -> emit(Page.WhichOne(
+                portrait(room.people.unnamed(place.who.group).filter { it.id in place.who.agreed }),
+                room.people.all.value.choices(place.who.group).map { known(it) },
+            ))
+            is Place.Met -> room.people.all.value.known.find { it.id == place.id }?.let { someone ->
+                val (new, before) = room.people.faces(someone.id).partition { it.group == place.who.group && (it.kind == Sighting.Kind.PERSON || it.id in place.who.agreed) }
+                emit(Page.Met(someone.name, place.isNew, listOfNotNull(portrait(before), portrait(new))))
+            }
+            is Place.Someone -> room.people.all.collect { all ->
+                val someone = all.known.find { it.id == place.id } ?: return@collect
+                // Only some are shown. When one is taken away, the next takes its place.
+                emit(Page.Someone(known(someone), portraits(room.people.faces(someone.id).take(MOST_FACES))))
+            }
+            is Place.Forget -> emit(Page.Forget(room.people.all.value.known.find { it.id == place.id }?.name))
         }
+    }
+
+    private suspend fun known(someone: Someone): Known {
+        val faces = room.people.faces(someone.id)
+        return Known(someone.id, someone.name, photosIn(faces), portrait(faces), someone.isHidden)
+    }
+
+    private fun photosIn(faces: List<Sighting>) = faces.distinctBy { it.photo }.size
+
+    private suspend fun portraits(faces: List<Sighting>) = faces.mapNotNull { face -> portrait(listOf(face))?.let { face.id to it } }.toMap()
+
+    /** The first one is the best one. */
+    private suspend fun portrait(faces: List<Sighting>): ImageBitmap? = faces.firstOrNull()?.let { face ->
+        picture("face ${face.id}", small) { room.portrait(face.id)?.toBitmap()?.asImageBitmap() }
     }
 
     private fun front(now: Now): Page {
         val hasAccess = now.access == Access.ALLOWED
         val inBin = room.binned().size
         // A photo that was shared to the app can be looked at without access to the rest.
-        val next = room.next()?.takeIf { hasAccess || it.kind == Kind.ASKED }
+        val next = visit.front()?.takeIf { hasAccess || it.kind == Kind.ASKED }
         val words = next?.let { room.words(it, now.language) }
         return when {
             next != null && words != null ->
                 Page.Ready(words, some(next.photos.filter { it.recipe != null }).mapNotNull { developed(it.photo, it.recipe!!, 900) }, inBin)
             !hasAccess -> Page.Access(wasRefused = now.access == Access.REFUSED)
+            room.isDrying -> Page.Drying(inBin)
             now.isWorking -> Page.Working(inBin)
             else -> Page.Nothing(inBin, room.hasStarted)
         }
@@ -106,7 +153,7 @@ class PhotoModel(
         val recipe = item.photos.find { it.photo == key }?.recipe ?: return
         val isSeries = item.kind.isSeries
         val look = Page.Look(
-            place.review, isSeries, Caption.done(recipe, language), before = null, after = null,
+            place.review, isSeries, Caption.done(recipe, language, Caption.turn(key, item, room.shelf.all.value)), before = null, after = null,
             strip = if (!isSeries) emptyMap() else item.photos.mapNotNull { photo ->
                 photo.recipe?.let { developed(photo.photo, it, STRIP_AT) }?.let { photo.photo to it }
             }.toMap(),
@@ -141,8 +188,24 @@ class PhotoModel(
         return synchronized(from) { from[name] ?: load(darkroom.previews.file(key), longest)?.also { from[name] = it } }
     }
 
-    private inline fun picture(name: String, make: () -> ImageBitmap?): ImageBitmap? =
-        synchronized(pictures) { pictures[name] } ?: make()?.also { synchronized(pictures) { pictures[name] = it } }
+    private inline fun picture(name: String, among: Recent = pictures, make: () -> ImageBitmap?): ImageBitmap? =
+        synchronized(among) { among[name] } ?: make()?.also { synchronized(among) { among[name] = it } }
+
+    /** One at a time, because each takes a lot of memory. The user sees after first, so that comes first. */
+    override fun closeUp(photo: String): Flow<CloseUp> = flow {
+        val id = (visit.place.value as? Place.Look)?.id ?: return@flow
+        val after = large { room.closeUp(id, photo)?.draw() }
+        emit(CloseUp(null, after))
+        emit(CloseUp(large { room.before(id, photo, Darkroom.CLOSE_UP_AT)?.toBitmap() }, after))
+    }.flowOn(Dispatchers.Default)
+
+    /** Null if the phone has no room for it. Then the picture already on screen has to do. */
+    private inline fun large(make: () -> Bitmap?): ImageBitmap? = try {
+        // Smaller versions to draw from, so that fine detail doesn't flicker when it isn't zoomed in on.
+        make()?.apply { setHasMipMap(true) }?.asImageBitmap()
+    } catch (_: OutOfMemoryError) {
+        null
+    }
 
     // Taps
 
@@ -154,6 +217,23 @@ class PhotoModel(
     override fun allowStatistics(yes: Boolean) = tap { it.allowStatistics(yes) }
     override fun openHowFar() = tap { it.openHowFar() }
     override fun choose(freedom: Freedom) = tap { darkroom.choice.choose(freedom); wake() }
+    override fun openPeople() = tap { it.openPeople() }
+    override fun meetPeople() = tap { it.meetPeople(); wake() }
+    override fun openSomeone(id: String) = tap { it.openSomeone(id) }
+    override fun openForget(id: String?) = tap { it.openForget(id) }
+    override fun forget() = tap { it.forget(); synchronized(small) { small.clear() } }
+    override fun ask() = tap { it.ask() }
+    override fun leaveOut(face: String) = tap { it.leaveOut(face) }
+    override fun name(name: String) = tap { it.name(name) }
+    override fun knowThem() = tap { it.knowThem() }
+    override fun join(id: String) = tap { it.join(id) }
+    override fun undoMeeting() = tap { it.undoMeeting() }
+    override fun notNow() = tap { it.notNow() }
+    override fun neverAsk() = tap { it.neverAsk() }
+    override fun rename(id: String, name: String) = tap { it.rename(id, name) }
+    override fun notThem(face: String, id: String) = tap { it.notThem(face, id) }
+    /** Photos can be suggested again, so there may be more to do. */
+    override fun hide(id: String, hidden: Boolean) = tap { it.hide(id, hidden); wake() }
     override fun openBin() = tap { it.openBin() }
     override fun look() = tap { it.look() }
     /** Straight to one that was just made. */
@@ -171,6 +251,9 @@ class PhotoModel(
     /** A photo was shared to the app. */
     fun develop(shared: Uri?) = tap { visit -> visit.ask { shared?.let { darkroom.library.hand(it) } } }
 
+    /** The app is in sight. */
+    fun arrive() = tap { it.arrive() }
+
     /** The app is out of sight. */
     fun leave() {
         tap { it.leave() }
@@ -183,6 +266,7 @@ class PhotoModel(
         private const val ON_FRONT = 10
         /** The longest side of a photo in the strip. */
         private const val STRIP_AT = 200
+        private const val MOST_FACES = 30
 
         /** Null if the file is gone, or can't be read. */
         fun load(file: File, longest: Int): ImageBitmap? = try {

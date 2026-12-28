@@ -5,6 +5,7 @@ import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Edit
 import dk.latedeveloper.rules.Freedom
@@ -134,6 +135,10 @@ class Darkroom(
     private val seed: () -> ULong,
     /** How far the user lets the app go. */
     private val freedom: () -> Freedom = { Freedom.CLASSIC },
+    /** Who is in the photos, once the user has said yes. On a phone it has to be in a folder that is left out of backups. */
+    val people: AddressBook = AddressBook(File(folder, "people")),
+    /** Only made once the user has said yes, and closed after each run. */
+    private val recogniser: () -> Recogniser = { Recogniser { emptyList() } },
 ) {
     val shelf = Shelf(File(folder, "buffer"))
     val notes = Notes(File(folder, "notes.json"))
@@ -175,7 +180,7 @@ class Darkroom(
         if (!hasSeenAll && looked.all.size < ENOUGH) return false
         while (true) {
             currentCoroutineContext().ensureActive()
-            val next = pick(random, hasSeenAll)
+            val next = pickNew() ?: pick(random, hasSeenAll)
             if (next == null) {
                 if (hasSeenAll) round.complete(Round.Nothing)
                 return hasSeenAll
@@ -198,8 +203,10 @@ class Darkroom(
         if (photos.isEmpty()) { askedRound?.complete(Round.Nothing); return }
         tidy(photos)
         val seed = seed()
-        // In a mixed order, so the first ranks say something about the whole library.
-        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null && !shouldSeek(it) } != true }.sortedBy { SeededRandom(seed + it.mediaId.toULong()).nextBits() })
+        mayHaveNew = true
+        val since = newSince() ?: Long.MAX_VALUE
+        // What is new first, and the rest in a mixed order, so the first ranks say something about the whole library.
+        val unseen = ArrayDeque(photos.filter { photo -> looked[photo.mediaId]?.let { it.isCurrent(photo) && it.shaken != null && !shouldSeek(it) } != true }.sortedWith(compareBy({ it.addedAt <= since }, { SeededRandom(seed + it.mediaId.toULong()).nextBits() })))
         val random = SeededRandom(seed)
         while (true) {
             repeat(minOf(BATCH, unseen.size)) {
@@ -210,10 +217,61 @@ class Darkroom(
             currentCoroutineContext().ensureActive()
             if (workOnRound(random, hasSeenAll = unseen.isEmpty(), onStep) && onlyRound) return
             if (onlyRound) continue
-            val developed = developNext(random, hasSeenAll = unseen.isEmpty(), onStep)
-            if (!developed && unseen.isEmpty()) return
+            val developed = developNext(random, hasSeenAll = unseen.isEmpty(), hasSeenNew = unseen.none { it.addedAt > since }, onStep)
+            if (!developed && unseen.isEmpty()) break
+        }
+        meet(photos)
+    }
+
+    // The people and animals
+
+    /** Finds out who is in the photos, if the user has said yes. */
+    private suspend fun meet(photos: List<LibraryPhoto>) {
+        if (!people.isOn) return
+        people.keepOnly(looked.all.mapTo(HashSet()) { it.key })
+        val unmet = photos.mapNotNull { photo ->
+            val seen = looked[photo.mediaId]?.takeIf { !it.isBroken && !it.isScreenshot && !it.isOfScreen } ?: return@mapNotNull null
+            if (people.hasSeen(seen.key, photo.modified)) null else seen.key to photo
+        }.distinctBy { it.first }
+        if (unmet.isEmpty()) return
+        try {
+            recogniser().use { recogniser ->
+                for ((key, photo) in unmet) {
+                    currentCoroutineContext().ensureActive()
+                    // False once the user has changed their mind.
+                    if (!people.look(key, photo.modified, recogniser) { library.picture(photo, PREVIEW_AT) }) break
+                }
+            }
+        } finally {
+            people.save()
+        }
+        leaveOutHidden()
+    }
+
+    /** Takes what is waiting out of the buffer if someone the user doesn't want to see is in it. What the user asked for stays. */
+    private fun leaveOutHidden() {
+        val hidden = people.all.value.hiddenPhotos
+        if (hidden.isEmpty()) return
+        for (item in shelf.all.value) if (item.state == State.WAITING && item.kind != Kind.ASKED) {
+            for (photo in item.photos) if (photo.photo in hidden) drop(item.id, photo.photo)
         }
     }
+
+    /** "Don't show me this one." */
+    fun hide(id: String, hidden: Boolean) {
+        people.change { it.hide(id, hidden) }
+        leaveOutHidden()
+    }
+
+    /** A square picture of a face or an animal, or null if its photo can't be opened. */
+    suspend fun portrait(sighting: String): Picture? {
+        val photo = people.all.value.sightings.find { it.id == sighting }?.photo ?: return null
+        val box = people.place(sighting) ?: return null
+        return library.picture(original(photo) ?: return null, PREVIEW_AT)?.portrait(box)?.shrunk(PORTRAIT_AT)
+    }
+
+    /** Local days since 1970. */
+    val today: Long get() = clock().day
 
     /** The buffer's photo in the library, if it is still there. */
     suspend fun original(key: String): LibraryPhoto? {
@@ -227,20 +285,39 @@ class Darkroom(
     val hasStarted: Boolean get() = looked.all.any { it.mediaId >= 0 }
 
     /** What the user meets first, if anything is ready. */
-    fun next(): Suggestion? = Front.next(shelf.all.value, now)
+    fun next(): Suggestion? = Front.next(shelf.all.value, clock(), ::takenAt)
+
+    /** This one, if it can still be on the front page. */
+    fun still(id: String): Suggestion? = shelf[id]?.takeIf { it.state == State.SHOWN || it.isReady(now) }
+
+    /** Whether the next find is ready, but has to wait for its time. */
+    val isDrying: Boolean get() = DarkroomTime.next(shelf.all.value, clock(), ::takenAt)?.let { it.opens > now } == true
+
+    /** When the first photo was taken, in seconds since 1970. Null if it hasn't been found again after a move. */
+    private fun takenAt(item: Suggestion): Long? = item.photos.firstOrNull()?.let { taken(it.photo) }?.seconds
+
+    /** Photos taken after this are new. Null if there is no last time, or one of them is waiting already. */
+    private fun newSince(): Long? = DarkroomTime.newSince(shelf.all.value, ::takenAt)
 
     /** The title and line for a suggestion. */
-    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language) }
+    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language, shelf.all.value) }
 
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
 
     /** The part of the photo that the recipe keeps, as the camera took it. All of it if it was turned, so it can be seen that it leaned. */
-    suspend fun before(id: String, key: String): Picture? {
+    suspend fun before(id: String, key: String, longest: Int = PREVIEW_AT): Picture? {
         val crop = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe?.crop
-        val picture = library.picture(original(key) ?: return null, PREVIEW_AT) ?: return null
+        val picture = library.picture(original(key) ?: return null, longest) ?: return null
         if (crop != null && crop.angle != 0.0) return picture
         return Renderer(picture, Recipe(balance = Balance.none, style = UNTOUCHED, crop = crop)).picture()
+    }
+
+    /** Draws the developed photo from the original, large enough to zoom in on. Null if the original can't be opened. */
+    suspend fun closeUp(id: String, key: String): Renderer? {
+        val recipe = (shelf[id] ?: return null).photos.find { it.photo == key }?.recipe ?: return null
+        val original = original(key) ?: return null
+        return Renderer(picture(original, CLOSE_UP_AT, recipe.moment) ?: return null, recipe, depth(recipe, original))
     }
 
     /** The photos whose crop the user has undone. */
@@ -328,13 +405,13 @@ class Darkroom(
     /** What to notify the user of now, or null. Asking counts as telling. */
     fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
-        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, now) ?: return null
+        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, clock(), ::takenAt) ?: return null
         val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
         val time = Notifier.time(clock(), notes.current.lastNotified, isNews)
         if (time == null || time > now) return null
         val taken = taken(next.photos.first().photo) ?: return null
         notes.change { it.copy(lastNotified = now, lastTold = next.id) }
-        return Front.words(next, taken, clock(), language)
+        return Front.words(next, taken, clock(), language, shelf.all.value)
     }
 
     /** Saves the full version of everything that was kept. What fails is tried again next time. */
@@ -347,6 +424,8 @@ class Darkroom(
                 val recipe = photo.recipe
                 // An original that is gone is dealt with by tidy, which knows if the library can be read at all.
                 if (original == null || recipe == null) { done = false; continue }
+                // The very same copy is in the album from when it was shown on its own.
+                if (alone(suggestion, photo.photo)?.state == State.SAVED && keptBefore(suggestion, original, photo.photo) == recipe) continue
                 val current = if (looked[original.mediaId]?.isCurrent(original) == true) recipe else {
                     looked.add(listOf(lookAt(original)))
                     recipe(suggestion, photo.photo, original, sharper(photo.photo, freedom())) ?: recipe
@@ -507,7 +586,7 @@ class Darkroom(
     // Picking and developing
 
     /** One photo. False if there is nothing to do. */
-    private suspend fun developNext(random: SeededRandom, hasSeenAll: Boolean, onStep: (Step) -> Unit): Boolean {
+    private suspend fun developNext(random: SeededRandom, hasSeenAll: Boolean, hasSeenNew: Boolean, onStep: (Step) -> Unit): Boolean {
         val open = shelf.all.value.filter { it.state == State.WAITING }
         // A photo that hasn't been found again after a move waits until everything has been seen.
         val started = open.firstNotNullOfOrNull { s -> s.photos.find { it.recipe == null && looked.withKey(it.photo) != null }?.let { s to it.photo } }
@@ -516,10 +595,24 @@ class Darkroom(
             return true
         }
         val hasRoom = if (hasSeenAll) Suggestion.hasRoom(shelf.all.value) else open.size < EARLY && looked.all.size >= ENOUGH
-        if (!hasRoom) return false
-        val next = pick(random, hasSeenAll) ?: return false
+        // The new ones go first, so one of them is made also when enough is waiting.
+        val new = if (mayHaveNew && hasSeenNew && (hasSeenAll || looked.all.size >= ENOUGH)) pickNew() else null
+        val next = new ?: (if (hasRoom) pick(random, hasSeenAll) else null) ?: return false
         shelf.add(next)
         return true
+    }
+
+    /** False once this run has found nothing worth showing among the photos taken since last time. */
+    private var mayHaveNew = true
+
+    /** The best photo taken since last time. */
+    private fun pickNew(): Suggestion? {
+        val since = newSince() ?: return null
+        val pick = Picker.new(facts(), since, clock())
+        if (pick == null) { mayHaveNew = false; return null }
+        return Suggestion.new(UUID.randomUUID().toString(), Kind.SINGLE, listOf(pick.photo), now, notes.current.device).also { made ->
+            notes.change { it.copy(reasons = it.reasons + (made.id to pick.reason.key)) }
+        }
     }
 
     private fun pick(random: SeededRandom, hasSeenAll: Boolean): Suggestion? {
@@ -532,8 +625,9 @@ class Darkroom(
             val found = SeriesFinder.find(facts, clock())
             if (found.isEmpty()) return null
             val group = found[random.nextIndex(found.size)]
-            // Too few good ones for a series: the best of them on its own.
-            return SeriesFinder.choose(group.photos)?.let { new(group.kind, it) } ?: new(Kind.SINGLE, listOf(group.photos.maxBy { it.rank }))
+            SeriesFinder.choose(group.photos)?.let { return new(group.kind, it) }
+            // Too few good ones for a series: the best of them on its own. Not if some were shown already, as the rest may be nearly the same.
+            return if (group.photos.any { it.isUnavailable }) null else new(Kind.SINGLE, listOf(group.photos.maxBy { it.rank }))
         }
 
         fun single(): Suggestion? {
@@ -551,8 +645,10 @@ class Darkroom(
         val decidedOrOpen = shelf.all.value.filter { item ->
             !item.maySuggestAgain(now, freedom, isClearlyDifferent = item.photos.any { looked.withKey(it.photo)?.sharper != null })
         }
+        val hidden = people.all.value.hiddenPhotos
         val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
+        val notForSeries = decidedOrOpen.filter { !it.mayJoinSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val photos = looked.all.filter { !it.isBroken && !it.isScreenshot && !it.isOfScreen && it.mediaId >= 0 }.distinctBy { it.key }
         if (photos.isEmpty()) return emptyList()
         val better = photos.map { it.sharper?.takeIf { freedom.mayRepair } }
@@ -560,7 +656,8 @@ class Darkroom(
         return photos.mapIndexed { i, photo ->
             PhotoFacts(
                 photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16), photo.camera,
-                isUnavailable = photo.key in taken, wasInSeries = photo.key in inSeries,
+                isUnavailable = photo.key in taken || photo.key in hidden, wasInSeries = photo.key in inSeries,
+                mayJoinSeries = photo.key in taken && photo.key !in notForSeries && photo.key !in hidden,
             )
         }
     }
@@ -574,7 +671,7 @@ class Darkroom(
             return false
         }
         val freedom = freedom()
-        val recipe = original?.let { recipe(suggestion, key, it, sharper(key, freedom)) }
+        val recipe = original?.let { keptBefore(suggestion, it, key) ?: recipe(suggestion, key, it, sharper(key, freedom)) }
         val picture = recipe?.let { picture(original, PREVIEW_AT, it.moment) }
         if (picture == null) {
             looked.withKey(key)?.let { looked.add(listOf(it.copy(isBroken = true))) }
@@ -585,6 +682,18 @@ class Darkroom(
         previews.save(key, Renderer(picture, recipe, depth(recipe, original)).picture())
         currentCoroutineContext().ensureActive()
         return shelf.change(suggestion.id) { it.developed(key, recipe, now, freedom) } != null
+    }
+
+    /**
+     * The recipe of a photo that was kept on its own before it came along in a series. It looks the same there, so it isn't saved twice.
+     * Null if the photo has been edited since.
+     */
+    private fun keptBefore(series: Suggestion, original: LibraryPhoto, key: String): Recipe? = alone(series, key)
+        ?.takeIf { original.modified <= (it.decidedAt ?: 0) && (it.freedom ?: Freedom.CLASSIC.key) == freedom().key }
+        ?.photos?.find { it.photo == key }?.recipe
+
+    private fun alone(series: Suggestion, key: String): Suggestion? = if (!series.kind.isSeries) null else shelf.all.value.find { item ->
+        !item.kind.isSeries && (item.state == State.KEPT || item.state == State.SAVED) && item.photos.any { it.photo == key && it.kept == true }
     }
 
     private suspend fun isOfScreen(photo: LibraryPhoto): Boolean =
@@ -598,10 +707,11 @@ class Darkroom(
         val faces = eyes.faces(picture)
         val scene = Seeing.scene(picture, faces, Seeing.things(picture, eyes::things))
         val others = suggestion.photos.filter { it.photo != key }
-        val style = others.firstNotNullOfOrNull { it.recipe }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, light, faces.isNotEmpty())
+        // One that was kept before has its own.
+        val style = others.firstNotNullOfOrNull { other -> other.recipe?.takeIf { alone(suggestion, other.photo) == null } }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, light, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
         // One extra in a series is plenty.
-        val touch = if (scene.subject == null || others.any { it.recipe?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
+        val touch = if (scene.subject == null || others.any { other -> (other.recipe ?: alone(suggestion, other.photo)?.photos?.find { it.photo == other.photo }?.recipe)?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
         // A bend is made to fit the whole photo.
         val crop = if (touch?.kind == Touch.FISHEYE) null else Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things))
         return Recipe(balance = Balance.of(light, faces.isNotEmpty()), style = style, crop = crop, touch = touch, moment = moment?.seconds)
@@ -624,6 +734,9 @@ class Darkroom(
     companion object {
         /** The longer side in pixels of a preview, and of the copy the models see. */
         const val PREVIEW_AT = 1600
+        /** The same for a photo that is zoomed in on. Most phone photos are no larger. */
+        const val CLOSE_UP_AT = 4096
+        const val PORTRAIT_AT = 480
         const val SEE_AT = 640
         private val UNTOUCHED = Style("none", listOf(0.0, 0.25, 0.5, 0.75, 1.0), saturation = 1.0, warmth = 0.0)
         private const val MEASURE_AT = 128

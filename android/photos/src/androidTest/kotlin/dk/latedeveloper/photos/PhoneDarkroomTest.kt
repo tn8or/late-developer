@@ -234,7 +234,7 @@ class PhoneDarkroomTest {
 
     /** The astronaut sits in front of a flag and a model of the shuttle. */
     @Test fun aBackgroundIsBlurred() {
-        val portrait = InstrumentationRegistry.getInstrumentation().context.assets.open("portrait.png").use { BitmapFactory.decodeStream(it) }.toPicture()
+        val portrait = InstrumentationRegistry.getInstrumentation().context.assets.open("portrait.jpg").use { BitmapFactory.decodeStream(it) }.toPicture()
         val depth = ModelEyes(context).use { it.depth(portrait)!! }
         val face = depth.at(0.44, 0.22)
         val shuttle = depth.at(0.85, 0.1)
@@ -263,7 +263,7 @@ class PhoneDarkroomTest {
 
     /** The whole portrait is square. The upper part is wide, so it also shows that the padding is taken off again. */
     @Test fun theModelsFindAPerson() {
-        val whole = InstrumentationRegistry.getInstrumentation().context.assets.open("portrait.png").use { BitmapFactory.decodeStream(it) }
+        val whole = InstrumentationRegistry.getInstrumentation().context.assets.open("portrait.jpg").use { BitmapFactory.decodeStream(it) }
         ModelEyes(context).use { eyes ->
             for (height in listOf(512, 340)) {
                 val picture = Bitmap.createBitmap(whole, 0, 0, 512, height).toPicture()

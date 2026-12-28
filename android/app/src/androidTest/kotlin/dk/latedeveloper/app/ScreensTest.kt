@@ -13,6 +13,8 @@ import android.provider.MediaStore.Images.Media
 import android.security.NetworkSecurityPolicy
 import android.util.Log
 import androidx.activity.compose.setContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -33,18 +35,24 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList as ComposeLocales
@@ -57,6 +65,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import dk.latedeveloper.darkroom.Figure
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.photos.DrawnPhotos
@@ -64,9 +73,11 @@ import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
 import dk.latedeveloper.photos.PhoneAlbum
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
+import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Language
+import dk.latedeveloper.rules.Sighting
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Statistics
 import kotlinx.coroutines.flow.first
@@ -107,6 +118,7 @@ class ScreensTest {
             withTimeout(60_000) { photos.page.first { it != null && it !is Page.Look && it !is Page.Fetching && it !is Page.Developing } }
             for (item in app.darkroom.room.shelf.all.value) app.darkroom.room.shelf.remove(item.id)
             app.darkroom.choice.choose(Freedom.CLASSIC)
+            app.darkroom.people.turnOff()
         }
     }
 
@@ -154,6 +166,11 @@ class ScreensTest {
         app.darkroom.room.run()
     }
 
+    /** As if what was shown today was shown the day before yesterday, so the next find doesn't have to wait. */
+    private fun waitTwoDays() = app.darkroom.room.shelf.run {
+        for (item in all.value) change(item.id) { old -> old.shownAt?.let { old.copy(shownAt = it - 2 * 86_400) } }
+    }
+
     @Test fun fromHaveALookToSavedAndBackFromTheBin() {
         shoot(1, 4)
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -162,11 +179,24 @@ class ScreensTest {
             tap("Have a look")
             compose.waitUntil("both pictures", 60_000) { compose.onAllNodes(hasText("After")).fetchSemanticsNodes().isNotEmpty() }
             note("real-look", picture())
+            compose.onNodeWithContentDescription("Compare before and after").performTouchInput { click() }
+            compose.onNodeWithContentDescription("After").assertIsDisplayed()
+            val whole = picture()
+            compose.onNodeWithContentDescription("After").performTouchInput { doubleClick() }
+            compose.waitForIdle()
+            assertFalse("a double tap zooms in", whole.sameAs(picture()))
+            tap("Before")
+            compose.onNodeWithContentDescription("Before").assertIsDisplayed()
+            note("real-close-up", picture())
+            compose.onNodeWithContentDescription("Back").performClick()
             tap("Keep it")
             waitFor("Saved.")
             assertEquals(1, copies().size)
 
             tap("Back to the darkroom")
+            waitFor("The next one is hanging up to dry.")
+            note("real-drying", picture())
+            waitTwoDays()
             waitFor("Have a look")
             tap("Have a look")
             waitFor("Bin it")
@@ -357,6 +387,38 @@ class ScreensTest {
         assertEquals("a long row fills the width", 304f, height.value * shapes.sum() + 4 * 7, 0.01f)
     }
 
+    @Test fun aPhotoStaysOnTheScreenHoweverItIsZoomed() {
+        val screen = Size(400f, 800f)
+        val photo = Zoom.fitted(4f / 3, screen)
+        assertEquals(Size(400f, 300f), photo)
+        val middle = Offset(200f, 400f)
+        fun Zoom.by(by: Float, around: Offset = middle, pan: Offset = Offset.Zero) = changed(by, around, pan, photo, screen)
+        assertEquals("can't be moved when all of it is there", Zoom(), Zoom().by(1f, pan = Offset(50f, 50f)))
+        assertEquals("never smaller", 1f, Zoom().by(0.5f).scale)
+        assertEquals("never closer than this", Zoom.MOST, Zoom().by(20f).scale)
+        assertEquals("what is under the finger stays there", Offset(200f, 0f), Zoom().by(3f, Offset(100f, 400f)).offset)
+        assertEquals("not past the left edge", Offset(400f, 50f), Zoom().by(3f).by(1f, pan = Offset(900f, 900f)).offset)
+        assertEquals("back in the middle when zoomed out", Zoom(), Zoom().by(3f, Offset.Zero).by(0.1f, Offset.Zero))
+    }
+
+    @Test fun aTapOnThePhotosOpensTheFind() {
+        var looks = 0
+        val actions = object : Actions { override fun look() { looks++ } }
+        val photos = List(3) { landscape(it, 400, 300).asImageBitmap() }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun show(pictures: Int) {
+                scenario.onActivity { it.setContent { PhotoPage(Page.Ready(Words("Found one.", ""), photos.take(pictures)), actions) } }
+                compose.waitForIdle()
+            }
+            show(3)
+            compose.onNodeWithTag("film").performTouchInput { click() }
+            compose.runOnIdle { assertEquals(1, looks) }
+            show(1)
+            compose.onNodeWithContentDescription(app.getString(R.string.developed_photo)).performTouchInput { click() }
+            compose.runOnIdle { assertEquals(2, looks) }
+        }
+    }
+
     @Test fun everyPageFits() = everyPageFits("en", mapOf())
 
     @Test fun everyPageFitsInDanish() = everyPageFits("da", mapOf(
@@ -417,6 +479,77 @@ class ScreensTest {
         }
     }
 
+    /** Has him see the same animal and the same person in all the photos, because nobody is in the drawn ones. */
+    private fun meetEveryone(numbers: IntRange) = runBlocking {
+        val room = app.darkroom.room
+        // With everything looked at, no other run comes and looks again.
+        room.run()
+        for (i in numbers) {
+            val id = drawn.find("${Media.DISPLAY_NAME} = 'late-developer-screen-$i.jpg'").single().id
+            val photo = app.darkroom.library.photo(id)!!
+            val key = room.ask(photo)!!.photo
+            val both = listOf(Sighting.Kind.ANIMAL, Sighting.Kind.PERSON).mapIndexed { n, kind ->
+                Figure(kind, Box(0.1 + n * 0.5, 0.2, 0.3, 0.4), FloatArray(8) { if (it == n) 1f else 0f })
+            }
+            assertTrue(app.darkroom.people.look(key, photo.modified, { both }) { app.darkroom.library.picture(photo, 200) })
+        }
+        app.darkroom.people.save()
+    }
+
+    @Test fun heOnlyLearnsWhoIsWhoAfterAYesAndForgetsThemAgain() {
+        shoot(1, 2, 3, 4, 5)
+        val people = app.darkroom.people
+        val folder = File(app.noBackupFilesDir, "people")
+        assertFalse(folder.exists())
+        fun name(name: String) {
+            waitFor("Remember the name")
+            compose.onNode(hasSetTextAction()).performTextInput(name)
+            tap("Remember the name")
+            waitFor("Right. $name.")
+            tap("Done")
+            waitFor("The ones he knows.")
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLog()
+            tap("People and animals")
+            waitFor("May he learn who’s who?")
+            tap("No thanks")
+            waitFor("Share log")
+            assertFalse(people.isOn)
+            tap("People and animals")
+            waitFor("Yes, let him learn")
+            tap("Yes, let him learn")
+            waitFor("He knows nobody yet.")
+            meetEveryone(1..5)
+            waitFor("Who is this?")
+            tap("Who is this?")
+            name("Ida")
+            waitFor("Who is this?")
+            tap("Who is this?")
+            waitFor("Remember the name")
+            note("people-who", picture())
+            name("Kiks")
+            compose.waitUntil("the pictures", 60_000) { shows("Kiks") && shows("Ida") }
+            note("people-list", picture())
+            tap("Kiks")
+            waitFor("Forget Kiks")
+            note("people-someone", picture())
+            tap("Don’t show photos with Kiks")
+            waitFor("Show photos with Kiks again")
+            tap("Forget Kiks")
+            waitFor("Forget Kiks?")
+            tap("Forget")
+            waitFor("The ones he knows.")
+            assertEquals(listOf("Ida"), people.all.value.known.map { it.name })
+            tap("Forget everyone")
+            waitFor("Forget everyone?")
+            tap("Forget")
+            waitFor("May he learn who’s who?")
+            assertFalse(people.isOn)
+            assertFalse(folder.exists())
+        }
+    }
+
     @Test fun thePolicyOpensFromTheQuestionAndFromTheStatistics() {
         val opened = mutableListOf<String>()
         val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
@@ -450,8 +583,9 @@ class ScreensTest {
         val many = (1..24).map { "$it" }
         val far = many.take(15).fold(Review(many)) { review, _ -> review.keep() }
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
+        val known = listOf("Kiks", "Pelle", "Nougat", "Ida").mapIndexed { i, name -> Known("$i", name, 1 + i * 11, photos[i], isHidden = i == 1) }
         val pages = mapOf(
-            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "not-started" to Page.Nothing(hasStarted = false),
+            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "drying" to Page.Drying(2), "not-started" to Page.Nothing(hasStarted = false),
             "ready" to Page.Ready(Words(say("Found one from last July."), say("Put a little light on the subject.")), photos.take(1), 1),
             "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Straightened it up.")), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),
@@ -464,6 +598,12 @@ class ScreensTest {
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", say("Found one from September 2024."), it) }),
             "how-far" to Page.HowFar(Freedom.STEADY),
+            "may-he-know" to Page.MayHeKnow, "people-none" to Page.People(emptyList(), canAsk = false), "people" to Page.People(known, canAsk = true),
+            "who-person" to Page.Who("g", photos[0], 12, hasOthers = true),
+            "who-animals" to Page.Who("g", photos[0], 5, hasOthers = false, Page.Who.Animals(strip, setOf("b"), emptyList())),
+            "who-likely" to Page.Who("g", photos[0], 5, hasOthers = true, Page.Who.Animals(strip, setOf("b"), known.take(3).map { Page.Who.Named(it.id, it.name) })),
+            "which-one" to Page.WhichOne(photos[1], known), "met" to Page.Met("Nougat", false, photos.take(2)), "met-new" to Page.Met("Nougat", true, photos.take(1)),
+            "someone" to Page.Someone(known[0], strip), "forget" to Page.Forget("Nougat"), "forget-all" to Page.Forget(null),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             for ((name, page) in pages) for (small in listOf(false, true)) {
@@ -480,8 +620,8 @@ class ScreensTest {
                 note(listOfNotNull(name, "small".takeIf { small }, language.takeIf { it != "en" }).joinToString("-"), picture())
                 if (page == Page.Kept) compose.onNodeWithText(if (language == "da") "Gemt." else "Saved.").assertIsDisplayed()
                 if (page !is Page.Bin && page !is Page.HowFar) {
-                    // A long strip runs off the edge, but the photo being looked at has to be in view.
-                    val buttons = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasScrollToIndexAction()).not())
+                    // Animals that look alike can be scrolled to. A long strip runs off the edge, but the photo being looked at has to be in view.
+                    val buttons = compose.onAllNodes(hasClickAction() and isToggleable().not() and hasAnyAncestor(hasScrollToIndexAction()).not())
                     if (page is Page.Look && page.review.photos.size > 7) {
                         val at = page.review.photos.indexOf(page.review.current) + 1
                         compose.onNodeWithContentDescription("${if (language == "da") "Billede" else "Photo"} $at").assertIsDisplayed()

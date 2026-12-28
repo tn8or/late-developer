@@ -81,6 +81,8 @@ class StoreScreenshots {
             take("06-saved")
             tap(R.string.back_to_darkroom)
             waitFor(R.string.nothing_title)
+            // The next find would otherwise wait until tomorrow.
+            app.darkroom.room.shelf.run { for (item in all.value) change(item.id) { old -> old.shownAt?.let { old.copy(shownAt = it - 2 * 86_400) } } }
 
             // A day at the beach is a trip only for someone who lives somewhere else.
             // At home they mostly photograph the inside of a pocket, which the app has no wish to show anyone.

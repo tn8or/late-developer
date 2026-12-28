@@ -17,11 +17,20 @@ data class Pick(val photo: String, val reason: Reason)
 data class Plan(val kind: Kind, val photos: List<String>, val from: List<PhotoFacts> = emptyList())
 
 object Picker {
-    /** Null if nothing is left. */
-    fun next(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom): Plan? {
+    /** Null if nothing is left. [since] is from [DarkroomTime.newSince]: a photo taken after it comes first. */
+    fun next(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom, since: Long? = null): Plan? {
+        since?.let { new(photos, it, now) }?.let { return Plan(Kind.SINGLE, listOf(it.photo)) }
         if (random.nextDouble() < seriesShare(taste)) series(photos, now, random)?.let { return it }
         return single(photos, now, taste, random)?.let { Plan(Kind.SINGLE, listOf(it.photo)) }
     }
+
+    /** The best photo taken since then, or null if there is none worth showing. */
+    fun new(photos: List<PhotoFacts>, since: Long, now: Moment): Pick? = photos
+        .filter { it.isPhotograph && !it.isUnavailable && it.isSeen && it.rank >= FAIR && it.taken.seconds > since && it.taken.seconds <= now.seconds }
+        .minWithOrNull(byRank)?.let { Pick(it.id, Reason.BEST) }
+
+    private const val FAIR = 0.3
+    private val byRank = compareByDescending<PhotoFacts> { it.rank }.then(byTime)
 
     /** One of the three best series. A trip counts for a little more than the rest. */
     private fun series(photos: List<PhotoFacts>, now: Moment, random: SeededRandom): Plan? {
@@ -42,9 +51,9 @@ object Picker {
 
     /** Picks one photo, or null if nothing is left. */
     fun single(photos: List<PhotoFacts>, now: Moment, taste: Taste, random: SeededRandom): Pick? {
-        val candidates = photos.filter { it.isPhotograph && !it.isUnavailable && it.isSeen }.sortedWith(compareByDescending<PhotoFacts> { it.rank }.then(byTime))
+        val candidates = photos.filter { it.isPhotograph && !it.isUnavailable && it.isSeen }.sortedWith(byRank)
         if (candidates.isEmpty()) return null
-        val fair = candidates.filter { it.rank >= 0.3 }
+        val fair = candidates.filter { it.rank >= FAIR }
 
         val shares = Reason.entries.map { taste.share("reason.${it.key}", it.share) }
         var left = random.nextDouble() * shares.sum()

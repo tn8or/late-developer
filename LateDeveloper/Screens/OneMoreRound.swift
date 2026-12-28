@@ -37,7 +37,7 @@ struct OneMoreRoundButton: View {
 
     private var isInTheDarkroom: Bool {
         switch model.screen {
-        case .working, .nothing, .found: true
+        case .working, .nothing, .drying, .found: true
         default: false
         }
     }

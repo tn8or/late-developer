@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
             onBack = actions::back,
             onLicences = actions::openLicences,
             onStatistics = actions::openStatistics,
+            onPeople = actions::openPeople,
             onHowFar = (actions::openHowFar).takeIf { Freedom.isChoice },
         )
     }
@@ -134,6 +135,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        app.withPhotos { it.arrive() }
         checkAccess()
         Telling.clear(this)
         app.sendStatistics()

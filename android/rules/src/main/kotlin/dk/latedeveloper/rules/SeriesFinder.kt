@@ -27,9 +27,10 @@ object SeriesFinder {
     /**
      * The photos of a series that are worth keeping, in the order they were taken, or null if fewer than three are fair.
      * On its own scale even the worst trip has a best photo, so this looks at the whole library's.
+     * Also null if the user has seen every one of them on its own already.
      */
     fun choose(photos: List<PhotoFacts>, likeness: PictureLikeness? = null): List<PhotoFacts>? =
-        SeriesChooser(photos, likeness).choose().takeIf { chosen -> chosen.count { it.rank >= Proposals.SERIES_FAIR } >= Proposals.SERIES_MIN }
+        SeriesChooser(photos, likeness).choose().takeIf { chosen -> !chosen.all { it.isUnavailable } && chosen.count { it.rank >= Proposals.SERIES_FAIR } >= Proposals.SERIES_MIN }
 
     /**
      * A group is offered once. What the user left out then isn't offered as a new series.
@@ -39,7 +40,9 @@ object SeriesFinder {
         if (group.any { it.wasInSeries }) return null
         if (group.count { it.isSeen } * 10 < group.size * 9) return null
         val free = group.filter { !it.isUnavailable && it.isSeen }
-        return if (free.size >= Proposals.SERIES_MIN) FoundSeries(kind, free) else null
+        if (free.size < Proposals.SERIES_MIN) return null
+        // Those shown on their own only come along. They don't make a series by themselves.
+        return FoundSeries(kind, if (kind == Kind.EARLIER_YEAR) free else group.filter { (!it.isUnavailable || it.mayJoinSeries) && it.isSeen })
     }
 
     /**

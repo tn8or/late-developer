@@ -34,7 +34,7 @@ class RecogniserTest {
         ModelEyes(context).use { eyes -> PhoneRecogniser(context, eyes).use { it.figures(picture) } }
 
     @Test fun aPersonIsTheSameInAnotherSizeAndMirrored() {
-        val portrait = open("portrait.png")
+        val portrait = open("portrait.jpg")
         val one = figures(portrait).single()
         assertEquals(Kind.PERSON, one.kind)
         assertEquals(128, one.look.size)
@@ -46,7 +46,7 @@ class RecogniserTest {
     }
 
     @Test fun aCatIsAnAnimalAndTheSameWhenMirrored() {
-        val cat = open("cat.png")
+        val cat = open("cat.jpg")
         val one = figures(cat).also { found -> Log.i(TAG, "CAT ${found.map { "${it.kind} ${it.box}" }}") }.single { it.kind == Kind.ANIMAL }
         assertEquals(AnimalLook.LENGTH, one.look.size)
         val mirrored = figures(cat.mirrored()).single { it.kind == Kind.ANIMAL }
@@ -56,7 +56,7 @@ class RecogniserTest {
 
     @Test fun howLongItTakes() = ModelEyes(context).use { eyes ->
         PhoneRecogniser(context, eyes).use { recogniser ->
-            for (name in listOf("portrait.png", "cat.png")) {
+            for (name in listOf("portrait.jpg", "cat.jpg")) {
                 val picture = open(name)
                 recogniser.figures(picture)
                 Log.i(TAG, "TIME recognising $name: ${measureTimeMillis { repeat(5) { recogniser.figures(picture) } } / 5} ms")

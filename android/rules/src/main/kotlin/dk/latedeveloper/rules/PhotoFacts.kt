@@ -26,6 +26,8 @@ data class PhotoFacts(
     /** In the buffer, or decided on already. */
     val isUnavailable: Boolean = false,
     val wasInSeries: Boolean = false,
+    /** Unavailable, but only because it was shown on its own. A trip or an event may still have it. See [Suggestion.mayJoinSeries]. */
+    val mayJoinSeries: Boolean = false,
     /** False until it has been looked at. Then only its time and place count. */
     val isSeen: Boolean = true,
 ) {

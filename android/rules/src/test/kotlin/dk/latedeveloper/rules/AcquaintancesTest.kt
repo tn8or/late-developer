@@ -34,12 +34,13 @@ class AcquaintancesTest {
         case.list("steps").forEach { step ->
             val parts = step as JsonArray
             val what = parts.getOrNull(1)?.text.orEmpty()
+            val only = (parts.last() as? JsonArray)?.map { it.text }?.toSet()
             all = when (val action = parts[0].text) {
                 "on" -> all.turnOn()
                 "off" -> all.turnOff()
-                "name" -> all.name(what, parts[2].text, parts[2].text)
-                "join" -> all.join(what, parts[2].text)
-                "leave" -> all.leave(what)
+                "name" -> all.name(what, parts[2].text, parts[2].text, only)
+                "join" -> all.join(what, parts[2].text, only)
+                "leave" -> all.leave(what, only)
                 "wrong" -> all.notThem(what, parts[2].text)
                 "notNow" -> all.notNow(what, today = 100)
                 "never" -> all.neverAsk(what)
@@ -56,9 +57,12 @@ class AcquaintancesTest {
         all = Json.decodeFromString(Acquaintances.serializer(), Json.encodeToString(Acquaintances.serializer(), all))
         val name = case.text("name")
         if ("ask" in case) assertEquals(name, case.text("ask"), all.toAskAbout(100))
+        if ("askByItself" in case) assertEquals(name, case.text("askByItself"), all.toAskAbout(100, byItself = true))
         case.obj("askLater")?.let { later -> later.keys.forEach { assertEquals(name, later.text(it), all.toAskAbout(100 + it.toLong())) } }
         case.obj("who")?.let { who -> who.keys.forEach { assertEquals("$name: $it", who.text(it), all.who(it)?.name) } }
         case.obj("choices")?.let { choices -> choices.keys.forEach { group -> assertEquals(name, choices.list(group).map { it.text }, all.choices(group).map { it.name }) } }
+        case.obj("likely")?.let { likely -> likely.keys.forEach { group -> assertEquals(name, likely.list(group).map { it.text }, all.likely(group).map { it.name }) } }
+        case.obj("unnamed")?.let { unnamed -> unnamed.keys.forEach { group -> assertEquals(name, unnamed.list(group).map { it.text }, all.unnamed(group).map { it.id }) } }
         case.obj("with")?.let { with -> assertEquals(name, with.list("names").map { it.text }, all.company(with.list("photos").map { it.text }).map { it.name }) }
         if ("hidden" in case) assertEquals(name, case.list("hidden").map { it.text }.toSet(), all.hiddenPhotos)
     }

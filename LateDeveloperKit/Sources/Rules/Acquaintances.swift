@@ -21,12 +21,16 @@ public struct Someone: Codable, Equatable, Sendable {
     public let id: String
     public let kind: Sighting.Kind
     public var name: String
+    /// Empty for an animal, see `Acquaintances`.
     public fileprivate(set) var groups: Set<String>
     /// "Don't show me this one."
     public var isHidden = false
 }
 
 /// Everyone the app has seen, and who the user says they are. It stays on the device and is never synced.
+///
+/// A name given to one face goes for everyone in the group, also those found later. Animals of the same colour look too
+/// much alike for that, so an animal only has a name where the user has said so. Its group is for asking about a few at a time.
 public struct Acquaintances: Codable, Equatable, Sendable {
     /// Nothing is looked at, grouped or prepared before the user has said yes.
     public private(set) var isOn = false
@@ -34,11 +38,15 @@ public struct Acquaintances: Codable, Equatable, Sendable {
     public private(set) var known: [Someone] = []
     /// Per sighting, the ones the user says it isn't.
     private var wrong: [String: Set<String>] = [:]
+    /// Per animal, the one the user says it is.
+    private var told: [String: String] = [:]
     /// Per group, the day it may be asked about again.
     private var askFrom: [String: Int64] = [:]
 
     /// A day nobody will see.
     private static let never: Int64 = 1_000_000_000
+    /// More names than this are quicker to find in the list.
+    private static let mostLikely = 3
 
     public init() {}
 
@@ -57,7 +65,10 @@ public struct Acquaintances: Codable, Equatable, Sendable {
     }
 
     public mutating func remove(photo: String) {
-        for sighting in sightings where sighting.photo == photo { wrong[sighting.id] = nil }
+        for sighting in sightings where sighting.photo == photo {
+            wrong[sighting.id] = nil
+            told[sighting.id] = nil
+        }
         sightings.removeAll { $0.photo == photo }
     }
 
@@ -69,11 +80,11 @@ public struct Acquaintances: Codable, Equatable, Sendable {
         for sighting in mine { if let group = groups[sighting.id] { members[group, default: []].append(sighting) } }
         var owners: [String: String] = [:], days: [String: Int64] = [:]
         for (group, members) in members {
-            owners[group] = Self.most(members.map { who($0.id)?.id })
+            owners[group] = Self.most(members.map { who($0)?.id })
             days[group] = Self.most(members.map { $0.group.flatMap { askFrom[$0] } })
         }
         for i in sightings.indices where sightings[i].kind == kind { sightings[i].group = groups[sightings[i].id] }
-        for i in known.indices where known[i].kind == kind {
+        for i in known.indices where known[i].kind == kind && kind == .person {
             known[i].groups = Set(owners.filter { $0.value == known[i].id }.keys)
         }
         askFrom = askFrom.filter { !old.contains($0.key) }.merging(days) { $1 }
@@ -87,22 +98,28 @@ public struct Acquaintances: Codable, Equatable, Sendable {
 
     // What the user says
 
-    public mutating func name(group: String, _ name: String, id: String) {
+    /// For animals, `only` are the ones the user agrees to. Without it, all in the group that have no name yet.
+    public mutating func name(group: String, _ name: String, id: String, only: Set<String>? = nil) {
         guard let kind = sightings.first(where: { $0.group == group })?.kind else { return }
-        leave(group: group)
-        known.append(Someone(id: id, kind: kind, name: name, groups: [group]))
+        known.append(Someone(id: id, kind: kind, name: name, groups: []))
+        join(group: group, to: id, only: only)
     }
 
-    /// "You know them already."
-    public mutating func join(group: String, to id: String) {
+    /// "You know them already." `only` as in `name`.
+    public mutating func join(group: String, to id: String, only: Set<String>? = nil) {
         guard let i = known.firstIndex(where: { $0.id == id }), sightings.contains(where: { $0.group == group && $0.kind == known[i].kind }) else { return }
-        leave(group: group)
-        known[i].groups.insert(group)
+        if known[i].kind == .person {
+            leave(group: group)
+            known[i].groups.insert(group)
+        } else {
+            for sighting in unnamed(in: group) where only?.contains(sighting.id) ?? true { told[sighting.id] = id }
+        }
     }
 
-    /// Undoes `join`.
-    public mutating func leave(group: String) {
+    /// Undoes `join`, with the same `only`.
+    public mutating func leave(group: String, only: Set<String>? = nil) {
         for i in known.indices { known[i].groups.remove(group) }
+        for sighting in sightings where sighting.group == group && only?.contains(sighting.id) ?? true { told[sighting.id] = nil }
     }
 
     public mutating func rename(_ id: String, to name: String) { change(id) { $0.name = name } }
@@ -112,16 +129,20 @@ public struct Acquaintances: Codable, Equatable, Sendable {
         if let i = known.firstIndex(where: { $0.id == id }) { change(&known[i]) }
     }
 
-    /// "That's not them."
-    public mutating func notThem(sighting: String, _ id: String) { wrong[sighting, default: []].insert(id) }
+    /// "That's not them." An animal can be asked about again.
+    public mutating func notThem(sighting: String, _ id: String) {
+        if told[sighting] == id { told[sighting] = nil } else { wrong[sighting, default: []].insert(id) }
+    }
 
     /// Drops the name. The group can be asked about again, unless `never`.
     public mutating func forget(_ id: String, never: Bool = false) {
         guard let someone = known.first(where: { $0.id == id }) else { return }
+        let groups = someone.groups.union(sightings.filter { told[$0.id] == id }.compactMap(\.group))
         known.removeAll { $0.id == id }
+        told = told.filter { $0.value != id }
         for key in wrong.keys { wrong[key]?.remove(id) }
         wrong = wrong.filter { !$0.value.isEmpty }
-        for group in someone.groups { askFrom[group] = never ? Self.never : nil }
+        for group in groups { askFrom[group] = never ? Self.never : nil }
     }
 
     public mutating func notNow(group: String, today: Int64) { askFrom[group] = today + Int64(Proposals.askAgainDays) }
@@ -131,17 +152,34 @@ public struct Acquaintances: Codable, Equatable, Sendable {
 
     /// Nil when the user hasn't named them, or has said it isn't them.
     public func who(_ sighting: String) -> Someone? {
-        guard let group = sightings.first(where: { $0.id == sighting })?.group else { return nil }
-        return known.first { $0.groups.contains(group) && !(wrong[sighting]?.contains($0.id) ?? false) }
+        sightings.first { $0.id == sighting }.flatMap(who)
     }
 
-    /// The largest group nobody has named, once it is seen in enough photos.
-    public func toAskAbout(today: Int64) -> String? {
+    public func who(_ sighting: Sighting) -> Someone? {
+        if sighting.kind == .animal { return told[sighting.id].flatMap { id in known.first { $0.id == id } } }
+        guard let group = sighting.group else { return nil }
+        return known.first { $0.groups.contains(group) && !(wrong[sighting.id]?.contains($0.id) ?? false) }
+    }
+
+    /// The ones in a group that the question "who is this?" is about.
+    public func unnamed(in group: String) -> [Sighting] { sightings.filter { $0.group == group && told[$0.id] == nil } }
+
+    /// The names an animal probably has: those of others in its group, the most used first.
+    public func likely(for group: String) -> [Someone] {
+        let counts = Dictionary(sightings.filter { $0.group == group }.compactMap { told[$0.id] }.map { ($0, 1) }, uniquingKeysWith: +)
+        return Array(known.filter { counts[$0.id] != nil }
+            .sorted { (-counts[$0.id]!, $0.name, $0.id) < (-counts[$1.id]!, $1.name, $1.id) }.prefix(Self.mostLikely))
+    }
+
+    /// The largest group with someone nobody has named, once they are seen in enough photos.
+    /// The app only asks `byItself` about an animal when it has a name to suggest. Otherwise it is left until the user looks.
+    public func toAskAbout(today: Int64, byItself: Bool = false) -> String? {
         let named = known.reduce(into: Set<String>()) { $0.formUnion($1.groups) }
         var photos: [String: Set<String>] = [:]
-        for sighting in sightings { if let group = sighting.group { photos[group, default: []].insert(sighting.photo) } }
+        for sighting in sightings where told[sighting.id] == nil { if let group = sighting.group { photos[group, default: []].insert(sighting.photo) } }
         return photos
             .filter { !named.contains($0.key) && $0.value.count >= Proposals.askAfterPhotos && (askFrom[$0.key] ?? today) <= today }
+            .filter { group, _ in !byItself || sightings.contains { $0.group == group && ($0.kind == .person || told[$0.id] != nil) } }
             .min { ($1.value.count, $0.key) < ($0.value.count, $1.key) }?.key
     }
 
@@ -163,13 +201,13 @@ public struct Acquaintances: Codable, Equatable, Sendable {
 
     /// Photos the app shouldn't suggest, because someone in them is hidden.
     public var hiddenPhotos: Set<String> {
-        Set(sightings.filter { who($0.id)?.isHidden == true }.map(\.photo))
+        Set(sightings.filter { who($0)?.isHidden == true }.map(\.photo))
     }
 
     private func counts(in photos: Set<String>) -> [String: Int] {
         var seen: [String: Set<String>] = [:]
         for sighting in sightings where photos.contains(sighting.photo) {
-            if let someone = who(sighting.id) { seen[someone.id, default: []].insert(sighting.photo) }
+            if let someone = who(sighting) { seen[someone.id, default: []].insert(sighting.photo) }
         }
         return seen.mapValues(\.count)
     }

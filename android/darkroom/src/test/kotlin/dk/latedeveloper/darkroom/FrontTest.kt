@@ -19,20 +19,30 @@ class FrontTest {
     private fun ready(id: String, created: Long, kind: Kind = Kind.SINGLE, photos: List<String> = listOf(id)) =
         photos.fold(Suggestion.new(id, kind, photos, created, "phone")) { s, photo -> s.developed(photo, recipe, created)!! }
 
-    @Test fun `what was opened and not decided on comes first, then the oldest that is ready`() {
+    @Test fun `what was opened and not decided on comes first, then the next find when its time has come`() {
         val undeveloped = Suggestion.new("new", Kind.SINGLE, listOf("x"), 1, "phone")
         val old = ready("old", 10)
         val young = ready("young", 20)
-        assertEquals("old", Front.next(listOf(undeveloped, young, old), 100)?.id)
-        assertEquals("young", Front.next(listOf(undeveloped, young.shown(50)!!, old), 100)?.id)
-        assertNull(Front.next(listOf(undeveloped), 100))
+        assertEquals("old", Front.next(listOf(undeveloped, young, old), Moment(100)) { null }?.id)
+        assertEquals("young", Front.next(listOf(undeveloped, young.shown(50)!!, old), Moment(100)) { null }?.id)
+        assertNull(Front.next(listOf(young.shown(50)!!.decided(emptySet(), 60)!!, old), Moment(100)) { null })
+        assertNull(Front.next(listOf(undeveloped), Moment(100)) { null })
     }
 
     @Test fun `the words for one photo and for a series`() {
-        assertEquals(Words("Found one from last July.", "Lifted the shadows a bit."), Front.words(ready("a", 1), lastJuly, now, Language.ENGLISH))
-        assertEquals(Words("Found that trip from last July.", "Three of them."), Front.words(ready("a", 1, Kind.TRIP, listOf("a", "b", "c")), lastJuly, now, Language.ENGLISH))
-        assertEquals(Words("Fandt et billede fra sidste juli.", "Løftede skyggerne lidt."), Front.words(ready("a", 1), lastJuly, now, Language.DANISH))
-        assertEquals(Words("Fandt den der tur fra sidste juli.", "Tre billeder."), Front.words(ready("a", 1, Kind.TRIP, listOf("a", "b", "c")), lastJuly, now, Language.DANISH))
+        assertEquals(Words("Found one from last July.", "Lifted the shadows a bit."), Front.words(ready("a", 1), lastJuly, now, Language.ENGLISH, emptyList()))
+        assertEquals(Words("Found that trip from last July.", "Three of them."), Front.words(ready("a", 1, Kind.TRIP, listOf("a", "b", "c")), lastJuly, now, Language.ENGLISH, emptyList()))
+        assertEquals(Words("Fandt et billede fra sidste juli.", "Løftede skyggerne lidt."), Front.words(ready("a", 1), lastJuly, now, Language.DANISH, emptyList()))
+        assertEquals(Words("Fandt den der tur fra sidste juli.", "Tre billeder."), Front.words(ready("a", 1, Kind.TRIP, listOf("a", "b", "c")), lastJuly, now, Language.DANISH, emptyList()))
+    }
+
+    @Test fun `the next photo with the same change gets another line, and keeps it once it is opened`() {
+        val first = ready("a", 1).shown(50)!!
+        val next = ready("b", 2)
+        fun line(item: Suggestion) = Front.words(item, lastJuly, now, Language.DANISH, listOf(first, item)).line
+        assertEquals("Løftede skyggerne lidt.", line(first))
+        assertEquals("Lukkede lidt lys ind i skyggerne.", line(next))
+        assertEquals(line(next), line(next.shown(60)!!))
     }
 
     @Test fun `a series is judged one photo at a time`() {

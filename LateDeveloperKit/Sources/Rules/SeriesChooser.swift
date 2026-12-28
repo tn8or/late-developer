@@ -146,8 +146,10 @@ struct SeriesChooser {
 extension SeriesFinder {
     /// The photos of a series that are worth keeping, in the order they were taken, or nil if fewer than three are fair.
     /// On its own scale even the worst trip has a best photo, so this looks at the whole library's.
+    /// Also nil if the user has seen every one of them on its own already.
     public static func choose(_ photos: [PhotoFacts], likeness: PictureLikeness? = nil) -> [PhotoFacts]? {
         let chosen = SeriesChooser(photos, likeness: likeness).choose()
+        if chosen.allSatisfy(\.isUnavailable) { return nil }
         return chosen.count { $0.rank >= Proposals.seriesFair } >= Proposals.seriesMin ? chosen : nil
     }
 }

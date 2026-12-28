@@ -34,6 +34,18 @@ struct LookFirstTests {
         #expect(SeriesFinder.toLookAt(home + ready + other, now: now).isEmpty)
     }
 
+    @Test func notATripWithTooManyOutOfReach() {
+        let small = photos("small", 9, daysAgo: 300, every: 3_600, latitude: 58, seen: false)
+        let large = photos("large", 20, daysAgo: 200, every: 3_600, latitude: 59, seen: false)
+        #expect(SeriesFinder.toLookAt(home + small + large, outOfReach: ["large-0", "large-1", "large-2"], now: now) == small.map(\.id))
+        #expect(SeriesFinder.toLookAt(home + small + large, outOfReach: ["large-0", "large-1"], now: now) == large[2...].map(\.id))
+    }
+
+    @Test func whatIsOnATripBelongsTogether() {
+        let trip = photos("trip", 9, daysAgo: 200, every: 3_600, latitude: 59, seen: false)
+        #expect(SeriesFinder.together(home + trip) == Set(trip.map(\.id)))
+    }
+
     @Test func notATripThatHasBeenOffered() {
         var told = photos("told", 9, daysAgo: 200, every: 3_600, latitude: 59, seen: false)
         told[0].wasInSeries = true

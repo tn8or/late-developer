@@ -82,23 +82,8 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
             library.fullPicture(photo.mediaId, mostPixels / 3)
         } ?: throw IOException("The original can't be opened")
 
-        val renderer = Renderer(original.picture, recipe, depth)
-        val result = Bitmap.createBitmap(renderer.width, renderer.height, Bitmap.Config.ARGB_8888)
+        val result = Renderer(original.picture, recipe, depth).draw()
         try {
-            // Strips on every core. They touch different rows, so they can't get in each other's way.
-            val strips = (0 until renderer.height step STRIP).toList()
-            val workers = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
-            coroutineScope {
-                for (worker in 0 until workers) launch {
-                    for (i in strips.indices) if (i % workers == worker) {
-                        ensureActive()
-                        val first = strips[i]
-                        val end = minOf(first + STRIP, renderer.height)
-                        val rows = renderer.rows(first, end)
-                        synchronized(result) { result.setPixels(rows, 0, renderer.width, 0, first, renderer.width, end - first) }
-                    }
-                }
-            }
             if (original.isWide) result.setColorSpace(ColorSpace.get(ColorSpace.Named.DISPLAY_P3))
             if (Build.VERSION.SDK_INT >= 34) original.hdr?.addTo(result, recipe)
             file.outputStream().use { if (!result.compress(Bitmap.CompressFormat.JPEG, 95, it)) throw IOException("The copy can't be written") }
@@ -155,7 +140,6 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
     companion object {
         /** Android shows the folder as an album with this name. */
         const val FOLDER = "Pictures/Late Developer/"
-        private const val STRIP = 64
 
         private val COPIED = listOf(
             ExifInterface.TAG_DATETIME, ExifInterface.TAG_DATETIME_ORIGINAL, ExifInterface.TAG_DATETIME_DIGITIZED, ExifInterface.TAG_OFFSET_TIME,
@@ -178,3 +162,31 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         )
     }
 }
+
+/** The whole result. Only the bitmap is as large as that, and it is outside the memory that Android gives each app so little of. */
+suspend fun Renderer.draw(): Bitmap {
+    val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    // Strips on every core. They touch different rows, so they can't get in each other's way.
+    val strips = (0 until height step STRIP).toList()
+    val workers = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+    try {
+        coroutineScope {
+            for (worker in 0 until workers) launch {
+                for (i in strips.indices) if (i % workers == worker) {
+                    ensureActive()
+                    val first = strips[i]
+                    val end = minOf(first + STRIP, height)
+                    val rows = rows(first, end)
+                    synchronized(result) { result.setPixels(rows, 0, width, 0, first, width, end - first) }
+                }
+            }
+        }
+    } catch (e: Throwable) {
+        // Stopped or failed halfway. By now every worker is done with it.
+        result.recycle()
+        throw e
+    }
+    return result
+}
+
+private const val STRIP = 64

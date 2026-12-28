@@ -32,6 +32,26 @@ extension ApplePhotosTests {
         #expect(original.mediaSubtypes.contains(.photoLive) && original.pixelHeight == 640, "the original is as it was")
     }
 
+    /// "Hold the camera still" may use a frame of the video instead of the photo.
+    @Test func aLivePhotoFromAnotherMomentOfItsVideoStaysOne() async throws {
+        let (id, photo, video) = try await addLivePhoto()
+        var recipe = upperPart
+        recipe.moment = 0.25
+        let frame = try Picture(await videoFrame(in: video, at: 0.25))
+        let still = try Renderer(frame, recipe).picture().file(detailsFrom: Data(contentsOf: photo), quality: 0.9)
+        try await ApplePhotos().save(still, nextTo: id, recipe: recipe, mayDownload: false)
+
+        let copy = try #require(newest(besides: id))
+        #expect(copy.mediaSubtypes.contains(.photoLive), "Photos turned the pair down, and the copy became an ordinary photo")
+        #expect(copy.pixelWidth == 240 && copy.pixelHeight == 240)
+        #expect(await livePhoto(copy) != nil, "Photos can play it")
+        #expect(try await part(.photo, of: copy) == Data(contentsOf: photo))
+        #expect(try await part(.pairedVideo, of: copy) == Data(contentsOf: video))
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+        try await part(.fullSizePairedVideo, of: copy).write(to: file)
+        #expect(await stillTime(in: AVURLAsset(url: file)) == 0.25)
+    }
+
     /// Photos keeps the video when the user turns Live off, so the copy does too.
     @Test func aLivePhotoThatIsTurnedOffStaysAStillAndKeepsItsVideo() async throws {
         let (id, photo, video) = try await addLivePhoto(isOff: true)

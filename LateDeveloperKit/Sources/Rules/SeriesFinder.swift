@@ -23,15 +23,23 @@ public enum SeriesFinder {
 
     /// What to look at first: the rest of the largest trip or event that can't be offered before it has been seen.
     /// Empty if one can be offered already. In a random order, nearly the whole library would have to be seen before any trip was.
+    /// One with too many photos `outOfReach` is passed over, as it can't be seen whole now.
     /// Only for Apple, where the library knows time and place without opening a photo.
-    public static func toLookAt(_ photos: [PhotoFacts], now: Moment) -> [String] {
+    public static func toLookAt(_ photos: [PhotoFacts], outOfReach: Set<String> = [], now: Moment) -> [String] {
         let (_, trips, events) = groups(photos)
         let waiting = (trips + events).filter { group in
             isRested(group, now: now) && !group.contains(where: \.wasInSeries) && group.count { !$0.isUnavailable } >= Proposals.seriesMin
+                && isNearlyAll(group.count { $0.isSeen || !outOfReach.contains($0.id) }, of: group)
         }
         if waiting.contains(where: isSeen) { return [] }
         // The first of the largest, so it is the same one until it is done.
-        return waiting.reduce([]) { $1.count > $0.count ? $1 : $0 }.filter { !$0.isSeen }.map(\.id)
+        return waiting.reduce([]) { $1.count > $0.count ? $1 : $0 }.filter { !$0.isSeen && !outOfReach.contains($0.id) }.map(\.id)
+    }
+
+    /// Every photo on a trip or in an event, whether it can be offered or not.
+    public static func together(_ photos: [PhotoFacts]) -> Set<String> {
+        let (_, trips, events) = groups(photos)
+        return Set((trips + events).joined().map(\.id))
     }
 
     private static func groups(_ photos: [PhotoFacts]) -> (placed: [PhotoFacts], trips: [[PhotoFacts]], events: [[PhotoFacts]]) {
@@ -46,7 +54,8 @@ public enum SeriesFinder {
         now.seconds - group.last!.taken.seconds >= Int64(Proposals.restDays) * day
     }
 
-    private static func isSeen(_ group: [PhotoFacts]) -> Bool { group.count(where: \.isSeen) * 10 >= group.count * 9 }
+    private static func isSeen(_ group: [PhotoFacts]) -> Bool { isNearlyAll(group.count(where: \.isSeen), of: group) }
+    private static func isNearlyAll(_ count: Int, of group: [PhotoFacts]) -> Bool { count * 10 >= group.count * 9 }
 
     /// A group is offered once. What the user left out then isn't offered as a new series.
     /// It waits until nearly all of it has been looked at, as half a trip gives a poor choice.
@@ -54,7 +63,10 @@ public enum SeriesFinder {
         if group.contains(where: \.wasInSeries) { return nil }
         if !isSeen(group) { return nil }
         let free = group.filter { !$0.isUnavailable && $0.isSeen }
-        return free.count >= Proposals.seriesMin ? FoundSeries(kind: kind, photos: free) : nil
+        if free.count < Proposals.seriesMin { return nil }
+        // Those shown on their own only come along. They don't make a series by themselves.
+        let photos = kind == .earlierYear ? free : group.filter { (!$0.isUnavailable || $0.mayJoinSeries) && $0.isSeen }
+        return FoundSeries(kind: kind, photos: photos)
     }
 
     // MARK: Photos without a place

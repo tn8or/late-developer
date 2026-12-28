@@ -100,6 +100,7 @@ extension DarkroomTests {
         #expect(try await names.first?.load(.stringValue) == "together")
         #expect(try await video.loadTracks(withMediaType: .audio).count == 1)
         #expect(try await video.loadTracks(withMediaType: .metadata).count == 1)
+        #expect(await stillTime(in: video) == 0.5)
 
         let reader = AVAssetImageGenerator(asset: video)
         reader.appliesPreferredTrackTransform = true
@@ -108,5 +109,31 @@ extension DarkroomTests {
         func colour(_ y: Int) -> [UInt8] { Array(frame.rgba[(y * 240 + 120) * 4..<(y * 240 + 120) * 4 + 3]) }
         #expect(colour(80)[0] > 150 && colour(80)[2] < 90, "red above: \(colour(80))")
         #expect(colour(220)[2] > 150 && colour(220)[0] < 90, "blue below: \(colour(220))")
+    }
+
+    @Test func theVideoMarksTheMomentThatWasUsedInsteadOfThePhoto() async throws {
+        let copy = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+        try await LiveVideo.develop(try await makeLiveVideo(identifier: "together"), Recipe(balance: .none, style: .none, moment: 0.25), to: copy)
+        let video = AVURLAsset(url: copy)
+        #expect(await stillTime(in: video) == 0.25)
+        #expect(try await video.loadTracks(withMediaType: .metadata).count == 1, "only one mark")
+        #expect(try await video.loadTracks(withMediaType: .audio).count == 1)
+        #expect(abs(try await video.load(.duration).seconds - 1) < 0.1)
+    }
+
+    /// Seen on GitHub's Macs: the reader kept every track waiting and never answered.
+    @Test(.timeLimit(.minutes(1))) func aVideoThatNeverAnswersIsGivenUp() async throws {
+        let video = AVURLAsset(url: try await makeLiveVideo(identifier: "stuck"))
+        let copy = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+        let reader = try AVAssetReader(asset: video), writer = try AVAssetWriter(outputURL: copy, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 240,
+        ])
+        writer.add(input)
+        #expect(writer.startWriting())
+        writer.startSession(atSourceTime: .zero)
+        let never = DispatchSemaphore(value: 0)
+        defer { never.signal() }   // so the thread ends with the test
+        #expect(await !LiveVideo.transfer([(input, { never.wait(); return nil })], from: reader, to: writer, patience: .seconds(1)))
     }
 }

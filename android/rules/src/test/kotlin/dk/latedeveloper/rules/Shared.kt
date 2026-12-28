@@ -59,6 +59,7 @@ fun photos(items: List<JsonElement>): List<PhotoFacts> = items.flatMap { element
             isDocument = "document" in flags,
             isUnavailable = "unavailable" in flags,
             wasInSeries = "inSeries" in flags,
+            mayJoinSeries = "shownAlone" in flags,
             isSeen = "unseen" !in flags,
         )
     }
@@ -84,7 +85,7 @@ fun scene(o: JsonObject): Scene {
         width = size[0], height = size[1], horizon = o.number("horizon"), subject = o.at("subject")?.box,
         people = o.list("people").map { it.box }, faces = o.list("faces").map { it.box },
         upright = o.number("upright"), things = o.list("things").map { it.box }, clutter = o.list("clutter").map { it.box },
-        metres = o.number("metres"),
+        metres = o.number("metres"), isExact = o.number("exact") == 1.0,
     )
 }
 

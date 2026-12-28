@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The people and animals he knows. "He" is Dodge. -->
+<resources>
+    <string name="people">People and animals</string>
+    <string name="people_ask">May he learn who’s who?</string>
+    <string name="people_ask_line">He compares the faces and animals in your photos, and asks what they are called. If there is someone you’d rather not see, he leaves their photos alone.</string>
+    <string name="people_never">Faces and names stay on this phone. They are never sent anywhere or backed up. Change your mind, and they are deleted at once.</string>
+    <string name="people_no">No thanks</string>
+    <string name="people_yes">Yes, let him learn</string>
+    <string name="people_title">The ones he knows.</string>
+    <string name="people_line">Because you told him.</string>
+    <string name="people_none_title">He knows nobody yet.</string>
+    <string name="people_none_line">He looks while you charge, and asks once he has seen the same one in a few photos.</string>
+    <string name="people_hidden">Not shown</string>
+    <string name="who_title">Who is this?</string>
+    <string name="who_one">Is it %1$s?</string>
+    <string name="who_two">Is it %1$s or %2$s?</string>
+    <string name="who_three">Is it %1$s, %2$s or %3$s?</string>
+    <string name="who_alike">These look alike to him. Tap any that aren’t the same one.</string>
+    <string name="who_else">Someone else</string>
+    <string name="who_name">Name</string>
+    <string name="who_save">Remember the name</string>
+    <string name="who_known">You know them already</string>
+    <string name="who_never">Don’t ask again</string>
+    <string name="who_note">The name and the face stay on this phone.</string>
+    <string name="which_title">Well. Which one?</string>
+    <string name="which_none">None of them</string>
+    <string name="met_new_title">Right. %1$s.</string>
+    <string name="met_new_line">One more he knows.</string>
+    <string name="met_title">Oh, right. %1$s.</string>
+    <string name="met_line">He puts the photos together.</string>
+    <string name="met_undo">Undo</string>
+    <string name="met_done">Done</string>
+    <string name="someone_faces">Tap one that isn’t %1$s.</string>
+    <string name="someone_not">That isn’t %1$s</string>
+    <string name="someone_face">Picture %1$d</string>
+    <string name="someone_hide">Don’t show photos with %1$s</string>
+    <string name="someone_show">Show photos with %1$s again</string>
+    <string name="someone_forget">Forget %1$s</string>
+    <string name="forget_title">Forget %1$s?</string>
+    <string name="forget_line">The name is deleted. The photos stay as they are.</string>
+    <string name="forget_all">Forget everyone</string>
+    <string name="forget_all_title">Forget everyone?</string>
+    <string name="forget_all_line">Every face and name is deleted at once, and he stops looking. The photos stay as they are.</string>
+    <string name="forget_yes">Forget</string>
+    <string name="forget_no">Never mind</string>
+    <plurals name="people_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="who_line">
+        <item quantity="one">He found the same one in %1$d photo.</item>
+        <item quantity="other">He found the same one in %1$d photos.</item>
+    </plurals>
+</resources>

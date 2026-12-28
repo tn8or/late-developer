@@ -1,8 +1,11 @@
 import Photos
 import Rules
 import SwiftUI
+import Synchronization
 import Testing
 @testable import LateDeveloper
+
+private typealias Picture = Rules.Picture   // the Mac has an old type of the same name
 
 struct VerdictsTests {
     @Test func goesRoundToTheOnesWithoutAnAnswer() {
@@ -43,35 +46,44 @@ struct TellingPlanTests {
 
     @Test func tellsOnceADay() {
         var plan = TellingPlan()
-        #expect(plan.update(now: at(10), hasSomethingReady: true) == .tell(at: at(10).seconds + 2))
-        #expect(plan.update(now: at(10), hasSomethingReady: true) == .keep)   // on its way
-        #expect(plan.update(now: at(12), hasSomethingReady: true) == .tell(at: at(8, day: 1).seconds))
-        #expect(plan.update(now: at(13), hasSomethingReady: true) == .keep)
+        #expect(plan.update(now: at(10), next: "a") == .tell(at: at(10).seconds + 2))
+        #expect(plan.update(now: at(10), next: "a") == .keep)   // on its way
+        #expect(plan.update(now: at(12), next: "a") == .tell(at: at(8, day: 1).seconds))
+        #expect(plan.update(now: at(13), next: "a") == .keep)
     }
 
     @Test func mentionsTheSameOneOnlyOnce() {
         var plan = TellingPlan()
-        let first = at(1).seconds, second = at(1, day: 3).seconds
-        #expect(plan.update(now: at(1), hasSomethingReady: true, newest: first) == .tell(at: at(8).seconds))
-        #expect(plan.update(now: at(7), hasSomethingReady: true, newest: first) == .keep)
-        #expect(plan.update(now: at(9), hasSomethingReady: true, newest: first) == .keep)
-        #expect(plan.update(now: at(12, day: 2), hasSomethingReady: true, newest: first) == .keep)
+        #expect(plan.update(now: at(1), next: "first", onlyOnce: true) == .tell(at: at(8).seconds))
+        #expect(plan.update(now: at(7), next: "first", onlyOnce: true) == .keep)
+        #expect(plan.update(now: at(9), next: "first", onlyOnce: true) == .keep)
+        #expect(plan.update(now: at(12, day: 2), next: "first", onlyOnce: true) == .keep)
         #expect(plan.planned == nil)
-        #expect(plan.update(now: at(2, day: 3), hasSomethingReady: true, newest: second) == .tell(at: at(8, day: 3).seconds))
+        #expect(plan.update(now: at(2, day: 3), next: "second", onlyOnce: true) == .tell(at: at(8, day: 3).seconds))
+    }
+
+    @Test func waitsUntilTheFindMayBeShown() {
+        var plan = TellingPlan()
+        #expect(plan.update(now: at(10), next: "a", opens: at(0, day: 1).seconds) == .tell(at: at(8, day: 1).seconds))
+        // The user looked at one after midnight, so the next has to wait for another day.
+        #expect(plan.update(now: at(1, day: 1), next: "b", opens: at(0, day: 2).seconds) == .tell(at: at(8, day: 2).seconds))
+        // Something newer goes first, at the same time.
+        #expect(plan.update(now: at(2, day: 1), next: "new", opens: at(0, day: 2).seconds) == .tell(at: at(8, day: 2).seconds))
+        #expect(plan.update(now: at(3, day: 1), next: "new", opens: at(0, day: 2).seconds) == .keep)
     }
 
     @Test func waitsForTheMorning() {
         var plan = TellingPlan()
-        #expect(plan.update(now: at(23), hasSomethingReady: true) == .tell(at: at(8, day: 1).seconds))
+        #expect(plan.update(now: at(23), next: "a") == .tell(at: at(8, day: 1).seconds))
     }
 
     @Test func aPlanIsDroppedWhenThereIsNothingLeftToShow() {
         var plan = TellingPlan()
-        #expect(plan.update(now: at(23), hasSomethingReady: true) != .keep)
-        #expect(plan.update(now: at(23), hasSomethingReady: false) == .cancel)
-        #expect(plan.update(now: at(23), hasSomethingReady: false) == .keep)
+        #expect(plan.update(now: at(23), next: "a") != .keep)
+        #expect(plan.update(now: at(23), next: nil) == .cancel)
+        #expect(plan.update(now: at(23), next: nil) == .keep)
         // It never went out, so it doesn't count.
-        #expect(plan.update(now: at(9, day: 1), hasSomethingReady: true) == .tell(at: at(9, day: 1).seconds + 2))
+        #expect(plan.update(now: at(9, day: 1), next: "a") == .tell(at: at(9, day: 1).seconds + 2))
     }
 }
 
@@ -125,6 +137,186 @@ struct FilmRowTests {
         #expect(FilmRow.height(shapes: [0.75, 0.75], width: 327, offered: 10) == 64)
     }
 }
+
+@MainActor
+struct BeforeAndAfterTests {
+    private let size = CGSize(width: 200, height: 150)
+    nonisolated private static let crop = Crop(x: 0.1, y: 0.1, width: 0.8, height: 0.8, angle: -5)
+
+    /// Sky over grass, leaning 5 degrees clockwise.
+    nonisolated private static var leaning: Rules.Picture {
+        Picture(width: 400, height: 300, rgba: (0..<300).flatMap { y in
+            (0..<400).flatMap { x -> [UInt8] in
+                Double(y) - 150 > (Double(x) - 200) * 0.0875 ? [150, 180, 120, 255] : [200, 220, 250, 255]
+            }
+        })
+    }
+
+    private func shown(_ crop: Crop, _ after: Picture, position: Double) throws -> Picture {
+        let view = try BeforeAndAfter(before: Self.leaning.image(), after: after.image(), crop: crop, position: position)
+        let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height).background(.black))
+        return try Picture(#require(renderer.cgImage))
+    }
+
+    nonisolated private static func green(_ picture: Picture, _ x: Int, _ y: Int) -> Int { Int(picture.rgba[(y * picture.width + x) * 4 + 1]) }
+
+    /// How far down the grass begins, seen by its blue.
+    nonisolated private static func horizon(_ picture: Picture, _ x: Int) -> Int {
+        (0..<picture.height).first { picture.rgba[($0 * picture.width + x) * 4 + 2] < 185 } ?? picture.height
+    }
+
+    /// Turned, cropped and blurred at once.
+    nonisolated static func developed() throws -> Rules.Picture {
+        let blur = try JSONDecoder().decode(Touch.self, from: Data(#"{"kind": "bokeh", "strength": 0.01, "focus": 1}"#.utf8))
+        let recipe = Recipe(balance: .none, style: .none, crop: crop, touch: blur)
+        let depth = Depth(width: 4, height: 4, answer: (0..<16).map { [5, 6, 9, 10].contains($0) ? 1 : 0.1 })
+        return Renderer(leaning, recipe, depth: depth).picture()
+    }
+
+    nonisolated static func expectStraight(_ picture: Rules.Picture) {
+        let right = picture.width - 3, bottom = picture.height - 3
+        for (x, y) in [(2, 2), (right, 2), (2, bottom), (right, bottom)] { #expect(green(picture, x, y) > 150, "no dark corner") }
+        #expect(abs(horizon(picture, 2) - horizon(picture, right)) <= 3)
+    }
+
+    @Test func afterIsStraightAndFillsTheFrame() throws {
+        try Self.expectStraight(shown(Self.crop, Self.developed(), position: 0))
+    }
+
+    @Test func beforeLeansWhenThePhotoWasTurned() throws {
+        let before = try shown(Self.crop, Self.leaning, position: 1)
+        #expect(Self.horizon(before, before.width - 3) - Self.horizon(before, 2) > 10)
+        for x in [2, before.width - 3] { #expect(Self.green(before, x, 2) > 150 && Self.green(before, x, before.height - 3) > 150) }
+    }
+
+    @Test func beforeIsTheSamePartWhenThePhotoWasOnlyCropped() throws {
+        let crop = Crop(x: 0.1, y: 0.3, width: 0.5, height: 0.5, angle: 0)
+        let part = Renderer(Self.leaning, Recipe(balance: .none, style: .none, crop: crop)).picture()
+        let before = try shown(crop, part, position: 1), after = try shown(crop, part, position: 0)
+        for x in [2, before.width / 2, before.width - 3] { #expect(abs(Self.horizon(before, x) - Self.horizon(after, x)) <= 2) }
+        let upClose = try Picture(crop.partToCompare(of: Self.leaning.image()))
+        #expect(upClose.width == part.width && upClose.height == part.height)
+        for x in [2, part.width / 2, part.width - 3] { #expect(abs(Self.horizon(upClose, x) - Self.horizon(part, x)) <= 1) }
+    }
+}
+
+@MainActor
+struct ZoomTests {
+    private let space = CGSize(width: 400, height: 800)
+
+    @Test func theWholePhotoIsInTheMiddleUntilItIsZoomed() {
+        #expect(Zoom.fitted(4 / 3, in: space) == CGSize(width: 400, height: 300))
+        #expect(Zoom.fitted(0.25, in: space) == CGSize(width: 200, height: 800))
+        #if os(macOS)
+        let view = ZoomScrollView(shape: 4 / 3), photo = view.photo
+        view.frame.size = space
+        view.layoutSubtreeIfNeeded()
+        #expect(photo.frame.size == CGSize(width: 400, height: 300))
+        #expect(view.contentView.bounds.origin.y == -250)
+        view.magnification = 4
+        #expect(view.contentView.bounds.size == CGSize(width: 100, height: 200))
+        #expect(photo.frame.contains(view.contentView.bounds), "nothing but photo on the screen")
+        #else
+        let view = ZoomScrollView(shape: 4 / 3), photo = view.photo
+        view.frame.size = space
+        view.layoutIfNeeded()
+        #expect(photo.frame == CGRect(x: 0, y: 250, width: 400, height: 300))
+        view.zoomScale = 4
+        view.layoutIfNeeded()
+        #expect(photo.frame == CGRect(x: 0, y: 0, width: 1_600, height: 1_200))
+        #endif
+    }
+}
+
+#if os(macOS)
+/// Two pictures of 50 MB are in memory while a photo is on the whole screen, so nothing may hold on to them afterwards.
+@MainActor
+struct ClosedPhotoTests {
+    @Observable final class Shown { var photo: CloseUp.Photo? }
+
+    private struct Room: View {
+        @Bindable var shown: Shown
+        let pixels: Pixels
+        var body: some View {
+            Color.black.closeUp(of: $shown.photo) { _ in
+                CloseUp.Sharper { try? pixels.image() } before: { try? pixels.image() }
+            }
+        }
+    }
+
+    private struct Seen { weak var view: ZoomScrollView? }
+
+    @Test func aClosedPhotoIsGoneFromMemory() async throws {
+        let shown = Shown(), pixels = Pixels()
+        let suggestion = Suggestion(id: "a", kind: .single, photos: ["a"], now: 0, device: "test")
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 600, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Room(shown: shown, pixels: pixels))
+        window.orderFront(nil)
+        defer { window.close() }
+
+        var seen: [Seen] = [], left: [Int] = [], megabytes: [Int] = []
+        for _ in 0..<6 {
+            shown.photo = CloseUp.Photo(id: "a", suggestion: suggestion, before: try pixels.image(), after: try pixels.image(), crop: .whole)
+            try await Task.sleep(for: .milliseconds(500))
+            let view = try #require(window.contentView.flatMap(zoomView))
+            view.magnification = 4
+            seen.append(Seen(view: view))
+            try await Task.sleep(for: .milliseconds(300))
+            shown.photo = nil
+            try await Task.sleep(for: .milliseconds(700))
+            left.append(pixels.count)
+            megabytes.append(footprint())
+        }
+        let views = seen.count { $0.view != nil }
+        #expect(views <= 1, "views \(views), pictures \(left), MB \(megabytes)")
+        #expect(pixels.made == 24, "the sharper ones came too")
+        // The last one closed may stay until something else is drawn.
+        #expect(left.last! <= 4, "views \(views), pictures \(left), MB \(megabytes)")
+    }
+
+    private func zoomView(in view: NSView) -> ZoomScrollView? {
+        view as? ZoomScrollView ?? view.subviews.lazy.compactMap(zoomView).first
+    }
+
+    private func footprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let isRead = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return isRead == KERN_SUCCESS ? Int(info.phys_footprint >> 20) : -1
+    }
+}
+
+/// Makes large pictures, and knows how many of them are still in memory.
+private final class Pixels: Sendable {
+    private let living = Mutex(0), all = Mutex(0)
+    var made: Int { all.withLock { $0 } }
+    var count: Int { living.withLock { $0 } }
+
+    func image() throws -> CGImage {
+        let width = 4_096, height = 3_072, size = width * height * 4
+        let bytes = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 16)
+        memset(bytes, 200, size)
+        living.withLock { $0 += 1 }
+        all.withLock { $0 += 1 }
+        let made = CGDataProvider(
+            dataInfo: Unmanaged.passRetained(self).toOpaque(), data: bytes, size: size,
+            releaseData: { owner, data, _ in
+                UnsafeMutableRawPointer(mutating: data).deallocate()
+                Unmanaged<Pixels>.fromOpaque(owner!).takeRetainedValue().living.withLock { $0 -= 1 }
+            }
+        )
+        let provider = try #require(made)
+        return try #require(CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.displayP3)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        ))
+    }
+}
+#endif
 
 #if os(iOS)
 /// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16.

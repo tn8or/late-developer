@@ -1,10 +1,12 @@
 package dk.latedeveloper.darkroom
 
+import dk.latedeveloper.rules.Acquaintances
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Suggestion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 
 /** Where the user is in the app. */
 sealed interface Place {
@@ -33,6 +35,23 @@ sealed interface Place {
     data object Statistics : Place
     /** Where the user chooses how far the app may go with a photo. */
     data object HowFar : Place
+
+    /** The people and animals he knows, or whether he may get to know them. */
+    data object People : Place
+    /**
+     * "Who is this?" [isOnTheWay] when he asks by himself, and not because the user went to the list. The answer only
+     * goes for the [faces] that are shown, without those that the user has [leftOut]. For a person it goes for the whole group.
+     */
+    data class Who(val group: String, val isOnTheWay: Boolean, val faces: List<String>, val leftOut: Set<String> = emptySet()) : Place {
+        val agreed get() = faces.toSet() - leftOut
+    }
+    /** "You know them already." */
+    data class WhichOne(val who: Who) : Place
+    /** Named just now, and it can be undone. */
+    data class Met(val who: Who, val id: String, val isNew: Boolean) : Place
+    data class Someone(val id: String) : Place
+    /** Before a name is deleted. Without [id] it is everyone, and he stops looking. */
+    data class Forget(val id: String?) : Place
 }
 
 /** What each tap does, one at a time. [check] can be called from anywhere. */
@@ -40,8 +59,14 @@ class Visit(private val room: Darkroom) {
     private val now = MutableStateFlow<Place>(Place.Front)
     val place: StateFlow<Place> = now.asStateFlow()
 
+    @Volatile private var onFront: String? = null
+    @Volatile private var isAway = false
+
+    /** The find on the front page. It stays until it is answered or the user leaves the app, also if one with newer photos gets ready. */
+    fun front(): Suggestion? = onFront?.let(room::still) ?: room.next().also { onFront = if (isAway) null else it?.id }
+
     fun look() {
-        val next = room.next() ?: return
+        val next = front() ?: return
         open(room.show(next.id) ?: next)
     }
 
@@ -81,6 +106,18 @@ class Visit(private val room: Darkroom) {
     suspend fun back(): Boolean {
         if (now.value == Place.Front) return false
         if (now.value == Place.Licences || now.value == Place.Statistics || now.value == Place.HowFar) { openLog(); return true }
+        when (val at = now.value) {
+            Place.People -> openLog()
+            is Place.Someone, is Place.Forget -> openPeople()
+            is Place.WhichOne -> now.value = at.who
+            is Place.Who -> leave(at)
+            is Place.Met -> leave(at.who)
+            else -> return backToTheFront()
+        }
+        return true
+    }
+
+    private suspend fun backToTheFront(): Boolean {
         // Closing the question is a no.
         if (now.value == Place.Question) { allowStatistics(false); return true }
         moveOn()
@@ -135,7 +172,90 @@ class Visit(private val room: Darkroom) {
         val from = now.value
         finish()
         val hasDecided = from is Place.Done || from is Place.Binned || from == Place.Kept || from == Place.NotSaved
-        if (hasDecided && room.shouldAskAboutStatistics()) now.compareAndSet(Place.Front, Place.Question)
+        if (!hasDecided) return
+        if (room.shouldAskAboutStatistics()) { now.compareAndSet(Place.Front, Place.Question); return }
+        // Never more than one question a day.
+        val who = question(isOnTheWay = true)?.takeIf { askedOn != room.today } ?: return
+        if (now.compareAndSet(Place.Front, who)) askedOn = room.today
+    }
+
+    // The people and animals
+
+    private var askedOn: Long? = null
+    private val people get() = room.people
+
+    private fun question(isOnTheWay: Boolean): Place.Who? =
+        people.all.value.toAskAbout(room.today, byItself = isOnTheWay)?.let { group -> Place.Who(group, isOnTheWay, people.unnamed(group).take(MOST_ASKED).map { it.id }) }
+
+    fun openPeople() { now.value = Place.People }
+    fun openSomeone(id: String) { now.value = Place.Someone(id) }
+    fun openForget(id: String?) { now.value = Place.Forget(id) }
+
+    /** The yes that everything about people and animals waits for. */
+    fun meetPeople() = people.turnOn()
+
+    /** From the list. */
+    fun ask() { question(isOnTheWay = false)?.let { now.value = it } }
+
+    /** "That one isn't the same", or it is after all. There is always one left to ask about. */
+    fun leaveOut(face: String) {
+        val who = now.value as? Place.Who ?: return
+        val next = who.copy(leftOut = if (face in who.leftOut) who.leftOut - face else who.leftOut + face)
+        if (next.agreed.isNotEmpty()) now.value = next
+    }
+
+    fun name(name: String) {
+        val who = now.value as? Place.Who ?: return
+        if (name.isBlank()) return
+        val id = UUID.randomUUID().toString()
+        people.change { it.name(who.group, name.trim(), id, who.agreed) }
+        met(who, id, isNew = true)
+    }
+
+    fun knowThem() { (now.value as? Place.Who)?.let { now.value = Place.WhichOne(it) } }
+
+    /** One of those he knows, from the likely ones or from the list. */
+    fun join(id: String) {
+        val who = now.value.let { it as? Place.Who ?: (it as? Place.WhichOne)?.who } ?: return
+        people.change { it.join(who.group, id, who.agreed) }
+        met(who, id, isNew = false)
+    }
+
+    private fun met(who: Place.Who, id: String, isNew: Boolean) {
+        // The last photo of them may just have been deleted.
+        val isDone = people.all.value.let { all -> who.agreed.any { all.who(it)?.id == id } }
+        if (isDone) now.value = Place.Met(who, id, isNew) else leave(who)
+    }
+
+    fun undoMeeting() {
+        val at = now.value as? Place.Met ?: return
+        people.change { if (at.isNew) it.forget(at.id) else it.leave(at.who.group, at.who.agreed) }
+        now.value = at.who
+    }
+
+    fun notNow() = turnDown { group -> notNow(group, room.today) }
+    fun neverAsk() = turnDown { group -> neverAsk(group) }
+
+    private fun turnDown(step: Acquaintances.(String) -> Acquaintances) {
+        val who = now.value as? Place.Who ?: return
+        people.change { it.step(who.group) }
+        leave(who)
+    }
+
+    private fun leave(who: Place.Who) { now.value = if (who.isOnTheWay) Place.Front else Place.People }
+
+    fun rename(id: String, name: String) { if (name.isNotBlank()) people.change { it.rename(id, name.trim()) } }
+    fun notThem(sighting: String, id: String) = people.change { it.notThem(sighting, id) }
+    fun hide(id: String, hidden: Boolean) = room.hide(id, hidden)
+
+    /** Deletes one name, or everything and stops looking. He doesn't ask again right away about the one the user just let go of. */
+    fun forget() {
+        val at = now.value as? Place.Forget ?: return
+        if (at.id == null) people.turnOff() else people.change { all ->
+            val groups = people.faces(at.id).mapNotNull { it.group }.toSet()
+            groups.fold(all.forget(at.id)) { rest, group -> rest.notNow(group, room.today) }
+        }
+        openPeople()
     }
 
     /** To the front. */
@@ -147,8 +267,18 @@ class Visit(private val room: Darkroom) {
         room.saveKept()
     }
 
-    /** The app is out of sight. A series that was gone through counts. */
+    private companion object {
+        /** More than this are hard to look through. */
+        const val MOST_ASKED = 12
+    }
+
+    /** The app is in sight. */
+    fun arrive() { isAway = false }
+
+    /** The app is out of sight. A series that was gone through counts. The next visit may begin with another find. */
     suspend fun leave() {
+        isAway = true
+        onFront = null
         if (now.value is Place.Done) finish()
     }
 
