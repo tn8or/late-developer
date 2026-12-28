@@ -57,7 +57,7 @@ else
 fi
 # xcodebuild doesn't stop when it is asked nicely.
 kill -9 $tests 2>/dev/null
-if [ -n "${GITHUB_ACTIONS:-}" ]; then
+if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ]; then
   # Nobody else uses this machine. Without its launchd the whole simulator is gone at once, which leaves the
   # Mac free for the next step.
   pkill -9 -x LateDeveloper
