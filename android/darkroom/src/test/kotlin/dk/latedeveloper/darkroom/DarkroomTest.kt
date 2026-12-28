@@ -387,23 +387,6 @@ class DarkroomTest {
         assertTrue(id() < 200, "nothing new since then, so back to the older ones")
     }
 
-    @Test fun `the crop can be undone and put back`() = runBlocking {
-        scattered(5)
-        // A small subject off to the side is worth a crop.
-        eyes.faces = listOf(Box(0.76, 0.72, 0.2, 0.25))
-        val fresh = Darkroom(library, eyes, album, previews, File(folder, "other"), clock = { Moment(now, 0) }, seed = { 7uL }).apply { run() }
-        val item = fresh.show(fresh.shelf.all.value.first().id)!!
-        val photo = item.photos.single()
-        val crop = assertNotNull(photo.recipe!!.crop)
-        fresh.crop(item.id, photo.photo, on = false)
-        val whole = fresh.shelf[item.id]!!
-        assertNull(whole.photos.single().recipe!!.crop)
-        assertEquals(State.SHOWN, whole.state)
-        assertEquals(120, previews.kept.getValue(photo.photo).width)
-        fresh.crop(item.id, photo.photo, on = true)
-        assertEquals(crop, fresh.shelf[item.id]!!.photos.single().recipe!!.crop)
-    }
-
     @Test fun `says what it did on the way`() = runBlocking {
         scattered(5)
         val steps = mutableListOf<Darkroom.Step>()

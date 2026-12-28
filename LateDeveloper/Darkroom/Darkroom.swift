@@ -241,9 +241,6 @@ actor Darkroom {
         }
         let needed = store.suggestions.values.filter { [.waiting, .shown, .kept].contains($0.state) || $0.undone(now: seconds) != nil }
         library.clear(except: Set(needed.flatMap(\.photos).map(\.photo)))
-        var tally = store.tally
-        tally.uncropped = tally.uncropped.filter { store.suggestions[$0.key]?.state == .shown }
-        try store.save(tally)
     }
 
     private func step() async throws -> Step {
@@ -665,24 +662,6 @@ actor Darkroom {
         try store.save(shown)
     }
 
-    /// Undoes the crop of a photo that is being looked at, or puts it back. The rest of the recipe stays.
-    func crop(_ photo: String, in id: String, to crop: Crop?) async throws {
-        guard let recipe = store.suggestions[id]?.cropped(photo, to: crop, now: seconds)?.photos.first(where: { $0.photo == photo })?.recipe
-        else { return }
-        guard let local = await localID(photo) else { throw PhotoLibraryError.missing }
-        let image = try await picture(of: local, moment: recipe.moment, mayDownload: true)
-        let preview = try await Renderer(Picture(image), recipe, depth: depth(in: image, for: recipe)).picture().file(quality: 0.85)
-        // The user may have answered in the meantime.
-        guard let changed = store.suggestions[id]?.cropped(photo, to: crop, now: seconds) else { return }
-        let hadCrop = store.suggestions[id]?.photos.first { $0.photo == photo }?.recipe?.crop != nil
-        try store.writePreview(preview, of: photo, in: id)
-        try store.save(changed)
-
-        var tally = store.tally
-        if crop != nil { tally.uncropped[id]?.remove(photo) } else if hadCrop { tally.uncropped[id, default: []].insert(photo) }
-        try store.save(tally)
-    }
-
     /// Keeps all, some or none of the photos. The copies are made by the next steps.
     func decide(_ id: String, keep: Set<String>) throws {
         guard let suggestion = store.suggestions[id], let decided = suggestion.decided(keep: keep, now: seconds) else { return }
@@ -696,8 +675,7 @@ actor Darkroom {
         try store.learn(taste)
 
         var tally = store.tally
-        let uncropped = tally.uncropped.removeValue(forKey: id) ?? []
-        tally.statistics = tally.statistics.counting(Edit.decided(suggestion, keep: keep, uncropped: uncropped), now: seconds)
+        tally.statistics = tally.statistics.counting(Edit.decided(suggestion, keep: keep, uncropped: []), now: seconds)
         try store.save(tally)
     }
 

@@ -65,10 +65,8 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
@@ -298,7 +296,6 @@ private fun SideBySide(page: Page.Look, at: MutableFloatState, actions: Actions,
             val width = minOf(maxWidth, maxHeight * shape)
             Box(Modifier.size(width, width / shape).background(Ink, RoundedCornerShape(18.dp)).padding(4.dp).clip(RoundedCornerShape(14.dp))) {
                 if (after != null && page.before != null) Compare(page.before, after, position, onOpen = onOpen) { position = it }
-                page.crop?.let { CropMap(it, Modifier.align(Alignment.BottomStart).padding(10.dp), actions::toggleCrop) }
             }
         }
         Text(page.line, Modifier.padding(horizontal = 24.dp, vertical = 14.dp), Color.White, style = body(18.sp))
@@ -633,32 +630,6 @@ private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, na
 @Composable
 private fun Tag(text: String, fill: Color, colour: Color, modifier: Modifier) =
     Text(text, modifier.padding(10.dp).background(fill, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp), colour, style = body(14.sp, FontWeight.Bold))
-
-/** The whole photo with a frame around what was kept. Tap to undo the crop, and again to have it back. */
-@Composable
-private fun CropMap(crop: Cropped, modifier: Modifier, onToggle: () -> Unit) = Column(
-    modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).clickable(role = Role.Button, onClick = onToggle).padding(5.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-) {
-    val shape = crop.whole.width.toFloat() / crop.whole.height
-    Box(Modifier.width(if (shape > 1) 84.dp else 60.dp).aspectRatio(shape).clipToBounds()) {
-        Image(crop.whole, null, Modifier.fillMaxSize())
-        crop.crop?.let { kept -> Canvas(Modifier.fillMaxSize()) {
-            val frame = Rect(
-                Offset((kept.x * size.width).toFloat(), (kept.y * size.height).toFloat()),
-                Size((kept.width * size.width).toFloat(), (kept.height * size.height).toFloat()),
-            )
-            // The photo was turned, so seen from the photo the frame turns the other way.
-            rotate(-kept.angle.toFloat(), center) {
-                clipRect(frame.left, frame.top, frame.right, frame.bottom, ClipOp.Difference) {
-                    drawRect(Ink.copy(alpha = 0.6f), Offset(-size.width, -size.height), size * 3f)
-                }
-                drawRect(Yellow, frame.topLeft, frame.size, style = Stroke(2.dp.toPx()))
-            }
-        } }
-    }
-    Text(if (crop.crop != null) stringResource(R.string.undo_crop) else stringResource(R.string.crop_again), color = Ink, style = body(13.sp, FontWeight.Bold))
-}
 
 /** For the middle of a sentence. */
 @Composable
