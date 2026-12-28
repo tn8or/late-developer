@@ -58,6 +58,8 @@ jobs:
       - name: Test
         timeout-minutes: 18
         run: |
+          # The Mac's own search index, which otherwise reads every new file.
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
           ci/watch-mac.sh 15 &
           ci/quiet-simulator.sh &
           ci/run-tests.sh 780
