@@ -26,7 +26,6 @@ struct LookScreen: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position) { closeUp = $0 }
                         .id(photo.photo)
-                        .overlay(alignment: .bottomLeading) { cropButton(photo).padding(12) }
                         .overlay(alignment: .topTrailing) {
                             ZStack {
                                 // With very large text the title needs the room.
@@ -51,14 +50,12 @@ struct LookScreen: View {
                     .buttonStyle(BigButton(fill: .sunny, text: .ink))
                     .keyboardShortcut(.return, modifiers: [])
             }
-            .disabled(model.isCropping)
             if isSeries {
                 Button { answer { await model.keepTheRest() } } label: {
                     verdicts.undecided == verdicts.photos.count
                         ? Text("Keep all \(Caption.number(verdicts.photos.count, in: .current).lowercased())") : Text("Keep the rest")
                 }
                 .buttonStyle(TextButton())
-                .disabled(model.isCropping)
             }
             Text("Your original stays as it was.").font(.small).frame(maxWidth: .infinity)
         }
@@ -68,15 +65,6 @@ struct LookScreen: View {
                 .padding(.leading, 8)
         }
         .closeUp(of: $closeUp, model: model)
-    }
-
-    @ViewBuilder private func cropButton(_ photo: SuggestedPhoto) -> some View {
-        let isCropped = photo.recipe?.crop != nil
-        if isCropped || model.undoneCrops[photo.photo] != nil {
-            Button { Task { await model.toggleCrop(of: photo) } } label: { isCropped ? Text("Undo crop") : Text("Crop again") }
-                .buttonStyle(TagButton())
-                .disabled(model.isCropping)
-        }
     }
 
     private func answer(_ action: @escaping () async -> Void) {

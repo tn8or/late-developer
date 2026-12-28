@@ -11,8 +11,7 @@ import java.util.UUID
 /** Where the user is in the app. */
 sealed interface Place {
     data object Front : Place
-    /** [uncropped] are the photos whose crop the user has undone. */
-    data class Look(val id: String, val review: Review, val uncropped: Set<String> = emptySet()) : Place
+    data class Look(val id: String, val review: Review) : Place
     /** The end of a series, which isn't decided on until the user moves on. */
     data class Done(val id: String, val review: Review) : Place
     data object Saving : Place
@@ -76,7 +75,7 @@ class Visit(private val room: Darkroom) {
     }
 
     private fun open(item: Suggestion, photo: String = item.photos.first().photo) {
-        now.value = Place.Look(item.id, Review(item.photos.map { it.photo }, current = photo), room.uncropped(item.id))
+        now.value = Place.Look(item.id, Review(item.photos.map { it.photo }, current = photo))
     }
 
     /** Develops a photo that was shared to the app. [hand] fetches the private copy, or gives null if it can't be read. */
@@ -131,7 +130,7 @@ class Visit(private val room: Darkroom) {
 
     fun putOneBack() {
         val done = now.value as? Place.Done ?: return
-        now.value = Place.Look(done.id, done.review.putOneBack(), room.uncropped(done.id))
+        now.value = Place.Look(done.id, done.review.putOneBack())
     }
 
     private fun review(step: (Review) -> Review) {
@@ -150,15 +149,6 @@ class Visit(private val room: Darkroom) {
         room.saveKept()
         // The user may have moved on in the meantime.
         if (now.value == Place.Saving) now.value = if (room.shelf[at.id]?.state == State.SAVED) Place.Kept else Place.NotSaved
-    }
-
-    suspend fun toggleCrop() {
-        val at = now.value as? Place.Look ?: return
-        val photo = at.review.current
-        val isBack = photo in at.uncropped
-        room.crop(at.id, photo, on = isBack)
-        val still = now.value as? Place.Look ?: return
-        if (still.id == at.id) now.value = still.copy(uncropped = room.uncropped(at.id))
     }
 
     suspend fun putBack(id: String) {

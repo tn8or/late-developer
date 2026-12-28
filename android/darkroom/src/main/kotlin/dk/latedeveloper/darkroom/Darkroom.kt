@@ -325,9 +325,6 @@ class Darkroom(
         return Renderer(picture(original, CLOSE_UP_AT, recipe.moment) ?: return null, recipe, depth(recipe, original))
     }
 
-    /** The photos whose crop the user has undone. */
-    fun uncropped(id: String): Set<String> = notes.current.uncropped[id].orEmpty()
-
     /** Whether it is time to ask about the anonymous statistics. */
     fun shouldAskAboutStatistics(): Boolean = tally.current.shouldAsk(shelf.all.value.count { it.state in DECIDED })
 
@@ -340,14 +337,14 @@ class Darkroom(
     fun decide(id: String, keep: Set<String>): Suggestion? {
         val shown = shelf[id] ?: return null
         val decided = shelf.change(id) { it.decided(keep, now) } ?: return null
-        tally.count(Edit.decided(shown, keep, uncropped(id)), now)
+        tally.count(Edit.decided(shown, keep, emptySet()), now)
         val kept = decided.state == State.KEPT
         val reason = notes.current.reasons[id]
         val answers = Taste.answers(shown.photos.mapNotNull { photo -> photo.recipe?.let { it.style.name to (photo.photo in keep) } })
         notes.change { noted ->
             val taste = Taste.keys(shown.kind, null, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }
             val all = answers.fold(taste) { learned, (style, isKept) -> Taste.keys(Kind.ASKED, style, null).fold(learned) { it, key -> it.after(key, isKept) } }
-            noted.copy(taste = all.weights, reasons = noted.reasons - id, uncropped = noted.uncropped - id)
+            noted.copy(taste = all.weights, reasons = noted.reasons - id)
         }
         return decided
     }
@@ -395,20 +392,6 @@ class Darkroom(
         }
     }
 
-    /** Undoes the crop of a photo that is being looked at, or puts it back. The rest of the recipe stays. */
-    suspend fun crop(id: String, key: String, on: Boolean) {
-        val shown = shelf[id]?.takeIf { it.state == State.SHOWN } ?: return
-        val old = shown.photos.find { it.photo == key }?.recipe ?: return
-        val original = original(key) ?: return
-        val moment = looked.withKey(key)?.sharper?.takeIf { it.seconds == old.moment }
-        val crop = if (on) recipe(shown, key, original, moment)?.crop else null
-        val new = old.copy(crop = crop)
-        previews.save(key, Renderer(picture(original, PREVIEW_AT, old.moment) ?: return, new, depth(new, original)).picture())
-        shelf.change(id) { it.cropped(key, crop, now) } ?: return
-        if (on) forgetUncropped(id, key)
-        else if (old.crop != null) notes.change { it.copy(uncropped = it.uncropped + (id to it.uncropped[id].orEmpty() + key)) }
-    }
-
     /** What to notify the user of now, or null. Asking counts as telling. Never with names, because others can see the screen. */
     fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
@@ -454,8 +437,6 @@ class Darkroom(
     private suspend fun tidy(photos: List<LibraryPhoto>) {
         val there = photos.mapTo(HashSet()) { it.mediaId }
         looked.keepOnly { it in there || it < 0 }
-        val stale = notes.current.uncropped.keys.filter { shelf[it]?.state != State.SHOWN }
-        if (stale.isNotEmpty()) notes.change { it.copy(uncropped = it.uncropped - stale.toSet()) }
 
         val byId = photos.associateBy { it.mediaId }
         val open = shelf.all.value.filter { it.state in OPEN }
@@ -497,18 +478,8 @@ class Darkroom(
 
     /** Back to waiting, until the photo is developed again. */
     private fun redevelop(id: String, key: String) {
-        forgetUncropped(id, key)
         shelf.change(id) { old ->
             old.copy(state = State.WAITING, shownAt = null, changedAt = now, photos = old.photos.map { if (it.photo == key) it.copy(recipe = null) else it })
-        }
-    }
-
-    /** The photo has its crop again. */
-    private fun forgetUncropped(id: String, key: String) {
-        if (key !in uncropped(id)) return
-        notes.change { noted ->
-            val left = noted.uncropped[id].orEmpty() - key
-            noted.copy(uncropped = if (left.isEmpty()) noted.uncropped - id else noted.uncropped + (id to left))
         }
     }
 

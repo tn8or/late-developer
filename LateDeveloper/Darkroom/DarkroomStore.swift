@@ -40,8 +40,6 @@ struct DarkroomStore {
         var statistics = Statistics()
         /// When sending was last tried, in seconds since 1970.
         var triedAt: Int64?
-        /// The photos in each suggestion whose crop the user has undone, until it is decided on.
-        var uncropped: [String: Set<String>] = [:]
     }
 
     private(set) var surveyed: [String: Surveyed] = [:]

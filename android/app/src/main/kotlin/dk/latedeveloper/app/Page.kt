@@ -27,8 +27,6 @@ sealed interface Page {
         /** All of the photo before, and what was made of it after. Null while they are fetched. */
         val before: ImageBitmap?,
         val after: ImageBitmap?,
-        /** False once the user has undone the crop. Null when there never was one. */
-        val isCropped: Boolean? = null,
         val strip: Map<String, ImageBitmap> = emptyMap(),
     ) : Page
     /** The end of a series. Nothing is saved or binned until the user moves on. */
@@ -108,7 +106,6 @@ interface Actions {
     fun keep() = Unit
     fun bin() = Unit
     fun keepRest() = Unit
-    fun toggleCrop() = Unit
     /** Sharper pictures of the photo being looked at, for as long as they are collected. */
     fun closeUp(photo: String): Flow<CloseUp> = emptyFlow()
     fun putBack(id: String) = Unit

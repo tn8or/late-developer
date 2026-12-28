@@ -296,7 +296,6 @@ private fun SideBySide(page: Page.Look, at: MutableFloatState, actions: Actions,
             val width = minOf(maxWidth, maxHeight * shape)
             Box(Modifier.size(width, width / shape).background(Ink, RoundedCornerShape(18.dp)).padding(4.dp).clip(RoundedCornerShape(14.dp))) {
                 if (after != null && page.before != null) Compare(page.before, after, position, onOpen = onOpen) { position = it }
-                page.isCropped?.let { CropButton(it, Modifier.align(Alignment.BottomStart).padding(10.dp), actions::toggleCrop) }
             }
         }
         Text(page.line, Modifier.padding(horizontal = 24.dp, vertical = 14.dp), Color.White, style = body(18.sp))
@@ -631,16 +630,6 @@ private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, na
 @Composable
 private fun Tag(text: String, fill: Color, colour: Color, modifier: Modifier) =
     Text(text, modifier.padding(10.dp).background(fill, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp), colour, style = body(14.sp, FontWeight.Bold))
-
-/** Undoes the crop, and then puts it back. */
-@Composable
-private fun CropButton(isCropped: Boolean, modifier: Modifier, onToggle: () -> Unit) = Box(
-    modifier.heightIn(min = 48.dp).clip(CircleShape).background(Color.White).border(3.dp, Ink, CircleShape)
-        .clickable(role = Role.Button, onClick = onToggle).padding(horizontal = 14.dp),
-    Alignment.Center,
-) {
-    Text(stringResource(if (isCropped) R.string.undo_crop else R.string.crop_again), color = Ink, style = body(14.sp, FontWeight.Bold))
-}
 
 /** For the middle of a sentence. */
 @Composable

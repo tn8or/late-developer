@@ -7,7 +7,6 @@ import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.runBlocking
-import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -159,20 +158,6 @@ class VisitTest {
         visit.leave()
         assertEquals(State.SAVED, room.shelf[id]!!.state)
         assertEquals(Place.Front, visit.place.value)
-    }
-
-    @Test fun `the crop can be undone and taken back`() = runBlocking {
-        eyes.faces = listOf(Box(0.76, 0.72, 0.2, 0.25))
-        val id = single()
-        fun crop() = room.shelf[id]!!.photos.single().recipe!!.crop
-        val first = assertNotNull(crop())
-        visit.toggleCrop()
-        assertNull(crop())
-        val look = assertIs<Place.Look>(visit.place.value)
-        assertEquals(setOf(look.review.current), look.uncropped)
-        visit.toggleCrop()
-        assertEquals(first, crop())
-        assertTrue(assertIs<Place.Look>(visit.place.value).uncropped.isEmpty())
     }
 
     @Test fun `a photo that is deleted while it is looked at sends the user back`() = runBlocking {

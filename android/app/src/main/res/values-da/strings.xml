@@ -35,8 +35,6 @@
     <string name="keep_all">Gem alle %1$s</string>
     <string name="keep_rest">Gem resten</string>
     <string name="original_stays">Originalen bliver, som den var.</string>
-    <string name="undo_crop">Brug hele</string>
-    <string name="crop_again">Beskær igen</string>
     <string name="full_screen">Vis i fuld skærm</string>
 
     <!-- After a decision -->
