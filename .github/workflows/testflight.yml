@@ -108,6 +108,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # All of it, to see what is new since the last external build.
+          fetch-depth: 0
 
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
@@ -127,6 +129,12 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY"
           echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
+      # The app shows it the first time the build is opened (LateDeveloper/Screens/WhatsNew.swift).
+      - name: Put what's new in the app
+        run: |
+          ci/changelog.py app > LateDeveloper/WhatsNew.json
+          cat LateDeveloper/WhatsNew.json
+
       - name: Archive
         run: |
           # Each run gets a higher build number than the last. The version
@@ -144,6 +152,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          find "$RUNNER_TEMP/LateDeveloper.xcarchive/Products" -name WhatsNew.json | grep -q . \
+            || { echo "::error::The app has no WhatsNew.json."; exit 1; }
           # The export keeps the entitlements it finds here. Only the Mac app has any.
           entitlements=(); [ "$PLATFORM" = Mac ] && entitlements=(--entitlements Config/Mac.entitlements)
           codesign --force --sign - ${entitlements[@]+"${entitlements[@]}"} \

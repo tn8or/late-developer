@@ -28,6 +28,7 @@ struct MoreView: View {
                     Button("Statistics") { showsStatistics = true }
                     Button("When he got to work") { showsLog = true }
                 }
+                WhatsNewRow()
                 LibraryShapeRow(model: model)
                 #if os(iOS)
                 FaceToolTrialRow()

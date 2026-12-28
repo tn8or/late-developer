@@ -5,6 +5,10 @@ name: Mac screenshots
 # Actions > Mac screenshots > Run workflow. They are in the artifact, and small ones in the log.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Only these screens, by name with a space between. Empty takes them all
+        required: false
 
 permissions:
   contents: read
@@ -30,9 +34,12 @@ jobs:
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
       - name: Screenshots
         timeout-minutes: 14
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           mkdir screenshots
           shoot() {  # name, seconds to wait, launch arguments
+            [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
             local name=$1 wait=$2; shift 2
             rm -f app.log
             open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args "$@"
@@ -53,6 +60,8 @@ jobs:
           # The button that only test builds have. A flag without a value goes last.
           shoot round 6 -sample found -oneMoreRound
           shoot round-danish 6 -AppleLanguages "(da)" -sample nothing -oneMoreRound
+          shoot whatsNew 6 -sample nothing -whatsNew
+          shoot whatsNew-danish 6 -AppleLanguages "(da)" -sample nothing -whatsNew
           shoot reopened 11 -sample found -reopen
           # In Danish, in the smallest window there can be. A flag without a value goes last: otherwise the
           # Mac takes a later value for a file to open, and shows no window.

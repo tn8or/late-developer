@@ -34,6 +34,7 @@ struct RootView: View {
             Task { await model.take(file) }
         }
         .sheet(isPresented: $showsMore) { MoreView(model: model) }
+        .tellsWhatsNew(on: model.screen)
         .onVisit {
             await model.start()
         } leave: {

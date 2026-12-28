@@ -16,6 +16,9 @@ on:
         type: choice
         options: [the newest, iPhone SE (3rd generation), iPhone 13 mini, iPhone 16, iPhone 12 Pro Max]
         default: the newest
+      only:
+        description: Only these screens, by name with a space between. Empty takes them all
+        required: false
 
 permissions:
   contents: read
@@ -60,6 +63,7 @@ jobs:
       - name: Screenshots
         timeout-minutes: 40
         env:
+          ONLY: ${{ inputs.only }}
           APP_LANGUAGE: ${{ inputs.language }}
           APP_LOCALE: ${{ inputs.language == 'da' && 'da_DK' || 'en_US' }}
         run: |
@@ -68,6 +72,7 @@ jobs:
           mkdir screenshots
           trap 'xcrun simctl ui "$UDID" content_size large' EXIT
           shoot() {  # name, seconds to wait, launch arguments
+            [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
             local name=$1 wait=$2; shift 2
             xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app \
               -AppleLanguages "($APP_LANGUAGE)" -AppleLocale "$APP_LOCALE" "$@"
@@ -84,6 +89,7 @@ jobs:
             case $screen in *LongSeries) wait=45 ;; *Series|drying) wait=15 ;; *) wait=6 ;; esac
             shoot "$screen" $wait -sample "$screen"
           done
+          shoot whatsNew 10 -sample nothing -whatsNew
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
           for screen in welcome found look question; do shoot "$screen-large-text" 6 -sample "$screen"; done
           shoot lookSeries-large-text 15 -sample lookSeries

@@ -1,6 +1,6 @@
 # What's new since the last external build
 
-Every TestFlight build shows, under *What to Test*, everything a tester can notice since the last build that went to external testers. The TestFlight workflow writes it after the upload, in Danish and English. The list starts over when Tommy says that a build is the new external one.
+Every TestFlight build shows, under *What to Test*, everything a tester can notice since the last build that went to external testers. The TestFlight workflow writes it after the upload, in Danish and English. The app shows the same list by itself the first time a new build is opened, and again under *More*. It only does so in test builds (`LateDeveloper/Screens/WhatsNew.swift`). The list starts over when Tommy says that a build is the new external one.
 
 ## Add a line
 

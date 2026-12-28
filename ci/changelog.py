@@ -10,6 +10,7 @@
                                          changed since BASE have a line?
   changelog.py external BUILD SHA DATE   BUILD is now the external one
   changelog.py publish                   write the text on an uploaded build
+  changelog.py app                       the list as the app reads it, for PLATFORM
 
 A line belongs to the list when its file isn't in the last external build's
 commit, so the whole git history is needed.
@@ -123,6 +124,13 @@ def texts(platform: str) -> dict[str, str]:
     build, commit = external()
     mine = [c for c in changes(commit) if c.get("only", platform) == platform]
     return {lang: compose(lang, build, [c[lang] for c in mine], read(f"{FOLDER}/always.{lang}.txt")) for lang in TEXT}
+
+
+def for_app(platform: str) -> str:
+    """What LateDeveloper/Screens/WhatsNew.swift reads."""
+    build, commit = external()
+    mine = [{lang: c[lang] for lang in TEXT} for c in changes(commit) if c.get("only", platform) == platform]
+    return json.dumps({"since": build, "changes": mine}, ensure_ascii=False, indent=1)
 
 
 def without_line(commit: str) -> list[str]:
@@ -281,6 +289,8 @@ def main(args: list[str]) -> int:
                 mark_external(build, sha, date)
             case ["publish"]:
                 publish(os.environ["PLATFORM"], os.environ["BUILD_NUMBER"])
+            case ["app"]:
+                print(for_app(os.environ["PLATFORM"]))
             case _:
                 print(__doc__, file=sys.stderr)
                 return 2

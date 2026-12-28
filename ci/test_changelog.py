@@ -4,6 +4,7 @@
 
 """Tests for changelog.py: python3 -m unittest discover ci"""
 
+import json
 import os
 import subprocess
 import sys
@@ -83,6 +84,13 @@ class History(unittest.TestCase):
         self.commit()
         self.assertEqual(changelog.texts("iPhone")["en"],
                          "New since the last external version (build 116):\n\n- Later\n\nTry it")
+
+    def test_the_list_in_the_app(self):
+        self.line("a", "Nyt på æ", "New")
+        self.line("m", "Kun Mac", "Mac only", "only: Mac\n")
+        self.commit()
+        self.assertEqual(json.loads(changelog.for_app("iPhone")), {"since": "115", "changes": [{"da": "Nyt på æ", "en": "New"}]})
+        self.assertEqual(len(json.loads(changelog.for_app("Mac"))["changes"]), 2)
 
     def test_merges_without_a_line_are_named(self):
         for name, line in (("told", True), ("silent", False)):
