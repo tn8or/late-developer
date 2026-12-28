@@ -222,7 +222,7 @@ actor Darkroom {
                 // Last, because the photos matter most.
                 if step == .idle, !onlyRound, try await meet() { step = .met }
                 await onStep(step)
-                if step == .idle || onlyRound && round.isOver { return }
+                if step == .idle || onlyRound && round.isOver { break }
             }
         } catch {
             // A file could not be written. Nothing is lost: the next round starts from what is on disk.
