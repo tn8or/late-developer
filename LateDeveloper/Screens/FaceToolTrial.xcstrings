@@ -1,0 +1,146 @@
+{
+  "sourceLanguage" : "en-GB",
+  "strings" : {
+    "App closed, on the charger" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen lukket, med opladeren i"
+          }
+        }
+      }
+    },
+    "App closed, short run" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen lukket, kort tur"
+          }
+        }
+      }
+    },
+    "App open" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen åben"
+          }
+        }
+      }
+    },
+    "Apple’s tool for recognising faces has made the app close by itself on a computer. Here we find out if it does so on your phone." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apples værktøj til at genkende ansigter har fået appen til at lukke af sig selv på en computer. Her finder vi ud af, om det også sker på din telefon."
+          }
+        }
+      }
+    },
+    "Found the face %lld of %lld times, %lld errors" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fandt ansigtet %1$lld ud af %2$lld gange, %3$lld fejl"
+          }
+        }
+      }
+    },
+    "Got to the end" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blev færdig"
+          }
+        }
+      }
+    },
+    "If the app closes by itself, open it again and look here." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvis appen lukker af sig selv, så åbn den igen og kig her."
+          }
+        }
+      }
+    },
+    "It only looks at a portrait that comes with the app, never at your photos. Nothing is sent." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det ser kun på et portræt, der følger med appen, og aldrig på dine billeder. Der bliver ikke sendt noget."
+          }
+        }
+      }
+    },
+    "Now it also has to be tried while the app is closed. That happens by itself, most often at night on the charger. Don’t swipe the app away." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu skal det også prøves, mens appen er lukket. Det sker af sig selv, oftest om natten med opladeren i. Lad være med at stryge appen væk."
+          }
+        }
+      }
+    },
+    "The app stopped" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen stoppede"
+          }
+        }
+      }
+    },
+    "The time ran out" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiden løb ud"
+          }
+        }
+      }
+    },
+    "Try it now" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv nu"
+          }
+        }
+      }
+    },
+    "Try the face tool" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv ansigtsværktøjet"
+          }
+        }
+      }
+    },
+    "Trying…" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøver…"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

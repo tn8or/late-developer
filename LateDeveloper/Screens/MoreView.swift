@@ -29,6 +29,9 @@ struct MoreView: View {
                     Button("When he got to work") { showsLog = true }
                 }
                 LibraryShapeRow(model: model)
+                #if os(iOS)
+                FaceToolTrialRow()
+                #endif
             }
             .navigationTitle("More")
             #if os(iOS)

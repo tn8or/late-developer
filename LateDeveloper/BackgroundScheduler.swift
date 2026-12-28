@@ -55,7 +55,10 @@ final class BackgroundScheduler {
                 let work = Task { @MainActor in
                     // Queue the next one first, in case this run is killed.
                     await self.submit(identifier)
-                    let outcome = await WakeRecorder().run(source: source, limit: limit, work: workInDarkroomOnPower)
+                    let outcome = await WakeRecorder().run(source: source, limit: limit) { tally in
+                        await FaceToolTrial.shared.continueInBackground(source == .processing ? .processing : .refresh)
+                        await workInDarkroomOnPower(tally)
+                    }
                     task.setTaskCompleted(success: outcome != .expired)
                 }
                 task.expirationHandler = { work.cancel() }
