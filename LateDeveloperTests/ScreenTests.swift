@@ -254,7 +254,7 @@ struct ClosedPhotoTests {
 
     private struct Seen { weak var view: ZoomScrollView? }
 
-    /// The photo is read from a file, because pictures made from bytes in memory were let go of even when those from a file weren't.
+    /// Closed with a click on Back, because the photos were let go of anyway when they were closed from code or with Escape.
     @Test func memoryStopsGrowingWhenPhotosAreClosed() async throws {
         let file = try Self.photo()
         defer { try? FileManager.default.removeItem(at: file) }
@@ -277,15 +277,29 @@ struct ClosedPhotoTests {
             view.magnification = 4
             seen.append(Seen(view: view))
             try await Task.sleep(for: .milliseconds(300))
-            shown.photo = nil
+            try await clickBack(in: window)
             try await Task.sleep(for: .milliseconds(700))
+            #expect(shown.photo == nil, "the click closed it")
             megabytes.append(try footprint())
         }
         #expect(seen.count { $0.view != nil } <= 1)
         // It goes up and down at first, and other tests use memory at the same time, so the lowest of a few are compared.
-        // The seven openings between them left about 800 MB behind when the photos weren't let go of.
+        // The seven openings between them left almost 700 MB behind when the photos weren't let go of.
         let early = try #require(megabytes[2..<5].min()), late = try #require(megabytes[9..<12].min())
         #expect(late - early < 300, "MB after each closing: \(megabytes)")
+    }
+
+    /// Through the queue, as from a mouse. Sent straight to the window, it doesn't show the fault.
+    private func clickBack(in window: NSWindow) async throws {
+        let back = CGPoint(x: 30, y: try #require(window.contentView).bounds.height - 26)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = try #require(NSEvent.mouseEvent(
+                with: type, location: back, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+            NSApp.postEvent(event, atStart: false)
+            try await Task.sleep(for: .milliseconds(60))
+        }
     }
 
     /// As large as the sharpest one the app shows.
