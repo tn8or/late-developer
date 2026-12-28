@@ -195,6 +195,40 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/LateDeveloper.xcarchive" "$RUNNER_TEMP/export" "$RUNNER_TEMP/check"
 
+  # What testers read under "What to Test": everything since the last external
+  # build (docs/changelog/README.md). Apple needs a while before the build can
+  # be found, so this waits on a Linux runner and not on a Mac.
+  changelog:
+    needs: upload
+    if: ${{ !cancelled() && needs.upload.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    environment: testflight
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'iPhone and Mac' && '["iPhone", "Mac"]' || format('["{0}"]', inputs.platform)) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Show what's new
+        run: ci/changelog.py show >> "$GITHUB_STEP_SUMMARY"
+      - name: Write it in TestFlight
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
+          unset ASC_KEY_P8
+          # Same build number as the upload job: 100 + run number.
+          BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER)) ci/changelog.py publish
+
   # After the upload: tag the commit and publish a GitHub release.
   release:
     needs: [version, upload]

@@ -1,0 +1,31 @@
+name: Changelog
+
+# The list of what's new since the last external TestFlight build
+# (docs/changelog/README.md). Warns when the app changed without a line.
+on:
+  pull_request:
+    paths: ["LateDeveloper/**", "LateDeveloperKit/Sources/**", "docs/changelog/**", "ci/*changelog.py", ".github/workflows/changelog.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -m unittest discover ci
+      - name: Check the lines
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          ci/changelog.py check "$BASE"
+          ci/changelog.py show >> "$GITHUB_STEP_SUMMARY"
