@@ -19,7 +19,7 @@ fun main() {
 
     val before = read("rabbit")
     val recipe = recipe(before)
-    println("slider: ${Caption.done(recipe)} $recipe")
+    println("slider: $recipe")
     write(before.resized(900, 1200), File(site, "before.jpg"))
     write(Renderer(before, recipe).picture().resized(900, 1200), File(site, "after.jpg"))
 

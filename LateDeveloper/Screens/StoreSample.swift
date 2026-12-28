@@ -31,7 +31,7 @@ private struct StoreSampleView: View {
 
     var body: some View {
         Group {
-            if let model { RootView(model: model) } else { Color.clear }   // an empty group never starts its task
+            if let model { RootView(model: model).environment(\.lookStart, 0.5) } else { Color.clear }   // an empty group never starts its task
         }
         .task {
             findRoom()

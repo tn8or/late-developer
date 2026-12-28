@@ -5,11 +5,14 @@ import SwiftUI
 struct LookScreen: View {
     let suggestion: Suggestion
     let model: DarkroomModel
-    @State private var position = 0.5
+    /// How far the handle was dragged on this photo, or nil if it wasn't.
+    @State private var dragged: Double?
+    @Environment(\.lookStart) private var start
     @State private var closeUp: CloseUp.Photo?
     @Environment(\.dynamicTypeSize) private var textSize
     @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
 
+    private var position: Double { dragged ?? start }
     private var verdicts: Verdicts { model.verdicts }
     private var isSeries: Bool { verdicts.photos.count > 1 }
     private var photo: SuggestedPhoto? {
@@ -23,35 +26,35 @@ struct LookScreen: View {
     var body: some View {
         Stage(room: .looking, title: title, isWide: true) {
             if let photo, let recipe = photo.recipe {
-                VStack(alignment: .leading, spacing: 12) {
-                    Compare(photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, position: $position) { closeUp = $0 }
-                        .id(photo.photo)
-                        .overlay(alignment: .topTrailing) {
-                            ZStack {
-                                // With very large text the title needs the room.
-                                if !textSize.isAccessibilitySize {
-                                    Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries).frame(height: min(dodgeHeight, 150))
-                                }
+                Compare(
+                    photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, isSeries: isSeries,
+                    position: Binding { position } set: { dragged = $0 }
+                ) { closeUp = $0 }
+                    .id(photo.photo)
+                    .overlay(alignment: .topTrailing) {
+                        ZStack {
+                            // With very large text the title needs the room.
+                            if !textSize.isAccessibilitySize {
+                                Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries).frame(height: min(dodgeHeight, 150))
                             }
-                            .alignmentGuide(.top) { $0[.bottom] - 6 }
                         }
-                        .frame(maxWidth: .infinity)
-                    Text(Caption.done(recipe, turn: Caption.turn(of: photo.photo, in: suggestion, among: model.suggestions), in: .current)).font(.reading)
-                }
-                .padding(.top, 24)
+                        .alignmentGuide(.top) { $0[.bottom] - 6 }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 24)
             }
         } actions: {
             if isSeries { film }
             HStack(spacing: 12) {
-                Button("Bin it") { answer { await model.judge(keep: false) } }
+                Button("Bin it") { Task { await model.judge(keep: false) } }
                     .buttonStyle(BigButton(fill: .white, text: .ink))
                     .keyboardShortcut(.delete, modifiers: [])
-                Button("Keep it") { answer { await model.judge(keep: true) } }
+                Button("Keep it") { Task { await model.judge(keep: true) } }
                     .buttonStyle(BigButton(fill: .sunny, text: .ink))
                     .keyboardShortcut(.return, modifiers: [])
             }
             if isSeries {
-                Button { answer { await model.keepTheRest() } } label: {
+                Button { Task { await model.keepTheRest() } } label: {
                     verdicts.undecided == verdicts.photos.count
                         ? Text("Keep all \(Caption.number(verdicts.photos.count, in: .current).lowercased())") : Text("Keep the rest")
                 }
@@ -65,13 +68,7 @@ struct LookScreen: View {
                 .padding(.leading, 8)
         }
         .closeUp(of: $closeUp, model: model)
-    }
-
-    private func answer(_ action: @escaping () async -> Void) {
-        Task {
-            await action()
-            position = 0.5
-        }
+        .onChange(of: photo?.photo) { dragged = nil }
     }
 
     /// A short series fills the width. A long one runs off the edge, and follows the photo on screen.
@@ -134,12 +131,13 @@ struct LookScreen: View {
     }
 }
 
-/// The original on the left of the handle and the developed photo on the right. A tap opens the photo on the whole screen.
+/// The original on the left of the handle and the developed photo on the right. It opens on the developed photo. A tap opens the photo on the whole screen.
 private struct Compare: View {
     let photo: String
     let recipe: Recipe
     let suggestion: Suggestion
     let model: DarkroomModel
+    let isSeries: Bool
     @Binding var position: Double
     let open: (CloseUp.Photo) -> Void
     @Environment(\.stageHeight) private var stageHeight
@@ -153,7 +151,7 @@ private struct Compare: View {
             ZStack(alignment: .topLeading) {
                 Color.ink
                 BeforeAndAfter(before: before, after: after, position: position)
-                if before != nil { handle.position(x: size.width * position, y: size.height / 2) }
+                if before != nil { handle(in: size) }
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
@@ -189,13 +187,13 @@ private struct Compare: View {
         open(CloseUp.Photo(id: photo, suggestion: suggestion, before: before, after: after))
     }
 
-    /// An upright photo leaves room for the title, the film and the buttons. With very large text the screen scrolls anyway,
+    /// An upright photo leaves room for the title, the buttons and the film of a series. With very large text the screen scrolls anyway,
     /// and on a Mac the photo already gets no more than the height that is left.
     private var maxWidth: CGFloat? {
         #if os(macOS)
         return nil
         #else
-        return textSize.isAccessibilitySize ? nil : CGFloat(max(stageHeight - 460, 220) * shape)
+        return textSize.isAccessibilitySize ? nil : CGFloat(max(stageHeight - (isSeries ? 424 : 260), 220) * shape)
         #endif
     }
 
@@ -205,15 +203,17 @@ private struct Compare: View {
         return Double(picture.width) / Double(picture.height)
     }
 
-    private var handle: some View {
+    /// The button stays inside the photo at either end, so it can be seen that there is something to drag.
+    private func handle(in size: CGSize) -> some View {
         ZStack {
-            Rectangle().fill(.white).frame(width: 4)
+            Rectangle().fill(.white).frame(width: 4).position(x: size.width * position, y: size.height / 2)
             Image(systemName: "chevron.left.chevron.right")
                 .font(.system(size: 16, weight: .black))
                 .foregroundStyle(Color.ink)
                 .frame(width: 48, height: 48)
                 .background(Color.sunny, in: .circle)
                 .overlay { Circle().strokeBorder(Color.ink, lineWidth: 4) }
+                .position(x: min(max(size.width * position, 34), size.width - 34), y: size.height / 2)
         }
     }
 
