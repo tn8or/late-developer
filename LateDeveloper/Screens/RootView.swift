@@ -34,6 +34,9 @@ struct RootView: View {
             Task { await model.take(file) }
         }
         .sheet(isPresented: $showsMore) { MoreView(model: model) }
+        .sheet(isPresented: Binding { model.people?.isAsking == true } set: { if !$0 { model.people?.isAsking = false } }) {
+            if let people = model.people { PeopleView(people: people, model: model) }
+        }
         .onVisit {
             await model.start()
         } leave: {

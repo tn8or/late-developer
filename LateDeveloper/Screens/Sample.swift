@@ -44,6 +44,8 @@ private struct SampleView: View {
                 LibraryShapeView(model: model)
             } else if screen == "more", let model {
                 MoreView(model: model)
+            } else if screen.hasPrefix("people"), let model, let people = model.people {
+                PeopleView(people: people, model: model)
             } else if screen == "howFar", let model {
                 HowFarView(model: model)
             } else if screen == "statistics", let model {
@@ -55,7 +57,7 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0, hasJustShown: screen == "drying")
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasPrefix("people") ? 12 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0, hasJustShown: screen == "drying")
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
@@ -66,6 +68,7 @@ private struct SampleView: View {
             self.model = model
             if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
 
+            if screen.hasPrefix("people") { return await model.people?.showSample(screen, darkroom) ?? () }
             if screen == "statistics" { await model.allowStatistics(true) }
             await model.start()
             guard case .found(let suggestion) = model.screen else { return }
@@ -84,6 +87,37 @@ private struct SampleView: View {
             default: break
             }
         }
+    }
+}
+
+/// Takes the cabins for faces, and those in the first seven photos for the same person.
+private struct SampleRecogniser: Recogniser {
+    func animals(in image: CGImage) -> (animals: [SeenAnimal], people: [Box]) { ([], []) }
+    func faces(in image: CGImage, photo: String, folder: URL) -> [SeenFace] {
+        let x = 0.78 - Double((Int(photo) ?? 0) * 23 % 50) / 100
+        return [SeenFace(id: photo, box: Box(x: x - 0.15, y: 0.36, width: 0.24, height: 0.28))]
+    }
+    func groups(in folder: URL) -> [String: String] { Dictionary(uniqueKeysWithValues: (0..<12).map { ("\($0)", $0 < 7 ? "a" : "b") }) }
+    func forget(photos: [String], in folder: URL) {}
+    func close() {}
+}
+
+private extension PeopleModel {
+    /// Goes to one of the pages by the same taps as a user.
+    func showSample(_ screen: String, _ darkroom: Darkroom) async {
+        if screen == "peopleAsk" { return }
+        await turnOn()
+        await darkroom.work()
+        await refresh()
+        ask()
+        if screen == "peopleWho" { return }
+        await name("Ida")
+        if screen == "peopleMet" { return }
+        _ = back()
+        if screen == "people" { return }
+        if screen == "peopleSomeone", let first = known.first { return show(.someone(first.id)) }
+        ask()
+        if case .who(let who) = page, screen == "peopleWhich" { show(.whichOne(who)) }
     }
 }
 
@@ -118,7 +152,10 @@ private struct SampleLibrary: PhotoLibrary {
         }
         for number in 0..<decided { if let old = Suggestion.binned("old-\(number)", now: .now - 2 * 86_400) { try store.save(old) } }
         if hasJustShown, let shown = Suggestion.binned("today") { try store.save(shown) }
-        return try Darkroom(folder: folder, library: self, eyes: VisionEyes(), seed: 1)
+        return try Darkroom(
+            folder: folder, library: self, eyes: VisionEyes(), seed: 1,
+            people: AddressBook(folder: folder.appending(path: "people"), recogniser: SampleRecogniser())
+        )
     }
 
     func photos() -> [LibraryPhoto] {

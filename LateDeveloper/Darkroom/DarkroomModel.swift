@@ -38,6 +38,8 @@ final class DarkroomModel {
     private(set) var statistics = Statistics()
     /// How far the user lets him go.
     private(set) var freedom: Freedom
+    /// Nil if the darkroom doesn't look for anyone.
+    let people: PeopleModel?
 
     private var asksAboutStatistics = false
     private var isAllowed: Bool
@@ -60,6 +62,7 @@ final class DarkroomModel {
     init(darkroom: Darkroom? = .shared, defaults: UserDefaults = .standard,
          access: @escaping () -> PHAuthorizationStatus = { PHPhotoLibrary.authorizationStatus(for: .readWrite) }) {
         self.darkroom = darkroom
+        people = darkroom.flatMap { PeopleModel(darkroom: $0) }
         self.defaults = defaults
         self.access = access
         freedom = .chosen(in: defaults)
@@ -251,6 +254,8 @@ final class DarkroomModel {
         // A quiet moment: the answer is given, and there is no photo on screen.
         asksAboutStatistics = await darkroom?.shouldAskAboutStatistics ?? false
         openID = nil
+        // One question at a time.
+        if !asksAboutStatistics { await people?.askOnTheWay() }
     }
 
     func allowStatistics(_ yes: Bool) async {
@@ -264,6 +269,12 @@ final class DarkroomModel {
         guard freedom.isReady, freedom != self.freedom else { return }
         freedom.choose(in: defaults)
         self.freedom = freedom
+        Task { await work() }
+    }
+
+    /// The yes that everything about people and animals waits for. He begins right away.
+    func meetPeople() async {
+        await people?.turnOn()
         Task { await work() }
     }
 

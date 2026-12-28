@@ -81,6 +81,9 @@ actor AddressBook {
     /// Photos with someone in them since the names were written. The whole file is written each time, so not for every photo.
     private var unsaved = 0
     private static let saveEvery = 25
+    /// Faces that have come since they were last sorted. Until then nobody can be asked about them.
+    private var unsorted = 0
+    private static let sortEvery = 200
     private var risks: Risks
 
     var people: Acquaintances { book.people }
@@ -111,6 +114,8 @@ actor AddressBook {
             seen[page.photo] = page
             for figure in page.figures { looks[figure.id] = figure.look.map(Self.numbers) }
         }
+        // The app may have been stopped before it got that far.
+        unsorted = stored.people.sightings.count { $0.kind == .person && $0.group == nil }
     }
 
     // What the user says
@@ -131,6 +136,7 @@ actor AddressBook {
         looks = [:]
         risks = Risks(version: risks.version)
         unsaved = 0
+        unsorted = 0
         try deleteFolder()
         let now = volume
         await recogniser.close()
@@ -151,6 +157,9 @@ actor AddressBook {
     // What the app sees
 
     func hasSeen(_ photo: String) -> Bool { seen[photo] != nil }
+
+    /// The ones to look at. None, if the user hasn't said yes.
+    func unseen(_ photos: [String]) -> [String] { book.people.isOn && !risks.isTooRisky ? photos.filter { seen[$0] == nil } : [] }
 
     /// Finds out who is in a photo. False, without opening it, if the user hasn't said yes or it was looked at before.
     /// Also when the tool for faces has stopped the app again and again. Then the photo waits for a new version.
@@ -188,6 +197,7 @@ actor AddressBook {
         for face in faces where !Self.isAnimals(face.box, animals: found.animals.map(\.box), people: found.people) {
             book.people.add(Sighting(id: face.id, photo: photo, kind: .person, group: nil))
             page.figures.append(Figure(id: face.id, box: Self.list(face.box)))
+            unsorted += 1
         }
         for animal in found.animals {
             let id = UUID().uuidString
@@ -206,6 +216,7 @@ actor AddressBook {
             unsaved += 1
             if unsaved >= Self.saveEvery { try write(book) }
         }
+        if unsorted >= Self.sortEvery { try await regroup() }
         return true
     }
 
@@ -214,9 +225,20 @@ actor AddressBook {
         guard book.people.isOn, !seen.isEmpty else { return }
         let before = volume
         let groups = try await recogniser.groups(in: faceFolder)
+        // One that was cut short lacks some, and they would lose their names.
+        try Task.checkCancellation()
         guard volume == before else { return }
         book.people.regroup(groups, kind: .person)
+        unsorted = 0
         try write(book)
+    }
+
+    /// Follow a run of `look` with this. It sorts what is new, writes it down and lets go of the models.
+    func rest() async {
+        // A task of its own, because the one that looked may have been cancelled.
+        if unsorted > 0 { await Task { try? await regroup() }.value }
+        if unsaved > 0, book.people.isOn { try? write(book) }
+        await recogniser.close()
     }
 
     /// Forgets the photos that are gone from the library.
@@ -240,6 +262,13 @@ actor AddressBook {
         guard let photo = book.people.sightings.first(where: { $0.id == sighting })?.photo,
               let box = seen[photo]?.figures.first(where: { $0.id == sighting })?.box, box.count == 4 else { return nil }
         return (photo, Box(x: box[0], y: box[1], width: box[2], height: box[3]))
+    }
+
+    /// How much of its photo each face and animal takes up. A large one shows best who it is.
+    func sizes() -> [String: Double] {
+        seen.values.reduce(into: [:]) { sizes, page in
+            for figure in page.figures where figure.box.count == 4 { sizes[figure.id] = figure.box[2] * figure.box[3] }
+        }
     }
 
     private var animalGroups: [String: [[Float]]] {

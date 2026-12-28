@@ -131,6 +131,16 @@
         }
       }
     },
+    "Because you told him." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fordi du har fortalt ham det."
+          }
+        }
+      }
+    },
     "Before" : {
       "localizations" : {
         "da" : {
@@ -261,12 +271,32 @@
         }
       }
     },
+    "Don’t ask again" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spørg ikke igen"
+          }
+        }
+      }
+    },
     "Don’t open the door." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lad døren være lukket."
+          }
+        }
+      }
+    },
+    "Don’t show photos with %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis ikke billeder med %@"
           }
         }
       }
@@ -281,6 +311,16 @@
         }
       }
     },
+    "Every face and name is deleted at once, and he stops looking. The photos stay as they are." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle ansigter og navne bliver slettet med det samme, og han holder op med at kigge. Billederne bliver, som de er."
+          }
+        }
+      }
+    },
     "Everywhere else" : {
       "localizations" : {
         "da" : {
@@ -291,12 +331,82 @@
         }
       }
     },
+    "Faces and names stay on this Mac. They are never sent anywhere or backed up. Change your mind, and they are deleted at once." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansigter og navne bliver på Mac’en. De bliver aldrig sendt nogen steder hen eller sikkerhedskopieret. Fortryder du, bliver de slettet med det samme."
+          }
+        }
+      }
+    },
+    "Faces and names stay on this phone. They are never sent anywhere or backed up. Change your mind, and they are deleted at once." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansigter og navne bliver på telefonen. De bliver aldrig sendt nogen steder hen eller sikkerhedskopieret. Fortryder du, bliver de slettet med det samme."
+          }
+        }
+      }
+    },
     "Fair enough." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fair nok."
+          }
+        }
+      }
+    },
+    "Forget" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem"
+          }
+        }
+      }
+    },
+    "Forget %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem %@"
+          }
+        }
+      }
+    },
+    "Forget %@?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem %@?"
+          }
+        }
+      }
+    },
+    "Forget everyone" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem alle"
+          }
+        }
+      }
+    },
+    "Forget everyone?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem alle?"
           }
         }
       }
@@ -331,6 +441,36 @@
         }
       }
     },
+    "He compares the faces and animals in your photos, and asks what they are called. If there is someone you’d rather not see, he leaves their photos alone." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han sammenligner ansigter og dyr på dine billeder og spørger, hvad de hedder. Er der nogen, du helst ikke vil se, lader han deres billeder ligge."
+          }
+        }
+      }
+    },
+    "He found the same one in %lld photos." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han har fundet den samme på %lld billeder."
+          }
+        }
+      }
+    },
+    "He found the same one in 1 photo." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han har fundet den samme på 1 billede."
+          }
+        }
+      }
+    },
     "He has a question for you" : {
       "localizations" : {
         "da" : {
@@ -351,6 +491,16 @@
         }
       }
     },
+    "He knows nobody yet." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han kender ingen endnu."
+          }
+        }
+      }
+    },
     "He looks in about every half hour, when the Mac is on power." : {
       "localizations" : {
         "da" : {
@@ -361,12 +511,42 @@
         }
       }
     },
+    "He looks when the Mac is on power, and asks once he has seen the same one in a few photos." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han kigger, når Mac’en får strøm, og spørger, når han har set den samme på nogle billeder."
+          }
+        }
+      }
+    },
+    "He looks while you charge, and asks once he has seen the same one in a few photos." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han kigger, mens du lader, og spørger, når han har set den samme på nogle billeder."
+          }
+        }
+      }
+    },
     "He never touches the original." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Originalen rører han aldrig."
+          }
+        }
+      }
+    },
+    "He puts the photos together." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han lægger billederne sammen."
           }
         }
       }
@@ -467,6 +647,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "I bakken."
+          }
+        }
+      }
+    },
+    "Is it %@ or %@?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er det %1$@ eller %2$@?"
+          }
+        }
+      }
+    },
+    "Is it %@, %@ or %@?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er det %1$@, %2$@ eller %3$@?"
+          }
+        }
+      }
+    },
+    "Is it %@?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er det %@?"
           }
         }
       }
@@ -644,12 +854,32 @@
         }
       }
     },
+    "May he learn who’s who?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Må han lære, hvem der er hvem?"
+          }
+        }
+      }
+    },
     "More" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mere"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navn"
           }
         }
       }
@@ -694,12 +924,52 @@
         }
       }
     },
+    "No, don’t" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nej, lad være"
+          }
+        }
+      }
+    },
+    "None of them" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen af dem"
+          }
+        }
+      }
+    },
     "Not developed yet." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ikke fremkaldt endnu."
+          }
+        }
+      }
+    },
+    "Not now" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke nu"
+          }
+        }
+      }
+    },
+    "Not shown" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vises ikke"
           }
         }
       }
@@ -740,6 +1010,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ikke noget endnu. Sæt den til strøm, og lav noget andet."
+          }
+        }
+      }
+    },
+    "Oh, right. %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nå ja. %@."
           }
         }
       }
@@ -790,6 +1070,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ét om dagen. Han lader sig ikke skynde på."
+          }
+        }
+      }
+    },
+    "One more he knows." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Så kender han også den."
           }
         }
       }
@@ -854,6 +1144,16 @@
         }
       }
     },
+    "People and animals" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mennesker og dyr"
+          }
+        }
+      }
+    },
     "Photo %lld" : {
       "localizations" : {
         "da" : {
@@ -880,6 +1180,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Billede %lld, gemt"
+          }
+        }
+      }
+    },
+    "Picture %lld" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udsnit %lld"
           }
         }
       }
@@ -954,6 +1264,26 @@
         }
       }
     },
+    "Remember the name" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Husk navnet"
+          }
+        }
+      }
+    },
+    "Right. %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Javel. %@."
+          }
+        }
+      }
+    },
     "Santa hats and sunshine on a grey day." : {
       "localizations" : {
         "da" : {
@@ -1004,12 +1334,32 @@
         }
       }
     },
+    "Show photos with %@ again" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vis billeder med %@ igen"
+          }
+        }
+      }
+    },
     "So far" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Indtil nu"
+          }
+        }
+      }
+    },
+    "Someone else" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En anden"
           }
         }
       }
@@ -1034,12 +1384,32 @@
         }
       }
     },
+    "Tap one that isn’t %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tryk på et, der ikke er %@."
+          }
+        }
+      }
+    },
     "Tell me when there’s one" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sig til, når der er et"
+          }
+        }
+      }
+    },
+    "That isn’t %@" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det er ikke %@"
           }
         }
       }
@@ -1064,6 +1434,36 @@
         }
       }
     },
+    "The name and the face stay on this Mac." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navnet og ansigtet bliver på Mac’en."
+          }
+        }
+      }
+    },
+    "The name and the face stay on this phone." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navnet og ansigtet bliver på telefonen."
+          }
+        }
+      }
+    },
+    "The name is deleted. The photos stay as they are." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navnet bliver slettet. Billederne bliver, som de er."
+          }
+        }
+      }
+    },
     "The next one is hanging up to dry" : {
       "localizations" : {
         "da" : {
@@ -1084,12 +1484,32 @@
         }
       }
     },
+    "The ones he knows." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dem han kender."
+          }
+        }
+      }
+    },
     "There’s something to look at" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der er noget at kigge på"
+          }
+        }
+      }
+    },
+    "These look alike to him. Tap any that aren’t the same one." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De her ligner hinanden. Tryk på dem, der ikke er den samme."
           }
         }
       }
@@ -1110,6 +1530,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sådan ser han ud, når han er ellevild."
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortryd"
           }
         }
       }
@@ -1164,6 +1594,16 @@
         }
       }
     },
+    "Well. Which one?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nå. Hvem af dem?"
+          }
+        }
+      }
+    },
     "When he got to work" : {
       "localizations" : {
         "da" : {
@@ -1174,12 +1614,32 @@
         }
       }
     },
+    "Who is this?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hvem er det?"
+          }
+        }
+      }
+    },
     "Won’t be long. You can leave, he’ll finish it." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det tager ikke lang tid. Du kan godt gå, han gør den færdig."
+          }
+        }
+      }
+    },
+    "Yes, let him learn" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, det må han godt"
           }
         }
       }
@@ -1210,6 +1670,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du kan godt gå. Han arbejder videre, når telefonen lader."
+          }
+        }
+      }
+    },
+    "You know them already" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kender dem i forvejen"
           }
         }
       }

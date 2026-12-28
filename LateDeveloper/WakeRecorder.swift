@@ -61,7 +61,7 @@ final class WorkTally {
         switch step {
         case .looked(let count): work?.looked += count
         case .developed, .saved: work?.developed += 1
-        case .planned, .idle: break
+        case .planned, .met, .idle: break
         }
     }
 }

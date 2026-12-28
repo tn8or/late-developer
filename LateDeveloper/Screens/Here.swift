@@ -9,6 +9,9 @@ enum Here {
     static let letHimIn: LocalizedStringResource = "Let him in from System Settings, under Privacy & Security and then Photos."
     static let settings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos")
     static let whatIsSent: LocalizedStringResource = "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is a Mac."
+    static let facesStay: LocalizedStringResource = "Faces and names stay on this Mac. They are never sent anywhere or backed up. Change your mind, and they are deleted at once."
+    static let nameStays: LocalizedStringResource = "The name and the face stay on this Mac."
+    static let whenHeLooks: LocalizedStringResource = "He looks when the Mac is on power, and asks once he has seen the same one in a few photos."
     static let device = "Mac"
     #else
     static let itAllHappens: LocalizedStringResource = "It all happens on this phone. Your originals stay as they are."
@@ -17,6 +20,9 @@ enum Here {
     static let letHimIn: LocalizedStringResource = "Let him in from Settings, under Photos."
     static let settings = URL(string: UIApplication.openSettingsURLString)
     static let whatIsSent: LocalizedStringResource = "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is an iPhone."
+    static let facesStay: LocalizedStringResource = "Faces and names stay on this phone. They are never sent anywhere or backed up. Change your mind, and they are deleted at once."
+    static let nameStays: LocalizedStringResource = "The name and the face stay on this phone."
+    static let whenHeLooks: LocalizedStringResource = "He looks while you charge, and asks once he has seen the same one in a few photos."
     static let device = "iPhone"
     #endif
 }
