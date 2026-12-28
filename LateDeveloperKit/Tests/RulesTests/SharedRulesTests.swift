@@ -257,6 +257,18 @@ struct SharedRulesTests {
         }
     }
 
+    /// Not even in front of a bright window, where the photo comes down and the curve makes what is dark darker.
+    @Test func noDarkFaceGetsDarker() throws {
+        for item in try Shared.cases("developing.json", "balance") {
+            for (face, style) in stride(from: 0.04, through: 0.4, by: 0.04).flatMap({ face in StyleName.allCases.map { (face, $0.style) } }) {
+                var balance = Balance(for: try measured(item["measured"]), faces: [face], style: style)
+                (balance.red, balance.blue) = (1, 1)
+                let after = Developer(balance: balance, style: style).develop(red: face, green: face, blue: face, extraStops: 0).1
+                #expect(after >= face - 1e-3, "\(item["name"]) \(style.name) \(face) \(after)")
+            }
+        }
+    }
+
     /// The styles' curves make light faces lighter and dark ones darker, so the limit must take them into account.
     @Test func darkAndLightFacesAreLiftedAlikeInADarkPhoto() throws {
         let dark = try measured(#require(try Shared.cases("developing.json", "balance").first { $0["name"].text == "dark skin in a dark photo stays dark" })["measured"])

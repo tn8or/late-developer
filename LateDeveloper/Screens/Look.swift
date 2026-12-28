@@ -49,6 +49,7 @@ extension Text {
 extension EnvironmentValues {
     /// How tall the room is on this phone, for what must fit in without scrolling.
     @Entry var stageHeight: Double = 760
+    @Entry var stageWidth: Double = 390
 }
 
 /// A room with a headline at the top, something to look at in the middle and buttons at the bottom.
@@ -98,6 +99,7 @@ struct Stage<Art: View, Actions: View>: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
             .environment(\.stageHeight, space.size.height)
+            .environment(\.stageWidth, space.size.width)
             .overlay(alignment: .top) {
                 // What scrolls up goes behind this, and not in between the clock and the buttons in the corners.
                 if !isWide { room.wall.frame(height: 48).ignoresSafeArea(edges: .top).accessibilityHidden(true) }
