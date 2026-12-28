@@ -98,6 +98,8 @@
       "balance": {"exposure": 0.2922, "shadows": 0.4383, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.1645, "clarity": 0, "skin": 1}},
     {"name": "light skin in a dark photo is held to the same", "measured": {"p5": 0.02, "p25": 0.05, "p50": 0.1, "p95": 0.4, "saturation": 0.3, "red": 0.1, "green": 0.1, "blue": 0.1}, "faces": [0.4], "style": "muted",
       "balance": {"exposure": 0.2358, "shadows": 0.3536, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.1645, "clarity": 0, "skin": 1}},
+    {"name": "a dark face in front of a bright window gets no darker", "measured": {"p5": 0.1, "p25": 0.5, "p50": 0.8, "p95": 1, "saturation": 0.2, "red": 0.75, "green": 0.75, "blue": 0.75}, "faces": [0.35], "style": "muted",
+      "balance": {"exposure": -0.25, "shadows": 0.4148, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.1458, "clarity": 0, "skin": 1}},
     {"name": "the face that would gain the most decides for all", "measured": {"p5": 0.05, "p25": 0.2, "p50": 0.35, "p95": 0.8, "saturation": 0.3, "red": 0.35, "green": 0.35, "blue": 0.35}, "faces": [0.7, 0.25], "style": "warm",
       "balance": {"exposure": 0.2375, "shadows": 0.4405, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.0875, "clarity": 0, "skin": 1}},
     {"name": "faces that are lifted less than that hold nothing back", "measured": {"p5": 0.05, "p25": 0.2, "p50": 0.35, "p95": 0.8, "saturation": 0.3, "red": 0.35, "green": 0.35, "blue": 0.35}, "faces": [0.75],
