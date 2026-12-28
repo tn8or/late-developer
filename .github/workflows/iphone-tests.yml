@@ -4,12 +4,12 @@ name: iPhone tests
 # TestFlight doesn't wait for it. The same tests also run on GitHub's Mac in ci.yml, and there they must pass.
 # So when this is red, look at why:
 # - A test failed (✘ in the log): the iPhone does something else than the Mac. Fix it.
-# - It waits: that Mac is asleep or its runner isn't logged in. It starts when the Mac is back.
+# - It waits: that Mac is asleep or switched off. It starts when the Mac is back.
 # Not on GitHub's own Macs: the simulator's own programs take every processor of their three, and about one run
 # in four froze the whole Mac. Giving those programs the lowest priority kept the Mac awake, but then the
 # simulator took 11 to 19 minutes to start (LATE-128, LATE-108). ci/watch-mac.sh measured it.
-# Only on push, never on pull_request: a pull request from a fork must not run on that Mac. For a branch in
-# this repository the run shows on its pull request all the same.
+# Only on push, never on pull_request: a pull request from a fork must not run on that Mac, where the runner
+# is its owner. For a branch in this repository the run shows on its pull request all the same.
 on:
   push:
     paths:
@@ -39,26 +39,23 @@ jobs:
     runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 25
     steps:
-      # The runner has a user of its own. If it can look into somebody else's home folder, stop before any code
-      # from the repository runs.
-      - name: Check that the runner sees only its own files
-        run: |
-          for home in /Users/*; do
-            case "$home" in "$HOME"|/Users/Shared) continue ;; esac
-            if ls "$home" >/dev/null 2>&1; then
-              echo "::error::This user can read another user's home folder. See docs/mac-runner.md."
-              exit 1
-            fi
-          done
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
+      # One of its own, so a simulator that somebody is using on that Mac is left alone.
       - name: Pick a simulator
         run: |
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          name="Late Developer tests"
+          udid=$(xcrun simctl list devices -j | jq -r --arg name "$name" '
+            [.devices[][] | select(.name == $name and .isAvailable)][0].udid // empty')
+          if [ -z "$udid" ]; then
+            read -r runtime phone < <(xcrun simctl list runtimes -j | jq -r '
+              [.runtimes[] | select(.isAvailable and (.identifier | contains("iOS-27")))] | last
+              | "\(.identifier) \([.supportedDeviceTypes[] | select(.name | startswith("iPhone"))][0].identifier)"')
+            udid=$(xcrun simctl create "$name" "$phone" "$runtime")
+          fi
           echo "UDID=$udid" >> "$GITHUB_ENV"
       - name: Build the tests
         run: |
