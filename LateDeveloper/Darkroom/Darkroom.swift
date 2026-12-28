@@ -82,6 +82,8 @@ actor Darkroom {
     private var taken: [String: Date] = [:]
     /// Local ids for the stable ones in the suggestions.
     private var localIDs: [String: String] = [:]
+    /// When the photos that were kept have been edited, by local id. Looked up when a round begins.
+    private var edited: [String: Date] = [:]
     /// Photos that failed in this round. The next round tries again.
     private var failed: Set<String> = []
     /// Photos whose video could not be read in this round.
@@ -220,6 +222,8 @@ actor Darkroom {
         let found = await library.ids(forStable: Array(stable))
         // A photo may be shared to the app during the wait. It wasn't looked up, so it isn't gone.
         for photo in stable { localIDs[photo] = found[photo] }
+        let kept = Set(store.suggestions.values.flatMap(\.photos).filter { $0.kept == true }.compactMap { localIDs[$0.photo] })
+        edited = await library.edited(Array(kept))
         for suggestion in store.suggestions.values {
             if let expired = suggestion.expired(now: seconds) {
                 try store.save(expired)
@@ -537,19 +541,26 @@ actor Darkroom {
         }
     }
 
+    /// Where a photo in a series was kept on its own before. Not if it has been edited since, as it is another picture then.
+    private func keptAlone(_ photo: String, before series: Suggestion) -> [Suggestion] {
+        guard series.kind.isSeries else { return [] }
+        let editedAt = localIDs[photo].flatMap { edited[$0] }.map { Int64($0.timeIntervalSince1970) } ?? .min
+        return store.suggestions.values.filter { other in
+            !other.kind.isSeries && (other.state == .kept || other.state == .saved)
+                && editedAt <= other.decidedAt ?? 0 && other.photos.contains { $0.photo == photo && $0.kept == true }
+        }
+    }
+
     /// The recipe of a photo that was kept on its own before it came along in a series. It looks the same there, so it isn't saved twice.
     private func keptBefore(_ photo: String, in series: Suggestion) -> Recipe? {
-        guard series.kind.isSeries else { return nil }
-        return store.suggestions.values.first { other in
-            !other.kind.isSeries && (other.state == .kept || other.state == .saved)
-                && other.freedom ?? Freedom.classic.rawValue == freedom.rawValue && other.photos.contains { $0.photo == photo && $0.kept == true }
-        }?.photos.first { $0.photo == photo }?.recipe
+        keptAlone(photo, before: series).first { $0.freedom ?? Freedom.classic.rawValue == freedom.rawValue }?
+            .photos.first { $0.photo == photo }?.recipe
     }
 
     /// Whether the very same copy is in the library already, from when the photo was shown on its own.
     private func hasSameCopy(_ photo: SuggestedPhoto, in suggestion: Suggestion) -> Bool {
-        suggestion.kind.isSeries && store.suggestions.values.contains { other in
-            !other.kind.isSeries && other.photos.contains { $0.photo == photo.photo && $0.kept == true && $0.recipe == photo.recipe }
+        keptAlone(photo.photo, before: suggestion).contains { other in
+            other.photos.contains { $0.photo == photo.photo && $0.recipe == photo.recipe }
                 && (other.state == .saved || store.isCopySaved(photo.photo, in: other.id))
         }
     }

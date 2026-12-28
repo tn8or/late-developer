@@ -50,10 +50,13 @@ protocol PhotoLibrary: Sendable {
     /// Identities that hold across the user's devices. A photo without one is left out.
     func stableIDs(for ids: [String]) async -> [String: String]
     func ids(forStable stableIDs: [String]) async -> [String: String]
+    /// When photos were last edited. One that is as the camera took it is left out.
+    func edited(_ ids: [String]) async -> [String: Date]
 }
 
 extension PhotoLibrary {
     var isAllowed: Bool { true }
+    func edited(_ ids: [String]) async -> [String: Date] { [:] }
     // Made-up libraries have no videos.
     func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame] { [] }
     func frame(of id: String, at seconds: Double, mayDownload: Bool) async throws -> CGImage { throw PhotoLibraryError.missing }

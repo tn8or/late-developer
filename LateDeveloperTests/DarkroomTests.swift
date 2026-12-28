@@ -136,6 +136,9 @@ private actor FakeLibrary: PhotoLibrary {
     func delete(_ ids: Set<String>) { all.removeAll { ids.contains($0.id) } }
 
     func take(_ photos: [LibraryPhoto]) { all += photos }
+    private var edits: [String: Date] = [:]
+    func edit(_ id: String, at time: Date) { edits[id] = time }
+    func edited(_ ids: [String]) -> [String: Date] { edits.filter { ids.contains($0.key) } }
 
     func photos() -> [LibraryPhoto] { all }
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
@@ -642,8 +645,28 @@ struct DarkroomTests {
     }
 
     @Test func aPhotoKeptDuringATripIsInItsSeriesTooAndIsNotSavedTwice() async throws {
+        let (library, trip, recipe) = try await tripWithAPhotoKeptBefore()
+        #expect(trip.photos.first { $0.photo == "cloud:trip-2" }?.recipe == recipe)
+        #expect(await Set(library.saved.map { "cloud:\($0.id)" }) == Set(trip.photos.map(\.photo)).subtracting(["cloud:trip-2"]))
+    }
+
+    @Test func aPhotoEditedBeforeItWasKeptIsNotSavedTwiceEither() async throws {
+        let (library, trip, recipe) = try await tripWithAPhotoKeptBefore(edited: noon - 91 * 86_400)
+        #expect(trip.photos.first { $0.photo == "cloud:trip-2" }?.recipe == recipe)
+        #expect(await !library.saved.contains { $0.id == "trip-2" })
+    }
+
+    @Test func aPhotoEditedAfterItWasKeptIsDevelopedAndSavedAgain() async throws {
+        let (library, trip, recipe) = try await tripWithAPhotoKeptBefore(edited: noon - 89 * 86_400)
+        let again = try #require(trip.photos.first { $0.photo == "cloud:trip-2" })
+        #expect(again.recipe != nil && again.recipe != recipe)
+        #expect(await Set(library.saved.map { "cloud:\($0.id)" }) == Set(trip.photos.map(\.photo)))
+    }
+
+    /// The user kept one of the trip's photos, 90 days ago when it was shown on its own, and now keeps the whole trip.
+    private func tripWithAPhotoKeptBefore(edited: Date? = nil) async throws -> (FakeLibrary, Suggestion, Recipe) {
         let library = FakeLibrary(library()), folder = tempFolder()
-        // The user kept one of the trip's photos when it was shown on its own.
+        if let edited { await library.edit("trip-2", at: edited) }
         var store = try DarkroomStore(folder: folder)
         let time = Int64(noon.timeIntervalSince1970) - 90 * 86_400, photo = "cloud:trip-2"
         let recipe = Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 0.9, height: 0.9, angle: 0))
@@ -654,15 +677,13 @@ struct DarkroomTests {
         try store.save(alone)
         let darkroom = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon })
         await darkroom.work()
-
         let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
-        let again = try #require(trip.photos.first { $0.photo == photo })
-        #expect(again.recipe == recipe)
         try await darkroom.show(trip.id)
         try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
         await darkroom.work()
-        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
-        #expect(await Set(library.saved.map { "cloud:\($0.id)" }) == Set(trip.photos.map(\.photo)).subtracting([photo]))
+        let saved = try #require(await darkroom.suggestions.first { $0.id == trip.id })
+        #expect(saved.state == .saved)
+        return (library, saved, recipe)
     }
 
     @Test func looksAgainAtAPhotoThatLeansOnceItIsLevel() async throws {

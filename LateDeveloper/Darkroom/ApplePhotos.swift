@@ -35,6 +35,13 @@ struct ApplePhotos: PhotoLibrary {
         }
     }
 
+    func edited(_ ids: [String]) async -> [String: Date] {
+        guard isAllowed, !ids.isEmpty else { return [:] }
+        // The date also moves when a photo becomes a favourite, so on its own it doesn't say that the picture has changed.
+        let changed = Self.list(PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)).filter(\.hasAdjustments)
+        return Dictionary(changed.compactMap { asset in asset.modificationDate.map { (asset.localIdentifier, $0) } }) { first, _ in first }
+    }
+
     func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage {
         let asset = try Self.asset(id)
         let options = PHImageRequestOptions()
