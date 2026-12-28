@@ -218,6 +218,17 @@ class SharedRulesTest {
         }
     }
 
+    /** Not even in front of a bright window, where the photo comes down and the curve makes what is dark darker. */
+    @Test fun noDarkFaceGetsDarker() = Shared.cases("developing.json", "balance").forEach { case ->
+        for ((step, style) in (1..10).flatMap { step -> StyleName.entries.map { step to it.style } }) {
+            val face = step * 0.04
+            val balance = Balance.of(measured(case.obj("measured")!!), listOf(face), style).copy(red = 1.0, blue = 1.0)
+            val after = DoubleArray(3)
+            Developer(balance, style).develop(face, face, face, extraStops = 0.0, out = after)
+            assertTrue("${case.text("name")} ${style.name} $face ${after[1]}", after[1] >= face - 1e-3)
+        }
+    }
+
     /** The styles' curves make light faces lighter and dark ones darker, so the limit must take them into account. */
     @Test fun darkAndLightFacesAreLiftedAlikeInADarkPhoto() {
         val dark = measured(Shared.cases("developing.json", "balance").first { it.text("name") == "dark skin in a dark photo stays dark" }.obj("measured")!!)
