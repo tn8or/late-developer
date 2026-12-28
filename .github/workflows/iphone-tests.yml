@@ -1,10 +1,12 @@
 name: iPhone tests
 
-# The app's tests in the iPhone simulator. A warning only: TestFlight doesn't wait for it, because the simulator
-# sends the load on GitHub's 3-core Macs to 400 or more, and now and then the whole Mac freezes. The same tests
-# also run on the Mac in ci.yml, and there they must pass. So when this is red, look at why:
+# The app's tests in the iPhone simulator. A warning only: TestFlight doesn't wait for it. The same tests also run
+# on the Mac in ci.yml, and there they must pass. So when this is red, look at why:
 # - A test failed (✘ in the log): the iPhone does something else than the Mac. Fix it.
 # - No answer, or the job was cut off: the Mac froze. Re-run the job, or let it be.
+# The simulator's own programs take every processor of GitHub's 3-core Macs, and one run in four froze. So they
+# get the lowest priority (ci/quiet-simulator.sh), and the "watch" lines in the log say what the Mac was busy
+# with (LATE-128). Memory is not short.
 # These made no difference to the load: a smaller iPhone, a newer iOS, updating the simulator's shared cache, fewer
 # background programs, no logging, and a simulator that had been started before (LATE-108).
 on:
@@ -23,24 +25,19 @@ on:
   pull_request:
     paths: *app
   workflow_dispatch:
-    inputs:
-      quiet:
-        default: all
-      n:
-        default: '1'
 
 permissions:
   contents: read
 
 concurrency:
   # Nothing waits for an older run, so it never holds up a newer one, also when it is frozen.
-  group: iphone-tests-${{ github.ref }}-${{ inputs.quiet }}-${{ inputs.n }}
+  group: iphone-tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   simulator:
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,15 +55,11 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
       # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
-      # and widgets first, which leaves no room for the tests. Usually 7 minutes, most of it starting up.
+      # and widgets first, which leaves no room for the tests. Usually 13 minutes, 11 of them starting up.
       # Last, because the simulator can leave the Mac too busy to do anything afterwards.
       - name: Test
-        timeout-minutes: 18
+        timeout-minutes: 22
         run: |
-          # The Mac's own search index, which otherwise reads every new file.
-          sudo mdutil -a -i off >/dev/null 2>&1 || true
-          # The lowest priority also means waiting for the disk, which the simulator starts from.
-          sudo sysctl debug.lowpri_throttle_enabled=0 || true
-          ci/watch-mac.sh 15 &
-          ci/quiet-simulator.sh ${{ inputs.quiet || 'all' }} &
-          ci/run-tests.sh 960
+          ci/watch-mac.sh 30 &
+          ci/quiet-simulator.sh &
+          ci/run-tests.sh 1080

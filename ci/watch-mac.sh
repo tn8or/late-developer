@@ -1,7 +1,7 @@
 #!/bin/bash
 # Says every few seconds what the Mac is busy with and short of, until it is killed. For GitHub's Macs, which
 # now and then stop answering during the iPhone tests (LATE-128).
-# Usage: ci/watch-mac.sh [seconds between looks]
+# Usage: ci/watch-mac.sh [seconds between looks] &
 every=${1:-15}
 echo "watch: $(sysctl -n hw.ncpu) cores, $(( $(sysctl -n hw.memsize) / 1048576 )) MB, $(sysctl -n machdep.cpu.brand_string 2>/dev/null)"
 echo "watch: swap $(sysctl -n vm.swap_enabled 2>/dev/null), compressor mode $(sysctl -n vm.compressor_mode 2>/dev/null), $(df -h /System/Volumes/VM 2>/dev/null | tail -1)"
