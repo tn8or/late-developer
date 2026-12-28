@@ -171,10 +171,11 @@ struct TagButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.tag)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .frame(minHeight: 44)
-            .background(.white, in: .capsule)
-            .overlay { Capsule().strokeBorder(Color.ink, lineWidth: 3) }
+            .background(.white, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color.ink, lineWidth: 3) }
             .foregroundStyle(Color.ink)
             .opacity(configuration.isPressed ? 0.75 : 1)
     }

@@ -202,6 +202,33 @@ struct BeforeAndAfterTests {
 }
 
 @MainActor
+struct CropMapTests {
+    /// How green the map of a light photo is at each spot.
+    private func map(_ crop: Crop?) throws -> (Int, Int) -> Int {
+        let photo = Picture(width: 400, height: 300, rgba: (0..<400 * 300).flatMap { _ -> [UInt8] in [200, 220, 250, 255] })
+        let view = try CropMap(whole: photo.image(), crop: crop).frame(width: 200, height: 150)
+        let picture = try Picture(#require(ImageRenderer(content: view).cgImage))
+        return { x, y in Int(picture.rgba[(y * picture.width + x) * 4 + 1]) }
+    }
+
+    @Test func whatWasCroppedAwayIsDark() throws {
+        let green = try map(Crop(x: 0.1, y: 0.3, width: 0.5, height: 0.5, angle: 0))
+        for (x, y) in [(25, 50), (115, 115), (70, 80)] { #expect(green(x, y) > 200, "kept") }
+        for (x, y) in [(10, 80), (130, 80), (70, 35), (70, 130)] { #expect(green(x, y) < 140, "cropped away") }
+    }
+
+    @Test func theFrameTurnsTheOtherWay() throws {
+        let green = try map(Crop(x: 0.1, y: 0.1, width: 0.8, height: 0.8, angle: -5))
+        #expect(green(40, 13) > 200 && green(160, 16) < 140, "higher on the left")
+    }
+
+    @Test func nothingIsDarkWhenTheCropIsUndone() throws {
+        let green = try map(nil)
+        for (x, y) in [(3, 3), (196, 146), (100, 75)] { #expect(green(x, y) > 200) }
+    }
+}
+
+@MainActor
 struct ZoomTests {
     private let space = CGSize(width: 400, height: 800)
 
