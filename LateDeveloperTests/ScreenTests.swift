@@ -280,7 +280,7 @@ struct ClosedPhotoTests {
             try await Task.sleep(for: .milliseconds(700))
             megabytes.append(try footprint())
         }
-        // Only memory counts: the emptied views themselves stay in some versions of macOS, and take next to nothing.
+        // Only memory counts: the emptied views themselves have been seen to stay on GitHub's Mac, without their pictures.
         // It goes up and down at first, and other tests use memory at the same time, so the lowest of a few are compared.
         // The seven openings between them left almost 700 MB behind when the photos weren't let go of.
         let early = try #require(megabytes[2..<5].min()), late = try #require(megabytes[9..<12].min())
