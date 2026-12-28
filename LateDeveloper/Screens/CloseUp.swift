@@ -12,18 +12,28 @@ struct CloseUp: View {
         var crop: Crop
     }
 
+    /// Fetches the sharper ones.
+    struct Sharper {
+        var after: () async -> CGImage?
+        var before: () async -> CGImage?
+    }
+
     let photo: Photo
-    let model: DarkroomModel
+    let sharper: Sharper
     let close: () -> Void
     @State private var showsBefore = false
-    @State private var before: CGImage?
-    @State private var after: CGImage?
+    @State private var sharp = Sharp()
+
+    /// Can be emptied, whoever still holds on to it after the photo is closed.
+    @MainActor @Observable
+    fileprivate final class Sharp {
+        var before: CGImage?
+        var after: CGImage?
+    }
 
     var body: some View {
         ZStack {
-            ZoomView(shape: Double(photo.after.width) / Double(photo.after.height)) {
-                BeforeAndAfter(before: before ?? photo.before, after: after ?? photo.after, crop: photo.crop, position: showsBefore ? 1 : 0)
-            }
+            ZoomView(image: shown, shape: Double(photo.after.width) / Double(photo.after.height))
             .ignoresSafeArea()
             .accessibilityElement()
             .accessibilityLabel(showsBefore ? Text("Before") : Text("After"))
@@ -53,10 +63,22 @@ struct CloseUp: View {
         .accessibilityAddTraits(.isModal)
         // One at a time, because each takes a lot of memory. After is seen first.
         .task {
-            after = await model.closeUp(photo.id, in: photo.suggestion)
+            let after = await sharper.after()
             guard !Task.isCancelled else { return }
-            before = await model.before(photo.id, side: Darkroom.closeUpSide)
+            sharp.after = after
+            let before = await sharper.before()
+            guard !Task.isCancelled else { return }
+            sharp.before = before
         }
+        .onDisappear {
+            sharp.after = nil
+            sharp.before = nil
+        }
+    }
+
+    private var shown: CGImage {
+        guard showsBefore, let before = sharp.before ?? photo.before else { return sharp.after ?? photo.after }
+        return photo.crop.partToCompare(of: before)
     }
 
     private func choice(_ name: LocalizedStringResource, isChosen: Bool, choose: @escaping () -> Void) -> some View {
@@ -74,16 +96,26 @@ struct CloseUp: View {
 extension View {
     /// Over the whole screen, or on a Mac the whole window.
     func closeUp(of photo: Binding<CloseUp.Photo?>, model: DarkroomModel) -> some View {
+        closeUp(of: photo) { shown in
+            CloseUp.Sharper {
+                await model.closeUp(shown.id, in: shown.suggestion)
+            } before: {
+                await model.before(shown.id, side: Darkroom.closeUpSide)
+            }
+        }
+    }
+
+    func closeUp(of photo: Binding<CloseUp.Photo?>, sharper: @escaping (CloseUp.Photo) -> CloseUp.Sharper) -> some View {
         #if os(macOS)
         // Disabled, so the keys for keeping and binning don't reach the buttons below.
         disabled(photo.wrappedValue != nil)
             .accessibilityHidden(photo.wrappedValue != nil)
             .overlay {
-                if let shown = photo.wrappedValue { CloseUp(photo: shown, model: model) { photo.wrappedValue = nil } }
+                if let shown = photo.wrappedValue { CloseUp(photo: shown, sharper: sharper(shown)) { photo.wrappedValue = nil } }
             }
         #else
         fullScreenCover(item: photo) { shown in
-            CloseUp(photo: shown, model: model) { photo.wrappedValue = nil }.statusBarHidden()
+            CloseUp(photo: shown, sharper: sharper(shown)) { photo.wrappedValue = nil }.statusBarHidden()
         }
         #endif
     }
@@ -104,27 +136,39 @@ enum Zoom {
 
 #if os(macOS)
 /// Pinch or double-click to zoom. Scroll or drag to move around.
-private struct ZoomView<Content: View>: NSViewRepresentable {
+private struct ZoomView: NSViewRepresentable {
+    let image: CGImage
     let shape: Double
-    @ViewBuilder let content: Content
 
-    func makeNSView(context: Context) -> ZoomScrollView {
-        let photo = NSHostingView(rootView: content)
-        photo.sizingOptions = []
-        photo.safeAreaRegions = []
-        return ZoomScrollView(photo, shape: shape)
+    func makeNSView(context: Context) -> ZoomScrollView { ZoomScrollView(shape: shape) }
+    func updateNSView(_ view: ZoomScrollView, context: Context) { view.photo.image = image }
+    static func dismantleNSView(_ view: ZoomScrollView, coordinator: ()) { view.photo.image = nil }
+}
+
+/// Without SwiftUI, which holds on to the views it draws inside a scroll view, and so to their pictures, after they are closed.
+final class PhotoView: NSView {
+    /// Set at once, because a view that has been closed is never asked to draw again.
+    var image: CGImage? { didSet { if image !== oldValue { layer?.contents = image } } }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layerContentsPlacement = .scaleProportionallyToFill
+        clipsToBounds = true
     }
 
-    func updateNSView(_ view: ZoomScrollView, context: Context) {
-        (view.documentView as? NSHostingView<Content>)?.rootView = content
-    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.contents = image }
 }
 
 final class ZoomScrollView: NSScrollView {
+    let photo = PhotoView()
     private let shape: Double
     private var space = CGSize.zero
 
-    init(_ photo: NSView, shape: Double) {
+    init(shape: Double) {
         self.shape = shape
         super.init(frame: .zero)
         contentView = CentredClipView()
@@ -181,28 +225,35 @@ private final class CentredClipView: NSClipView {
 }
 #else
 /// Pinch or double-tap to zoom. Drag to move around.
-private struct ZoomView<Content: View>: UIViewRepresentable {
+private struct ZoomView: UIViewRepresentable {
+    let image: CGImage
     let shape: Double
-    @ViewBuilder let content: Content
 
-    func makeCoordinator() -> UIHostingController<Content> {
-        let host = UIHostingController(rootView: content)
-        host.safeAreaRegions = []
-        host.view.backgroundColor = .clear
-        return host
+    func makeUIView(context: Context) -> ZoomScrollView { ZoomScrollView(shape: shape) }
+    func updateUIView(_ view: ZoomScrollView, context: Context) { view.photo.image = image }
+    static func dismantleUIView(_ view: ZoomScrollView, coordinator: ()) { view.photo.image = nil }
+}
+
+/// Without SwiftUI, which on a Mac holds on to the views it draws inside a scroll view, and so to their pictures, after they are closed.
+final class PhotoView: UIView {
+    var image: CGImage? { didSet { if image !== oldValue { layer.contents = image } } }
+
+    init() {
+        super.init(frame: .zero)
+        layer.contentsGravity = .resizeAspectFill
+        clipsToBounds = true
+        isUserInteractionEnabled = false
     }
 
-    func makeUIView(context: Context) -> ZoomScrollView { ZoomScrollView(context.coordinator.view, shape: shape) }
-    func updateUIView(_ view: ZoomScrollView, context: Context) { context.coordinator.rootView = content }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 }
 
 final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
-    private let photo: UIView
+    let photo = PhotoView()
     private let shape: Double
     private var space = CGSize.zero
 
-    init(_ photo: UIView, shape: Double) {
-        self.photo = photo
+    init(shape: Double) {
         self.shape = shape
         super.init(frame: .zero)
         delegate = self
@@ -210,7 +261,6 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
         showsVerticalScrollIndicator = false
         showsHorizontalScrollIndicator = false
         contentInsetAdjustmentBehavior = .never
-        photo.isUserInteractionEnabled = false
         addSubview(photo)
         let twice = UITapGestureRecognizer(target: self, action: #selector(toggle))
         twice.numberOfTapsRequired = 2

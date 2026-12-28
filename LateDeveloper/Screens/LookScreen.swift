@@ -251,7 +251,7 @@ struct BeforeAndAfter: View {
 
     var body: some View {
         GeometryReader { space in
-            let size = space.size, part = crop.angle == 0 ? crop : .whole
+            let size = space.size, part = crop.toCompare
             let whole = CGSize(width: size.width / part.width, height: size.height / part.height)
             ZStack(alignment: .topLeading) {
                 if let after { filling(size, with: after) }
@@ -267,5 +267,20 @@ struct BeforeAndAfter: View {
 
     private func filling(_ size: CGSize, with image: CGImage) -> some View {
         Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+    }
+}
+
+extension Crop {
+    /// The part of the original to show beside the developed photo.
+    var toCompare: Crop { angle == 0 ? self : .whole }
+
+    /// Shares its pixels with the original, so it takes no more memory.
+    func partToCompare(of original: CGImage) -> CGImage {
+        let part = toCompare, width = Double(original.width), height = Double(original.height)
+        guard part != .whole else { return original }
+        return original.cropping(to: CGRect(
+            x: (part.x * width).rounded(), y: (part.y * height).rounded(),
+            width: (part.width * width).rounded(), height: (part.height * height).rounded()
+        )) ?? original
     }
 }
