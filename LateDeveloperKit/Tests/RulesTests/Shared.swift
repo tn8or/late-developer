@@ -134,6 +134,9 @@ func measured(_ json: JSON) throws -> Measured {
     )
 }
 
+/// By name. The one that changes nothing if there is none.
+func style(_ json: JSON) -> Style { json.text.flatMap(StyleName.init(rawValue:))?.style ?? .none }
+
 func taste(_ json: JSON) -> Taste { Taste(weights: json.object.compactMapValues(\.number)) }
 
 func scene(_ json: JSON) -> SceneFacts {

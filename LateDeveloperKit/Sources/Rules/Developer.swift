@@ -15,6 +15,14 @@ private func brightened(_ light: Double, _ gain: Double) -> Double {
     return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
 }
 
+/// Brightness without its haze, with its light and with the shadows lifted.
+private func lifted(_ brightness: Double, haze: Double, gain: Double, shadows: Double) -> Double {
+    let before = min(fromLight(brightened(toLight(withoutHaze(brightness, haze)), gain)), 1)
+    let dark = 1 - before
+    // What is nearly black gets the least, so black stays black and its noise stays hidden.
+    return before + shadows * before * before / (before + 0.03) * dark * dark * dark
+}
+
 /// How much a colour is like skin, from 0 to 1: a pale to middling red or orange, for light and dark skin alike.
 private func likeSkin(_ red: Double, _ green: Double, _ blue: Double, strong: Double) -> Double {
     let range = red - min(green, blue)
@@ -30,9 +38,30 @@ private func likeSkin(_ red: Double, _ green: Double, _ blue: Double, strong: Do
 }
 
 extension Balance {
+    /// In stops. How much lighter a face may get, the same for everyone: with more, people with dark skin
+    /// come out with lighter skin than they have, and nobody can tell dark skin from poor light.
+    private static let mostForFaces = 0.5
+
+    /// How much of the light and the shadows can be given before a face gets too much, from 0 to 1.
+    private static func share(of stops: Double, _ shadows: Double, haze: Double, curve: Curve, faces: [Double]) -> Double {
+        func isGentle(_ share: Double) -> Bool {
+            faces.allSatisfy { face in
+                toLight(curve.at(lifted(face, haze: haze, gain: pow(2, stops * share), shadows: shadows * share))) <= toLight(face) * pow(2, mostForFaces)
+            }
+        }
+        if isGentle(1) { return 1 }
+        var least = 0.0, most = 1.0
+        for _ in 0..<30 {
+            let middle = (least + most) / 2
+            if isGentle(middle) { least = middle } else { most = middle }
+        }
+        return least
+    }
+
     /// As much as the photo needs, and only part of the way: a good photo is left almost alone,
     /// a dark evening should still be an evening, and a white beach stays white.
-    public init(for m: Measured, hasFaces: Bool) {
+    /// `faces` is how light each face is, see `Picture.light(ofFace:)`. The curve of `style` counts too, as it makes light faces lighter and dark ones darker.
+    public init(for m: Measured, faces: [Double], style: Style) {
         // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
         let flat = min(max((0.85 - (m.p95 - m.p5)) / 0.5, 0), 1)
         let haze = min(max(0.6 * flat * (m.p5 - 0.15), 0), 0.08)
@@ -49,16 +78,22 @@ extension Balance {
         // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
         let mood = 0.65 * min(max((m.saturation - 0.4) / 0.1, 0), 1) * min(max((0.85 - m.p95) / 0.15, 0), 1)
         if stops > 0 { stops *= 1 - mood }
-        exposure = min(max(stops, -0.25), 1).toFourDecimals
+        stops = min(max(stops, -0.25), 1)
         // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
-        shadows = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), 1.5).toFourDecimals
+        var lift = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), 1.5)
+        // A photo that comes down has light faces, or shadows that may still be lifted too much.
+        let share = Self.share(of: max(stops, 0), lift, haze: haze.toFourDecimals, curve: Curve(style.curve), faces: faces)
+        if stops > 0 { stops *= share }
+        lift *= share
+        exposure = stops.toFourDecimals
+        shadows = lift.toFourDecimals
         self.haze = haze.toFourDecimals
         colour = (1 + 0.35 * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
 
         // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
-        clarity = hasFaces ? 0 : ((0.55 + 0.15 * flat) * (1 - 0.35 * min(max(stops, 0), 1))).toFourDecimals
+        clarity = !faces.isEmpty ? 0 : ((0.55 + 0.15 * flat) * (1 - 0.35 * min(max(stops, 0), 1))).toFourDecimals
         // More colour would make people pink.
-        skin = hasFaces ? 1 : 0
+        skin = faces.isEmpty ? 0 : 1
 
         // A cast is removed only in part, and strong colours are taken to be meant.
         func gain(_ channel: Double) -> Double {
@@ -104,11 +139,7 @@ public struct Developer: Sendable {
 
         // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
         let light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-        let clear = withoutHaze(fromLight(light), balance.haze)
-        let before = min(fromLight(brightened(toLight(clear), gain)), 1)
-        let dark = 1 - before
-        // What is nearly black gets the least, so black stays black and its noise stays hidden.
-        let after = curve.at(before + balance.shadows * before * before / (before + 0.03) * dark * dark * dark)
+        let after = curve.at(lifted(fromLight(light), haze: balance.haze, gain: gain, shadows: balance.shadows))
         let scale = light > 1e-6 ? toLight(after) / light : 0
 
         let r = scale > 0 ? fromLight(red * scale) : after

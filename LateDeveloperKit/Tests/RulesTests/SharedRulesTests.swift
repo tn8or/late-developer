@@ -231,8 +231,42 @@ struct SharedRulesTests {
 
     @Test func balances() throws {
         for item in try Shared.cases("developing.json", "balance") {
-            let balance = Balance(for: try measured(item["measured"]), hasFaces: item["faces"].flag)
+            let balance = Balance(for: try measured(item["measured"]), faces: item["faces"].numbers, style: style(item["style"]))
             #expect(try item["balance"].isSame(as: JSON(encoding: balance)), "\(item["name"]) \(balance)")
+        }
+    }
+
+    @Test func measuresTheLightOfAFace() throws {
+        for item in try Shared.cases("developing.json", "faceLight") {
+            let size = item["size"].numbers.map { Int($0) }
+            let picture = Picture(width: size[0], height: size[1], rgba: item["greys"].numbers.flatMap { [UInt8($0), UInt8($0), UInt8($0), 255] })
+            let light = picture.light(ofFace: try #require(item["face"].box))
+            #expect(abs(light - item["light"].number!) < 1e-9, "\(item["name"]) \(light)")
+        }
+    }
+
+    /// Half a stop in the original's light, whatever the colour of the skin and however dark the photo.
+    @Test func noFaceIsLiftedMoreThanHalfAStop() throws {
+        for item in try Shared.cases("developing.json", "balance") {
+            for (face, style) in stride(from: 0.04, through: 1, by: 0.04).flatMap({ face in StyleName.allCases.map { (face, $0.style) } }) {
+                var balance = Balance(for: try measured(item["measured"]), faces: [face], style: style)
+                (balance.red, balance.blue) = (1, 1)
+                let after = Developer(balance: balance, style: style).develop(red: face, green: face, blue: face, extraStops: 0).1
+                #expect(toLight(after) <= toLight(face) * pow(2, 0.5) + 1e-3, "\(item["name"]) \(style.name) \(face) \(after)")
+            }
+        }
+    }
+
+    /// The styles' curves make light faces lighter and dark ones darker, so the limit must take them into account.
+    @Test func darkAndLightFacesAreLiftedAlikeInADarkPhoto() throws {
+        let dark = try measured(#require(try Shared.cases("developing.json", "balance").first { $0["name"].text == "dark skin in a dark photo stays dark" })["measured"])
+        for style in StyleName.allCases.map(\.style) {
+            for face in stride(from: 0.15, through: 0.6, by: 0.05) {
+                let after = Developer(balance: Balance(for: dark, faces: [face], style: style), style: style)
+                    .develop(red: face, green: face, blue: face, extraStops: 0).1
+                let stops = log2(toLight(after) / toLight(face))
+                #expect(abs(stops - 0.5) < 0.01, "\(style.name) \(face) \(stops)")
+            }
         }
     }
 

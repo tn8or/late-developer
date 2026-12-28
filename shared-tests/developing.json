@@ -3,6 +3,13 @@
     {"name": "half black, half white", "pixels": [[0,0,0],[255,255,255]], "measured": {"p5": 0, "p25": 0, "p50": 0, "p95": 1, "saturation": 0, "red": 0.5, "green": 0.5, "blue": 0.5}},
     {"name": "pure red", "pixels": [[255,0,0]], "measured": {"p5": 0.2118, "p25": 0.2118, "p50": 0.2118, "p95": 0.2118, "saturation": 1, "red": 1, "green": 0, "blue": 0}}
   ],
+  "faceLight": [
+    {"name": "the middle of the face counts, not the hair and the wall around it", "size": [4, 4],
+      "greys": [255, 255, 255, 255, 255, 102, 102, 255, 255, 102, 102, 255, 255, 255, 255, 255], "face": [0, 0, 1, 1], "light": 0.4},
+    {"name": "a face partly outside the photo", "size": [4, 4],
+      "greys": [0, 0, 0, 51, 0, 0, 0, 51, 0, 0, 0, 51, 0, 0, 0, 51], "face": [0.75, 0, 1, 1], "light": 0.2},
+    {"name": "a face smaller than a pixel", "size": [2, 1], "greys": [51, 102], "face": [0.6, 0.4, 0.01, 0.01], "light": 0.4}
+  ],
   "style": [
     {"name": "an ordinary photo is muted", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {}, "style": "muted"},
     {"name": "a colourful photo is vivid", "measured": [{"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.35, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {}, "style": "vivid"},
@@ -85,8 +92,16 @@
       "balance": {"exposure": 1, "shadows": 1.5, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.1645, "clarity": 0.4492, "skin": 0}},
     {"name": "stage light keeps its mood", "measured": {"p5": 0.06, "p25": 0.14, "p50": 0.26, "p95": 0.68, "saturation": 0.5, "red": 0.45, "green": 0.25, "blue": 0.25},
       "balance": {"exposure": 0.417, "shadows": 0.504, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1, "clarity": 0.5287, "skin": 0}},
-    {"name": "a photo with faces gets no clarity, and skin keeps its colour", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.3, "red": 0.45, "green": 0.45, "blue": 0.45}, "faces": true,
+    {"name": "a photo with faces gets no clarity, and skin keeps its colour", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.3, "red": 0.45, "green": 0.45, "blue": 0.45}, "faces": [0.46],
       "balance": {"exposure": 0.0359, "shadows": 0.18, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.0875, "clarity": 0, "skin": 1}},
+    {"name": "dark skin in a dark photo stays dark", "measured": {"p5": 0.02, "p25": 0.05, "p50": 0.1, "p95": 0.4, "saturation": 0.3, "red": 0.1, "green": 0.1, "blue": 0.1}, "faces": [0.22], "style": "muted",
+      "balance": {"exposure": 0.2922, "shadows": 0.4383, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.1645, "clarity": 0, "skin": 1}},
+    {"name": "light skin in a dark photo is held to the same", "measured": {"p5": 0.02, "p25": 0.05, "p50": 0.1, "p95": 0.4, "saturation": 0.3, "red": 0.1, "green": 0.1, "blue": 0.1}, "faces": [0.4], "style": "muted",
+      "balance": {"exposure": 0.2358, "shadows": 0.3536, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.1645, "clarity": 0, "skin": 1}},
+    {"name": "the face that would gain the most decides for all", "measured": {"p5": 0.05, "p25": 0.2, "p50": 0.35, "p95": 0.8, "saturation": 0.3, "red": 0.35, "green": 0.35, "blue": 0.35}, "faces": [0.7, 0.25], "style": "warm",
+      "balance": {"exposure": 0.2375, "shadows": 0.4405, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.0875, "clarity": 0, "skin": 1}},
+    {"name": "faces that are lifted less than that hold nothing back", "measured": {"p5": 0.05, "p25": 0.2, "p50": 0.35, "p95": 0.8, "saturation": 0.3, "red": 0.35, "green": 0.35, "blue": 0.35}, "faces": [0.75],
+      "balance": {"exposure": 0.5824, "shadows": 1.08, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.0875, "clarity": 0, "skin": 1}},
     {"name": "a strong cast is only partly removed", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.3, "red": 0.6, "green": 0.4, "blue": 0.2},
       "balance": {"exposure": 0.0359, "shadows": 0.18, "red": 0.92, "green": 1, "blue": 1.08, "haze": 0, "colour": 1.0875, "clarity": 0.5431, "skin": 0}},
     {"name": "a sunset keeps its colour", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.6, "red": 0.6, "green": 0.4, "blue": 0.2},

@@ -1,5 +1,7 @@
 package dk.latedeveloper.rules
 
+import kotlin.math.log2
+import kotlin.math.pow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -195,8 +197,36 @@ class SharedRulesTest {
     }
 
     @Test fun balances() = Shared.cases("developing.json", "balance").forEach { case ->
-        val actual = Balance.of(measured(case.obj("measured")!!), case.flag("faces"))
+        val actual = Balance.of(measured(case.obj("measured")!!), case.list("faces").map { it.number }, style(case.text("style")))
         assertSameJson(case.text("name")!!, case.obj("balance"), RecipeJson.json.encodeToJsonElement(Balance.serializer(), actual))
+    }
+
+    @Test fun measuresTheLightOfAFace() = Shared.cases("developing.json", "faceLight").forEach { case ->
+        val (width, height) = case.list("size").map { it.number.toInt() }
+        val picture = Picture(width, height, case.list("greys").map { it.number.toInt() * 0x010101 or (0xff shl 24) }.toIntArray())
+        assertEquals(case.text("name"), case.number("light")!!, picture.lightOfFace(case.at("face")!!.box), 1e-9)
+    }
+
+    /** Half a stop in the original's light, whatever the colour of the skin and however dark the photo. */
+    @Test fun noFaceIsLiftedMoreThanHalfAStop() = Shared.cases("developing.json", "balance").forEach { case ->
+        for ((step, style) in (1..25).flatMap { step -> StyleName.entries.map { step to it.style } }) {
+            val face = step * 0.04
+            val balance = Balance.of(measured(case.obj("measured")!!), listOf(face), style).copy(red = 1.0, blue = 1.0)
+            val grey = (face * 255).toInt()
+            val after = Developer(balance, style).develop(Colour(grey, grey, grey)).green / 255.0
+            assertTrue("${case.text("name")} ${style.name} $face $after", toLight(after) <= toLight(face) * 2.0.pow(0.5) + 0.01)
+        }
+    }
+
+    /** The styles' curves make light faces lighter and dark ones darker, so the limit must take them into account. */
+    @Test fun darkAndLightFacesAreLiftedAlikeInADarkPhoto() {
+        val dark = measured(Shared.cases("developing.json", "balance").first { it.text("name") == "dark skin in a dark photo stays dark" }.obj("measured")!!)
+        for (style in StyleName.entries.map { it.style }) for (step in 3..12) {
+            val face = step * 0.05
+            val after = DoubleArray(3)
+            Developer(Balance.of(dark, listOf(face), style), style).develop(face, face, face, extraStops = 0.0, out = after)
+            assertEquals("${style.name} $face", 0.5, log2(toLight(after[1]) / toLight(face)), 0.01)
+        }
     }
 
     @Test fun developsColours() = Shared.cases("developing.json", "colours").forEach { case ->

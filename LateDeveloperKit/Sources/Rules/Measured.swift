@@ -54,3 +54,22 @@ extension Measured {
         return Measured(p5: v[0], p25: v[1], p50: v[2], p95: v[3], saturation: v[4], red: v[5], green: v[6], blue: v[7])
     }
 }
+
+extension Picture {
+    /// How light a face is, from 0 to 1: the median of its middle half each way, without hair and background. `face` is a part of the picture.
+    public func light(ofFace face: Box) -> Double {
+        func middle(_ start: Double, _ length: Double, _ size: Int) -> Range<Int> {
+            let from = min(max(Int((start + length / 4) * Double(size)), 0), size - 1)
+            return from..<min(max(Int(((start + length * 3 / 4) * Double(size)).rounded(.up)), from + 1), size)
+        }
+        let columns = middle(face.x, face.width, width), rows = middle(face.y, face.height, height)
+        // Some thousand pixels are plenty.
+        let step = max(1, min(columns.count, rows.count) / 50)
+        return Measured(pixels: stride(from: rows.lowerBound, to: rows.upperBound, by: step).flatMap { y in
+            stride(from: columns.lowerBound, to: columns.upperBound, by: step).map { x in
+                let i = (y * width + x) * 4
+                return Colour(red: Int(rgba[i]), green: Int(rgba[i + 1]), blue: Int(rgba[i + 2]))
+            }
+        }).p50
+    }
+}
