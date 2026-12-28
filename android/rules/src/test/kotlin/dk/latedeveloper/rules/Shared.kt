@@ -72,6 +72,9 @@ fun likeness(case: JsonObject): PictureLikeness? {
     return PictureLikeness(described.associate { it.text("id")!! to it.at("description")!!.numbers.map { n -> n.toFloat() }.toFloatArray() }, limit)
 }
 
+/** By name. The one that changes nothing if there is none. */
+fun style(name: String?): Style = StyleName.entries.find { it.key == name }?.style ?: Style.none
+
 fun measured(o: JsonObject) = Measured(
     o.number("p5")!!, o.number("p25")!!, o.number("p50")!!, o.number("p95")!!,
     o.number("saturation")!!, o.number("red")!!, o.number("green")!!, o.number("blue")!!,

@@ -47,10 +47,10 @@ private fun likeSkin(red: Double, green: Double, blue: Double, strong: Double): 
  */
 private const val MOST_FOR_FACES = 0.5
 
-/** How much of the light and the shadows no face is lifted too much by, from 0 to 1. */
-private fun shareOf(stops: Double, shadows: Double, haze: Double, faces: List<Double>): Double {
+/** How much of the light and the shadows can be given before a face gets too much, from 0 to 1. */
+private fun shareOf(stops: Double, shadows: Double, haze: Double, curve: Curve, faces: List<Double>): Double {
     fun isGentle(share: Double) = faces.all { face ->
-        toLight(lifted(face, haze, 2.0.pow(stops * share), shadows * share)) <= toLight(face) * 2.0.pow(MOST_FOR_FACES)
+        toLight(curve.at(lifted(face, haze, 2.0.pow(stops * share), shadows * share))) <= toLight(face) * 2.0.pow(MOST_FOR_FACES)
     }
     if (isGentle(1.0)) return 1.0
     var least = 0.0
@@ -65,9 +65,9 @@ private fun shareOf(stops: Double, shadows: Double, haze: Double, faces: List<Do
 /**
  * As much as the photo needs, and only part of the way: a good photo is left almost alone,
  * a dark evening should still be an evening, and a white beach stays white.
- * [faces] is how light each face is, see [lightOfFace].
+ * [faces] is how light each face is, see [lightOfFace]. The curve of [style] counts too, as it makes light faces lighter and dark ones darker.
  */
-fun Balance.Companion.of(m: Measured, faces: List<Double>): Balance {
+fun Balance.Companion.of(m: Measured, faces: List<Double>, style: Style): Balance {
     // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
     val flat = ((0.85 - (m.p95 - m.p5)) / 0.5).coerceIn(0.0, 1.0)
     val haze = (0.6 * flat * (m.p5 - 0.15)).coerceIn(0.0, 0.08)
@@ -89,7 +89,7 @@ fun Balance.Companion.of(m: Measured, faces: List<Double>): Balance {
     // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
     var shadows = (6 * (1 - mood) * (0.38 - cleared(m.p25))).coerceIn(0.0, 1.5)
     // A photo that comes down has light faces, or shadows that may still be lifted too much.
-    val share = shareOf(stops.coerceAtLeast(0.0), shadows, haze.rounded(), faces)
+    val share = shareOf(stops.coerceAtLeast(0.0), shadows, haze.rounded(), Curve(style.curve), faces)
     if (stops > 0) stops *= share
     shadows *= share
     val colour = 1 + 0.35 * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)

@@ -517,9 +517,9 @@ actor Darkroom {
             }
             let scene = try await eyes.scene(in: image)
 
+            let style = try await self.style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion, mayDownload: mayDownload)
             var recipe = Recipe(
-                balance: Balance(for: measured, faces: scene.faces.map(picture.light(ofFace:))),
-                style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion, mayDownload: mayDownload),
+                balance: Balance(for: measured, faces: scene.faces.map(picture.light(ofFace:)), style: style), style: style,
                 crop: Cropper.choose(scene, turned: await turned(picture, scene)), moment: moment
             )
             // Only one photo in a series may get a touch.

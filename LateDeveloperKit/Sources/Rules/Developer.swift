@@ -42,11 +42,11 @@ extension Balance {
     /// come out with lighter skin than they have, and nobody can tell dark skin from poor light.
     private static let mostForFaces = 0.5
 
-    /// How much of the light and the shadows no face is lifted too much by, from 0 to 1.
-    private static func share(of stops: Double, _ shadows: Double, haze: Double, faces: [Double]) -> Double {
+    /// How much of the light and the shadows can be given before a face gets too much, from 0 to 1.
+    private static func share(of stops: Double, _ shadows: Double, haze: Double, curve: Curve, faces: [Double]) -> Double {
         func isGentle(_ share: Double) -> Bool {
             faces.allSatisfy { face in
-                toLight(lifted(face, haze: haze, gain: pow(2, stops * share), shadows: shadows * share)) <= toLight(face) * pow(2, mostForFaces)
+                toLight(curve.at(lifted(face, haze: haze, gain: pow(2, stops * share), shadows: shadows * share))) <= toLight(face) * pow(2, mostForFaces)
             }
         }
         if isGentle(1) { return 1 }
@@ -60,8 +60,8 @@ extension Balance {
 
     /// As much as the photo needs, and only part of the way: a good photo is left almost alone,
     /// a dark evening should still be an evening, and a white beach stays white.
-    /// `faces` is how light each face is, see `Picture.light(ofFace:)`.
-    public init(for m: Measured, faces: [Double]) {
+    /// `faces` is how light each face is, see `Picture.light(ofFace:)`. The curve of `style` counts too, as it makes light faces lighter and dark ones darker.
+    public init(for m: Measured, faces: [Double], style: Style) {
         // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
         let flat = min(max((0.85 - (m.p95 - m.p5)) / 0.5, 0), 1)
         let haze = min(max(0.6 * flat * (m.p5 - 0.15), 0), 0.08)
@@ -82,7 +82,7 @@ extension Balance {
         // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
         var lift = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), 1.5)
         // A photo that comes down has light faces, or shadows that may still be lifted too much.
-        let share = Self.share(of: max(stops, 0), lift, haze: haze.toFourDecimals, faces: faces)
+        let share = Self.share(of: max(stops, 0), lift, haze: haze.toFourDecimals, curve: Curve(style.curve), faces: faces)
         if stops > 0 { stops *= share }
         lift *= share
         exposure = stops.toFourDecimals
