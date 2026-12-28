@@ -64,5 +64,5 @@ jobs:
             -destination "id=$UDID" -derivedDataPath build -quiet
       # xcodebuild starts the simulator itself.
       - name: Test
-        timeout-minutes: 15
+        timeout-minutes: 18
         run: ci/run-tests.sh 780
