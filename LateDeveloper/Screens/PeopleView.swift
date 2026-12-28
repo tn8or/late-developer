@@ -293,7 +293,7 @@ private struct PeoplePage<Content: View, Actions: View>: View {
                     .padding(.horizontal, 24)
                     .padding(.top, 60)
                     .padding(.bottom, 12)
-                    .frame(maxWidth: 520)
+                    .frame(maxWidth: 520, alignment: .leading)
                     .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)

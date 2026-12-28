@@ -106,8 +106,14 @@ private extension PeopleModel {
     /// Goes to one of the pages by the same taps as a user.
     func showSample(_ screen: String, _ darkroom: Darkroom) async {
         if screen == "peopleAsk" { return }
+        isAsking = true   // or the page goes to the list when it opens
         await turnOn()
-        await darkroom.work()
+        // Straight to the faces, because he only looks for them once every photo is developed.
+        let library = SampleLibrary(count: 12, isSlow: false, isTilted: false, decided: 0)
+        for photo in library.photos() {
+            _ = try? await darkroom.people?.look(at: photo.id) { try await library.picture(of: photo.id, longestSide: 1_200, mayDownload: false) }
+        }
+        try? await darkroom.people?.regroup()
         await refresh()
         ask()
         if screen == "peopleWho" { return }
