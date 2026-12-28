@@ -42,18 +42,41 @@ extension Balance {
     /// come out with lighter skin than they have, and nobody can tell dark skin from poor light.
     private static let mostForFaces = 0.5
 
-    /// How much of the light and the shadows can be given before a face gets too much, from 0 to 1.
-    private static func share(of stops: Double, _ shadows: Double, haze: Double, curve: Curve, faces: [Double]) -> Double {
-        func isGentle(_ share: Double) -> Bool {
-            faces.allSatisfy { face in
-                toLight(curve.at(lifted(face, haze: haze, gain: pow(2, stops * share), shadows: shadows * share))) <= toLight(face) * pow(2, mostForFaces)
-            }
+    private static let mostShadows = 1.5
+
+    /// What the faces allow. Takes the light and the shadows down until no face gets too much, and then lifts the shadows until
+    /// no dark face ends up darker than in the original, as it would in front of a bright window. If both can't be had, the first counts.
+    private static func fitted(
+        _ stops: Double, _ shadows: Double, haze: Double, curve: Curve, to faces: [Double]
+    ) -> (stops: Double, shadows: Double, haze: Double) {
+        /// How much lighter a face gets, in stops.
+        func gain(_ face: Double, _ stops: Double, _ shadows: Double, _ haze: Double) -> Double {
+            let face = max(face, 0.02)
+            return log2(toLight(curve.at(lifted(face, haze: haze, gain: pow(2, stops), shadows: shadows))) / toLight(face))
         }
-        if isGentle(1) { return 1 }
-        var least = 0.0, most = 1.0
+        func isTooLight(_ stops: Double, _ shadows: Double, _ haze: Double) -> Bool {
+            faces.contains { gain($0, stops, shadows, haze) > mostForFaces }
+        }
+        // A light face may come down with a photo that is too bright.
+        func isTooDark(_ stops: Double, _ shadows: Double, _ haze: Double) -> Bool {
+            faces.contains { gain($0, stops, shadows, haze) < -0.25 * ramp($0, 0.4, 0.6) }
+        }
+
+        // Clearing haze takes the most from what is dark, more than the shadows can always give back.
+        let haze = lastWhere(from: 0, to: haze) { !isTooDark(min(stops, 0), mostShadows, $0) }
+        let share = lastWhere(from: 0, to: 1) { !isTooLight(max(stops, 0) * $0, shadows * $0, haze) }
+        let stops = stops > 0 ? stops * share : stops, shadows = shadows * share
+        let needed = lastWhere(from: shadows, to: mostShadows) { isTooDark(stops, $0, haze) }
+        return (stops, min(needed, lastWhere(from: shadows, to: mostShadows) { !isTooLight(max(stops, 0), $0, haze) }), haze)
+    }
+
+    /// The last value where `isTrue`, if it is true up to some point and false from there. `start` if it never is.
+    private static func lastWhere(from start: Double, to end: Double, _ isTrue: (Double) -> Bool) -> Double {
+        if isTrue(end) { return end }
+        var (least, most) = (start, end)
         for _ in 0..<30 {
             let middle = (least + most) / 2
-            if isGentle(middle) { least = middle } else { most = middle }
+            if isTrue(middle) { least = middle } else { most = middle }
         }
         return least
     }
@@ -80,14 +103,12 @@ extension Balance {
         if stops > 0 { stops *= 1 - mood }
         stops = min(max(stops, -0.25), 1)
         // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
-        var lift = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), 1.5)
-        // A photo that comes down has light faces, or shadows that may still be lifted too much.
-        let share = Self.share(of: max(stops, 0), lift, haze: haze.toFourDecimals, curve: Curve(style.curve), faces: faces)
-        if stops > 0 { stops *= share }
-        lift *= share
+        let lift = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), Self.mostShadows)
+        let fitted = Self.fitted(stops, lift, haze: haze, curve: Curve(style.curve), to: faces)
+        stops = fitted.stops
         exposure = stops.toFourDecimals
-        shadows = lift.toFourDecimals
-        self.haze = haze.toFourDecimals
+        shadows = fitted.shadows.toFourDecimals
+        self.haze = fitted.haze.toFourDecimals
         colour = (1 + 0.35 * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
 
         // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
