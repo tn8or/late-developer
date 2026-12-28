@@ -8,7 +8,7 @@ struct LateDeveloperApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView.forDisplay
+            RootView.forWindow
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active {
