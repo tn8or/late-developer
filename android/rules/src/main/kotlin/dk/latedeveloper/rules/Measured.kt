@@ -1,5 +1,6 @@
 package dk.latedeveloper.rules
 
+import kotlin.math.ceil
 import kotlin.math.floor
 
 /** 0 to 255 per channel, with the sRGB curve. */
@@ -48,4 +49,19 @@ data class Measured(
             return Measured(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7])
         }
     }
+}
+
+/** How light a face is, from 0 to 1: the median of its middle half each way, without hair and background. [face] is a part of the picture. */
+fun Picture.lightOfFace(face: Box): Double {
+    fun middle(start: Double, length: Double, size: Int): IntRange {
+        val from = ((start + length / 4) * size).toInt().coerceIn(0, size - 1)
+        return from until ceil((start + length * 3 / 4) * size).toInt().coerceIn(from + 1, size)
+    }
+    val columns = middle(face.x, face.width, width)
+    val rows = middle(face.y, face.height, height)
+    // Some thousand pixels are plenty.
+    val step = (minOf(columns.count(), rows.count()) / 50).coerceAtLeast(1)
+    return Measured.of(rows.step(step).flatMap { y ->
+        columns.step(step).map { x -> argb[y * width + x].let { Colour(it shr 16 and 255, it shr 8 and 255, it and 255) } }
+    }).p50
 }

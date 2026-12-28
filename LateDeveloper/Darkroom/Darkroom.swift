@@ -518,7 +518,7 @@ actor Darkroom {
             let scene = try await eyes.scene(in: image)
 
             var recipe = Recipe(
-                balance: Balance(for: measured, hasFaces: !scene.faces.isEmpty),
+                balance: Balance(for: measured, faces: scene.faces.map(picture.light(ofFace:))),
                 style: try await style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion, mayDownload: mayDownload),
                 crop: Cropper.choose(scene, turned: await turned(picture, scene)), moment: moment
             )

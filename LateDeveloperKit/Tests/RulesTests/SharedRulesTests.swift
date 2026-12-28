@@ -202,8 +202,29 @@ struct SharedRulesTests {
 
     @Test func balances() throws {
         for item in try Shared.cases("developing.json", "balance") {
-            let balance = Balance(for: try measured(item["measured"]), hasFaces: item["faces"].flag)
+            let balance = Balance(for: try measured(item["measured"]), faces: item["faces"].numbers)
             #expect(try item["balance"].isSame(as: JSON(encoding: balance)), "\(item["name"]) \(balance)")
+        }
+    }
+
+    @Test func measuresTheLightOfAFace() throws {
+        for item in try Shared.cases("developing.json", "faceLight") {
+            let size = item["size"].numbers.map { Int($0) }
+            let picture = Picture(width: size[0], height: size[1], rgba: item["greys"].numbers.flatMap { [UInt8($0), UInt8($0), UInt8($0), 255] })
+            let light = picture.light(ofFace: try #require(item["face"].box))
+            #expect(abs(light - item["light"].number!) < 1e-9, "\(item["name"]) \(light)")
+        }
+    }
+
+    /// Half a stop in the original's light, whatever the colour of the skin and however dark the photo.
+    @Test func noFaceIsLiftedMoreThanHalfAStop() throws {
+        for item in try Shared.cases("developing.json", "balance") {
+            for face in stride(from: 0.04, through: 1, by: 0.04) {
+                var balance = Balance(for: try measured(item["measured"]), faces: [face])
+                (balance.red, balance.blue) = (1, 1)
+                let after = Developer(balance: balance, style: .none).develop(red: face, green: face, blue: face, extraStops: 0).1
+                #expect(toLight(after) <= toLight(face) * pow(2, 0.5) + 1e-3, "\(item["name"]) \(face) \(after)")
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package dk.latedeveloper.rules
 
+import kotlin.math.pow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -176,8 +177,25 @@ class SharedRulesTest {
     }
 
     @Test fun balances() = Shared.cases("developing.json", "balance").forEach { case ->
-        val actual = Balance.of(measured(case.obj("measured")!!), case.flag("faces"))
+        val actual = Balance.of(measured(case.obj("measured")!!), case.list("faces").map { it.number })
         assertSameJson(case.text("name")!!, case.obj("balance"), RecipeJson.json.encodeToJsonElement(Balance.serializer(), actual))
+    }
+
+    @Test fun measuresTheLightOfAFace() = Shared.cases("developing.json", "faceLight").forEach { case ->
+        val (width, height) = case.list("size").map { it.number.toInt() }
+        val picture = Picture(width, height, case.list("greys").map { it.number.toInt() * 0x010101 or (0xff shl 24) }.toIntArray())
+        assertEquals(case.text("name"), case.number("light")!!, picture.lightOfFace(case.at("face")!!.box), 1e-9)
+    }
+
+    /** Half a stop in the original's light, whatever the colour of the skin and however dark the photo. */
+    @Test fun noFaceIsLiftedMoreThanHalfAStop() = Shared.cases("developing.json", "balance").forEach { case ->
+        for (step in 1..25) {
+            val face = step * 0.04
+            val balance = Balance.of(measured(case.obj("measured")!!), listOf(face)).copy(red = 1.0, blue = 1.0)
+            val grey = (face * 255).toInt()
+            val after = Developer(balance, Style.none).develop(Colour(grey, grey, grey)).green / 255.0
+            assertTrue("${case.text("name")} $face $after", toLight(after) <= toLight(face) * 2.0.pow(0.5) + 0.01)
+        }
     }
 
     @Test fun developsColours() = Shared.cases("developing.json", "colours").forEach { case ->

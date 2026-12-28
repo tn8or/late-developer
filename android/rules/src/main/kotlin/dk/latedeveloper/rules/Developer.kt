@@ -19,6 +19,14 @@ private fun brightened(light: Double, gain: Double): Double {
     return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
 }
 
+/** Brightness without its haze, with its light and with the shadows lifted. */
+private fun lifted(brightness: Double, haze: Double, gain: Double, shadows: Double): Double {
+    val before = fromLight(brightened(toLight(withoutHaze(brightness, haze)), gain)).coerceAtMost(1.0)
+    val dark = 1 - before
+    // What is nearly black gets the least, so black stays black and its noise stays hidden.
+    return before + shadows * before * before / (before + 0.03) * dark * dark * dark
+}
+
 /** How much a colour is like skin, from 0 to 1: a pale to middling red or orange, for light and dark skin alike. */
 private fun likeSkin(red: Double, green: Double, blue: Double, strong: Double): Double {
     val range = red - minOf(green, blue)
@@ -34,10 +42,32 @@ private fun likeSkin(red: Double, green: Double, blue: Double, strong: Double): 
 }
 
 /**
+ * In stops. How much lighter a face may get, the same for everyone: with more, people with dark skin
+ * come out with lighter skin than they have, and nobody can tell dark skin from poor light.
+ */
+private const val MOST_FOR_FACES = 0.5
+
+/** How much of the light and the shadows no face is lifted too much by, from 0 to 1. */
+private fun shareOf(stops: Double, shadows: Double, haze: Double, faces: List<Double>): Double {
+    fun isGentle(share: Double) = faces.all { face ->
+        toLight(lifted(face, haze, 2.0.pow(stops * share), shadows * share)) <= toLight(face) * 2.0.pow(MOST_FOR_FACES)
+    }
+    if (isGentle(1.0)) return 1.0
+    var least = 0.0
+    var most = 1.0
+    repeat(30) {
+        val middle = (least + most) / 2
+        if (isGentle(middle)) least = middle else most = middle
+    }
+    return least
+}
+
+/**
  * As much as the photo needs, and only part of the way: a good photo is left almost alone,
  * a dark evening should still be an evening, and a white beach stays white.
+ * [faces] is how light each face is, see [lightOfFace].
  */
-fun Balance.Companion.of(m: Measured, hasFaces: Boolean): Balance {
+fun Balance.Companion.of(m: Measured, faces: List<Double>): Balance {
     // From 0 for a photo with both dark and light in it, to 1 for one that is all alike.
     val flat = ((0.85 - (m.p95 - m.p5)) / 0.5).coerceIn(0.0, 1.0)
     val haze = (0.6 * flat * (m.p5 - 0.15)).coerceIn(0.0, 0.08)
@@ -55,20 +85,25 @@ fun Balance.Companion.of(m: Measured, hasFaces: Boolean): Balance {
     // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
     val mood = 0.65 * ((m.saturation - 0.4) / 0.1).coerceIn(0.0, 1.0) * ((0.85 - m.p95) / 0.15).coerceIn(0.0, 1.0)
     if (stops > 0) stops *= 1 - mood
+    stops = stops.coerceIn(-0.25, 1.0)
     // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
-    val shadows = (6 * (1 - mood) * (0.38 - cleared(m.p25))).coerceIn(0.0, 1.5)
+    var shadows = (6 * (1 - mood) * (0.38 - cleared(m.p25))).coerceIn(0.0, 1.5)
+    // A photo that comes down has light faces, or shadows that may still be lifted too much.
+    val share = shareOf(stops.coerceAtLeast(0.0), shadows, haze.rounded(), faces)
+    if (stops > 0) stops *= share
+    shadows *= share
     val colour = 1 + 0.35 * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
     // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
-    val clarity = if (hasFaces) 0.0 else (0.55 + 0.15 * flat) * (1 - 0.35 * stops.coerceIn(0.0, 1.0))
+    val clarity = if (faces.isNotEmpty()) 0.0 else (0.55 + 0.15 * flat) * (1 - 0.35 * stops.coerceIn(0.0, 1.0))
 
     // A cast is removed only in part, and strong colours are taken to be meant.
     fun gain(channel: Double): Double =
         if (m.saturation > 0.45 || channel <= 0 || m.green <= 0) 1.0 else (m.green / channel).pow(0.3).coerceIn(0.92, 1.08)
     return Balance(
-        stops.coerceIn(-0.25, 1.0).rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded(),
+        stops.rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded(),
         haze.rounded(), colour.rounded(), clarity.rounded(),
-        skin = if (hasFaces) 1.0 else 0.0, // More colour would make people pink.
+        skin = if (faces.isNotEmpty()) 1.0 else 0.0, // More colour would make people pink.
     )
 }
 
@@ -100,11 +135,7 @@ class Developer(private val balance: Balance, private val style: Style) {
 
         // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
         val light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-        val clear = withoutHaze(fromLight(light), balance.haze)
-        val before = fromLight(brightened(toLight(clear), gain)).coerceAtMost(1.0)
-        val dark = 1 - before
-        // What is nearly black gets the least, so black stays black and its noise stays hidden.
-        val after = curve.at(before + balance.shadows * before * before / (before + 0.03) * dark * dark * dark)
+        val after = curve.at(lifted(fromLight(light), balance.haze, gain, balance.shadows))
         val scale = if (light > 1e-6) toLight(after) / light else 0.0
 
         val r = if (scale > 0) fromLight(red * scale) else after

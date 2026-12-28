@@ -717,7 +717,7 @@ class Darkroom(
         val touch = if (scene.subject == null || others.any { other -> (other.recipe ?: alone(suggestion, other.photo)?.photos?.find { it.photo == other.photo }?.recipe)?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
         // A bend is made to fit the whole photo.
         val crop = if (touch?.kind == Touch.FISHEYE) null else Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things))
-        return Recipe(balance = Balance.of(light, faces.isNotEmpty()), style = style, crop = crop, touch = touch, moment = moment?.seconds)
+        return Recipe(balance = Balance.of(light, faces.map(picture::lightOfFace)), style = style, crop = crop, touch = touch, moment = moment?.seconds)
     }
 
     /** Looked at the same way as when the recipe was made. Null if the recipe doesn't need it. */
