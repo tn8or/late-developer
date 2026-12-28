@@ -1,15 +1,11 @@
 name: App Store screenshots
 
 # The plain screens for the App Store: the real app on an iPhone simulator and a Mac, with the demo photos.
-# See design/screenshots/README.md. Uses two Macs, so on a pull request it only runs when its own parts change.
+# See design/screenshots/README.md. Started by hand, on any branch: Actions > App Store screenshots > Run workflow.
+# Not part of CI: it uses two Macs, and the simulator sometimes stands still in the middle and holds one
+# until the job is stopped (LATE-128). The Mac pictures are not affected.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - design/screenshots/take-apple.sh
-      - design/screenshots/retina.m
-      - LateDeveloper/Screens/StoreSample.swift
-      - .github/workflows/app-store-screenshots.yml
 
 permissions:
   contents: read
