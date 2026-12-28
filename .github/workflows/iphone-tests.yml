@@ -65,6 +65,8 @@ jobs:
         run: |
           # The Mac's own search index, which otherwise reads every new file.
           sudo mdutil -a -i off >/dev/null 2>&1 || true
+          # The lowest priority also means waiting for the disk, which the simulator starts from.
+          sudo sysctl debug.lowpri_throttle_enabled=0 || true
           ci/watch-mac.sh 15 &
           ci/quiet-simulator.sh ${{ inputs.quiet || 'all' }} &
           ci/run-tests.sh 960
