@@ -210,7 +210,6 @@ jobs:
   # be found, so this waits on a Linux runner and not on a Mac.
   changelog:
     needs: upload
-    if: ${{ !cancelled() && needs.upload.result != 'skipped' }}
     runs-on: ubuntu-latest
     environment: testflight
     timeout-minutes: 60
