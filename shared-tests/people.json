@@ -188,6 +188,12 @@
       "who": {"g1-1": "A", "g1-3": "B", "g1-6": "B", "g1-7": null}, "likely": {"g1": ["B", "A", "C"]}, "choices": {"g1": ["A", "B", "C", "D"]}
     },
     {
+      "name": "a name for animals that are gone, or have another name, is not kept",
+      "seen": {"g1": ["animal", "p1", "p2"]},
+      "steps": [["name", "g1", "A", ["g1-1"]], ["name", "g1", "B", ["g1-1"]], ["name", "g1", "C", ["g1-9"]]],
+      "who": {"g1-1": "A", "g1-2": null}, "choices": {"g1": ["A"]}
+    },
+    {
       "name": "joining some can be undone without touching the others",
       "seen": {"g1": ["animal", "p1", "p2", "p3"]},
       "steps": [["name", "g1", "A", ["g1-1"]], ["join", "g1", "A", ["g1-2"]], ["leave", "g1", ["g1-2"]]],

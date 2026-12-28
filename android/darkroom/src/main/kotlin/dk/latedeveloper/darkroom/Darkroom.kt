@@ -299,8 +299,11 @@ class Darkroom(
     /** Photos taken after this are new. Null if there is no last time, or one of them is waiting already. */
     private fun newSince(): Long? = DarkroomTime.newSince(shelf.all.value, ::takenAt)
 
-    /** The title and line for a suggestion. */
-    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let { Front.words(item, it, clock(), language, shelf.all.value) }
+    /** The title and line for a suggestion, with the names of those who are in it. */
+    fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let {
+        val names = people.all.value.company(item.photos.map { photo -> photo.photo }).map { someone -> someone.name }
+        Front.words(item, it, clock(), language, shelf.all.value, names)
+    }
 
     /** Turned down, and can still be put back. The latest first. */
     fun binned(): List<Suggestion> = shelf.all.value.filter { it.undone(now) != null }.sortedByDescending { it.decidedAt }
@@ -402,7 +405,7 @@ class Darkroom(
         else if (old.crop != null) notes.change { it.copy(uncropped = it.uncropped + (id to it.uncropped[id].orEmpty() + key)) }
     }
 
-    /** What to notify the user of now, or null. Asking counts as telling. */
+    /** What to notify the user of now, or null. Asking counts as telling. Never with names, because others can see the screen. */
     fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
         val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, clock(), ::takenAt) ?: return null

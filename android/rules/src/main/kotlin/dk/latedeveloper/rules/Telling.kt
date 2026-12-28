@@ -22,9 +22,9 @@ enum class Language { ENGLISH, DANISH }
  * The Danish is written to sound right in Danish, not to match word for word.
  */
 object Caption {
-    /** [person] only when the user has named them. A missing fact is left out. */
+    /** [people] are those the user has named, from [Acquaintances.company]. A missing fact is left out. */
     fun found(
-        kind: Kind, taken: Moment, now: Moment, count: Int, place: String? = null, person: String? = null,
+        kind: Kind, taken: Moment, now: Moment, count: Int, place: String? = null, people: List<String> = emptyList(),
         language: Language = Language.ENGLISH,
     ): String {
         val time = time(taken, now, language)
@@ -32,7 +32,7 @@ object Caption {
         val number = number(count, language)
         return when (language) {
             Language.ENGLISH -> {
-                val company = person?.let { " with $it" }.orEmpty()
+                val company = company(people, "with", "and")
                 when (kind) {
                     Kind.SINGLE -> "Found one$company from $time."
                     Kind.TRIP -> "Found that trip" + place?.let { " to $it" }.orEmpty() + "$company from $time."
@@ -42,7 +42,7 @@ object Caption {
                 } + if (kind.isSeries) " $number of them." else ""
             }
             Language.DANISH -> {
-                val company = person?.let { " med $it" }.orEmpty()
+                val company = company(people, "med", "og")
                 when (kind) {
                     Kind.SINGLE -> "Fandt et billede$company fra $time."
                     Kind.TRIP -> "Fandt den der tur" + place?.let { " til $it" }.orEmpty() + "$company fra $time."
@@ -51,6 +51,16 @@ object Caption {
                     Kind.ASKED -> "Det her var din idé."
                 } + if (kind.isSeries) " $number ${if (count == 1) "billede" else "billeder"}." else ""
             }
+        }
+    }
+
+    /** The first three, so the line stays short. */
+    private fun company(people: List<String>, with: String, and: String): String {
+        val named = people.take(3)
+        return when (named.size) {
+            0 -> ""
+            1 -> " $with ${named[0]}"
+            else -> " $with ${named.dropLast(1).joinToString()} $and ${named.last()}"
         }
     }
 

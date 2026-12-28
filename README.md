@@ -81,6 +81,7 @@ On Android the app can learn who is in the photos, under *People and animals* in
 - **Animals:** they look too much alike for that. He asks about a few at a time, with the names it may be, and only the ones you agree to get the name.
 - **You know them already** joins a new look to someone who has a name.
 - Photos with someone you don't want to see are not suggested.
+- **The line about a photo or a trip** names up to three who are in at least half of the photos: "Found that trip with Ida, Tom and Nougat from last July." Notifications never have names in them.
 
 The rules are shared (`people.json` in `shared-tests/`). The iPhone and Mac app doesn't have the pages yet.
 

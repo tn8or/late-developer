@@ -408,7 +408,7 @@ class SharedRulesTest {
     @Test fun saysWhatItFound() = Shared.cases("telling.json", "found").forEach { case ->
         for ((language, expected) in languages) assertEquals(case.text(expected)!!, Caption.found(
             Kind.of(case.text("kind")!!)!!, moment(case.text("taken")!!), moment(case.text("now")!!),
-            case.number("count")!!.toInt(), case.text("place"), case.text("person"), language,
+            case.number("count")!!.toInt(), case.text("place"), case.list("people").mapNotNull { it.text }, language,
         ))
     }
 

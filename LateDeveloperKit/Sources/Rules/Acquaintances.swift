@@ -101,6 +101,8 @@ public struct Acquaintances: Codable, Equatable, Sendable {
     /// For animals, `only` are the ones the user agrees to. Without it, all in the group that have no name yet.
     public mutating func name(group: String, _ name: String, id: String, only: Set<String>? = nil) {
         guard let kind = sightings.first(where: { $0.group == group })?.kind else { return }
+        // Their photos may be gone, or someone else's name on them. A name nobody has would be left in the list.
+        if kind == .animal, !unnamed(in: group).contains(where: { only?.contains($0.id) ?? true }) { return }
         known.append(Someone(id: id, kind: kind, name: name, groups: []))
         join(group: group, to: id, only: only)
     }

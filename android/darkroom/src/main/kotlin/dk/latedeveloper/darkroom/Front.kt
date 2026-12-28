@@ -16,16 +16,16 @@ object Front {
         all.filter { it.state == State.SHOWN }.minByOrNull { it.shownAt ?: 0 }
             ?: DarkroomTime.next(all, now, taken)?.takeIf { it.opens <= now.seconds }?.suggestion
 
-    /** [all] is every suggestion, to tell which way of saying it comes next. */
-    fun words(item: Suggestion, taken: Moment, now: Moment, language: Language, all: List<Suggestion>): Words {
+    /** [all] is every suggestion, to tell which way of saying it comes next, and [people] the names of those who are in it. */
+    fun words(item: Suggestion, taken: Moment, now: Moment, language: Language, all: List<Suggestion>, people: List<String> = emptyList()): Words {
         val developed = item.photos.filter { it.recipe != null }
-        val found = Caption.found(item.kind, taken, now, developed.size, language = language)
+        val found = Caption.found(item.kind, taken, now, developed.size, people = people, language = language)
         if (!item.kind.isSeries) {
             val line = developed.firstOrNull()?.let { Caption.done(it.recipe!!, language, Caption.turn(it.photo, item, all)) }
             return Words(found, line.orEmpty())
         }
-        // "Found that trip from last July. Five of them."
-        return Words(found.substringBefore(". ") + ".", found.substringAfter(". "))
+        // "Found that trip from last July. Five of them." The last one, because a name can have a full stop in it.
+        return Words(found.substringBeforeLast(". ") + ".", found.substringAfterLast(". "))
     }
 }
 
