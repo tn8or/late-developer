@@ -167,9 +167,9 @@ struct FoundScreen: View {
         let half = (some.count + 1) / 2
         return VStack(spacing: -10) {
             FilmStrip(photos: Array(some[..<half]), suggestion: suggestion, model: model)
-                .contentShape(.rect).onTapGesture(perform: look).rotationEffect(.degrees(-3))
+                .padding(.horizontal, overhang).contentShape(.rect).onTapGesture(perform: look).padding(.horizontal, -overhang).rotationEffect(.degrees(-3))
             FilmStrip(photos: Array(some[half...]), suggestion: suggestion, model: model)
-                .contentShape(.rect).onTapGesture(perform: look).rotationEffect(.degrees(2))
+                .padding(.horizontal, overhang).contentShape(.rect).onTapGesture(perform: look).padding(.horizontal, -overhang).rotationEffect(.degrees(2))
             Dodge(mood: .ready, hasFilm: false).frame(maxHeight: 250).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
@@ -213,6 +213,9 @@ private struct PrintView: View {
     }
 }
 
+/// How far the film goes on past its photos on each side. A tap there counts too.
+private let overhang: CGFloat = 60
+
 /// A length of film that runs off both sides of the screen.
 struct FilmStrip: View {
     let photos: [String]
@@ -224,7 +227,7 @@ struct FilmStrip: View {
             ForEach(photos, id: \.self) { WholeFrame(photo: $0, suggestion: suggestion, model: model) }
         }
         .padding(.vertical, 20)
-        .background { FilmBase().padding(.horizontal, -60) }
+        .background { FilmBase().padding(.horizontal, -overhang) }
         .accessibilityHidden(true)
     }
 }
