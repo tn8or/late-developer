@@ -23,13 +23,16 @@ on:
   pull_request:
     paths: *app
   workflow_dispatch:
+    inputs:
+      quiet:
+        default: tiers
 
 permissions:
   contents: read
 
 concurrency:
   # Nothing waits for an older run, so it never holds up a newer one, also when it is frozen.
-  group: iphone-tests-${{ github.ref }}
+  group: iphone-tests-${{ github.ref }}-${{ inputs.quiet }}
   cancel-in-progress: true
 
 jobs:
@@ -61,5 +64,5 @@ jobs:
           # The Mac's own search index, which otherwise reads every new file.
           sudo mdutil -a -i off >/dev/null 2>&1 || true
           ci/watch-mac.sh 15 &
-          ci/quiet-simulator.sh &
+          ci/quiet-simulator.sh ${{ inputs.quiet || 'tiers' }} &
           ci/run-tests.sh 780
