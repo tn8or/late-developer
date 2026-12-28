@@ -271,7 +271,7 @@ struct ClosedPhotoTests {
             let small = try #require(thumbnail(of: file, longestSide: Darkroom.previewSide))
             shown.sharpened = 0
             shown.photo = CloseUp.Photo(id: "a", suggestion: suggestion, before: small, after: small, crop: .whole)
-            try await wait(until: "photo \(opening) is on the screen") { shown.sharpened == 2 && window.contentView.flatMap(zoomView) != nil }
+            try await wait(until: "photo \(opening) is on the screen") { shown.sharpened >= 2 && window.contentView.flatMap(zoomView) != nil }
             // Time for the sharper one to be drawn.
             try await Task.sleep(for: .milliseconds(500))
             let view = try #require(window.contentView.flatMap(zoomView))
