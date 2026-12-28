@@ -15,6 +15,20 @@ private func brightened(_ light: Double, _ gain: Double) -> Double {
     return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
 }
 
+/// How much a colour is like skin, from 0 to 1: a pale to middling red or orange, for light and dark skin alike.
+private func likeSkin(_ red: Double, _ green: Double, _ blue: Double, strong: Double) -> Double {
+    let range = red - min(green, blue)
+    guard range > 0, red >= max(green, blue) else { return 0 }
+    // In degrees round the colour circle: 0 is red, 60 is yellow and -60 is magenta.
+    let hue = 60 * (green - blue) / range
+    // Smooth at both ends, so `ColourTable` can read in between.
+    func fade(_ value: Double) -> Double {
+        let way = min(max(value, 0), 1)
+        return way * way * (3 - 2 * way)
+    }
+    return min(fade((hue + 60) / 50), fade((60 - hue) / 30)) * fade(strong / 0.15) * fade((0.9 - strong) / 0.35)
+}
+
 extension Balance {
     /// As much as the photo needs, and only part of the way: a good photo is left almost alone,
     /// a dark evening should still be an evening, and a white beach stays white.
@@ -43,6 +57,8 @@ extension Balance {
 
         // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
         clarity = hasFaces ? 0 : ((0.55 + 0.15 * flat) * (1 - 0.35 * min(max(stops, 0), 1))).toFourDecimals
+        // More colour would make people pink.
+        skin = hasFaces ? 1 : 0
 
         // A cast is removed only in part, and strong colours are taken to be meant.
         func gain(_ channel: Double) -> Double {
@@ -56,7 +72,8 @@ extension Balance {
 }
 
 /// Turns a colour in the original into a colour in the result. Every pixel goes
-/// through the same steps, so a face gets the light and colour of the rest and nothing else.
+/// through the same steps, so a face gets the light of the rest and nothing else. In a photo with faces,
+/// everything with the colour of skin is left out when the colours are brought out, whoever or whatever it is.
 public struct Developer: Sendable {
     private let balance: Balance
     private let style: Style
@@ -101,7 +118,8 @@ public struct Developer: Sendable {
         // Pale colours gain the most, and what is already strong much less, so yellow wood and green grass don't glow.
         let most = max(r, g, b)
         let strong = most > 0 ? (most - min(r, g, b)) / most : 0
-        let more = saturation > 1 ? 1 + (saturation - 1) * (1 - 0.8 * strong) : saturation
+        let spared = saturation > 1 && balance.skin > 0 ? balance.skin * likeSkin(r, g, b, strong: strong) : 0
+        let more = saturation > 1 ? 1 + (saturation - 1) * (1 - 0.8 * strong) * (1 - spared) : saturation
         return ((after + (r - after) * more) * (1 + style.warmth), after + (g - after) * more, (after + (b - after) * more) * (1 - style.warmth))
     }
 }

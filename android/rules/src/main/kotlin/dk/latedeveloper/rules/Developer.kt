@@ -19,6 +19,20 @@ private fun brightened(light: Double, gain: Double): Double {
     return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
 }
 
+/** How much a colour is like skin, from 0 to 1: a pale to middling red or orange, for light and dark skin alike. */
+private fun likeSkin(red: Double, green: Double, blue: Double, strong: Double): Double {
+    val range = red - minOf(green, blue)
+    if (range <= 0 || red < maxOf(green, blue)) return 0.0
+    // In degrees round the colour circle: 0 is red, 60 is yellow and -60 is magenta.
+    val hue = 60 * (green - blue) / range
+    // Smooth at both ends, so [ColourTable] can read in between.
+    fun fade(value: Double): Double {
+        val way = value.coerceIn(0.0, 1.0)
+        return way * way * (3 - 2 * way)
+    }
+    return minOf(fade((hue + 60) / 50), fade((60 - hue) / 30)) * fade(strong / 0.15) * fade((0.9 - strong) / 0.35)
+}
+
 /**
  * As much as the photo needs, and only part of the way: a good photo is left almost alone,
  * a dark evening should still be an evening, and a white beach stays white.
@@ -54,12 +68,14 @@ fun Balance.Companion.of(m: Measured, hasFaces: Boolean): Balance {
     return Balance(
         stops.coerceIn(-0.25, 1.0).rounded(), shadows.rounded(), gain(m.red).rounded(), 1.0, gain(m.blue).rounded(),
         haze.rounded(), colour.rounded(), clarity.rounded(),
+        skin = if (hasFaces) 1.0 else 0.0, // More colour would make people pink.
     )
 }
 
 /**
  * Turns a colour in the original into a colour in the result. Every pixel goes
- * through the same steps, so a face gets the light and colour of the rest and nothing else.
+ * through the same steps, so a face gets the light of the rest and nothing else. In a photo with faces,
+ * everything with the colour of skin is left out when the colours are brought out, whoever or whatever it is.
  */
 class Developer(private val balance: Balance, private val style: Style) {
     private val curve = Curve(style.curve)
@@ -98,7 +114,8 @@ class Developer(private val balance: Balance, private val style: Style) {
         // Pale colours gain the most, and what is already strong much less, so yellow wood and green grass don't glow.
         val most = maxOf(r, g, b)
         val strong = if (most > 0) (most - minOf(r, g, b)) / most else 0.0
-        val more = if (saturation > 1) 1 + (saturation - 1) * (1 - 0.8 * strong) else saturation
+        val spared = if (saturation > 1 && balance.skin > 0) balance.skin * likeSkin(r, g, b, strong) else 0.0
+        val more = if (saturation > 1) 1 + (saturation - 1) * (1 - 0.8 * strong) * (1 - spared) else saturation
         out[0] = (after + (r - after) * more) * (1 + style.warmth)
         out[1] = after + (g - after) * more
         out[2] = (after + (b - after) * more) * (1 - style.warmth)

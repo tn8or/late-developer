@@ -34,6 +34,8 @@ data class Balance(
     val colour: Double = 1.0,
     /** How much small differences in brightness stand out, from 0 to 1. Always 0 for a photo with faces. */
     val clarity: Double = 0.0,
+    /** How much of the extra colour is kept away from colours like skin, from 0 to 1. Always 1 for a photo with faces. */
+    val skin: Double = 0.0,
 ) {
     companion object {
         val none = Balance(0.0, 0.0, 1.0, 1.0, 1.0)
