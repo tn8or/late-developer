@@ -175,6 +175,17 @@ class SharedRulesTest {
         assertEquals(case.text("name"), case.text("style"), style.key)
     }
 
+    @Test fun choosesStylesForASeries() = Shared.cases("developing.json", "seriesStyles").forEach { case ->
+        val measured = case.list("measured").map { measured(it as JsonObject) }
+        val styles = StyleName.chooseSeries(measured, case.flag("faces"), taste(case.obj("weights")), case.text("colour")?.let(StyleName::of))
+        assertEquals(case.text("name"), case.at("styles")!!.texts, styles.map { it.key })
+    }
+
+    @Test fun aSeriesIsOneAnswerForEachStyle() = Shared.cases("buffer.json", "styleAnswers").forEach { case ->
+        val answers = Taste.answers(case.list("photos").map { photo -> photo.texts.let { (style, answer) -> style to (answer == "kept") } })
+        assertEquals(case.text("name"), case.list("answers").map { it.texts }, answers.map { (style, kept) -> listOf(style, if (kept) "kept" else "rejected") })
+    }
+
     @Test fun balances() = Shared.cases("developing.json", "balance").forEach { case ->
         val actual = Balance.of(measured(case.obj("measured")!!), case.flag("faces"))
         assertSameJson(case.text("name")!!, case.obj("balance"), RecipeJson.json.encodeToJsonElement(Balance.serializer(), actual))

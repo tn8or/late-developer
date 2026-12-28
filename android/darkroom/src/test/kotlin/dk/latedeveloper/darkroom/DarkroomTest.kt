@@ -146,6 +146,18 @@ class DarkroomTest {
         assertTrue(trip.photos.count { it.recipe!!.touch != null } <= 1)
     }
 
+    @Test fun `a trip keeps its colours when the user likes black and white`() = runBlocking {
+        library.hasColour = true
+        for (i in 0L until 30) library.add(1 + i, NOW - (100 + i * 5) * DAY, place = 55.68 to 12.57)
+        for (i in 0L until 12) library.add(100 + i, NOW - 60 * DAY + i * 7_200, place = 38.72 to -9.14, shade = 60)
+        val taste = listOf("muted", "vivid", "warm", "cool").associate { "style.$it" to -0.3 } + ("style.mono" to 0.3)
+        Notes(File(folder, "notes.json")).change { it.copy(taste = taste) }
+        darkroom().run()
+        val styles = buffer().single { it.kind == Kind.TRIP }.photos.map { it.recipe!!.style.name }
+        assertEquals((styles.size / 4).coerceAtLeast(1), styles.count { it == "mono" }, "$styles")
+        assertEquals(2, styles.distinct().size, "$styles")
+    }
+
     @Test fun `a photo kept during a trip is in its series too, and isn't saved twice`() = runBlocking {
         for (i in 0L until 30) library.add(1 + i, NOW - (100 + i * 5) * DAY, place = 55.68 to 12.57)
         for (i in 0L until 12) library.add(100 + i, NOW - 3 * DAY + i * 7_200, place = 38.72 to -9.14, shade = 60)

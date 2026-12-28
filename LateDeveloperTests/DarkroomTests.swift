@@ -337,6 +337,18 @@ struct DarkroomTests {
         }
     }
 
+    @Test func aTripKeepsItsColoursWhenTheUserLikesBlackAndWhite() async throws {
+        let folder = tempFolder()
+        var store = try DarkroomStore(folder: folder)
+        try store.learn(Taste(weights: ["style.mono": 0.3, "style.muted": -0.3, "style.vivid": -0.3, "style.warm": -0.3, "style.cool": -0.3]))
+        let darkroom = try Darkroom(folder: folder, library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        let styles = trip.photos.compactMap { $0.recipe?.style.name }
+        #expect(styles.count { $0 == "mono" } == max(styles.count / 4, 1), "\(styles)")
+        #expect(Set(styles).count == 2, "\(styles)")
+    }
+
     @Test func theSameThingIsOnlyInASeriesOnce() async throws {
         // Sixteen hours apart, so only the pictures tell.
         for twins in [[:], ["trip-3": "trip-1"]] {

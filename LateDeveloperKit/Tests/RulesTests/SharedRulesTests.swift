@@ -200,6 +200,23 @@ struct SharedRulesTests {
         }
     }
 
+    @Test func choosesStylesForASeries() throws {
+        for item in try Shared.cases("developing.json", "seriesStyles") {
+            let styles = StyleName.chooseSeries(
+                try item["measured"].array.map(measured), hasFaces: item["faces"].flag, taste: taste(item["weights"]),
+                colour: item["colour"].text.flatMap(StyleName.init)
+            )
+            #expect(styles.map(\.rawValue) == item["styles"].texts, "\(item["name"])")
+        }
+    }
+
+    @Test func aSeriesIsOneAnswerForEachStyle() throws {
+        for item in try Shared.cases("buffer.json", "styleAnswers") {
+            let answers = Taste.answers(item["photos"].array.map { ($0.texts[0], $0.texts[1] == "kept") })
+            #expect(answers.map { [$0.style, $0.kept ? "kept" : "rejected"] } == item["answers"].array.map(\.texts), "\(item["name"])")
+        }
+    }
+
     @Test func balances() throws {
         for item in try Shared.cases("developing.json", "balance") {
             let balance = Balance(for: try measured(item["measured"]), hasFaces: item["faces"].flag)

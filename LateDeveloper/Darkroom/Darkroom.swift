@@ -84,6 +84,8 @@ actor Darkroom {
     private var localIDs: [String: String] = [:]
     /// When the photos that were kept have been edited, by local id. Looked up when a round begins.
     private var edited: [String: Date] = [:]
+    /// The styles of the photos in a series, by suggestion.
+    private var styles: [String: [String: StyleName]] = [:]
     /// Photos that failed in this round. The next round tries again.
     private var failed: Set<String> = []
     /// Photos whose video could not be read in this round.
@@ -212,6 +214,7 @@ actor Darkroom {
     private func begin() async throws {
         failed = []
         videoFailed = []
+        styles = [:]
         freedom = chosenFreedom()
         inCloud = []
         notFetched = []
@@ -587,18 +590,26 @@ actor Darkroom {
         return found
     }
 
-    /// A series is given its style once, from all its photos.
+    /// The photos in a series are given their styles together, once in a round.
     private func style(for photo: String, measured: Measured, hasFaces: Bool, in suggestion: Suggestion, mayDownload: Bool) async throws -> Style {
-        // One that was kept before has its own.
-        let chosen = suggestion.photos.first { $0.recipe != nil && keptBefore($0.photo, in: suggestion) == nil }
-        if let style = chosen?.recipe?.style { return style }
-        var all = [measured]
-        for other in suggestion.photos where other.photo != photo {
-            guard let id = localIDs[other.photo],
-                  let image = try? await library.picture(of: id, longestSide: Self.glanceSide, mayDownload: mayDownload) else { continue }
-            all.append(try Picture(image).measured)
+        guard suggestion.kind.isSeries else { return StyleName.choose([measured], hasFaces: hasFaces, taste: store.taste).style }
+        if let known = styles[suggestion.id]?[photo] { return known.style }
+        var all: [(photo: String, measured: Measured)] = []
+        for other in suggestion.photos {
+            if other.photo == photo {
+                all.append((photo, measured))
+            } else if let id = localIDs[other.photo],
+                      let image = try? await library.picture(of: id, longestSide: Self.glanceSide, mayDownload: mayDownload) {
+                all.append((other.photo, try Picture(image).measured))
+            }
         }
-        return StyleName.choose(all, hasFaces: hasFaces, taste: store.taste).style
+        // One that was kept before has its own.
+        let colour = suggestion.photos.lazy.filter { self.keptBefore($0.photo, in: suggestion) == nil }
+            .compactMap { $0.recipe.flatMap { StyleName(rawValue: $0.style.name) } }.first { $0 != .mono }
+        let chosen = StyleName.chooseSeries(all.map(\.measured), hasFaces: hasFaces, taste: store.taste, colour: colour)
+        let found = Dictionary(uniqueKeysWithValues: zip(all.map(\.photo), chosen))
+        styles[suggestion.id] = found
+        return found[photo]!.style
     }
 
     // MARK: A photo the user picked
@@ -675,11 +686,9 @@ actor Darkroom {
         try store.save(decided)
         var taste = store.taste
         for key in Taste.keys(suggestion.kind, style: nil, reason: nil) { taste = taste.after(key, kept: decided.state == .kept) }
-        for photo in suggestion.photos {
-            // The kind was answered for the whole suggestion, the style for each photo.
-            for key in Taste.keys(.asked, style: photo.recipe?.style.name, reason: nil) {
-                taste = taste.after(key, kept: keep.contains(photo.photo))
-            }
+        let answers = Taste.answers(suggestion.photos.compactMap { photo in photo.recipe.map { (style: $0.style.name, kept: keep.contains(photo.photo)) } })
+        for answer in answers {
+            for key in Taste.keys(.asked, style: answer.style, reason: nil) { taste = taste.after(key, kept: answer.kept) }
         }
         try store.learn(taste)
 

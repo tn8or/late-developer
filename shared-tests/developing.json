@@ -20,6 +20,50 @@
       {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.6, "green": 0.45, "blue": 0.35},
       {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.4}], "faces": false, "weights": {}, "style": "warm"}
   ],
+  "seriesStyles": [
+    {"name": "a series shares one style", "measured": [
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.35, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {},
+      "styles": ["muted", "muted", "muted"]},
+    {"name": "black and white is for the photo with the most contrast, not for the whole series", "measured": [
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.02, "p25": 0.3, "p50": 0.45, "p95": 0.95, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {"style.mono": 0.2},
+      "styles": ["muted", "muted", "mono", "muted", "muted"]},
+    {"name": "one in four in a longer series, and the first of those that are equal", "measured": [
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.02, "p25": 0.3, "p50": 0.45, "p95": 0.95, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {"style.mono": 0.2},
+      "styles": ["mono", "muted", "muted", "mono", "muted", "muted", "muted", "muted"]},
+    {"name": "the rest gets the colours that suit it", "measured": [
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.35, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.95, "saturation": 0.35, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.35, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {"style.mono": 0.3, "style.muted": -0.3},
+      "styles": ["vivid", "mono", "vivid"]},
+    {"name": "photos without colour are all black and white", "measured": [
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.01, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.01, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.01, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {},
+      "styles": ["mono", "mono", "mono"]},
+    {"name": "a photo without colour is chosen before one with contrast", "measured": [
+      {"p5": 0.02, "p25": 0.3, "p50": 0.45, "p95": 0.95, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.2, "p25": 0.3, "p50": 0.45, "p95": 0.7, "saturation": 0.01, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {"style.mono": 0.2},
+      "styles": ["muted", "mono", "muted"]},
+    {"name": "the style that a series has already goes on", "measured": [
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43},
+      {"p5": 0.05, "p25": 0.3, "p50": 0.45, "p95": 0.9, "saturation": 0.2, "red": 0.45, "green": 0.45, "blue": 0.43}], "faces": false, "weights": {}, "colour": "warm",
+      "styles": ["warm", "warm", "warm"]}
+  ],
   "balance": [
     {"name": "a well exposed photo is left alone", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.3, "red": 0.45, "green": 0.45, "blue": 0.45},
       "balance": {"exposure": 0.0359, "shadows": 0.18, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1.0875, "clarity": 0.5431}},
