@@ -16,6 +16,8 @@ while :; do
       # The lowest of the system's own steps for the processors. "-b" also makes them wait for the disk, and
       # then the simulator took 11 minutes to start instead of 5. "renice" made no difference.
       taskpolicy -t 5 -l 5 -p "$pid" 2>/dev/null
+    elif [ "$mode" = all ]; then
+      taskpolicy -b -p "$pid" 2>/dev/null
     elif echo "${comm##*/}" | grep -qE "$extras"; then
       taskpolicy -b -p "$pid" 2>/dev/null
     fi
