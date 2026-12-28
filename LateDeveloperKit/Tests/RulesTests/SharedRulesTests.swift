@@ -129,6 +129,18 @@ struct SharedRulesTests {
         }
     }
 
+    @Test func hangsTheNextOnesUpToDry() throws {
+        for item in try Shared.cases("darkroom-time.json", "line") {
+            let (finds, taken) = try finds(item["finds"])
+            let line = DarkroomTime.line(finds, now: try #require(item["now"].moment)) { taken[$0.id] }
+            #expect(line.map(\.suggestion.id) == item["line"].array.compactMap { $0["id"].text }, "\(item["name"])")
+            for (hanging, expected) in zip(line, item["line"].array) {
+                let clarity = try #require(expected["clarity"].number)
+                #expect(abs(hanging.clarity - clarity) < 1e-5, "\(item["name"])")
+            }
+        }
+    }
+
     @Test func knowsWhichPhotosAreNew() throws {
         for item in try Shared.cases("darkroom-time.json", "newSince") {
             let (finds, taken) = try finds(item["finds"])

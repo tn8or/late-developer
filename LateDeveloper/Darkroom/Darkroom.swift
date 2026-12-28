@@ -130,6 +130,8 @@ actor Darkroom {
         var opens: Int64
         /// Whether its time has come.
         var isOpen: Bool
+        /// What hangs up to dry until then, the next one first.
+        var line: [DarkroomTime.Hanging] = []
     }
 
     /// Nil if nothing is ready. Without `asked` it leaves out what the user asked for.
@@ -141,7 +143,8 @@ actor Darkroom {
         let all = store.suggestions.values.filter { asked || $0.kind != .asked }
         let time = moment(now())
         return DarkroomTime.next(all, now: time, taken: whenTaken).map {
-            Upcoming(suggestion: $0.suggestion, opens: $0.opens, isOpen: $0.opens <= time.seconds)
+            Upcoming(suggestion: $0.suggestion, opens: $0.opens, isOpen: $0.opens <= time.seconds,
+                     line: DarkroomTime.line(all, now: time, taken: whenTaken))
         }
     }
 
