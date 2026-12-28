@@ -25,6 +25,8 @@ On the Mac, as its owner:
    chmod 700 ~
    ```
 
+   If the Mac has more users, each of them does the same, or the job's first step stops the run.
+
 3. On GitHub, open *Settings → Actions → Runners → New self-hosted runner* and choose macOS and ARM64. The page shows a few commands with a token that works for one hour. Run them as the runner user, not as yourself:
 
    ```sh
