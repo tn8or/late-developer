@@ -371,6 +371,16 @@
         }
       }
     },
+    "He won’t be rushed." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han lader sig ikke skynde på."
+          }
+        }
+      }
+    },
     "Help Dodge get better?" : {
       "localizations" : {
         "da" : {
@@ -780,16 +790,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En gang om ugen kan appen sende os tal om hans rettelser: stilen, hvor meget han ændrede lys, farver og beskæring, om det var et enkelt billede eller en serie, og om du gemte det, kasserede det eller fortrød beskæringen. Plus appens version, og at det er en iPhone."
-          }
-        }
-      }
-    },
-    "One a day. He won’t be rushed." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ét om dagen. Han lader sig ikke skynde på."
           }
         }
       }
