@@ -44,10 +44,11 @@ jobs:
           persist-credentials: false
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
-      # One of its own, so a simulator that somebody is using on that Mac is left alone.
+      # One of this runner's own, so a simulator that somebody is using on that Mac is left alone, and two
+      # runners on the same Mac don't share one.
       - name: Pick a simulator
         run: |
-          name="Late Developer tests"
+          name="Late Developer tests ($RUNNER_NAME)"
           udid=$(xcrun simctl list devices -j | jq -r --arg name "$name" '
             [.devices[][] | select(.name == $name and .isAvailable)][0].udid // empty')
           if [ -z "$udid" ]; then

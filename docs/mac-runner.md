@@ -27,7 +27,7 @@ On the Mac, as its owner:
    cd ~/actions-runner-late && ./svc.sh install && ./svc.sh start
    ```
 
-Then start *iPhone tests* by hand under *Actions*. The tests get a simulator of their own, "Late Developer tests", which the first run makes, so one that is open in Xcode is left alone.
+Then start *iPhone tests* by hand under *Actions*. Each runner gets a simulator of its own, "Late Developer tests" with the runner's name, which its first run makes. So one that is open in Xcode is left alone, and the Mac can have more than one runner.
 
 ## Taking it away
 
