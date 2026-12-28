@@ -31,9 +31,6 @@ final class DarkroomModel {
     private(set) var verdicts = Verdicts(photos: [])
     /// Whether the answers on screen are final. Until then a binned photo can simply be put back.
     private(set) var isFinal = false
-    /// The crops the user has undone since the suggestion was opened, by photo.
-    private(set) var undoneCrops: [String: Crop] = [:]
-    private(set) var isCropping = false
     private(set) var mayAskToNotify = false
     private(set) var statistics = Statistics()
     /// How far the user lets him go.
@@ -208,24 +205,12 @@ final class DarkroomModel {
         await refresh()
         guard let shown = suggestions.first(where: { $0.id == suggestion.id }), shown.state == .shown else { return }
         verdicts = Verdicts(photos: shown.photos.map(\.photo))
-        undoneCrops = [:]
         isFinal = false
         openID = shown.id
     }
 
     func show(_ index: Int) { verdicts.show(index) }
     func putOneBack() { verdicts.putOneBack() }
-
-    /// Undoes the crop of a photo, or puts it back.
-    func toggleCrop(of photo: SuggestedPhoto) async {
-        guard let openID, !isCropping else { return }
-        isCropping = true
-        defer { isCropping = false }
-        let crop = photo.recipe?.crop
-        guard (try? await darkroom?.crop(photo.photo, in: openID, to: crop == nil ? undoneCrops[photo.photo] : nil)) != nil else { return }
-        undoneCrops[photo.photo] = crop
-        await refresh()
-    }
 
     func judge(keep: Bool) async {
         verdicts.judge(keep: keep)

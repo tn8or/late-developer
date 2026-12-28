@@ -9,7 +9,7 @@ struct LateDeveloperMacApp: App {
 
     var body: some Scene {
         Window("Late Developer", id: MainWindow.id) {
-            RootView.forDisplay.frame(minWidth: 460, minHeight: 640)
+            RootView.forWindow.frame(minWidth: 460, minHeight: 640)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 560, height: 820)

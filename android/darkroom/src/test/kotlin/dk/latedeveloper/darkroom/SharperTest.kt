@@ -83,19 +83,6 @@ class SharperTest {
         assertEquals(2 to 2, library.looks to buffer().size)
     }
 
-    @Test fun `undoing the crop keeps the moment`() = runBlocking {
-        add(shaken, video)
-        val room = darkroom().apply { run() }
-        val item = room.show(buffer().single().id)!!
-        val key = item.photos.single().photo
-        room.crop(item.id, key, on = false)
-        val whole = previews.kept.getValue(key)
-        assertEquals(sharp.width to sharp.height, whole.width to whole.height)
-        assertTrue(Shaken.chance(whole) < 0.1)
-        room.crop(item.id, key, on = true)
-        assertEquals(item.photos.single().recipe, buffer().single().photos.single().recipe)
-    }
-
     @Test fun `the background is blurred by the depth of the moment`() = runBlocking {
         val untidy = drawn(sharp.width, sharp.height) { x, y ->
             grey(((sharp.argb[y * sharp.width + x] and 255) + if ((x / 6 + y / 6) % 2 == 0) 20 else -20).coerceIn(0, 255))
@@ -107,10 +94,9 @@ class SharperTest {
         val item = room.show(buffer().single().id)!!
         val recipe = item.photos.single().recipe!!
         assertEquals(1.25 to Touch.BOKEH, recipe.moment to recipe.touch?.kind)
-        room.crop(item.id, item.photos.single().photo, on = false)
         room.decide(item.id, setOf(item.photos.single().photo))
         room.saveKept()
-        assertEquals(4, eyes.measured.size, "chosen, developed, without the crop and saved")
+        assertEquals(3, eyes.measured.size, "chosen, developed and saved")
         assertTrue(eyes.measured.all { it.argb.contentEquals(untidy.argb) })
     }
 

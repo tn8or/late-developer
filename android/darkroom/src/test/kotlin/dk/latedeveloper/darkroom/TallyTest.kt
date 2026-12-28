@@ -2,7 +2,6 @@ package dk.latedeveloper.darkroom
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Edit
 import dk.latedeveloper.rules.Kind
@@ -68,29 +67,6 @@ class TallyTest {
         assertTrue(waiting.isEmpty())
         val stored = File(folder, "statistics.json").readText()
         assertFalse("style" in stored, stored)
-    }
-
-    @Test fun `an undone crop counts as undone, also after a restart`() = runBlocking {
-        // A small subject off to the side is worth a crop.
-        eyes.faces = listOf(Box(0.76, 0.72, 0.2, 0.25))
-        fill(1)
-        room.tally.choose(true)
-        visit.look()
-        val key = assertIs<Place.Look>(visit.place.value).review.current
-        val id = room.shelf.all.value.single().id
-        val recipe = room.shelf[id]!!.photos.single().recipe!!
-        assertTrue(recipe.crop != null, "the drawn photo is cropped")
-        visit.toggleCrop()
-        val again = Visit(room())
-        again.look()
-        assertEquals(setOf(key), assertIs<Place.Look>(again.place.value).uncropped)
-        again.toggleCrop()
-        assertEquals(emptySet(), assertIs<Place.Look>(again.place.value).uncropped)
-        again.toggleCrop()
-        val last = room()
-        last.decide(id, setOf(key))
-        assertEquals(Edit.Crop.UNDONE, last.tally.current.edits.single().crop)
-        assertTrue(last.notes.current.uncropped.isEmpty(), "and it is forgotten again")
     }
 
     @Test fun `a photo that the user shared to the app doesn't count`() = runBlocking {

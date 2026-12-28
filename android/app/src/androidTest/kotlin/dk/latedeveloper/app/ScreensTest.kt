@@ -74,7 +74,6 @@ import dk.latedeveloper.photos.PhoneAlbum
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Box
-import dk.latedeveloper.rules.Crop
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Sighting
@@ -583,7 +582,6 @@ class ScreensTest {
         val some = five.keep().bin()
         val many = (1..24).map { "$it" }
         val far = many.take(15).fold(Review(many)) { review, _ -> review.keep() }
-        val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val known = listOf("Kiks", "Pelle", "Nougat", "Ida").mapIndexed { i, name -> Known("$i", name, 1 + i * 11, photos[i], isHidden = i == 1) }
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "drying" to Page.Drying(2, listOf(0.85, 0.5, 0.17).mapIndexed { i, clarity -> Page.Drying.Hanging(photos[i], clarity) }),
@@ -592,10 +590,10 @@ class ScreensTest {
             "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Straightened it up.")), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),
             "ready-names" to Page.Ready(Words(say("Found that trip with Ida, Karamel and Nougat from last September."), say("Five of them.")), photos),
-            "look" to Page.Look(Review(listOf("a")), false, say("Straightened it up."), photos[0], photos[2], Cropped(photos[0], crop)),
+            "look" to Page.Look(Review(listOf("a")), false, say("Straightened it up."), photos[0], photos[2]),
             "look-tall" to Page.Look(Review(listOf("a")), false, say("Took the colour out."), photos[1], photos[1]),
-            "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), strip),
-            "look-long-series" to Page.Look(far, true, say("Lifted the shadows a bit."), photos[2], photos[3], Cropped(photos[2], null), many.associateWith { photos[it.toInt() % 5] }),
+            "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], strip = strip),
+            "look-long-series" to Page.Look(far, true, say("Lifted the shadows a bit."), photos[2], photos[3], strip = many.associateWith { photos[it.toInt() % 5] }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,

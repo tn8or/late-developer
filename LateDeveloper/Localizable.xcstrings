@@ -221,16 +221,6 @@
         }
       }
     },
-    "Crop again" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beskær igen"
-          }
-        }
-      }
-    },
     "Cropping scissors, lively colours and focus on your subject." : {
       "localizations" : {
         "da" : {
@@ -1540,16 +1530,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fortryd"
-          }
-        }
-      }
-    },
-    "Undo crop" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vis hele"
           }
         }
       }

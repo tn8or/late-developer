@@ -170,17 +170,13 @@ class PhotoModel(
                 photo.recipe?.let { developed(photo.photo, it, STRIP_AT) }?.let { photo.photo to it }
             }.toMap(),
         )
-        // While the crop is undone the old pictures stay until the new ones are there. Another photo starts empty.
+        // The old pictures stay until the new ones are there. Another photo starts empty.
         val shown = page.value as? Page.Look
         if (shown?.review?.current != key) emit(look)
-        else emit(look.copy(before = shown.before, after = shown.after, crop = shown.crop))
+        else emit(look.copy(before = shown.before, after = shown.after))
 
-        val before = picture("before $key ${recipe.crop}") { room.before(place.id, key)?.toBitmap()?.asImageBitmap() }
-        val hasCrop = recipe.crop != null || key in place.uncropped
-        val whole = if (!hasCrop) null else picture("whole $key") {
-            room.original(key)?.let { darkroom.library.picture(it, 320) }?.toBitmap()?.asImageBitmap()
-        }
-        emit(look.copy(before = before, after = developed(key, recipe, 1600), crop = whole?.let { Cropped(it, recipe.crop) }))
+        val before = picture("before $key") { room.before(place.id, key)?.toBitmap()?.asImageBitmap() }
+        emit(look.copy(before = before, after = developed(key, recipe, 1600)))
     }
 
     private suspend fun binned(language: Language) = Page.Bin(room.binned().mapNotNull { item ->
@@ -255,7 +251,6 @@ class PhotoModel(
     override fun keep() = tap { it.keep() }
     override fun bin() = tap { it.bin() }
     override fun keepRest() = tap { it.keepRest() }
-    override fun toggleCrop() = tap { it.toggleCrop() }
     override fun putBack(id: String) = tap { it.putBack(id) }
     override fun putOneBack() = tap { it.putOneBack() }
     override fun moveOn() = tap { it.moveOn() }

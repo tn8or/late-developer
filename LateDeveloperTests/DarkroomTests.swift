@@ -715,31 +715,17 @@ struct DarkroomTests {
         #expect(try await angle(LeaningEyes(again: Box(x: 0.4, y: 0.4, width: 0.2, height: 0.2))) == 0, "only a part of it")
     }
 
-    @Test func aCropCanBeUndoneAndPutBack() async throws {
+    @Test func upCloseIsTheSamePartOfThePhoto() async throws {
         let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)])
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(horizon: 4), seed: 1, now: { noon })
         await darkroom.work()
         let made = try #require(await darkroom.suggestions.first)
-        let photo = try #require(made.photos.first), recipe = try #require(photo.recipe), crop = try #require(recipe.crop)
-        func width() async throws -> Int { try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: made))).width }
-        let cropped = try await width()
+        let photo = try #require(made.photos.first)
+        #expect(photo.recipe?.crop != nil)
+        let cropped = try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: made))).width
         #expect(cropped < 400)
         let closeUp = try await darkroom.closeUp(of: photo.photo, in: made.id)
         #expect(closeUp.width == cropped, "the same part of the photo up close")
-
-        try await darkroom.show(made.id)
-        try await darkroom.crop(photo.photo, in: made.id, to: nil)
-        let whole = try #require(await darkroom.suggestions.first?.photos.first?.recipe)
-        #expect(whole.crop == nil && whole.style == recipe.style && whole.balance == recipe.balance)
-        #expect(try await width() == 400)
-
-        try await darkroom.crop(photo.photo, in: made.id, to: crop)
-        #expect(try await width() == cropped)
-
-        try await darkroom.crop(photo.photo, in: made.id, to: nil)
-        try await darkroom.decide(made.id, keep: [photo.photo])
-        await darkroom.work()
-        #expect(try Picture(file: try #require(await library.saved.first).copy).width == 800, "saved in the original's full shape")
     }
 
     @Test func aShakenPhotoGivesWayToASharperMoment() async throws {
@@ -764,11 +750,10 @@ struct DarkroomTests {
         #expect(second.photos.first?.recipe?.moment == 1.25)
         #expect(second.freedom == "steady")
         try await darkroom.show(second.id)
-        try await darkroom.crop(photo, in: second.id, to: nil)
         try await darkroom.decide(second.id, keep: [photo])
         await darkroom.work()
         let copy = try Picture(file: try #require(await library.saved.first).copy)
-        #expect(copy.width == 512 && Shaken.chance(in: copy) < 0.1, "saved from the video")
+        #expect(copy.width <= 512 && Shaken.chance(in: copy) < 0.1, "saved from the video")
 
         let looks = await library.looks
         await darkroom.work()
@@ -818,7 +803,6 @@ struct DarkroomTests {
         let made = try #require(await darkroom.suggestions.first), photo = try #require(made.photos.first)
         #expect(photo.recipe?.moment == 1.25 && photo.recipe?.touch?.kind == .bokeh)
         try await darkroom.show(made.id)
-        try await darkroom.crop(photo.photo, in: made.id, to: nil)
         try await darkroom.decide(made.id, keep: [photo.photo])
         await darkroom.work()
         #expect(await library.saved.count == 1)
@@ -876,8 +860,6 @@ struct DarkroomTests {
         #expect(photo.recipe?.touch?.kind == .bokeh)
         try await darkroom.show(trip.id)
         let preview = try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: trip)))
-        try await darkroom.crop(photo.photo, in: trip.id, to: .whole)
-        let cropped = try Picture(file: Data(contentsOf: await darkroom.preview(of: photo.photo, in: trip)))
         try await darkroom.decide(trip.id, keep: [photo.photo])
         await darkroom.work()
 
@@ -888,7 +870,7 @@ struct DarkroomTests {
                 .reduce(0) { $0 + abs(Int(picture.rgba[(start + $1) * 4]) - Int(picture.rgba[(start + $1 + 1) * 4])) }
         }
         let copy = try Picture(file: try #require(await library.saved.first).copy)
-        for picture in [preview, cropped, copy] {
+        for picture in [preview, copy] {
             let pet = unrest(picture, 0.4..<0.6, row: 0.6), garden = unrest(picture, 0.4..<0.6, row: 0.1)
             #expect(garden * 3 < pet, "\(garden) and \(pet)")
         }
@@ -1165,29 +1147,17 @@ extension DarkroomTests {
         #expect(await restarted.statistics.choice == false)
     }
 
-    @Test func anUndoneCropIsCountedAlsoAfterARestart() async throws {
-        let folder = try prepared(decided: 0), library = FakeLibrary([LibraryPhoto(id: "a", taken: noon)])
-        let first = try Darkroom(folder: folder, library: PlainLibrary(library), eyes: FakeEyes(), now: { noon })
+    @Test func anAnswerIsCountedAlsoAfterARestart() async throws {
+        let folder = try prepared(decided: 0)
+        let first = try Darkroom(folder: folder, library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
         try await first.allowStatistics(true)
         try await first.show("new")
-        try await first.crop("a", in: "new", to: nil)
 
-        let second = try Darkroom(folder: folder, library: PlainLibrary(library), eyes: FakeEyes(), now: { noon })
+        let second = try Darkroom(folder: folder, library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
         try await second.decide("new", keep: [])
         let counted = try #require(await second.statistics.edits.first)
         #expect(counted.count == 1)
-        #expect(counted.edit.crop == .undone && counted.edit.style == "warm" && !counted.edit.kept && !counted.edit.series)
-    }
-
-    @Test func aCropThatIsPutBackIsNotUndone() async throws {
-        let library = PlainLibrary(FakeLibrary([LibraryPhoto(id: "a", taken: noon)]))
-        let darkroom = try Darkroom(folder: prepared(decided: 0), library: library, eyes: FakeEyes(), now: { noon })
-        try await darkroom.allowStatistics(true)
-        try await darkroom.show("new")
-        try await darkroom.crop("a", in: "new", to: nil)
-        try await darkroom.crop("a", in: "new", to: .whole)
-        try await darkroom.decide("new", keep: ["a"])
-        #expect(await darkroom.statistics.edits.map(\.edit.crop) == [.little])
+        #expect(counted.edit.crop == .little && counted.edit.style == "warm" && !counted.edit.kept && !counted.edit.series)
     }
 
     @Test func sendsOnceAWeekAndTriesOnceADay() async throws {
@@ -1236,23 +1206,6 @@ extension DarkroomTests {
         #expect(model.screen != .question)
         #expect(model.statistics.choice == true)
     }
-}
-
-/// Has the same ids everywhere.
-private struct PlainLibrary: PhotoLibrary {
-    let library: FakeLibrary
-
-    init(_ library: FakeLibrary) { self.library = library }
-
-    func photos() async -> [LibraryPhoto] { await library.photos() }
-    func picture(of id: String, longestSide: Int, mayDownload: Bool) async throws -> CGImage {
-        try await library.picture(of: id, longestSide: longestSide, mayDownload: mayDownload)
-    }
-    func original(of id: String, mayDownload: Bool) async throws -> Data { try await library.original(of: id, mayDownload: mayDownload) }
-    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async { await library.save(copy, nextTo: id, recipe: recipe, mayDownload: mayDownload) }
-    func add(_ copy: Data, taken: Date) async { await library.add(copy, taken: taken) }
-    func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
-    func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }
 }
 
 struct PictureTests {

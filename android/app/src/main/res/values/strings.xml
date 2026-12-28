@@ -35,8 +35,6 @@
     <string name="keep_all">Keep all %1$s</string>
     <string name="keep_rest">Keep the rest</string>
     <string name="original_stays">Your original stays as it was.</string>
-    <string name="undo_crop">Undo crop</string>
-    <string name="crop_again">Crop again</string>
     <string name="full_screen">See it on the whole screen</string>
 
     <!-- After a decision -->
