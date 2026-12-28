@@ -293,6 +293,9 @@ class Darkroom(
     /** Whether the next find is ready, but has to wait for its time. */
     val isDrying: Boolean get() = DarkroomTime.next(shelf.all.value, clock(), ::takenAt)?.let { it.opens > now } == true
 
+    /** What hangs up to dry meanwhile, the next one first. */
+    fun line(): List<DarkroomTime.Hanging> = DarkroomTime.line(shelf.all.value, clock(), ::takenAt)
+
     /** When the first photo was taken, in seconds since 1970. Null if it hasn't been found again after a move. */
     private fun takenAt(item: Suggestion): Long? = item.photos.firstOrNull()?.let { taken(it.photo) }?.seconds
 

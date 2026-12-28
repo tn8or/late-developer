@@ -116,6 +116,14 @@ class SharedRulesTest {
         assertEquals(case.text("name"), case.text("opens")?.let { moment(it).seconds }, next?.opens)
     }
 
+    @Test fun hangsTheNextOnesUpToDry() = Shared.cases("darkroom-time.json", "line").forEach { case ->
+        val (finds, taken) = finds(case)
+        val line = DarkroomTime.line(finds, moment(case.text("now")!!)) { taken[it.id] }
+        val expected = case.list("line").map { it as JsonObject }
+        assertEquals(case.text("name"), expected.map { it.text("id") }, line.map { it.suggestion.id })
+        expected.zip(line).forEach { (one, hanging) -> assertEquals(case.text("name"), one.number("clarity")!!, hanging.clarity, 1e-5) }
+    }
+
     @Test fun knowsWhichPhotosAreNew() = Shared.cases("darkroom-time.json", "newSince").forEach { case ->
         val (finds, taken) = finds(case)
         assertEquals(case.text("name"), case.text("since")?.let { moment(it).seconds }, DarkroomTime.newSince(finds) { taken[it.id] })

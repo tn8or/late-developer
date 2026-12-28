@@ -84,16 +84,97 @@ struct NothingScreen: View {
     }
 }
 
-/// The next find is ready, but he only brings out one a day.
+/// The next find is ready, but its time hasn't come. It hangs on the line and slowly clears up.
 struct DryingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
         Stage(room: .quiet, title: Text("The next one is hanging up to dry."), line: Text("He won’t be rushed.")) {
-            Dodge(mood: .asleep).frame(maxHeight: 360)
+            VStack(spacing: 8) {
+                DryingLine(model: model).padding(.horizontal, -24)
+                Dodge(mood: .asleep).frame(maxHeight: 300)
+            }
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
         }
+        .task {
+            // They clear up while someone looks, and the first one is taken down when its time comes.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                await model.refresh()
+            }
+        }
+    }
+}
+
+/// The next few finds on a sagging line, the next one first and the clearest.
+private struct DryingLine: View {
+    let model: DarkroomModel
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            ForEach(Array(model.line.enumerated()), id: \.element.suggestion.id) { place, hanging in
+                DryingPrint(hanging: hanging, model: model)
+                    .frame(maxWidth: 124)
+                    .rotationEffect(.degrees([-3, 2, -2][place % 3]), anchor: .top)
+                    // The line hangs lowest in the middle.
+                    .padding(.top, model.line.count == 3 && place != 1 ? 0 : 6)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            Sag().stroke(Color.ink, lineWidth: 4).frame(height: 22)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private struct Sag: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path {
+                $0.move(to: CGPoint(x: rect.minX, y: rect.minY))
+                $0.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.maxY * 2))
+            }
+        }
+    }
+}
+
+/// A print that isn't ready to be looked at.
+private struct DryingPrint: View {
+    let hanging: DarkroomTime.Hanging
+    let model: DarkroomModel
+    @State private var image: CGImage?
+
+    /// Most of it comes at the end, so the find isn't given away.
+    private var murk: Double { 1 - hanging.clarity * hanging.clarity }
+
+    var body: some View {
+        Color.ink
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                GeometryReader { space in
+                    if let image {
+                        Image(decorative: image, scale: 1).resizable().scaledToFill()
+                            .frame(width: space.size.width, height: space.size.height)
+                            .blur(radius: space.size.width * 0.16 * murk, opaque: true)
+                            .overlay(Color.ink.opacity(0.9 * murk))
+                    }
+                }
+            }
+            .clipped()
+            .padding([.horizontal, .top], 7)
+            .padding(.bottom, 20)
+            .background(.white)
+            .border(Color.ink, width: 4)
+            .overlay(alignment: .top) {
+                RoundedRectangle(cornerRadius: 4).fill(Color(hex: 0xFF5A43)).strokeBorder(Color.ink, lineWidth: 3)
+                    .frame(width: 12, height: 28).offset(y: -12)
+            }
+            .task(id: hanging.suggestion.id) {
+                guard let photo = hanging.suggestion.photos.first(where: { $0.recipe != nil })?.photo else { return }
+                image = await model.after(photo, in: hanging.suggestion, side: 400)
+            }
     }
 }
 

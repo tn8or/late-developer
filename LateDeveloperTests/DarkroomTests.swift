@@ -423,6 +423,9 @@ struct DarkroomTests {
         try await darkroom.decide(first.id, keep: [])
         await model.refresh()
         #expect(model.screen == .drying)
+        let coming = await darkroom.upcoming()
+        #expect(coming != nil && model.line.first?.suggestion == coming?.suggestion)
+        #expect(model.line.allSatisfy { $0.suggestion.id != first.id && $0.clarity < 1 })
         // What is taken back doesn't wait.
         await model.undo(first)
         repeat { try await Task.sleep(for: .seconds(0.3)) } while model.isWorking

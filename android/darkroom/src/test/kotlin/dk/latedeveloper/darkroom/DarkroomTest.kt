@@ -342,6 +342,8 @@ class DarkroomTest {
         assertNull(room.tell(Language.ENGLISH), "the next one is still drying")
         assertTrue(room.isDrying)
         assertNull(room.next())
+        assertTrue(room.line().isNotEmpty())
+        assertTrue(room.line().none { it.suggestion.id == opened.id || it.clarity >= 1 })
         now += DAY
         assertNotNull(room.tell(Language.ENGLISH))
         now += DAY + 11 * 3_600
