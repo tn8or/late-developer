@@ -5,7 +5,7 @@ name: iPhone tests
 # - A test failed (✘ in the log): the iPhone does something else than the Mac. Fix it.
 # - No answer, or the job was cut off: the Mac froze. Re-run the job, or let it be.
 # The simulator's own programs take every processor of GitHub's 3-core Macs, and one run in four froze. So they
-# get the lowest priority (ci/quiet-simulator.sh), and the "watch" lines in the log say what the Mac was busy
+# get the lowest priority once the tests run (ci/quiet-simulator.sh), and the "watch" lines in the log say what the Mac was busy
 # with (LATE-128). Memory is not short.
 # These made no difference to the load: a smaller iPhone, a newer iOS, updating the simulator's shared cache, fewer
 # background programs, no logging, and a simulator that had been started before (LATE-108).
@@ -37,7 +37,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,13 +55,13 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
       # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
-      # and widgets first, which leaves no room for the tests. Usually 13 to 17 minutes, all but 2 of them starting up.
+      # and widgets first, which leaves no room for the tests. Usually 8 minutes, most of it starting up.
       # Last, because the simulator can leave the Mac too busy to do anything afterwards.
       - name: Test
-        timeout-minutes: 25
+        timeout-minutes: 18
         run: |
           # The Mac's own search index, which otherwise reads every file the simulator writes.
           sudo mdutil -a -i off >/dev/null 2>&1 || true
           ci/watch-mac.sh 30 &
           ci/quiet-simulator.sh &
-          ci/run-tests.sh 1260
+          ci/run-tests.sh 900
