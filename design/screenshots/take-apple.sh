@@ -53,3 +53,6 @@ for language in en da; do
     fi
   done
 done
+
+# A running simulator slows the Mac so much that the next step may never end.
+if [ "$DEVICE" = iphone ]; then xcrun simctl shutdown "$UDID"; fi
