@@ -32,6 +32,7 @@ import dk.latedeveloper.rules.Suggestion
 import dk.latedeveloper.rules.Taste
 import dk.latedeveloper.rules.Touch
 import dk.latedeveloper.rules.choose
+import dk.latedeveloper.rules.lightOfFace
 import dk.latedeveloper.rules.of
 import dk.latedeveloper.rules.ranks
 import dk.latedeveloper.rules.shrunk
@@ -293,6 +294,9 @@ class Darkroom(
     /** Whether the next find is ready, but has to wait for its time. */
     val isDrying: Boolean get() = DarkroomTime.next(shelf.all.value, clock(), ::takenAt)?.let { it.opens > now } == true
 
+    /** What hangs up to dry meanwhile, the next one first. */
+    fun line(): List<DarkroomTime.Hanging> = DarkroomTime.line(shelf.all.value, clock(), ::takenAt)
+
     /** When the first photo was taken, in seconds since 1970. Null if it hasn't been found again after a move. */
     private fun takenAt(item: Suggestion): Long? = item.photos.firstOrNull()?.let { taken(it.photo) }?.seconds
 
@@ -341,9 +345,11 @@ class Darkroom(
         tally.count(Edit.decided(shown, keep, uncropped(id)), now)
         val kept = decided.state == State.KEPT
         val reason = notes.current.reasons[id]
-        val style = shown.photos.firstNotNullOfOrNull { it.recipe?.style?.name }
+        val answers = Taste.answers(shown.photos.mapNotNull { photo -> photo.recipe?.let { it.style.name to (photo.photo in keep) } })
         notes.change { noted ->
-            noted.copy(taste = Taste.keys(shown.kind, style, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }.weights, reasons = noted.reasons - id, uncropped = noted.uncropped - id)
+            val taste = Taste.keys(shown.kind, null, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }
+            val all = answers.fold(taste) { learned, (style, isKept) -> Taste.keys(Kind.ASKED, style, null).fold(learned) { it, key -> it.after(key, isKept) } }
+            noted.copy(taste = all.weights, reasons = noted.reasons - id, uncropped = noted.uncropped - id)
         }
         return decided
     }
@@ -710,26 +716,31 @@ class Darkroom(
         val faces = eyes.faces(picture)
         val scene = Seeing.scene(picture, faces, Seeing.things(picture, eyes::things))
         val others = suggestion.photos.filter { it.photo != key }
-        // One that was kept before has its own.
-        val style = others.firstNotNullOfOrNull { other -> other.recipe?.takeIf { alone(suggestion, other.photo) == null } }?.style ?: style(others.mapNotNull { looked.withKey(it.photo) }, light, faces.isNotEmpty())
+        val style = style(suggestion, key, light, faces.isNotEmpty())
         currentCoroutineContext().ensureActive()
         // One extra in a series is plenty.
         val touch = if (scene.subject == null || others.any { other -> (other.recipe ?: alone(suggestion, other.photo)?.photos?.find { it.photo == other.photo }?.recipe)?.touch != null }) null else Touch.choose(scene, picture, eyes.depth(picture))
         // A bend is made to fit the whole photo.
         val crop = if (touch?.kind == Touch.FISHEYE) null else Cropper.choose(scene, Seeing.turned(picture, scene, eyes::things))
-        return Recipe(balance = Balance.of(light, faces.isNotEmpty()), style = style, crop = crop, touch = touch, moment = moment?.seconds)
+        return Recipe(balance = Balance.of(light, faces.map(picture::lightOfFace), style), style = style, crop = crop, touch = touch, moment = moment?.seconds)
     }
 
     /** Looked at the same way as when the recipe was made. Null if the recipe doesn't need it. */
     private suspend fun depth(recipe: Recipe, original: LibraryPhoto): Depth? =
         if (recipe.touch?.kind == Touch.BOKEH) picture(original, SEE_AT, recipe.moment)?.let(eyes::depth) else null
 
-    /** One look for the whole series, chosen from all the photos together. */
-    private suspend fun style(others: List<LookedAt>, light: Measured, hasFaces: Boolean) = StyleName.choose(
-        others.map { it.light } + light,
-        hasFaces || others.any { other -> original(other.key)?.let { library.picture(it, SEE_AT) }?.let(eyes::faces)?.isNotEmpty() == true },
-        taste,
-    ).style
+    /** The photos in a series are given their styles together. */
+    private suspend fun style(suggestion: Suggestion, key: String, light: Measured, hasFaces: Boolean): Style {
+        val lights = suggestion.photos.mapNotNull { photo -> if (photo.photo == key) key to light else looked.withKey(photo.photo)?.let { photo.photo to it.light } }
+        val anyFaces = hasFaces || lights.any { (other, _) ->
+            other != key && original(other)?.let { library.picture(it, SEE_AT) }?.let(eyes::faces)?.isNotEmpty() == true
+        }
+        if (!suggestion.kind.isSeries) return StyleName.choose(lights.map { it.second }, anyFaces, taste).style
+        // One that was kept before has its own.
+        val colour = suggestion.photos.filter { it.photo != key && alone(suggestion, it.photo) == null }
+            .firstNotNullOfOrNull { photo -> photo.recipe?.let { StyleName.of(it.style.name) }?.takeIf { it != StyleName.MONO } }
+        return StyleName.chooseSeries(lights.map { it.second }, anyFaces, taste, colour)[lights.indexOfFirst { it.first == key }].style
+    }
 
     /** The same for the same photo, and different for photos that look alike. */
     private fun copyName(id: String, key: String) = "${id.take(8)}-${UUID.nameUUIDFromBytes(key.toByteArray()).toString().take(8)}"

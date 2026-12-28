@@ -10,7 +10,7 @@
     <string name="nothing_title">Nothing worth waking you for.</string>
     <string name="nothing_line">He’ll have another go next time you charge.</string>
     <string name="drying_title">The next one is hanging up to dry.</string>
-    <string name="drying_line">One a day. He won’t be rushed.</string>
+    <string name="drying_line">He won’t be rushed.</string>
     <!-- Before the first time on the charger -->
     <string name="not_started_title">He hasn’t started yet.</string>
     <string name="not_started_line">Put the phone on its charger, and he’ll go through your photos.</string>

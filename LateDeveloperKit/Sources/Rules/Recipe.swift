@@ -32,12 +32,14 @@ public struct Balance: Codable, Equatable, Sendable {
     public var colour = 1.0
     /// How much small differences in brightness stand out, from 0 to 1. Always 0 for a photo with faces.
     public var clarity = 0.0
+    /// How much of the extra colour is kept away from colours like skin, from 0 to 1. Always 1 for a photo with faces.
+    public var skin = 0.0
 
     public static let none = Balance(exposure: 0, shadows: 0, red: 1, green: 1, blue: 1)
 }
 
 extension Balance {
-    /// Recipes from before `haze`, `colour` and `clarity` are read as having none of them.
+    /// Recipes from before `haze`, `colour`, `clarity` and `skin` are read as having none of them.
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         exposure = try values.decode(Double.self, forKey: .exposure)
@@ -48,6 +50,7 @@ extension Balance {
         haze = try values.decodeIfPresent(Double.self, forKey: .haze) ?? 0
         colour = try values.decodeIfPresent(Double.self, forKey: .colour) ?? 1
         clarity = try values.decodeIfPresent(Double.self, forKey: .clarity) ?? 0
+        skin = try values.decodeIfPresent(Double.self, forKey: .skin) ?? 0
     }
 }
 

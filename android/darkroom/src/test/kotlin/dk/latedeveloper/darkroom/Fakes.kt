@@ -34,9 +34,13 @@ internal class FakeLibrary : Library {
     }
 
     /** Every photo looks different. */
+    /** Set it before the photos are added. */
+    var hasColour = false
+
     fun scene(id: Long, shade: Int = 0) = drawn(120, 90) { x, y ->
         val block = (x / 14 * 31 + y / 12 * 17 + id * 7919).hashCode() * 2654435 ushr 8 and 127
-        grey((block + 60 + shade).coerceIn(0, 255))
+        val light = (block + 60 + shade).coerceIn(0, 255)
+        if (hasColour) (255 shl 24) or (light shl 16) or (light * 4 / 5 shl 8) or (light * 7 / 10) else grey(light)
     }
 
     override suspend fun photos() = if (access) entries.values.map { it.photo } else null
