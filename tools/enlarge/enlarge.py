@@ -173,6 +173,8 @@ def main():
     options.add_argument("--apple", action="store_true", help="also try Apple's own enlarging")
     options.add_argument("--models", type=Path, default=Path.home() / ".cache/late-developer-enlarge")
     chosen = options.parse_args()
+    if chosen.results.resolve().is_relative_to(chosen.photos.resolve()):
+        options.error("RESULTS must be outside PHOTOS, or the sheets are enlarged next time.")
     try:
         from pillow_heif import register_heif_opener
         register_heif_opener()
@@ -230,7 +232,8 @@ def main():
         for number, (name, pixels) in enumerate(shown):
             sheet.paste(picture(pixels), (number * (size[0] + 10), 40))
             ImageDraw.Draw(sheet).text((number * (size[0] + 10) + 5, 5), name, "black", font_size=26)
-        sheet.save(chosen.results / f"{file.stem}-zoom{zoom:.2f}.jpg", quality=93)
+        name = "_".join(file.relative_to(chosen.photos).parts).replace(".", "-")
+        sheet.save(chosen.results / f"{name}-zoom{zoom:.2f}.jpg", quality=93)
 
 
 if __name__ == "__main__":
