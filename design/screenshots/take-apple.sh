@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Takes the plain screens for the App Store with a debug build, in English and Danish.
+# Each page writes a file when it is ready. On the Mac that file is the picture itself.
+#
+# Usage: take-apple.sh iphone LateDeveloper.app output-folder simulator
+#        take-apple.sh mac LateDeveloper.app output-folder
+
+set -euo pipefail
+
+DEVICE=$1 APP=$2 OUT=$3 UDID=${4:-}
+ID=dk.latedeveloper.app
+HERE=$(cd "$(dirname "$0")" && pwd)
+PHOTOS=$(cd "$HERE/../photos/originals" && pwd)
+WORK=$(mktemp -d)
+
+if [ "$DEVICE" = iphone ]; then
+  xcrun simctl bootstatus "$UDID" -b
+  xcrun simctl install "$UDID" "$APP"
+  xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 \
+    --batteryState charged --batteryLevel 100
+fi
+
+for language in en da; do
+  mkdir -p "$OUT/$language"
+  [ $language = da ] && locale=da_DK || locale=en_GB
+  for page in 01-found 02-before-and-after 03-trip 04-one-by-one 05-working 06-saved; do
+    done=$WORK/$language-$page.png
+    # Every flag has a value: otherwise the Mac takes a later one for a file to open.
+    arguments=(-AppleLanguages "($language)" -AppleLocale $locale -sampleStore $page -photos "$PHOTOS" -done "$done")
+    if [ "$DEVICE" = iphone ]; then
+      xcrun simctl launch --terminate-running-process "$UDID" $ID "${arguments[@]}"
+    else
+      open -n --stdout "$WORK/app.log" "$APP" --args "${arguments[@]}"
+    fi
+    for ((second = 0; second < 150; second++)); do [ -e "$done" ] && break; sleep 1; done
+    if [ ! -e "$done" ]; then
+      echo "::error::$language/$page was never ready"
+      cat "$WORK/app.log" 2>/dev/null || true
+      exit 1
+    fi
+    if [ "$DEVICE" = iphone ]; then
+      xcrun simctl io "$UDID" screenshot "$OUT/$language/$page.png"
+    else
+      mv "$done" "$OUT/$language/$page.png"
+      pkill -x LateDeveloper || true
+      sleep 1
+    fi
+  done
+done

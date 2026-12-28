@@ -1,0 +1,71 @@
+name: App Store screenshots
+
+# The plain screens for the App Store: the real app on an iPhone simulator and a Mac, with the demo photos.
+# See design/screenshots/README.md. Uses two Macs, so on a pull request it only runs when its own parts change.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - design/screenshots/take-apple.sh
+      - LateDeveloper/Screens/StoreSample.swift
+      - .github/workflows/app-store-screenshots.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  take:
+    name: ${{ matrix.device }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, mac]
+    env:
+      DEVICE: ${{ matrix.device }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select newest stable Xcode
+        uses: ./.github/actions/select-xcode
+      - name: Build for the simulator
+        if: matrix.device == 'iphone'
+        run: |
+          # The largest screen, which the App Store scales down for the others.
+          UDID=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | endswith("Pro Max"))][0].udid // empty')
+          [ -n "$UDID" ]
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -configuration Debug -destination "id=$UDID" -derivedDataPath build -quiet
+          echo "APP=build/Build/Products/Debug-iphonesimulator/LateDeveloper.app" >> "$GITHUB_ENV"
+      - name: Build for the Mac
+        if: matrix.device == 'mac'
+        # Without the sandbox, so it can read the demo photos and write the pictures.
+        run: |
+          xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
+            -configuration Debug -destination platform=macOS,arch=arm64 -derivedDataPath build -quiet \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=
+          echo "APP=build/Build/Products/Debug/LateDeveloper.app" >> "$GITHUB_ENV"
+      - name: Take the screenshots
+        timeout-minutes: 30
+        run: design/screenshots/take-apple.sh "$DEVICE" "$APP" "raw/$DEVICE" "${UDID:-}"
+      - name: Pictures in the log
+        if: ${{ !cancelled() }}
+        # For readers who can't reach the artifact.
+        run: |
+          find raw -name '*.png' | sort | while read -r f; do
+            echo "SCREENSHOT-BEGIN $f"; base64 -i "$f" | fold -w 1000; echo; echo SCREENSHOT-END
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: raw-${{ matrix.device }}
+          path: raw
+          if-no-files-found: ignore
