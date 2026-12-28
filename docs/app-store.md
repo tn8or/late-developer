@@ -57,7 +57,7 @@ Your phone is full of photos you meant to look at again. You probably won't.
 
 So Late Developer does it for you. While your iPhone is charging, or your Mac is on power, it goes through your library and picks a photo (or a small series) worth another look. It develops a copy, and you get a before and after. Keep it or bin it. That's about it.
 
-The one doing the work is Dodge. He's a small film canister in an apron. He sorts out the light and colours, straightens the horizon if it needs it, and crops when that helps. Then he tells you what he did, without making a fuss about it.
+The one doing the work is Dodge. He's a small film canister in an apron. He sorts out the light and colours, straightens the horizon if it needs it, and crops when that helps. Then he shows you, without making a fuss about it.
 
 He can also spot a trip or a busy day, pick out the photos and give them the same look, so they belong together. And if you let him, he'll go through the video in a shaken Live Photo to find a sharper moment.
 
@@ -111,7 +111,7 @@ Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får d
 
 Så det gør Late Developer for dig. Mens din iPhone lader, eller din Mac er på strøm, går den dit bibliotek igennem og finder et billede (eller en lille serie), der er værd at kigge på en gang til. Den fremkalder en kopi, og så får du et før og efter. Gem det eller kassér det. Det er sådan set det.
 
-Det er Dodge, der laver arbejdet. Han er en lille filmrulle i forklæde. Han får styr på lys og farver, retter horisonten op, hvis den trænger til det, og beskærer, når det hjælper. Bagefter fortæller han, hvad han har gjort - uden at gøre det store nummer ud af det.
+Det er Dodge, der laver arbejdet. Han er en lille filmrulle i forklæde. Han får styr på lys og farver, retter horisonten op, hvis den trænger til det, og beskærer, når det hjælper. Bagefter viser han dig det - uden at gøre det store nummer ud af det.
 
 Han kan også få øje på en tur eller en travl dag, finde billederne frem og give dem samme udtryk, så de passer sammen. Og hvis han må for dig, leder han videoen i et rystet Live Photo igennem efter et skarpere øjeblik.
 
@@ -177,7 +177,7 @@ Your phone is full of photos you meant to look at again. You probably won't.
 
 So Late Developer does it for you. While your iPhone or Mac is on power, it goes through the library, picks a photo (or a small series) worth another look, and develops a copy. Light, colour, crop, and it straightens the horizon if it needs it. When there's something to see, it tells you. Never at night, though. You get a before and after, and you keep it or bin it. That's about it.
 
-The one doing the work is Dodge, a small film canister in an apron. He tells you what he did, and he rarely gets excited about it. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video.
+The one doing the work is Dodge, a small film canister in an apron. He shows you what he made of it, and he rarely gets excited about it. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video.
 
 The photos are developed on your own device, and the app never uploads them. The original is left alone. No account, no ads, no tracking.
 

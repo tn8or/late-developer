@@ -11,7 +11,6 @@ import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
 import dk.latedeveloper.photos.draw
 import dk.latedeveloper.photos.toBitmap
-import dk.latedeveloper.rules.Caption
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
@@ -82,7 +81,7 @@ class PhotoModel(
                 if (page !is Page.Drying) break
                 delay(60_000)
             }
-            is Place.Look -> look(place, now.language)
+            is Place.Look -> look(place)
             is Place.Done -> emit(Page.Done(place.id, place.review))
             Place.Saving -> emit(Page.Saving())
             Place.NotSaved -> emit(Page.Saving(failed = true))
@@ -159,13 +158,13 @@ class PhotoModel(
         developed(first.photo, first.recipe!!, 400)?.let { Page.Drying.Hanging(it, one.clarity) }
     }
 
-    private suspend fun FlowCollector<Page>.look(place: Place.Look, language: Language) {
+    private suspend fun FlowCollector<Page>.look(place: Place.Look) {
         val item = room.shelf[place.id] ?: return
         val key = place.review.current
         val recipe = item.photos.find { it.photo == key }?.recipe ?: return
         val isSeries = item.kind.isSeries
         val look = Page.Look(
-            place.review, isSeries, Caption.done(recipe, language, Caption.turn(key, item, room.shelf.all.value)), before = null, after = null,
+            place.review, isSeries, before = null, after = null,
             strip = if (!isSeries) emptyMap() else item.photos.mapNotNull { photo ->
                 photo.recipe?.let { developed(photo.photo, it, STRIP_AT) }?.let { photo.photo to it }
             }.toMap(),

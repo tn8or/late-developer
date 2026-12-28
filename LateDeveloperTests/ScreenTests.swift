@@ -93,16 +93,20 @@ struct FoundTests {
 
     @Test func splitsTheWordsForASeries() {
         let taken = Moment(seconds: 1_798_286_400 - 160 * 86_400, offset: 0)
-        let found = Found(kind: .trip, taken: taken, now: now, count: 5, recipe: nil, in: .english)
+        let found = Found(kind: .trip, taken: taken, now: now, count: 5, in: .english)
         #expect(found.title == "Found that trip from last July.")
         #expect(found.line == "Five of them.")
-        let danish = Found(kind: .trip, taken: taken, now: now, count: 5, recipe: nil, in: .danish)
+        let danish = Found(kind: .trip, taken: taken, now: now, count: 5, in: .danish)
         #expect(danish.title == "Fandt den der tur fra sidste juli.")
         #expect(danish.line == "Fem billeder.")
     }
 
     @Test func saysNothingAboutADateItDoesNotKnow() {
-        #expect(Found(kind: .single, taken: nil, now: now, count: 1, recipe: nil, in: .english).title == "Found one.")
+        #expect(Found(kind: .single, taken: nil, now: now, count: 1, in: .english).title == "Found one.")
+    }
+
+    @Test func leavesItToThePhotoToShowWhatWasDone() {
+        #expect(Found(kind: .single, taken: now, now: now, count: 1, in: .english).line == "")
     }
 }
 
@@ -355,19 +359,20 @@ struct FittingTests {
         let suggestion = try #require(Suggestion.binned("a")), series = try ready(["a", "b", "c", "d", "e"])
         // Long words: September 2022, seen in December 2026.
         let isDanish = language == "da"
-        var long = Found(
-            kind: .single, taken: Moment(seconds: 1_663_243_200, offset: 0), now: Moment(seconds: 1_798_286_400, offset: 0),
-            count: 1, recipe: nil, in: isDanish ? .danish : .english
-        )
+        func words(_ kind: Suggestion.Kind, _ count: Int) -> Found {
+            Found(
+                kind: kind, taken: Moment(seconds: 1_663_243_200, offset: 0), now: Moment(seconds: 1_798_286_400, offset: 0),
+                count: count, in: isDanish ? .danish : .english
+            )
+        }
+        let long = words(.single, 1)
         #expect(long.title == (isDanish ? "Fandt et billede fra september 2022." : "Found one from September 2022."))
-        long.line = isDanish
-            ? "Lysnede skyggerne, gjorde det lidt varmere og rettede det op." : "Lifted the shadows, warmed it a touch and straightened it up."
         let screens: [(String, AnyView)] = [
             ("welcome", AnyView(WelcomeScreen(model: model))), ("refused", AnyView(RefusedScreen())),
             ("working", AnyView(WorkingScreen(model: model))), ("nothing", AnyView(NothingScreen(model: model))),
             ("done", AnyView(DoneScreen(suggestion: suggestion, model: model))),
-            ("found", AnyView(FoundScreen(suggestion: try ready(["a"]), model: model, words: long))),
-            ("found a series", AnyView(FoundScreen(suggestion: series, model: model, words: long))),
+            ("found", AnyView(FoundScreen(suggestion: try ready(["a"], .single), model: model, words: long))),
+            ("found a series", AnyView(FoundScreen(suggestion: series, model: model, words: words(.trip, 5)))),
         ]
         for (name, screen) in screens {
             let scroll = try await shown(screen.environment(\.locale, Locale(identifier: language)), size: size)
@@ -376,9 +381,9 @@ struct FittingTests {
         }
     }
 
-    private func ready(_ photos: [String]) throws -> Suggestion {
+    private func ready(_ photos: [String], _ kind: Suggestion.Kind = .trip) throws -> Suggestion {
         let recipe = Recipe(balance: .none, style: StyleName.muted.style)
-        return try photos.reduce(Suggestion(id: "series", kind: .trip, photos: photos, now: 0, device: "test")) { suggestion, photo in
+        return try photos.reduce(Suggestion(id: "series", kind: kind, photos: photos, now: 0, device: "test")) { suggestion, photo in
             try #require(suggestion.developed(photo, recipe: recipe, now: 0))
         }
     }

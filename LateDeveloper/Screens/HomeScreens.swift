@@ -223,7 +223,7 @@ struct FoundScreen: View {
     private var photos: [String] { suggestion.photos.filter { $0.recipe != nil }.map(\.photo) }
 
     var body: some View {
-        Stage(room: .found, title: Text(words?.title ?? " "), line: Text(words?.line ?? " ")) {
+        Stage(room: .found, title: Text(words?.title ?? " "), line: suggestion.kind.isSeries ? Text(words?.line ?? " ") : nil) {
             if photos.count == 1 { print } else { strips }
         } actions: {
             Button("Have a look", action: look).buttonStyle(BigButton(text: .sunny))
@@ -236,7 +236,7 @@ struct FoundScreen: View {
     private var print: some View {
         VStack(spacing: -24) {
             PrintView(photo: photos[0], suggestion: suggestion, model: model)
-                .frame(maxHeight: 300)
+                .frame(maxHeight: 336)
                 .onTapGesture(perform: look)
                 .rotationEffect(.degrees(-3))
                 .frame(maxWidth: .infinity, alignment: .leading)

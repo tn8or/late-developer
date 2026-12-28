@@ -23,7 +23,6 @@ sealed interface Page {
     data class Look(
         val review: Review,
         val isSeries: Boolean,
-        val line: String,
         /** All of the photo before, and what was made of it after. Null while they are fetched. */
         val before: ImageBitmap?,
         val after: ImageBitmap?,

@@ -49,6 +49,8 @@ extension Text {
 extension EnvironmentValues {
     /// How tall the room is on this phone, for what must fit in without scrolling.
     @Entry var stageHeight: Double = 760
+    /// Where the handle between before and after is when a photo opens: 0 shows all of the developed one.
+    @Entry var lookStart = 0.0
     @Entry var stageWidth: Double = 390
 }
 

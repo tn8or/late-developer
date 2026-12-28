@@ -306,7 +306,7 @@ class Darkroom(
     /** The title and line for a suggestion, with the names of those who are in it. */
     fun words(item: Suggestion, language: Language): Words? = taken(item.photos.first().photo)?.let {
         val names = people.all.value.company(item.photos.map { photo -> photo.photo }).map { someone -> someone.name }
-        Front.words(item, it, clock(), language, shelf.all.value, names)
+        Front.words(item, it, clock(), language, names)
     }
 
     /** Turned down, and can still be put back. The latest first. */
@@ -401,7 +401,7 @@ class Darkroom(
         if (time == null || time > now) return null
         val taken = taken(next.photos.first().photo) ?: return null
         notes.change { it.copy(lastNotified = now, lastTold = next.id) }
-        return Front.words(next, taken, clock(), language, shelf.all.value)
+        return Front.words(next, taken, clock(), language)
     }
 
     /** Saves the full version of everything that was kept. What fails is tried again next time. */

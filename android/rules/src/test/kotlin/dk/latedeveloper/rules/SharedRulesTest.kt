@@ -10,7 +10,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -473,45 +472,6 @@ class SharedRulesTest {
             Kind.of(case.text("kind")!!)!!, moment(case.text("taken")!!), moment(case.text("now")!!),
             case.number("count")!!.toInt(), case.text("place"), case.list("people").mapNotNull { it.text }, language,
         ))
-    }
-
-    @Test fun saysWhatItDid() = Shared.cases("telling.json", "done").forEach { case ->
-        val recipe = toldRecipe(case)
-        for ((language, expected) in languages) assertEquals(case.text("name"), case.text(expected)!!, Caption.done(recipe, language))
-    }
-
-    @Test fun saysTheSameInSeveralWays() = Shared.cases("telling.json", "wordings").forEach { case ->
-        val recipe = toldRecipe(case)
-        for ((language, expected) in languages) {
-            val wordings = case.at(expected)!!.texts
-            assertEquals(wordings.size, wordings.toSet().size)
-            wordings.forEachIndexed { turn, text -> assertEquals(text, Caption.done(recipe, language, turn)) }
-            assertNotEquals(wordings.last(), Caption.done(recipe, language, wordings.size))
-        }
-    }
-
-    @Test fun takesTurnsInTheOrderPhotosAreShown() = Shared.cases("telling.json", "turns").forEach { case ->
-        val recipe = Recipe(balance = Balance(0.0, 0.0, 1.0, 1.0, 1.0), style = StyleName.MUTED.style)
-        val all = case.list("suggestions").map { it as JsonObject }.map { item ->
-            val photos = (1..item.number("photos")!!.toInt()).map { "$it" }
-            val ready = photos.fold(Suggestion.new(item.text("id")!!, Kind.TRIP, photos, 0, "phone")) { s, photo -> s.developed(photo, recipe, 0)!! }
-            item.number("shown")?.let { ready.shown(it.toLong())!! } ?: ready
-        }
-        for ((id, turns) in case.obj("turns")!!) {
-            val item = all.single { it.id == id }
-            assertEquals(case.text("name"), (turns as JsonArray).map { it.number.toInt() }, item.photos.map { Caption.turn(it.photo, item, all) })
-        }
-    }
-
-    private fun toldRecipe(case: JsonObject): Recipe {
-        val r = case.obj("recipe")!!
-        val side = Math.sqrt(r.number("area") ?: 1.0)
-        return Recipe(
-            balance = Balance(r.number("exposure") ?: 0.0, r.number("shadows") ?: 0.0, 1.0, 1.0, 1.0, r.number("haze") ?: 0.0, clarity = r.number("clarity") ?: 0.0),
-            style = StyleName.of(r.text("style") ?: "muted")!!.style,
-            crop = r.number("angle")?.let { Crop(0.0, 0.0, side, side, it) },
-            touch = r.text("touch")?.let { Touch(it, 0.3) }, moment = r.number("moment"),
-        )
     }
 
     @Test fun saysHowManyAreReady() = Shared.read("telling.json").list("ready").forEach { pair ->
