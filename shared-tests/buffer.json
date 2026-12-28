@@ -30,5 +30,12 @@
     {"kind": "trip", "style": "mono", "keys": ["kind.series", "style.mono"]},
     {"kind": "earlierYear", "keys": ["kind.series"]},
     {"kind": "asked", "reason": "earlierYear", "style": "warm", "keys": ["style.warm"]}
+  ],
+  "styleAnswers": [
+    {"name": "a long series is one answer", "photos": [["muted", "kept"], ["muted", "kept"], ["muted", "kept"]], "answers": [["muted", "kept"]]},
+    {"name": "half is enough", "photos": [["warm", "kept"], ["warm", "rejected"]], "answers": [["warm", "kept"]]},
+    {"name": "each style has its own", "photos": [["muted", "kept"], ["mono", "rejected"], ["muted", "kept"], ["muted", "rejected"]],
+      "answers": [["muted", "kept"], ["mono", "rejected"]]},
+    {"name": "none kept", "photos": [["cool", "rejected"], ["cool", "rejected"]], "answers": [["cool", "rejected"]]}
   ]
 }

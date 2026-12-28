@@ -21,6 +21,7 @@ import dk.latedeveloper.rules.Someone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.SharingStarted
@@ -74,7 +75,13 @@ class PhotoModel(
 
     private suspend fun FlowCollector<Page>.page(now: Now) {
         when (val place = now.place) {
-            Place.Front -> emit(front(now))
+            Place.Front -> while (true) {
+                val page = front(now)
+                emit(page)
+                // They clear up while someone looks, and the first one is taken down when its time comes.
+                if (page !is Page.Drying) break
+                delay(60_000)
+            }
             is Place.Look -> look(place, now.language)
             is Place.Done -> emit(Page.Done(place.id, place.review))
             Place.Saving -> emit(Page.Saving())
@@ -141,10 +148,15 @@ class PhotoModel(
             next != null && words != null ->
                 Page.Ready(words, some(next.photos.filter { it.recipe != null }).mapNotNull { developed(it.photo, it.recipe!!, 900) }, inBin)
             !hasAccess -> Page.Access(wasRefused = now.access == Access.REFUSED)
-            room.isDrying -> Page.Drying(inBin)
+            room.isDrying -> Page.Drying(inBin, hanging())
             now.isWorking -> Page.Working(inBin)
             else -> Page.Nothing(inBin, room.hasStarted)
         }
+    }
+
+    private fun hanging() = room.line().mapNotNull { one ->
+        val first = one.suggestion.photos.firstOrNull { it.recipe != null } ?: return@mapNotNull null
+        developed(first.photo, first.recipe!!, 400)?.let { Page.Drying.Hanging(it, one.clarity) }
     }
 
     private suspend fun FlowCollector<Page>.look(place: Place.Look, language: Language) {

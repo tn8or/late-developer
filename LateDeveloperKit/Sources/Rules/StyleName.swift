@@ -21,15 +21,37 @@ public enum StyleName: String, CaseIterable, Sendable {
         case .vivid: 0.3 + 0.8 * min(m.saturation, 0.33) - max(m.saturation - 0.6, 0) - (hasFaces ? 0.1 : 0)
         case .warm: 0.33 + min(max(m.red - m.blue, 0), 0.3)
         case .cool: 0.33 + min(max(m.blue - m.red, 0), 0.3) - (hasFaces ? 0.2 : 0)
-        case .mono: 0.35 + (m.saturation < 0.03 ? 0.3 : 0) + (m.p95 - m.p5 > 0.6 ? 0.1 : 0)
+        case .mono: 0.35 + (Self.isGrey(m) ? 0.3 : 0) + (m.p95 - m.p5 > 0.6 ? 0.1 : 0)
         }
     }
 
-    /// One style for all the photos, which is one photo or a whole series.
+    private static func isGrey(_ m: Measured) -> Bool { m.saturation < 0.03 }
+
+    /// A style for each photo in a series. They share one, so they belong together. A whole series in black and white gets monotonous,
+    /// so where that would win, only the quarter that suits it best gets it. Unless there is no colour in the photos to begin with.
+    /// `colour` is what the series has already, if some of it was developed before.
+    public static func chooseSeries(_ photos: [Measured], hasFaces: Bool, taste: Taste, colour: StyleName? = nil) -> [StyleName] {
+        let isMono = choose(photos, hasFaces: hasFaces, taste: taste) == .mono
+        if isMono, isGrey(.average(photos)) { return photos.map { _ in .mono } }
+        let shared = colour ?? best(allCases.filter { $0 != .mono }, photos, hasFaces, taste)
+        guard isMono else { return photos.map { _ in shared } }
+        let suited = photos.indices.sorted { a, b in
+            let (x, y) = (photos[a], photos[b])
+            if isGrey(x) != isGrey(y) { return isGrey(x) }
+            return (x.p95 - x.p5, -a) > (y.p95 - y.p5, -b)
+        }.prefix(max(photos.count / 4, 1))
+        return photos.indices.map { suited.contains($0) ? .mono : shared }
+    }
+
+    /// One style for all the photos together.
     public static func choose(_ photos: [Measured], hasFaces: Bool, taste: Taste) -> StyleName {
+        best(allCases, photos, hasFaces, taste)
+    }
+
+    private static func best(_ styles: [StyleName], _ photos: [Measured], _ hasFaces: Bool, _ taste: Taste) -> StyleName {
         let m = Measured.average(photos)
-        let scores = allCases.map { $0.score(m, hasFaces: hasFaces) + taste["style.\($0.rawValue)"] / 2 }
-        return allCases[scores.firstIndex(of: scores.max()!)!]
+        let scores = styles.map { $0.score(m, hasFaces: hasFaces) + taste["style.\($0.rawValue)"] / 2 }
+        return styles[scores.firstIndex(of: scores.max()!)!]
     }
 }
 
