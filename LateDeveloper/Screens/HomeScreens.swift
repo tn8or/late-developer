@@ -125,7 +125,7 @@ private struct DryingLine: View {
         .padding(.top, 12)
         .frame(maxWidth: .infinity)
         .background(alignment: .top) {
-            Sag().stroke(Color.ink, lineWidth: 4).frame(height: 22)
+            Sag().stroke(Color.ink, style: StrokeStyle(lineWidth: 4, lineJoin: .round)).frame(height: 22)
         }
         .accessibilityHidden(true)
     }
@@ -133,8 +133,11 @@ private struct DryingLine: View {
     private struct Sag: Shape {
         func path(in rect: CGRect) -> Path {
             Path {
-                $0.move(to: CGPoint(x: rect.minX, y: rect.minY))
+                // It goes on past both sides, for a wide window.
+                $0.move(to: CGPoint(x: rect.minX - 2_000, y: rect.minY))
+                $0.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
                 $0.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.maxY * 2))
+                $0.addLine(to: CGPoint(x: rect.maxX + 2_000, y: rect.minY))
             }
         }
     }
