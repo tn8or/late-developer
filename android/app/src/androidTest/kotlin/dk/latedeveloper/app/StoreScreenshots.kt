@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.LocaleManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Bundle
 import android.os.LocaleList
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -75,6 +76,7 @@ class StoreScreenshots {
             take("01-found")
             tap(R.string.look)
             waitFor(R.string.after)
+            showBoth()
             take("02-before-and-after")
             tap(R.string.keep_it)
             waitFor(R.string.saved_title)
@@ -98,6 +100,7 @@ class StoreScreenshots {
             waitFor(R.string.after)
             tap(R.string.keep_it)
             waitFor(app.getString(R.string.one_of, 2, trip.photos.size))
+            showBoth()
             take("04-one-by-one")
         }
     }
@@ -160,6 +163,16 @@ class StoreScreenshots {
     private fun tap(@StringRes text: Int) {
         val button = generateSequence(waitFor(text)) { it.parent }.first { it.isClickable }
         check(button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Could not tap \"${app.getString(text)}\"" }
+    }
+
+    /** Half before and half after. A photo opens on after. */
+    private fun showBoth() {
+        val name = app.getString(R.string.compare)
+        val slider = until("\"$name\"") {
+            instrumentation.uiAutomation.rootInActiveWindow?.let(::everything)?.find { it.contentDescription?.toString() == name }
+        }
+        val half = Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 0.5f) }
+        check(slider.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id, half)) { "Could not move \"$name\"" }
     }
 
     /**

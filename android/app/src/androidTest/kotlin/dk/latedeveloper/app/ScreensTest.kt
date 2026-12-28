@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -51,6 +52,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
@@ -178,6 +180,11 @@ class ScreensTest {
             tap("Have a look")
             compose.waitUntil("both pictures", 60_000) { compose.onAllNodes(hasText("After")).fetchSemanticsNodes().isNotEmpty() }
             note("real-look", picture())
+            // It opens on what was made of the photo, and a drag brings back how it was.
+            compose.onNodeWithText("Before").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Compare before and after").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+            compose.onNodeWithText("Before").assertIsDisplayed()
+            compose.onNodeWithText("After").assertDoesNotExist()
             compose.onNodeWithContentDescription("Compare before and after").performTouchInput { click() }
             compose.onNodeWithContentDescription("After").assertIsDisplayed()
             val whole = picture()
@@ -426,10 +433,6 @@ class ScreensTest {
         "Found that trip from last July." to "Fandt den der tur fra sidste juli.",
         "Found that trip with Ida, Karamel and Nougat from last September." to "Fandt den der tur med Ida, Karamel og Nougat fra sidste september.",
         "Five of them." to "Fem billeder.",
-        "Put a little light on the subject." to "Satte lidt lys på motivet.",
-        "Straightened it up." to "Rettede det op.",
-        "Took the colour out." to "Tog farven ud.",
-        "Lifted the shadows a bit." to "Løftede skyggerne lidt.",
     ))
 
     @Test fun theStatisticsAreOffUntilTurnedOnAndShowWhatIsWaiting() {
@@ -586,14 +589,14 @@ class ScreensTest {
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "drying" to Page.Drying(2, listOf(0.85, 0.5, 0.17).mapIndexed { i, clarity -> Page.Drying.Hanging(photos[i], clarity) }),
             "drying-one" to Page.Drying(line = listOf(Page.Drying.Hanging(photos[1], 0.7))), "not-started" to Page.Nothing(hasStarted = false),
-            "ready" to Page.Ready(Words(say("Found one from last July."), say("Put a little light on the subject.")), photos.take(1), 1),
-            "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Straightened it up.")), photos.slice(1..1)),
+            "ready" to Page.Ready(Words(say("Found one from last July."), ""), photos.take(1), 1),
+            "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), ""), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),
             "ready-names" to Page.Ready(Words(say("Found that trip with Ida, Karamel and Nougat from last September."), say("Five of them.")), photos),
-            "look" to Page.Look(Review(listOf("a")), false, say("Straightened it up."), photos[0], photos[2]),
-            "look-tall" to Page.Look(Review(listOf("a")), false, say("Took the colour out."), photos[1], photos[1]),
-            "look-series" to Page.Look(some, true, say("Lifted the shadows a bit."), photos[2], photos[3], strip = strip),
-            "look-long-series" to Page.Look(far, true, say("Lifted the shadows a bit."), photos[2], photos[3], strip = many.associateWith { photos[it.toInt() % 5] }),
+            "look" to Page.Look(Review(listOf("a")), false, photos[0], photos[2]),
+            "look-tall" to Page.Look(Review(listOf("a")), false, photos[1], photos[1]),
+            "look-series" to Page.Look(some, true, photos[2], photos[3], strip = strip),
+            "look-long-series" to Page.Look(far, true, photos[2], photos[3], strip = many.associateWith { photos[it.toInt() % 5] }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,

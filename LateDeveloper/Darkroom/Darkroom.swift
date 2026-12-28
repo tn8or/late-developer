@@ -11,15 +11,16 @@ extension Language {
 /// How Dodge tells about a suggestion: a headline and a line below it.
 struct Found: Equatable, Sendable {
     var title: String
+    /// How many there are. Empty for a single photo.
     var line: String
 
-    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, recipe: Recipe?, turn: Int = 0, people: [String] = [], in language: Language = .current) {
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, people: [String] = [], in language: Language = .current) {
         // The line for a photo the user picked says nothing about when it was taken.
         let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, people: people, in: language) }
         let isDanish = language == .danish
         if !kind.isSeries {
             title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
-            line = recipe.map { Caption.done($0, turn: turn, in: language) } ?? ""
+            line = ""
         } else {
             title = text.flatMap { $0.range(of: ". ", options: .backwards).map { end in text![..<end.lowerBound] + "." } }.map(String.init)
                 ?? (isDanish ? "Fandt nogle, der hører sammen." : "Found a few that belong together.")
@@ -193,7 +194,7 @@ actor Darkroom {
     /// The words for a suggestion, from what is known about its photos. `names` are those of the people and animals in it.
     func found(_ suggestion: Suggestion, names: Bool = true) async -> Found {
         if photos.isEmpty { photos = await library.photos() }
-        let developed = suggestion.photos.filter { $0.recipe != nil }
+        let developed = suggestion.photos.count { $0.recipe != nil }
         var taken: Date?
         if let first = suggestion.photos.first, let id = await localID(first.photo) { taken = photos.first { $0.id == id }?.taken }
         var company: [String] = []
@@ -204,9 +205,7 @@ actor Darkroom {
         }
         return Found(
             kind: suggestion.kind, taken: taken.map(moment), now: moment(now()),
-            count: developed.isEmpty ? suggestion.photos.count : developed.count, recipe: developed.first?.recipe,
-            turn: developed.first.map { Caption.turn(of: $0.photo, in: suggestion, among: Array(store.suggestions.values)) } ?? 0,
-            people: company
+            count: developed == 0 ? suggestion.photos.count : developed, people: company
         )
     }
 

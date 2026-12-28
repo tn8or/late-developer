@@ -267,7 +267,7 @@ private fun DryingPrint(hanging: Page.Drying.Hanging, modifier: Modifier) = Box(
 
 @Composable
 private fun LookPage(page: Page.Look, actions: Actions) {
-    val position = remember(page.review.current) { mutableFloatStateOf(0.5f) }
+    val position = remember(page.review.current) { mutableFloatStateOf(0f) }
     var isLarge by rememberSaveable(page.review.current) { mutableStateOf(false) }
     if (isLarge && page.before != null && page.after != null) {
         CloseUpPage(page.review.current, page.before, page.after, actions) { isLarge = false }
@@ -298,7 +298,7 @@ private fun SideBySide(page: Page.Look, at: MutableFloatState, actions: Actions,
                 if (after != null && page.before != null) Compare(page.before, after, position, onOpen = onOpen) { position = it }
             }
         }
-        Text(page.line, Modifier.padding(horizontal = 24.dp, vertical = 14.dp), Color.White, style = body(18.sp))
+        Spacer(Modifier.height(14.dp))
         if (page.isSeries) Strip(page, actions)
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), Arrangement.spacedBy(12.dp)) {
             Push(stringResource(R.string.bin_it), Color.White, Ink, Modifier.weight(1f), actions::bin)
@@ -597,7 +597,7 @@ private fun Mark(kept: Boolean, modifier: Modifier) = Canvas(modifier.size(22.dp
     drawPath(sign, Ink, style = Stroke(3.dp.toPx()))
 }
 
-/** Before on the left of the handle, after on the right. A tap opens the photo on the whole screen. */
+/** Before on the left of the handle, after on the right. It opens on after. A tap opens the photo on the whole screen. */
 @Composable
 private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, name: String = stringResource(R.string.compare), open: String = stringResource(R.string.full_screen), onOpen: () -> Unit, onMove: (Float) -> Unit) = BoxWithConstraints(
     Modifier.fillMaxSize()
@@ -613,7 +613,8 @@ private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, na
     Image(after, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     Image(before, null, Modifier.fillMaxSize().drawWithContent { clipRect(right = size.width * position) { this@drawWithContent.drawContent() } }, contentScale = ContentScale.Crop)
     Box(Modifier.offset(x = maxWidth * position - 2.dp).width(4.dp).fillMaxHeight().background(Color.White))
-    Canvas(Modifier.align(Alignment.CenterStart).offset(x = maxWidth * position - 24.dp).size(48.dp).background(Yellow, CircleShape).border(4.dp, Ink, CircleShape)) {
+    // Stays inside the photo at either end, so it can be seen that there is something to drag.
+    Canvas(Modifier.align(Alignment.CenterStart).offset(x = (maxWidth * position - 24.dp).coerceAtMost(maxWidth - 54.dp).coerceAtLeast(6.dp)).size(48.dp).background(Yellow, CircleShape).border(4.dp, Ink, CircleShape)) {
         val w = size.width
         val arrows = Path().apply {
             moveTo(w * 0.4f, w * 0.36f); lineTo(w * 0.26f, w * 0.5f); lineTo(w * 0.4f, w * 0.64f)
@@ -622,8 +623,8 @@ private fun Compare(before: ImageBitmap, after: ImageBitmap, position: Float, na
         drawPath(arrows, Ink, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
     }
     if (maxWidth >= 220.dp) {
-        Tag(stringResource(R.string.before), Ink, Color.White, Modifier.align(Alignment.TopStart))
-        Tag(stringResource(R.string.after), Color.White, Ink, Modifier.align(Alignment.TopEnd))
+        if (position > 0.25f) Tag(stringResource(R.string.before), Ink, Color.White, Modifier.align(Alignment.TopStart))
+        if (position < 0.75f) Tag(stringResource(R.string.after), Color.White, Ink, Modifier.align(Alignment.TopEnd))
     }
 }
 
