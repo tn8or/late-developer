@@ -1,18 +1,18 @@
 name: iPhone tests
 
-# The app's tests in the iPhone simulator. A warning only: TestFlight doesn't wait for it. The same tests also run
-# on the Mac in ci.yml, and there they must pass. So when this is red, look at why:
+# The app's tests in the iPhone simulator, on a Mac of the project's own (docs/mac-runner.md). A warning only:
+# TestFlight doesn't wait for it. The same tests also run on GitHub's Mac in ci.yml, and there they must pass.
+# So when this is red, look at why:
 # - A test failed (✘ in the log): the iPhone does something else than the Mac. Fix it.
-# - No answer, or the job was cut off: the Mac froze. Re-run the job, or let it be.
-# The simulator's own programs take every processor of GitHub's 3-core Macs, and one run in four froze. So they
-# get the lowest priority once the tests run (ci/quiet-simulator.sh), and the "watch" lines in the log say what the Mac was busy
-# with (LATE-128). Memory is not short.
-# These made no difference to the load: a smaller iPhone, a newer iOS, updating the simulator's shared cache, fewer
-# background programs, no logging, and a simulator that had been started before (LATE-108).
+# - It waits: that Mac is asleep or its runner isn't logged in. It starts when the Mac is back.
+# Not on GitHub's own Macs: the simulator's own programs take every processor of their three, and about one run
+# in four froze the whole Mac. Giving those programs the lowest priority kept the Mac awake, but then the
+# simulator took 11 to 19 minutes to start (LATE-128, LATE-108). ci/watch-mac.sh measured it.
+# Only on push, never on pull_request: a pull request from a fork must not run on that Mac. For a branch in
+# this repository the run shows on its pull request all the same.
 on:
   push:
-    branches: [main]
-    paths: &app
+    paths:
       # The same as in ci/changes.py.
       - "**"
       - "!site/**"
@@ -22,23 +22,34 @@ on:
       - "!README.md"
       - "!.github/workflows/**"
       - .github/workflows/iphone-tests.yml
-  pull_request:
-    paths: *app
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  # Nothing waits for an older run, so it never holds up a newer one, also when it is frozen.
+  # Nothing waits for an older run, so it never holds up a newer one.
   group: iphone-tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   simulator:
-    runs-on: xcode-27
+    # A copy of this repository has no such Mac.
+    if: github.repository == 'tn8or/late-developer'
+    runs-on: [self-hosted, macOS, ARM64]
     timeout-minutes: 25
     steps:
+      # The runner has a user of its own. If it can look into somebody else's home folder, stop before any code
+      # from the repository runs.
+      - name: Check that the runner sees only its own files
+        run: |
+          for home in /Users/*; do
+            case "$home" in "$HOME"|/Users/Shared) continue ;; esac
+            if ls "$home" >/dev/null 2>&1; then
+              echo "::error::This user can read another user's home folder. See docs/mac-runner.md."
+              exit 1
+            fi
+          done
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -49,19 +60,11 @@ jobs:
           udid=$(xcrun simctl list devices available -j | jq -r '
             [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
-      # Before the simulator starts, so the two don't fight over the machine.
       - name: Build the tests
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "id=$UDID" -derivedDataPath build -quiet
-      # xcodebuild starts the simulator itself. Booted beforehand, it launches hundreds of system processes
-      # and widgets first, which leaves no room for the tests. Usually 8 minutes, most of it starting up.
-      # Last, because the simulator can leave the Mac too busy to do anything afterwards.
+      # xcodebuild starts the simulator itself.
       - name: Test
-        timeout-minutes: 18
-        run: |
-          # The Mac's own search index, which otherwise reads every file the simulator writes.
-          sudo mdutil -a -i off >/dev/null 2>&1 || true
-          ci/watch-mac.sh 30 &
-          ci/quiet-simulator.sh &
-          ci/run-tests.sh 900
+        timeout-minutes: 15
+        run: ci/run-tests.sh 780

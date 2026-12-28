@@ -1,6 +1,7 @@
 #!/bin/bash
-# Says every few seconds what the Mac is busy with and short of, until it is killed. For GitHub's Macs, which
-# now and then stop answering during the iPhone tests (LATE-128).
+# Says every few seconds what the Mac is busy with and short of, until it is killed. Written to find out why
+# GitHub's Macs stopped answering during the iPhone tests (LATE-128), and kept for the next slow or frozen run:
+# start it in the same step as what is to be measured.
 # Usage: ci/watch-mac.sh [seconds between looks] &
 every=${1:-15}
 echo "watch: $(sysctl -n hw.ncpu) cores, $(( $(sysctl -n hw.memsize) / 1048576 )) MB, $(sysctl -n machdep.cpu.brand_string 2>/dev/null)"
