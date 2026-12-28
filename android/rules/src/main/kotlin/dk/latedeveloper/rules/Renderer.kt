@@ -137,7 +137,7 @@ internal class ColourTable(developer: Developer) {
     }
 
     private companion object {
-        const val SIZE = 33
+        const val SIZE = 41
         const val STEP = (SIZE - 1) / 255.0
     }
 }

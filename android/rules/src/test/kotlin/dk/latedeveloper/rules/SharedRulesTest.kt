@@ -1,5 +1,7 @@
 package dk.latedeveloper.rules
 
+import kotlin.math.log2
+import kotlin.math.pow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -116,6 +118,14 @@ class SharedRulesTest {
         assertEquals(case.text("name"), case.text("opens")?.let { moment(it).seconds }, next?.opens)
     }
 
+    @Test fun hangsTheNextOnesUpToDry() = Shared.cases("darkroom-time.json", "line").forEach { case ->
+        val (finds, taken) = finds(case)
+        val line = DarkroomTime.line(finds, moment(case.text("now")!!)) { taken[it.id] }
+        val expected = case.list("line").map { it as JsonObject }
+        assertEquals(case.text("name"), expected.map { it.text("id") }, line.map { it.suggestion.id })
+        expected.zip(line).forEach { (one, hanging) -> assertEquals(case.text("name"), one.number("clarity")!!, hanging.clarity, 1e-5) }
+    }
+
     @Test fun knowsWhichPhotosAreNew() = Shared.cases("darkroom-time.json", "newSince").forEach { case ->
         val (finds, taken) = finds(case)
         assertEquals(case.text("name"), case.text("since")?.let { moment(it).seconds }, DarkroomTime.newSince(finds) { taken[it.id] })
@@ -175,9 +185,48 @@ class SharedRulesTest {
         assertEquals(case.text("name"), case.text("style"), style.key)
     }
 
+    @Test fun choosesStylesForASeries() = Shared.cases("developing.json", "seriesStyles").forEach { case ->
+        val measured = case.list("measured").map { measured(it as JsonObject) }
+        val styles = StyleName.chooseSeries(measured, case.flag("faces"), taste(case.obj("weights")), case.text("colour")?.let(StyleName::of))
+        assertEquals(case.text("name"), case.at("styles")!!.texts, styles.map { it.key })
+    }
+
+    @Test fun aSeriesIsOneAnswerForEachStyle() = Shared.cases("buffer.json", "styleAnswers").forEach { case ->
+        val answers = Taste.answers(case.list("photos").map { photo -> photo.texts.let { (style, answer) -> style to (answer == "kept") } })
+        assertEquals(case.text("name"), case.list("answers").map { it.texts }, answers.map { (style, kept) -> listOf(style, if (kept) "kept" else "rejected") })
+    }
+
     @Test fun balances() = Shared.cases("developing.json", "balance").forEach { case ->
-        val actual = Balance.of(measured(case.obj("measured")!!), case.flag("faces"))
+        val actual = Balance.of(measured(case.obj("measured")!!), case.list("faces").map { it.number }, style(case.text("style")))
         assertSameJson(case.text("name")!!, case.obj("balance"), RecipeJson.json.encodeToJsonElement(Balance.serializer(), actual))
+    }
+
+    @Test fun measuresTheLightOfAFace() = Shared.cases("developing.json", "faceLight").forEach { case ->
+        val (width, height) = case.list("size").map { it.number.toInt() }
+        val picture = Picture(width, height, case.list("greys").map { it.number.toInt() * 0x010101 or (0xff shl 24) }.toIntArray())
+        assertEquals(case.text("name"), case.number("light")!!, picture.lightOfFace(case.at("face")!!.box), 1e-9)
+    }
+
+    /** Half a stop in the original's light, whatever the colour of the skin and however dark the photo. */
+    @Test fun noFaceIsLiftedMoreThanHalfAStop() = Shared.cases("developing.json", "balance").forEach { case ->
+        for ((step, style) in (1..25).flatMap { step -> StyleName.entries.map { step to it.style } }) {
+            val face = step * 0.04
+            val balance = Balance.of(measured(case.obj("measured")!!), listOf(face), style).copy(red = 1.0, blue = 1.0)
+            val grey = (face * 255).toInt()
+            val after = Developer(balance, style).develop(Colour(grey, grey, grey)).green / 255.0
+            assertTrue("${case.text("name")} ${style.name} $face $after", toLight(after) <= toLight(face) * 2.0.pow(0.5) + 0.01)
+        }
+    }
+
+    /** The styles' curves make light faces lighter and dark ones darker, so the limit must take them into account. */
+    @Test fun darkAndLightFacesAreLiftedAlikeInADarkPhoto() {
+        val dark = measured(Shared.cases("developing.json", "balance").first { it.text("name") == "dark skin in a dark photo stays dark" }.obj("measured")!!)
+        for (style in StyleName.entries.map { it.style }) for (step in 3..12) {
+            val face = step * 0.05
+            val after = DoubleArray(3)
+            Developer(Balance.of(dark, listOf(face), style), style).develop(face, face, face, extraStops = 0.0, out = after)
+            assertEquals("${style.name} $face", 0.5, log2(toLight(after[1]) / toLight(face)), 0.01)
+        }
     }
 
     @Test fun developsColours() = Shared.cases("developing.json", "colours").forEach { case ->
@@ -253,7 +302,10 @@ class SharedRulesTest {
     @Test fun theColourTableIsCloseToTheExactColours() {
         val random = SeededRandom(1uL)
         // A dark photo, and the haziest a photo can be. Haze that thick leaves no more shadows than this.
-        val balances = listOf(Balance(0.5, 0.6, 0.95, 1.0, 1.05), Balance(0.5, 0.36, 0.95, 1.0, 1.05, haze = 0.08, colour = 1.35))
+        val balances = listOf(
+            Balance(0.5, 0.6, 0.95, 1.0, 1.05), Balance(0.5, 0.36, 0.95, 1.0, 1.05, haze = 0.08, colour = 1.35),
+            Balance(0.5, 0.6, 0.95, 1.0, 1.05, colour = 1.35, skin = 1.0),
+        )
         for (style in StyleName.entries) for (balance in balances) {
             val developer = Developer(balance, style.style)
             val table = ColourTable(developer)

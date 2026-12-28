@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -126,10 +127,7 @@ fun PhotoPage(page: Page, actions: Actions) {
             stringResource(if (page.hasStarted) R.string.nothing_line else R.string.not_started_line),
             Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) },
         ) {}
-        is Page.Drying -> Scene(
-            Mint, Color(0xFF6FC4BA), stringResource(R.string.drying_title), stringResource(R.string.drying_line),
-            Mood.ASLEEP, corner = { Corner(page.inBin, Ink, actions) },
-        ) {}
+        is Page.Drying -> DryingPage(page, actions)
         is Page.Ready -> ReadyPage(page, actions)
         is Page.Look -> LookPage(page, actions)
         is Page.Done -> DonePage(page, actions)
@@ -232,6 +230,41 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
         }
     }
     Buttons { Primary(stringResource(R.string.look), text = Yellow, onClick = actions::look) }
+}
+
+/** The next few finds hang on a line and slowly clear up. The next one comes first and is the clearest. */
+@Composable
+private fun DryingPage(page: Page.Drying, actions: Actions) = Ground(Mint, Color(0xFF6FC4BA), { Corner(page.inBin, Ink, actions) }) {
+    Heading(stringResource(R.string.drying_title), stringResource(R.string.drying_line), Ink)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp, bottom = 12.dp)) {
+        val print = minOf(124.dp, (maxWidth - 80.dp) / 3, maxHeight * 0.4f)
+        if (page.line.isNotEmpty()) {
+            Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+                drawPath(Path().apply { moveTo(0f, 0f); quadraticTo(size.width / 2, size.height * 2, size.width, 0f) }, Ink, style = Stroke(4.dp.toPx()))
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+            page.line.forEachIndexed { place, hanging ->
+                // The line hangs lowest in the middle.
+                val sag = if (page.line.size == 3 && place != 1) 0.dp else 6.dp
+                DryingPrint(hanging, Modifier.padding(top = sag).width(print).rotate(listOf(-3f, 2f, -2f)[place % 3]))
+            }
+        }
+        val room = maxHeight - (if (page.line.isEmpty()) 0.dp else print + 52.dp)
+        Dodge(Mood.ASLEEP, Modifier.align(Alignment.BottomCenter).width(minOf(250.dp, room * 0.8f, maxWidth * 0.8f).coerceAtLeast(60.dp)))
+    }
+}
+
+/** A print that isn't ready to be looked at. */
+@Composable
+private fun DryingPrint(hanging: Page.Drying.Hanging, modifier: Modifier) = Box(modifier) {
+    // Most of it comes at the end, so the find isn't given away.
+    val murk = (1 - hanging.clarity * hanging.clarity).toFloat()
+    BoxWithConstraints(Modifier.background(Color.White).border(4.dp, Ink).padding(start = 7.dp, top = 7.dp, end = 7.dp, bottom = 20.dp).fillMaxWidth().aspectRatio(1f).clipToBounds().background(Ink)) {
+        Image(hanging.picture, null, Modifier.fillMaxSize().blur(maxWidth * 0.16f * murk), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Ink.copy(alpha = 0.9f * murk)))
+    }
+    Box(Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).size(12.dp, 28.dp).background(Orange, RoundedCornerShape(4.dp)).border(3.dp, Ink, RoundedCornerShape(4.dp)))
 }
 
 @Composable

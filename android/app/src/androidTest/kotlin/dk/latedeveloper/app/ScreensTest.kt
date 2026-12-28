@@ -586,7 +586,8 @@ class ScreensTest {
         val crop = Crop(0.1, 0.15, 0.7, 0.7, 3.0)
         val known = listOf("Kiks", "Pelle", "Nougat", "Ida").mapIndexed { i, name -> Known("$i", name, 1 + i * 11, photos[i], isHidden = i == 1) }
         val pages = mapOf(
-            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "drying" to Page.Drying(2), "not-started" to Page.Nothing(hasStarted = false),
+            "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "drying" to Page.Drying(2, listOf(0.85, 0.5, 0.17).mapIndexed { i, clarity -> Page.Drying.Hanging(photos[i], clarity) }),
+            "drying-one" to Page.Drying(line = listOf(Page.Drying.Hanging(photos[1], 0.7))), "not-started" to Page.Nothing(hasStarted = false),
             "ready" to Page.Ready(Words(say("Found one from last July."), say("Put a little light on the subject.")), photos.take(1), 1),
             "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), say("Straightened it up.")), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),

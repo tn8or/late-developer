@@ -23,6 +23,17 @@ public struct Taste: Equatable, Sendable {
         return [kind.isSeries ? "kind.series" : "kind.single"] + style + (reason.map { ["reason.\($0)"] } ?? [])
     }
 
+    /// One answer for each style in a suggestion, however many photos have it. Otherwise one long series would decide everything after it.
+    /// The user likes a style if they kept at least half of the photos that have it.
+    public static func answers(_ photos: [(style: String, kept: Bool)]) -> [(style: String, kept: Bool)] {
+        var styles: [String] = []
+        for photo in photos where !styles.contains(photo.style) { styles.append(photo.style) }
+        return styles.map { style in
+            let those = photos.filter { $0.style == style }
+            return (style, those.count(where: \.kept) * 2 >= those.count)
+        }
+    }
+
     /// How often something is chosen, from its starting share.
     func share(_ key: String, base: Double) -> Double { base * (1 + 2 * self[key]) }
 }

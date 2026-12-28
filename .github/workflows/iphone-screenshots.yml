@@ -85,8 +85,8 @@ jobs:
           # The first launch after an install is slow.
           shoot log 10 -sampleLog
           for screen in ${SCREENS:-welcome refused working nothing drying found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries doneSeries more howFar question statistics libraryShape peopleAsk people peopleWho peopleMet peopleWhich peopleSomeone}; do
-            # Five photos take longer to develop than one.
-            case $screen in *LongSeries) wait=45 ;; *Series|people*) wait=15 ;; *) wait=6 ;; esac
+            # Several photos take longer to develop than one.
+            case $screen in *LongSeries) wait=45 ;; *Series|drying|people*) wait=15 ;; *) wait=6 ;; esac
             shoot "$screen" $wait -sample "$screen"
           done
           [ -z "$SCREENS" ] || exit 0

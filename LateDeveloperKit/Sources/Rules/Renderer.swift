@@ -115,7 +115,7 @@ public struct Renderer: Sendable {
 
 /// Results for evenly spaced colours, with the rest read in between. Much faster than the exact maths for millions of pixels.
 struct ColourTable {
-    private static let size = 33
+    private static let size = 41
     private static let step = Float(size - 1) / 255
     private let values: [Float]
 
