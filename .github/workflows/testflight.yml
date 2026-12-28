@@ -108,6 +108,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # All of it, to see what is new since the last external build.
+          fetch-depth: 0
 
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
@@ -127,6 +129,12 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY"
           echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
+      # The app shows it the first time the build is opened (LateDeveloper/Screens/WhatsNew.swift).
+      - name: Put what's new in the app
+        run: |
+          ci/changelog.py app > LateDeveloper/WhatsNew.json
+          cat LateDeveloper/WhatsNew.json
+
       - name: Archive
         run: |
           # Each run gets a higher build number than the last. The version
@@ -144,6 +152,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+          find "$RUNNER_TEMP/LateDeveloper.xcarchive/Products" -name WhatsNew.json | grep -q . \
+            || { echo "::error::The app has no WhatsNew.json."; exit 1; }
           # The export keeps the entitlements it finds here. Only the Mac app has any.
           entitlements=(); [ "$PLATFORM" = Mac ] && entitlements=(--entitlements Config/Mac.entitlements)
           codesign --force --sign - ${entitlements[@]+"${entitlements[@]}"} \
@@ -194,6 +204,39 @@ jobs:
       - name: Clean up
         if: always()
         run: rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/LateDeveloper.xcarchive" "$RUNNER_TEMP/export" "$RUNNER_TEMP/check"
+
+  # What testers read under "What to Test": everything since the last external
+  # build (docs/changelog/README.md). Apple needs a while before the build can
+  # be found, so this waits on a Linux runner and not on a Mac.
+  changelog:
+    needs: upload
+    runs-on: ubuntu-latest
+    environment: testflight
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platform == 'iPhone and Mac' && '["iPhone", "Mac"]' || format('["{0}"]', inputs.platform)) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Show what's new
+        run: ci/changelog.py show >> "$GITHUB_STEP_SUMMARY"
+      - name: Write it in TestFlight
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          (umask 077; printf '%s\n' "$ASC_KEY_P8" > "$ASC_KEY_PATH")
+          unset ASC_KEY_P8
+          # Same build number as the upload job: 100 + run number.
+          BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER)) ci/changelog.py publish
 
   # After the upload: tag the commit and publish a GitHub release.
   release:
