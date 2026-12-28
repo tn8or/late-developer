@@ -269,8 +269,9 @@ struct ClosedPhotoTests {
         var seen: [Seen] = [], megabytes: [Int] = []
         for opening in 1...12 {
             let small = try #require(thumbnail(of: file, longestSide: Darkroom.previewSide))
+            shown.sharpened = 0
             shown.photo = CloseUp.Photo(id: "a", suggestion: suggestion, before: small, after: small, crop: .whole)
-            while shown.sharpened < opening * 2 { try await Task.sleep(for: .milliseconds(50)) }
+            try await wait(until: "photo \(opening) is on the screen") { shown.sharpened == 2 && window.contentView.flatMap(zoomView) != nil }
             // Time for the sharper one to be drawn.
             try await Task.sleep(for: .milliseconds(500))
             let view = try #require(window.contentView.flatMap(zoomView))
@@ -278,8 +279,8 @@ struct ClosedPhotoTests {
             seen.append(Seen(view: view))
             try await Task.sleep(for: .milliseconds(300))
             try await clickBack(in: window)
+            try await wait(until: "the click has closed photo \(opening)") { shown.photo == nil }
             try await Task.sleep(for: .milliseconds(700))
-            #expect(shown.photo == nil, "the click closed it")
             megabytes.append(try footprint())
         }
         #expect(seen.count { $0.view != nil } <= 1)
@@ -287,6 +288,13 @@ struct ClosedPhotoTests {
         // The seven openings between them left almost 700 MB behind when the photos weren't let go of.
         let early = try #require(megabytes[2..<5].min()), late = try #require(megabytes[9..<12].min())
         #expect(late - early < 300, "MB after each closing: \(megabytes)")
+    }
+
+    /// On a busy Mac the screen can be seconds behind.
+    private func wait(until what: Comment, at place: SourceLocation = #_sourceLocation, _ isSo: () -> Bool) async throws {
+        for _ in 0..<200 where !isSo() { try await Task.sleep(for: .milliseconds(50)) }
+        let isDone = isSo()
+        try #require(isDone, what, sourceLocation: place)
     }
 
     /// Through the queue, as from a mouse. Sent straight to the window, it doesn't show the fault.
