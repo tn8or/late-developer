@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Takes the plain screens for the App Store with a debug build, in English and Danish.
-# Each page writes a file when it is ready. On the Mac that file is the picture itself.
+# Each page writes a file when it is ready. On the Mac it holds the number of the window.
 #
 # Usage: take-apple.sh iphone LateDeveloper.app output-folder simulator
 #        take-apple.sh mac LateDeveloper.app output-folder
@@ -18,13 +18,18 @@ if [ "$DEVICE" = iphone ]; then
   xcrun simctl install "$UDID" "$APP"
   xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 \
     --batteryState charged --batteryLevel 100
+else
+  clang -fobjc-arc -framework Cocoa "$HERE/retina.m" -o "$WORK/retina"
+  "$WORK/retina" &
+  trap 'kill %1 2>/dev/null || true' EXIT
+  sleep 6
 fi
 
 for language in en da; do
   mkdir -p "$OUT/$language"
   [ $language = da ] && locale=da_DK || locale=en_GB
   for page in 01-found 02-before-and-after 03-trip 04-one-by-one 05-working 06-saved; do
-    done=$WORK/$language-$page.png
+    done=$WORK/$language-$page
     # Every flag has a value: otherwise the Mac takes a later one for a file to open.
     arguments=(-AppleLanguages "($language)" -AppleLocale $locale -sampleStore $page -photos "$PHOTOS" -done "$done")
     if [ "$DEVICE" = iphone ]; then
@@ -41,7 +46,8 @@ for language in en da; do
     if [ "$DEVICE" = iphone ]; then
       xcrun simctl io "$UDID" screenshot "$OUT/$language/$page.png"
     else
-      mv "$done" "$OUT/$language/$page.png"
+      screencapture -x -o -l "$(cat "$done")" "$OUT/$language/$page.png"
+      sips -g pixelWidth -g pixelHeight "$OUT/$language/$page.png" | tail -2
       pkill -x LateDeveloper || true
       sleep 1
     fi

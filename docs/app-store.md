@@ -12,6 +12,7 @@ It only says what the iPhone and Mac app on main does now. Read it again when th
 
 | Field | Value |
 | --- | --- |
+| Countries | All, for both iPhone and Mac |
 | Main language | English (U.K.), with Danish as the second. Shoppers elsewhere see the main one |
 | Category | Photo & Video |
 | Support URL | https://latedeveloper.dk/ (https://latedeveloper.dk/da/ in Danish). The contact address is at the bottom |

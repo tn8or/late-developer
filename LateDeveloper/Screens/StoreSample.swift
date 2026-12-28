@@ -19,7 +19,7 @@ private enum StorePage: String {
     case oneByOne = "04-one-by-one", working = "05-working", saved = "06-saved"
 
     /// A debug build is asked with -sampleStore and the page, -photos and the folder with the demo photos,
-    /// and -done and the file to write when the page is ready. On a Mac that file is a picture of the window.
+    /// and -done and the file to write when the page is ready. On a Mac that file holds the number of the window.
     static var asked: StorePage? { UserDefaults.standard.string(forKey: "sampleStore").flatMap(StorePage.init) }
     var isTrip: Bool { self == .trip || self == .oneByOne }
 }
@@ -34,6 +34,7 @@ private struct StoreSampleView: View {
             if let model { RootView(model: model) } else { Color.clear }   // an empty group never starts its task
         }
         .task {
+            findRoom()
             do {
                 try await go()
                 // The pictures are read after the page is shown, and Dodge needs a moment to settle.
@@ -52,7 +53,11 @@ private struct StoreSampleView: View {
             darkroom: try library.darkroom(), defaults: UserDefaults(suiteName: "sample") ?? .standard, access: { .authorized }
         )
         self.model = model
-        if page == .working { return }
+        if page == .working {
+            // The button for notifications comes a moment later.
+            for _ in 0..<50 where !model.mayAskToNotify { try await Task.sleep(for: .milliseconds(200)) }
+            return
+        }
 
         await model.start()
         guard case .found(let suggestion) = model.screen else { throw PhotoLibraryError.unreadable }
@@ -71,19 +76,22 @@ private struct StoreSampleView: View {
 
     private func finish() throws {
         #if os(macOS)
-        // Drawn by the app itself, as sharp as on a Retina screen, which the Macs in CI don't have.
-        guard let view = NSApp.windows.first(where: \.canBecomeMain)?.contentView?.superview,
-              let picture = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * 2), pixelsHigh: Int(view.bounds.height * 2),
-                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-              )
-        else { throw PhotoLibraryError.unreadable }
-        picture.size = view.bounds.size
-        view.cacheDisplay(in: view.bounds, to: picture)
-        guard let file = picture.representation(using: .png, properties: [:]) else { throw PhotoLibraryError.unreadable }
-        try file.write(to: argument("done"), options: .atomic)
+        let window = NSApp.windows.first(where: \.canBecomeMain)?.windowNumber
+        try Data("\(window ?? 0)".utf8).write(to: argument("done"), options: .atomic)
         #else
         try Data().write(to: argument("done"))
+        #endif
+    }
+
+    /// The Macs in CI have a small screen and an extra one that is sharp. See design/screenshots/retina.m.
+    private func findRoom() {
+        #if os(macOS)
+        guard let window = NSApp.windows.first(where: \.canBecomeMain),
+              let screen = NSScreen.screens.first(where: { $0.backingScaleFactor > 1 }) ?? NSScreen.main else { return }
+        let size = CGSize(width: 560, height: 820)
+        window.setFrame(CGRect(x: screen.visibleFrame.minX + 40, y: screen.visibleFrame.maxY - size.height - 40, width: size.width, height: size.height), display: true)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
         #endif
     }
 }

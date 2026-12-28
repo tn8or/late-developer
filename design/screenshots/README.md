@@ -24,7 +24,7 @@ These differ from the ones for Google Play in two ways:
 - It is a debug build, because `Screens/StoreSample.swift` is left out of the release build. The buttons that only test builds have don't show, but check that nothing else for testing is in the pictures.
 - The rabbit and the trip are picked out beforehand. The app still develops them by itself, with the same rules and models as for any photo.
 
-The Mac app draws the picture of its own window, because the Macs in CI have no Retina screen.
+The Macs in CI have no Retina screen, so `retina.m` gives them one that nobody sees. The pictures of the window should be 1120 by 1640. At half of that they are blurred in the store.
 
 Take new ones when the screens have changed, and always from the version that goes to the App Store. From April 2027 Apple also asks for iPhone Duo pictures from apps built with the iOS 27.1 SDK or later ([sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)).
 

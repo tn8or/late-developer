@@ -13,8 +13,8 @@ const DEVICES = {
   // Google Play takes nothing longer than 2:1, so the picture is shorter than the phone.
   android: { width: 1080, height: 1920, corner: 0.1 },
   // The large iPhone. The App Store asks for the medium one too, and scales these for the rest.
-  iphone: { width: 1320, height: 2868, corner: 0.14 },
-  "iphone-medium": { width: 1206, height: 2622, corner: 0.14, raw: "iphone" },
+  iphone: { width: 1320, height: 2868, corner: 0.14, hasIsland: true },
+  "iphone-medium": { width: 1206, height: 2622, corner: 0.14, hasIsland: true, raw: "iphone" },
   // The window beside the caption, as it isn't shaped like a screen.
   mac: { width: 2880, height: 1800, corner: 0.045, isWide: true },
 };
@@ -71,7 +71,7 @@ const page = (screen, device, language, picture) => {
   const wide = `
     body { flex-direction: row }
     h1 { width: ${55 * u}px; height: auto; font-size: ${5 * u}px; padding: 0 0 ${10 * u}px ${4 * u}px; justify-content: center }
-    .stage { height: 100%; padding: ${4 * u}px 0; display: flex; justify-content: center }
+    .stage { height: 100%; padding: ${5 * u}px 0; display: flex; justify-content: center }
     .phone { border-width: ${0.35 * u}px; border-radius: ${(corner * 36 + 0.35) * u}px; box-shadow: ${0.6 * u}px ${0.8 * u}px 0 rgb(35 18 27 / .28) }`;
   return `<!doctype html><html lang="${language}"><style>
     @font-face { font-family: Loud; src: url(${font}) }
@@ -82,9 +82,12 @@ const page = (screen, device, language, picture) => {
     .stage { position: relative; flex: 1; min-height: 0; padding: ${3 * u}px 0 ${7 * u}px }
     .phone { height: 100%; rotate: ${at % 2 ? 1.6 : -1.6}deg; border: ${1.5 * u}px solid ${INK}; border-radius: ${(corner * 64 + 1.5) * u}px; background: ${INK}; box-shadow: ${1.4 * u}px ${1.8 * u}px 0 rgb(35 18 27 / .28); overflow: hidden }
     .phone img { display: block; height: 100% }
+    .phone { position: relative }
+    /* The simulator's pictures only have it now and then. */
+    .island { position: absolute; top: 1.46%; left: 50%; width: 28.4%; aspect-ratio: 375 / 110; translate: -50%; border-radius: 99px; background: #000 }
     ${device.isWide ? wide : ""}
   </style>${film(at, W, H, device.isWide)}<h1><span>${caption}</span></h1>
-  <div class="stage"><div class="phone"><img src="${picture}"></div></div></html>`;
+  <div class="stage"><div class="phone"><img src="${picture}">${device.hasIsland ? '<div class="island"></div>' : ""}</div></div></html>`;
 };
 
 mkdirSync(out, { recursive: true });
