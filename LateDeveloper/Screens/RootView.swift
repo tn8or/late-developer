@@ -37,6 +37,7 @@ struct RootView: View {
         .sheet(isPresented: Binding { model.people?.isAsking == true } set: { if !$0 { model.people?.isAsking = false } }) {
             if let people = model.people { PeopleView(people: people, model: model) }
         }
+        .tellsWhatsNew(on: model.screen)
         .onVisit {
             await model.start()
         } leave: {

@@ -16,10 +16,9 @@ on:
         type: choice
         options: [the newest, iPhone SE (3rd generation), iPhone 13 mini, iPhone 16, iPhone 12 Pro Max]
         default: the newest
-      screens:
-        description: Only these, by their names for -sample. All of them if empty
-        type: string
-        default: ''
+      only:
+        description: Only these screens, by name with a space between. Empty takes them all
+        required: false
 
 permissions:
   contents: read
@@ -64,8 +63,8 @@ jobs:
       - name: Screenshots
         timeout-minutes: 40
         env:
+          ONLY: ${{ inputs.only }}
           APP_LANGUAGE: ${{ inputs.language }}
-          SCREENS: ${{ inputs.screens }}
           APP_LOCALE: ${{ inputs.language == 'da' && 'da_DK' || 'en_US' }}
         run: |
           xcrun simctl bootstatus "$UDID" -b
@@ -73,6 +72,7 @@ jobs:
           mkdir screenshots
           trap 'xcrun simctl ui "$UDID" content_size large' EXIT
           shoot() {  # name, seconds to wait, launch arguments
+            [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
             local name=$1 wait=$2; shift 2
             xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app \
               -AppleLanguages "($APP_LANGUAGE)" -AppleLocale "$APP_LOCALE" "$@"
@@ -84,12 +84,12 @@ jobs:
           }
           # The first launch after an install is slow.
           shoot log 10 -sampleLog
-          for screen in ${SCREENS:-welcome refused working nothing drying found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries doneSeries more howFar question statistics libraryShape peopleAsk people peopleWho peopleMet peopleWhich peopleSomeone}; do
+          for screen in welcome refused working nothing drying found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries doneSeries more howFar question statistics libraryShape peopleAsk people peopleWho peopleMet peopleWhich peopleSomeone; do
             # Several photos take longer to develop than one.
             case $screen in *LongSeries) wait=45 ;; *Series|drying|people*) wait=15 ;; *) wait=6 ;; esac
             shoot "$screen" $wait -sample "$screen"
           done
-          [ -z "$SCREENS" ] || exit 0
+          shoot whatsNew 10 -sample nothing -whatsNew
           xcrun simctl ui "$UDID" content_size accessibility-extra-large
           for screen in welcome found look question; do shoot "$screen-large-text" 6 -sample "$screen"; done
           shoot lookSeries-large-text 15 -sample lookSeries

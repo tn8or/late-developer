@@ -6,3 +6,5 @@ xcuserdata/
 .build/
 .gradle/
 .kotlin/
+__pycache__/
+LateDeveloper/WhatsNew.json

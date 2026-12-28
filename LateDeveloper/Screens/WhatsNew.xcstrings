@@ -1,0 +1,26 @@
+{
+  "sourceLanguage" : "en-GB",
+  "strings" : {
+    "Here’s what has changed since build %@." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det her er nyt siden build %@."
+          }
+        }
+      }
+    },
+    "What’s new" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nyt siden sidst"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
