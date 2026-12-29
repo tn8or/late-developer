@@ -107,13 +107,17 @@ fun Balance.Companion.of(m: Measured, faces: List<Double>, style: Style): Balanc
     if (stops > 0) stops = minOf(stops, log2(1 / toLight(bright)).coerceAtLeast(0.0))
     // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
     val mood = 0.65 * ((m.saturation - 0.4) / 0.1).coerceIn(0.0, 1.0) * ((0.85 - m.p95) / 0.15).coerceIn(0.0, 1.0)
-    if (stops > 0) stops *= 1 - mood
+    // A photo that is full of colour looks bright as it is. With more light and all the colour of the style, grass turns neon.
+    val vibrant = ((m.saturation - 0.4) / 0.2).coerceIn(0.0, 1.0)
+    val kept = 1 - maxOf(mood, 0.6 * vibrant)
+    if (stops > 0) stops *= kept
     stops = stops.coerceIn(-0.25, 1.0)
     // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
-    val lift = (6 * (1 - mood) * (0.38 - cleared(m.p25))).coerceIn(0.0, MOST_SHADOWS)
+    val lift = (6 * kept * (0.38 - cleared(m.p25))).coerceIn(0.0, MOST_SHADOWS)
     val (given, shadows, clear) = fitted(stops, lift, haze, Curve(style.curve), faces)
     stops = given
-    val colour = 1 + 0.35 * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
+    val ofStyle = if (style.saturation > 1) (1 + (style.saturation - 1) * (1 - 0.6 * vibrant)) / style.saturation else 1.0
+    val colour = ofStyle + 0.35 * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
     // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
     val clarity = if (faces.isNotEmpty()) 0.0 else (0.55 + 0.15 * flat) * (1 - 0.35 * stops.coerceIn(0.0, 1.0))
