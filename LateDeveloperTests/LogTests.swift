@@ -114,6 +114,7 @@ struct RecorderTests {
             await tally.start()
             await tally.add(.looked(10))
             await tally.add(.developed)
+            await tally.explain("nothing left")
         })
         let entry = try #require(log.entries.first)
         let work = try #require(entry.work)
@@ -121,7 +122,7 @@ struct RecorderTests {
         #expect(work.developed == 1)
         #expect(outcome == .finished, "it stops when the photos are done")
         let line = try #require(CSV.export([entry], from: Phone(model: "iPhone13,2")).split(separator: "\n").last)
-        #expect(line.hasSuffix(",10,1,\(Int(work.activeSeconds)),"))
+        #expect(line.hasSuffix(",10,1,\(Int(work.activeSeconds)),nothing left"))
 
         await recorder.run(source: .processing, limit: 0.1)
         #expect(log.entries.first?.work == nil)

@@ -6,6 +6,7 @@ enum WakeSource: String, Codable, CaseIterable {
     case refresh      // BGAppRefreshTask: the short one
     case shortcut     // an automation in Shortcuts that is gone, only in old logs
     case mac          // the Mac app, which stays open and works when it can
+    case open         // work while the app is open, which is no background time
     case unplugged    // a marker from the same automation, and not a run
 }
 
