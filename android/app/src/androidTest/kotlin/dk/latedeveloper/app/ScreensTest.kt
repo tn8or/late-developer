@@ -509,8 +509,6 @@ class ScreensTest {
             compose.onNode(hasSetTextAction()).performTextInput(name)
             tap("Remember the name")
             waitFor("Right. $name.")
-            tap("Done")
-            waitFor("The ones he knows.")
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             openLog()
@@ -526,12 +524,14 @@ class ScreensTest {
             meetEveryone(1..5)
             waitFor("Who is this?")
             tap("Who is this?")
+            waitFor("1 of 2")
             name("Ida")
-            waitFor("Who is this?")
-            tap("Who is this?")
-            waitFor("Remember the name")
+            tap("Next")
+            waitFor("2 of 2")
             note("people-who", picture())
             name("Kiks")
+            tap("Done")
+            waitFor("The ones he knows.")
             compose.waitUntil("the pictures", 60_000) { shows("Kiks") && shows("Ida") }
             note("people-list", picture())
             tap("Kiks")
