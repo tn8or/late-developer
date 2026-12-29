@@ -59,6 +59,11 @@ struct AcquaintancesTests {
             if let ask = item.object["askByItself"] { #expect(all.toAskAbout(today: 100, byItself: true).first == ask.text, "\(name)") }
             if let ask = item.object["askAll"] { #expect(all.toAskAbout(today: 100) == ask.texts, "\(name)") }
             for (days, ask) in item["askLater"].object { #expect(all.toAskAbout(today: 100 + Int64(days)!, byItself: true).first == ask.text, "\(name)") }
+            for before in item["before"].array {
+                let finds = before["finds"].array.map { Set($0.texts) }, today = Int64(before["day"].number ?? 100)
+                #expect(all.toAskBefore(finds, today: today) == before["ask"].texts, "\(name)")
+                #expect(finds.map { all.mustWait($0, today: today) } == before["wait"].array.map(\.flag), "\(name)")
+            }
             for (sighting, who) in item["who"].object { #expect(all.who(sighting)?.name == who.text, "\(name): \(sighting)") }
             for (group, names) in item["choices"].object { #expect(all.choices(for: group).map(\.name) == names.texts, "\(name)") }
             for (group, names) in item["likely"].object { #expect(all.likely(for: group).map(\.name) == names.texts, "\(name)") }

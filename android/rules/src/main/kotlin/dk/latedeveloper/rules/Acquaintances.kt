@@ -161,13 +161,38 @@ data class Acquaintances(
      * [byItself] the app waits after a "not now", and only asks about an animal when it has a name to suggest.
      * The rest is left until the user looks.
      */
-    fun toAskAbout(today: Long, byItself: Boolean = false): List<String> {
+    fun toAskAbout(today: Long, byItself: Boolean = false): List<String> = mayAskAbout(today, byItself).take(Proposals.ASK_AT_ONCE)
+
+    /** All of them, also those there isn't time for today. */
+    fun mayAskAbout(today: Long, byItself: Boolean = false): List<String> {
         val named = known.flatMap { it.groups }.toSet()
         return sightings.filter { it.group != null && it.id !in told }.groupBy({ it.group!! }, { it.photo }).mapValues { it.value.toSet().size }
             .filter { (group, photos) -> group !in named && photos >= Proposals.ASK_AFTER_PHOTOS && (askFrom[group] ?: 0) <= (if (byItself) today else NEVER - 1) }
             .filter { (group, _) -> !byItself || sightings.any { it.group == group && (it.kind == Sighting.Kind.PERSON || it.id in told) } }
-            .entries.sortedWith(compareBy({ -it.value }, { it.key })).take(Proposals.ASK_AT_ONCE).map { it.key }
+            .entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key }
     }
+
+    // Asking before a find is shown
+
+    /**
+     * Those in a find that he hasn't asked about yet. Once is enough, whatever the answer was, so no find waits for good.
+     * Nobody until the first one has a name: in the beginning the user just gets the finds.
+     */
+    fun unasked(photos: Set<String>, today: Long): List<String> {
+        if (known.isEmpty()) return emptyList()
+        val here = sightings.filter { it.photo in photos && it.id !in told }.mapNotNull { it.group }.toSet()
+        return mayAskAbout(today, byItself = true).filter { it in here && it !in askFrom }
+    }
+
+    /** Whether he has asked by himself today. Every question he asks starts as a "not now". */
+    fun hasAsked(today: Long): Boolean = askFrom.containsValue(today + Proposals.ASK_AGAIN_DAYS)
+
+    /** Whether a find has to wait for another day, because there are more in it than he may still ask about today. */
+    fun mustWait(photos: Set<String>, today: Long): Boolean = unasked(photos, today).size > (if (hasAsked(today)) 0 else Proposals.ASK_AT_ONCE)
+
+    /** Who he asks about before he shows the first of these finds. If there is time for more, he goes on with those in the others. */
+    fun toAskBefore(finds: List<Set<String>>, today: Long): List<String> =
+        if (hasAsked(today)) emptyList() else finds.flatMap { unasked(it, today) }.distinct().take(Proposals.ASK_AT_ONCE)
 
     /** The ones to choose between after "you know them already". */
     fun choices(group: String): List<Someone> {

@@ -14,6 +14,11 @@
     <string name="people_hidden">Vises ikke</string>
     <string name="who_title">Hvem er det?</string>
     <string name="who_count">%1$d af %2$d</string>
+    <string name="who_hint_one">Jeg har fundet et billede med en, jeg ikke kender endnu.</string>
+    <string name="who_hint_ready">Den her er også med på et billede, jeg har klar.</string>
+    <string name="who_hint_several">Jeg har fundet et billede med nogle, jeg ikke kender. Hvad hedder de?</string>
+    <string name="who_hint_last">Sig det, så viser jeg dig billedet.</string>
+    <string name="who_hint_animal">Der er et dyr på et billede, jeg har fundet.</string>
     <string name="who_one">Er det %1$s?</string>
     <string name="who_two">Er det %1$s eller %2$s?</string>
     <string name="who_three">Er det %1$s, %2$s eller %3$s?</string>

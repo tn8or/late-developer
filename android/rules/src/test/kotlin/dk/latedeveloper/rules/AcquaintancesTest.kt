@@ -60,6 +60,12 @@ class AcquaintancesTest {
         if ("askByItself" in case) assertEquals(name, case.text("askByItself"), all.toAskAbout(100, byItself = true).firstOrNull())
         if ("askAll" in case) assertEquals(name, case.list("askAll").map { it.text }, all.toAskAbout(100))
         case.obj("askLater")?.let { later -> later.keys.forEach { assertEquals(name, later.text(it), all.toAskAbout(100 + it.toLong(), byItself = true).firstOrNull()) } }
+        case.list("before").map { it as JsonObject }.forEach { before ->
+            val finds = before.list("finds").map { find -> (find as JsonArray).map { it.text }.toSet() }
+            val today = before.number("day")?.toLong() ?: 100
+            assertEquals(name, before.list("ask").map { it.text }, all.toAskBefore(finds, today))
+            assertEquals(name, before.list("wait").map { it.text }, finds.map { all.mustWait(it, today).toString() })
+        }
         case.obj("who")?.let { who -> who.keys.forEach { assertEquals("$name: $it", who.text(it), all.who(it)?.name) } }
         case.obj("choices")?.let { choices -> choices.keys.forEach { group -> assertEquals(name, choices.list(group).map { it.text }, all.choices(group).map { it.name }) } }
         case.obj("likely")?.let { likely -> likely.keys.forEach { group -> assertEquals(name, likely.list(group).map { it.text }, all.likely(group).map { it.name }) } }

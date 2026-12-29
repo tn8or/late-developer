@@ -14,6 +14,11 @@
     <string name="people_hidden">Not shown</string>
     <string name="who_title">Who is this?</string>
     <string name="who_count">%1$d of %2$d</string>
+    <string name="who_hint_one">I found a photo with someone I don’t know yet.</string>
+    <string name="who_hint_ready">I have a photo ready with this one in it, too.</string>
+    <string name="who_hint_several">I found a photo with some I don’t know. What are they called?</string>
+    <string name="who_hint_last">Tell me, and I’ll show you the photo.</string>
+    <string name="who_hint_animal">There’s an animal in a photo I found.</string>
     <string name="who_one">Is it %1$s?</string>
     <string name="who_two">Is it %1$s or %2$s?</string>
     <string name="who_three">Is it %1$s, %2$s or %3$s?</string>

@@ -286,16 +286,27 @@ class Darkroom(
     val hasStarted: Boolean get() = looked.all.any { it.mediaId >= 0 }
 
     /** What the user meets first, if anything is ready. */
-    fun next(): Suggestion? = Front.next(shelf.all.value, clock(), ::takenAt)
+    fun next(): Suggestion? = Front.next(shelf.all.value, clock(), ::waits, ::takenAt)
 
     /** This one, if it can still be on the front page. */
     fun still(id: String): Suggestion? = shelf[id]?.takeIf { it.state == State.SHOWN || it.isReady(now) }
 
     /** Whether the next find is ready, but has to wait for its time. */
-    val isDrying: Boolean get() = DarkroomTime.next(shelf.all.value, clock(), ::takenAt)?.let { it.opens > now } == true
+    val isDrying: Boolean get() = DarkroomTime.next(shelf.all.value, clock(), ::waits, ::takenAt)?.let { it.opens > now } == true
 
     /** What hangs up to dry meanwhile, the next one first. */
-    fun line(): List<DarkroomTime.Hanging> = DarkroomTime.line(shelf.all.value, clock(), ::takenAt)
+    fun line(): List<DarkroomTime.Hanging> = DarkroomTime.line(shelf.all.value, clock(), ::waits, ::takenAt)
+
+    /** Whether there are more new faces in it than he may still ask about today. */
+    private fun waits(item: Suggestion): Boolean = item.kind != Kind.ASKED && people.all.value.mustWait(photos(item), today)
+
+    /** Who he asks about before he shows [item], and then those in the finds that wait for names. */
+    fun toAskBefore(item: Suggestion?): List<String> {
+        val others = shelf.all.value.filter { it.isReady(now) && it.id != item?.id && waits(it) }.sortedBy { it.createdAt }
+        return people.all.value.toAskBefore((listOfNotNull(item) + others).map(::photos), today)
+    }
+
+    private fun photos(item: Suggestion): Set<String> = item.photos.map { it.photo }.toSet()
 
     /** When the first photo was taken, in seconds since 1970. Null if it hasn't been found again after a move. */
     private fun takenAt(item: Suggestion): Long? = item.photos.firstOrNull()?.let { taken(it.photo) }?.seconds
@@ -395,7 +406,7 @@ class Darkroom(
     /** What to notify the user of now, or null. Asking counts as telling. Never with names, because others can see the screen. */
     fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
-        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, clock(), ::takenAt) ?: return null
+        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, clock(), ::waits, ::takenAt) ?: return null
         val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
         val time = Notifier.time(clock(), notes.current.lastNotified, isNews)
         if (time == null || time > now) return null

@@ -165,16 +165,56 @@ class PeopleTest {
         }
         assertEquals(Place.Front, visit.place.value)
         now += DAY
-        decide()
-        val who = assertIs<Place.Who>(visit.place.value)
+        visit.look()
+        val who = assertIs<Place.Who>(visit.place.value, "now he knows somebody, so he asks before he shows it")
         assertEquals(1 to 2, who.number to who.count)
+        assertEquals(Place.Who.Hint.SEVERAL, who.hint)
         visit.back()
-        assertEquals(Place.Front, visit.place.value)
+        assertEquals(who.before, assertIs<Place.Look>(visit.place.value).id)
         now += DAY
-        decide()
-        assertIs<Place.Who>(visit.place.value)
-        visit.notNow()
+        visit.bin(); visit.moveOn()
         assertEquals(Place.Front, visit.place.value, "everyone has been asked about")
+        visit.look()
+        assertIs<Place.Look>(visit.place.value)
+        Unit
+    }
+
+    @Test fun `a photo with too many new faces waits a day, and then it comes right after the last name`() = runBlocking {
+        kind = Kind.PERSON
+        inPhoto = { if (it < 6) (0..6).toList() else listOf(0) }
+        met(12)
+        val crowded = people.sightings.groupBy { it.photo }.filterValues { it.size == 7 }.keys
+        visit.ask(); visit.name("Ida"); visit.back(); visit.back(); visit.back()
+        assertEquals(Place.Front, visit.place.value)
+        val waiting = room.shelf.all.value.filter { it.state == State.WAITING }.map { find -> find.photos.any { it.photo in crowded } }
+        assertEquals(setOf(true, false), waiting.toSet())
+
+        val today = assertNotNull(room.next())
+        assertTrue(today.photos.none { it.photo in crowded })
+        visit.look()
+        repeat(5) {
+            assertEquals(Place.Who.Hint.ONE, assertIs<Place.Who>(visit.place.value).hint)
+            visit.notNow()
+        }
+        assertEquals(today.id, assertIs<Place.Look>(visit.place.value).id)
+        visit.bin(); visit.moveOn()
+        assertEquals(Place.Front, visit.place.value, "he has asked enough today")
+
+        // The rest is only one, so it can come once it is its turn.
+        now += DAY
+        var asked: Place.Who? = null
+        while (asked == null) {
+            check(now < NOW + 30 * DAY)
+            visit.look()
+            asked = visit.place.value as? Place.Who
+            if (asked == null) { visit.bin(); visit.moveOn(); now += DAY }
+        }
+        assertEquals(Place.Who.Hint.LAST, asked.hint)
+        visit.name("Bo")
+        visit.goOn()
+        val shown = assertIs<Place.Look>(visit.place.value)
+        assertEquals(asked.before, shown.id)
+        assertTrue(shown.review.photos.any { it in crowded })
     }
 
     @Test fun `about an animal he only asks by himself with a name to suggest`() = runBlocking {
@@ -190,7 +230,7 @@ class PeopleTest {
         assertEquals(asked.faces.take(2).toSet(), room.people.faces(kiks.id).map { it.id }.toSet())
         visit.back()
         now += DAY   // for the next find
-        decide()
+        visit.look()
         val again = assertIs<Place.Who>(visit.place.value)
         assertEquals(listOf(kiks), people.likely(again.group))
         assertEquals(10, again.faces.size)
