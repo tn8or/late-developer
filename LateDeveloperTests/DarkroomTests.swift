@@ -499,6 +499,10 @@ struct DarkroomTests {
         #expect(entry.work?.developed ?? 0 > 0)
         #expect(entry.detail?.contains("made today: ") == true)
         #expect(Summary(log.entries, now: .now).days == 0, "it is no background time")
+
+        await model.leave()
+        await model.start()
+        #expect(log.entries.count == 1, "a visit with nothing new to tell is left out")
     }
 
     @Test func onAMacANewPhotoGoesFirstTheNextDay() async throws {

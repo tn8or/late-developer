@@ -191,6 +191,9 @@ final class DarkroomModel {
         entry.work = tally.work
         entry.work?.activeSeconds = entry.activeSeconds
         entry.outcome = .finished
+        // He looks in at every visit and answer, so one with nothing new to tell is left out.
+        let didNothing = tally.work?.looked == 0 && tally.work?.developed == 0
+        if didNothing, log?.entries.first(where: { $0.source == .open })?.detail == entry.detail { return }
         log?.save(entry)
     }
 
