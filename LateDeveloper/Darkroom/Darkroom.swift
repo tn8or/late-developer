@@ -833,6 +833,45 @@ actor Darkroom {
         try store.save(shown)
     }
 
+    /// Notes which photos of a series are kept so far. The copies of new ones are made by the next steps, and those of
+    /// photos that are no longer kept are removed. Gives the photos that stay kept because the user didn't let their copy go.
+    func keep(_ id: String, _ keep: Set<String>) async throws -> Set<String> {
+        guard let shown = store.suggestions[id], let next = shown.keeping(keep, now: seconds), next.photos != shown.photos else { return [] }
+        try store.save(next)
+        var stuck: Set<String> = []
+        for photo in shown.photos where photo.kept == true && !keep.contains(photo.photo) && store.isCopySaved(photo.photo, in: id) {
+            if try await !removeCopy(of: photo.photo, in: id) { stuck.insert(photo.photo) }
+        }
+        return stuck
+    }
+
+    /// False if the user said no. Then the photo is kept again.
+    private func removeCopy(of photo: String, in id: String) async throws -> Bool {
+        if let copy = store.copyID(of: photo, in: id) {
+            do {
+                try await library.removeCopy(copy)
+            } catch {
+                // The user may have answered more in the meantime.
+                let kept = store.suggestions[id]?.photos.filter { $0.kept == true }.map(\.photo) ?? []
+                if let again = store.suggestions[id]?.keeping(Set(kept + [photo]), now: seconds) { try store.save(again) }
+                return false
+            }
+        }
+        try store.markCopyRemoved(photo, in: id)
+        return true
+    }
+
+    /// The photos of a suggestion whose copies are in the library, and those that couldn't be saved yet.
+    func copies(of id: String) -> (saved: Set<String>, failed: Set<String>) {
+        let kept = store.suggestions[id]?.photos.filter { $0.kept == true }.map(\.photo) ?? []
+        let saved = Set(kept.filter { store.isCopySaved($0, in: id) })
+        return (saved, failed.intersection(kept).subtracting(saved))
+    }
+
+    private func isKept(_ photo: String, in id: String) -> Bool {
+        store.suggestions[id]?.photos.contains { $0.photo == photo && $0.kept == true } ?? false
+    }
+
     /// Keeps all, some or none of the photos. The copies are made by the next steps.
     func decide(_ id: String, keep: Set<String>) throws {
         guard let suggestion = store.suggestions[id], let decided = suggestion.decided(keep: keep, now: seconds) else { return }
@@ -895,11 +934,12 @@ actor Darkroom {
     }
 
     private func nextCopy() -> (suggestion: Suggestion, photo: SuggestedPhoto)? {
-        for suggestion in store.suggestions.values where suggestion.state == .kept {
+        // In a series that is being looked at, those that are kept don't wait for the rest.
+        for suggestion in store.suggestions.values where [.kept, .shown].contains(suggestion.state) {
             let kept = suggestion.photos.filter { $0.kept == true }
             let left = kept.filter { !store.isCopySaved($0.photo, in: suggestion.id) }
             // If all copies are saved but the app was stopped before it noted that, any of them will do.
-            if let photo = left.isEmpty ? kept.first : left.first(where: { !failed.contains($0.photo) }) {
+            if let photo = left.isEmpty && suggestion.state == .kept ? kept.first : left.first(where: { !failed.contains($0.photo) }) {
                 return (suggestion, photo)
             }
         }
@@ -911,6 +951,7 @@ actor Darkroom {
         if hasSameCopy(photo, in: suggestion) {
             if !store.isCopySaved(photo.photo, in: suggestion.id) { try store.markCopySaved(photo.photo, in: suggestion.id) }
         } else if !store.isCopySaved(photo.photo, in: suggestion.id) {
+            let copyID: String?
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 let isFree = await mayDownload()
@@ -929,13 +970,17 @@ actor Darkroom {
                 let developed = try Renderer(picture, recipe, depth: depth).picture()
                 // The original's HDR belongs to another moment than the frame.
                 let copy = try developed.file(detailsFrom: original, recipe: recipe.moment == nil ? recipe : nil, quality: 0.9)
-                try await library.save(copy, nextTo: id, recipe: recipe, mayDownload: isFree)
+                guard isKept(photo.photo, in: suggestion.id) else { return }   // the user has changed their mind
+                copyID = try await library.save(copy, nextTo: id, recipe: recipe, mayDownload: isFree)
             } catch {
                 failed.insert(photo.photo)   // stays kept, and is tried again next time
                 return
             }
-            try store.markCopySaved(photo.photo, in: suggestion.id)
+            try store.markCopySaved(photo.photo, in: suggestion.id, as: copyID)
+            if !isKept(photo.photo, in: suggestion.id) { _ = try await removeCopy(of: photo.photo, in: suggestion.id) }
         }
+        // It may have been decided while the copy was made.
+        guard let suggestion = store.suggestions[suggestion.id] else { return }
         let kept = suggestion.photos.filter { $0.kept == true }
         if kept.allSatisfy({ store.isCopySaved($0.photo, in: suggestion.id) }), let saved = suggestion.saved(now: seconds) {
             try store.save(saved)

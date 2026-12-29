@@ -1,13 +1,14 @@
 import CoreLocation
 import Photos
 import Rules
+import Synchronization
 import UniformTypeIdentifiers
 
 /// A developed copy that has all that the original has, so the user can delete the original without missing anything.
 extension ApplePhotos {
     /// The untouched original goes along inside the copy, the way Photos keeps it for its own edits. "Revert to Original"
     /// brings it back, with what was cropped away. The original in the library is only read.
-    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws {
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws -> String? {
         guard let original = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw PhotoLibraryError.missing }
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -32,19 +33,29 @@ extension ApplePhotos {
         // Better to say that it wasn't saved than to make a still of a Live Photo.
         if isLive, !canKeepAll { throw PhotoLibraryError.notSaved }
         do {
-            try await Self.add(canKeepAll ? parts : [], copy, like: original)
+            return try await Self.add(canKeepAll ? parts : [], copy, like: original)
         } catch where isLive && recipe.moment != nil {
             // Photos may not take a still from another moment of the video. Then the copy is an ordinary photo, with the untouched
             // Live Photo inside. The failed change left nothing behind.
-            try await Self.add(parts.filter { $0.type != .fullSizePairedVideo }, copy, like: original)
+            return try await Self.add(parts.filter { $0.type != .fullSizePairedVideo }, copy, like: original)
+        }
+    }
+
+    /// Only for a copy that `save` made. One that the user has deleted already is no error.
+    func removeCopy(_ id: String) async throws {
+        guard isAllowed else { throw PhotoLibraryError.notSaved }
+        guard PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).count > 0 else { return }
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest.deleteAssets(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil))
         }
     }
 
     /// Adds the copy to the library, with what the user has noted about the original. Without parts it is only the developed photo.
-    private static func add(_ parts: [Part], _ copy: Data, like original: PHAsset) async throws {
+    private static func add(_ parts: [Part], _ copy: Data, like original: PHAsset) async throws -> String? {
         let hasTwoOriginals = parts.contains { $0.type == .alternatePhoto }
         let albums = Self.albums(with: original)
         let details = original.extendedMetadata
+        let id = Mutex<String?>(nil)
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             if !parts.isEmpty {
@@ -63,9 +74,11 @@ extension ApplePhotos {
             for keyword in details.keywords { request.addKeyword(keyword) }
 
             guard let placeholder = request.placeholderForCreatedAsset else { return }
+            id.withLock { $0 = placeholder.localIdentifier }
             for album in albums { PHAssetCollectionChangeRequest(for: album)?.addAssets([placeholder] as NSArray) }
             Self.addToOwnAlbum(placeholder)
         }
+        return id.withLock { $0 }
     }
 
     private struct Part {

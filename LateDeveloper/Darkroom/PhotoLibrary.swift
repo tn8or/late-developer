@@ -44,7 +44,10 @@ protocol PhotoLibrary: Sendable {
     func original(of id: String, mayDownload: Bool) async throws -> Data
     /// Adds a new photo with all that the user and the camera have noted about the original.
     /// If that is a Live Photo, so is the copy, with a video developed by the same recipe.
-    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws
+    /// Gives the id of the copy, or nil if it can't be found again.
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws -> String?
+    /// Deletes a copy that `save` made, and nothing else. Photos asks the user first, and a no is an error.
+    func removeCopy(_ id: String) async throws
     /// Adds a new photo that has no original in the library. Works without access to the user's photos.
     func add(_ copy: Data, taken: Date) async throws
     /// Identities that hold across the user's devices. A photo without one is left out.

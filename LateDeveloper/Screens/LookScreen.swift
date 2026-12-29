@@ -67,7 +67,7 @@ struct LookScreen: View {
                 }
                 .buttonStyle(TextButton())
             }
-            Text("Your original stays as it was.").font(.small).frame(maxWidth: .infinity)
+            (model.failedCopies.isEmpty ? Text("Your original stays as it was.") : Text("Not all are saved yet. He’ll try again.")).font(.small).frame(maxWidth: .infinity)
         }
         .overlay(alignment: .topLeading) {
             CornerButton(title: "Back", symbol: "chevron.left") { Task { await model.close() } }
@@ -132,29 +132,38 @@ struct LookScreen: View {
             Button { model.show(index) } label: {
                 FrameView(photo: photo, suggestion: suggestion, model: model)
                     .opacity(verdicts.isKept(photo) == false ? 0.35 : 1)
-                    .overlay(alignment: .bottomTrailing) { mark(verdicts.isKept(photo)).padding(3) }
+                    .overlay(alignment: .bottomTrailing) { mark(photo).padding(3) }
                     .overlay {
                         if index == verdicts.current { RoundedRectangle(cornerRadius: 6).stroke(Color.sunny, lineWidth: 4) }
                     }
             }
             .buttonStyle(.plain)
             .frame(width: verdicts.photos.count <= 7 ? nil : 48)
-            .accessibilityLabel(label(index + 1, verdicts.isKept(photo)))
+            .accessibilityLabel(label(index + 1, photo))
             .accessibilityAddTraits(index == verdicts.current ? .isSelected : [])
         }
     }
 
-    private func label(_ number: Int, _ isKept: Bool?) -> Text {
-        switch isKept {
-        case true: Text("Photo \(number), kept")
+    private func label(_ number: Int, _ photo: String) -> Text {
+        switch verdicts.isKept(photo) {
+        case true where model.savedCopies.contains(photo): Text("Photo \(number), kept")
+        case true where model.failedCopies.contains(photo): Text("Photo \(number), not saved yet")
+        case true: Text("Photo \(number), being saved")
         case false: Text("Photo \(number), binned")
         default: Text("Photo \(number)")
         }
     }
 
-    @ViewBuilder private func mark(_ isKept: Bool?) -> some View {
-        if let isKept {
-            Image(systemName: isKept ? "checkmark" : "xmark")
+    /// The check mark only shows once the copy is in the photo library.
+    private func symbol(_ photo: String, isKept: Bool) -> String {
+        if !isKept { return "xmark" }
+        if model.savedCopies.contains(photo) { return "checkmark" }
+        return model.failedCopies.contains(photo) ? "exclamationmark" : "ellipsis"
+    }
+
+    @ViewBuilder private func mark(_ photo: String) -> some View {
+        if let isKept = verdicts.isKept(photo) {
+            Image(systemName: symbol(photo, isKept: isKept))
                 .font(.system(size: 11, weight: .black))
                 .foregroundStyle(Color.ink)
                 .frame(width: 22, height: 22)

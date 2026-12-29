@@ -984,6 +984,16 @@
         }
       }
     },
+    "Not all are saved yet. He’ll try again." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke alle er gemt endnu. Han prøver igen."
+          }
+        }
+      }
+    },
     "Not developed yet." : {
       "localizations" : {
         "da" : {
@@ -1194,6 +1204,16 @@
         }
       }
     },
+    "Photo %lld, being saved" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billede %lld, bliver gemt"
+          }
+        }
+      }
+    },
     "Photo %lld, binned" : {
       "localizations" : {
         "da" : {
@@ -1210,6 +1230,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Billede %lld, gemt"
+          }
+        }
+      }
+    },
+    "Photo %lld, not saved yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billede %lld, ikke gemt endnu"
           }
         }
       }

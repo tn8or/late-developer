@@ -29,6 +29,9 @@ final class DarkroomModel {
     private(set) var suggestions: [Suggestion] = []
     private(set) var isWorking = false
     private(set) var verdicts = Verdicts(photos: [])
+    /// The photos on screen whose copies are in the library, and those that couldn't be saved yet.
+    private(set) var savedCopies: Set<String> = []
+    private(set) var failedCopies: Set<String> = []
     /// Whether the answers on screen are final. Until then a binned photo can simply be put back.
     private(set) var isFinal = false
     private(set) var mayAskToNotify = false
@@ -204,6 +207,9 @@ final class DarkroomModel {
         let suggestions = await darkroom.suggestions
         progress = await darkroom.progress
         statistics = await darkroom.statistics
+        let copies = if let openID { await darkroom.copies(of: openID) } else { (saved: Set<String>(), failed: Set<String>()) }
+        savedCopies = copies.saved
+        failedCopies = copies.failed
         // Together, so the screen never shows one that was just answered.
         self.suggestions = suggestions
         self.upcoming = upcoming.flatMap { next in suggestions.contains(next.suggestion) ? next : nil }
@@ -254,9 +260,10 @@ final class DarkroomModel {
         try? await darkroom?.show(suggestion.id)
         await refresh()
         guard let shown = suggestions.first(where: { $0.id == suggestion.id }), shown.state == .shown else { return }
-        verdicts = Verdicts(photos: shown.photos.map(\.photo))
+        verdicts = Verdicts(photos: shown.photos.map(\.photo), keep: Set(shown.photos.filter { $0.kept == true }.map(\.photo)))
         isFinal = false
         openID = shown.id
+        await refresh()
     }
 
     func show(_ index: Int) { verdicts.show(index) }
@@ -264,17 +271,22 @@ final class DarkroomModel {
 
     func judge(keep: Bool) async {
         verdicts.judge(keep: keep)
-        await saveIfAllKept()
+        await saveKept()
     }
 
     func keepTheRest() async {
         verdicts.keepTheRest()
-        await saveIfAllKept()
+        await saveKept()
     }
 
-    /// Nothing to regret, so the copies can be made right away.
-    private func saveIfAllKept() async {
-        if verdicts.isDone, verdicts.binned == 0 { await settle() }
+    /// A photo is saved as soon as it is kept. If it is binned after that, its copy goes again.
+    private func saveKept() async {
+        if verdicts.isDone, verdicts.binned == 0 { return await settle() }   // nothing to regret
+        guard let openID else { return }
+        let stuck = (try? await darkroom?.keep(openID, verdicts.keep)) ?? []
+        if openID == self.openID, !isFinal { for photo in stuck { verdicts.keep(photo) } }
+        await refresh()
+        if !verdicts.keep.isEmpty { Task { await work() } }
     }
 
     /// Makes the answers final. Without an answer for every photo it does nothing.
@@ -286,7 +298,7 @@ final class DarkroomModel {
         Task { await work() }
     }
 
-    /// Back to the first screen. Answers that aren't complete are forgotten.
+    /// Back to the first screen. If there are photos left, those that are kept stay so, and he asks about the others again.
     func close() async {
         await settle()
         // A quiet moment: the answer is given, and there is no photo on screen.

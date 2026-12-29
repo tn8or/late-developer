@@ -95,6 +95,14 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
         return changed(now) { $0.photos[index].recipe?.crop = crop }
     }
 
+    /// Notes which photos of a series are kept so far, so their copies can be made before the rest has an answer.
+    public func keeping(_ keep: Set<String>, now: Int64) -> Suggestion? {
+        guard state == .shown else { return nil }
+        return changed(now) {
+            for index in photos.indices { $0.photos[index].kept = keep.contains(photos[index].photo) ? true : nil }
+        }
+    }
+
     /// Keeps all, some or none of the photos. What isn't kept is stored as a decision only.
     public func decided(keep: Set<String>, now: Int64) -> Suggestion? {
         guard state == .shown else { return nil }
@@ -123,9 +131,11 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
-    /// Nobody answered.
+    /// Nobody answered. In a series the photos that were kept stay kept, and the rest are let go.
     public func expired(now: Int64) -> Suggestion? {
         guard state == .shown, now - (shownAt ?? now) >= Int64(Proposals.expireDays) * day else { return nil }
+        let keep = Set(photos.filter { $0.kept == true }.map(\.photo))
+        if !keep.isEmpty { return decided(keep: keep, now: now) }
         return changed(now) {
             $0.state = .expired
             $0.photos = photos.map { SuggestedPhoto(photo: $0.photo) }

@@ -170,7 +170,18 @@ private actor FakeLibrary: PhotoLibrary {
         guard let frame = video.first(where: { $0.seconds == seconds }) else { throw PhotoLibraryError.unreadable }
         return try frame.picture.image()
     }
-    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) { saved.append((copy, id)) }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) -> String? {
+        saved.append((copy, id))
+        return "copy:\(id)"
+    }
+    private(set) var removed: [String] = []
+    private var keepsCopies = false
+    /// The user says no when Photos asks whether the copy may go.
+    func refuseToRemove() { keepsCopies = true }
+    func removeCopy(_ id: String) throws {
+        if keepsCopies { throw PhotoLibraryError.notSaved }
+        removed.append(id)
+    }
     func add(_ copy: Data, taken: Date) { added.append((copy, taken)) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, "cloud:\($0)") }) }
     func ids(forStable stableIDs: [String]) async -> [String: String] {
@@ -887,6 +898,65 @@ struct DarkroomTests {
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
     }
 
+    private func shownTrip() async throws -> (Darkroom, FakeLibrary, Suggestion) {
+        let library = FakeLibrary(library())
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        try await darkroom.show(trip.id)
+        return (darkroom, library, trip)
+    }
+
+    @Test func aKeptPhotoIsSavedBeforeTheRestHasAnAnswer() async throws {
+        let (darkroom, library, trip) = try await shownTrip()
+        let first = trip.photos[0].photo
+        _ = try await darkroom.keep(trip.id, [first])
+        #expect(await darkroom.copies(of: trip.id).saved.isEmpty)
+        await darkroom.work()
+        #expect(await library.saved.count == 1)
+        #expect(await darkroom.copies(of: trip.id).saved == [first])
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .shown)
+
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.work()
+        #expect(await library.saved.count == trip.photos.count, "the first isn't saved twice")
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+    }
+
+    @Test func aChangeOfMindTakesTheCopyAway() async throws {
+        let (darkroom, library, trip) = try await shownTrip()
+        let first = trip.photos[0].photo
+        _ = try await darkroom.keep(trip.id, [first])
+        await darkroom.work()
+        #expect(try await darkroom.keep(trip.id, []).isEmpty)
+        #expect(await library.removed == ["copy:\(first.dropFirst(6))"])
+        #expect(await darkroom.copies(of: trip.id).saved.isEmpty)
+
+        _ = try await darkroom.keep(trip.id, [first])
+        await darkroom.work()
+        #expect(await library.saved.count == 2, "and it can be kept again")
+        #expect(await darkroom.copies(of: trip.id).saved == [first])
+    }
+
+    @Test func aCopyTheUserWontDeleteStaysKept() async throws {
+        let (darkroom, library, trip) = try await shownTrip()
+        let first = trip.photos[0].photo
+        _ = try await darkroom.keep(trip.id, [first])
+        await darkroom.work()
+        await library.refuseToRemove()
+        #expect(try await darkroom.keep(trip.id, []) == [first])
+        #expect(await darkroom.copies(of: trip.id).saved == [first])
+    }
+
+    @Test func aKeptPhotoThatCantBeSavedSaysSo() async throws {
+        let (darkroom, library, trip) = try await shownTrip()
+        let first = trip.photos[0].photo
+        await library.set(unreadable: [String(first.dropFirst(6))])
+        _ = try await darkroom.keep(trip.id, [first])
+        await darkroom.work()
+        #expect(await darkroom.copies(of: trip.id).failed == [first])
+    }
+
     @Test func aBlurredBackgroundIsInThePreviewAndTheCopy() async throws {
         let library = FakeLibrary(library(), isUntidy: true)
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: PetEyes(), seed: 1, now: { noon })
@@ -1052,6 +1122,19 @@ struct DarkroomTests {
         let left = try await stored(trip, in: darkroom)
         #expect(left.state == .shown)
         #expect(left.photos.allSatisfy { $0.kept == nil })
+    }
+
+    @Test func whatWasKeptIsRememberedHalfway() async throws {
+        let (model, darkroom, trip) = try await openTrip()
+        await model.judge(keep: true)
+        await model.close()
+        try await rest(model)
+        let left = try await stored(trip, in: darkroom)
+        #expect(left.state == .shown)
+        await model.open(left)
+        #expect(model.verdicts.keep == [trip.photos[0].photo])
+        #expect(model.verdicts.current == 1)
+        #expect(model.savedCopies == [trip.photos[0].photo])
     }
 
     @Test func whatWasBinnedCanBeTakenBack() async throws {
@@ -1530,13 +1613,14 @@ struct ApplePhotosTests {
         #expect(await library.ids(forStable: [stable])[stable] == id)
 
         let developed = try testPicture(width: 1_200, height: 900, seed: 30).file(quality: 0.9)
-        try await library.save(developed, nextTo: id, recipe: Recipe(balance: .none, style: .none), mayDownload: true)
+        let copyID = try await library.save(developed, nextTo: id, recipe: Recipe(balance: .none, style: .none), mayDownload: true)
         let copies = PHAsset.fetchAssets(with: .image, options: nil)
         let sameDate = copies.objects(at: IndexSet(integersIn: 0..<copies.count)).filter { $0.creationDate == taken }
         #expect(sameDate.count == 2)
         #expect(sameDate.allSatisfy { $0.location != nil })
 
         let copy = try #require(sameDate.first { $0.localIdentifier != id })
+        #expect(copy.localIdentifier == copyID)
         // Not by counting: a new simulator adds Apple's own photos while the test runs.
         let seen = Set(await library.photos().map(\.id))
         #expect(seen.contains(id) && !seen.contains(copy.localIdentifier), "the app's own copies are left out")

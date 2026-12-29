@@ -26,6 +26,8 @@ struct DarkroomStore {
         var weights: [String: Double] = [:]
         /// Photos of kept suggestions whose copies are saved already, so a stop halfway doesn't save them twice.
         var savedCopies: [String: [String]] = [:]
+        /// Where those copies are in the library, by suggestion and photo. Older versions didn't note it.
+        var copyIDs: [String: [String: String]]?
         var alike: Alike?
     }
 
@@ -128,8 +130,21 @@ struct DarkroomStore {
 
     func isCopySaved(_ photo: String, in suggestion: String) -> Bool { notes.savedCopies[suggestion]?.contains(photo) ?? false }
 
-    mutating func markCopySaved(_ photo: String, in suggestion: String) throws {
+    func copyID(of photo: String, in suggestion: String) -> String? { notes.copyIDs?[suggestion]?[photo] }
+
+    mutating func markCopySaved(_ photo: String, in suggestion: String, as id: String? = nil) throws {
         notes.savedCopies[suggestion, default: []].append(photo)
+        if let id {
+            var ids = notes.copyIDs ?? [:]
+            ids[suggestion, default: [:]][photo] = id
+            notes.copyIDs = ids
+        }
+        try saveNotes()
+    }
+
+    mutating func markCopyRemoved(_ photo: String, in suggestion: String) throws {
+        notes.savedCopies[suggestion]?.removeAll { $0 == photo }
+        notes.copyIDs?[suggestion]?[photo] = nil
         try saveNotes()
     }
 

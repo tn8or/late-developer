@@ -90,6 +90,12 @@ data class Suggestion(
         return copy(photos = photos.map { if (it.photo == photo) it.copy(recipe = it.recipe?.copy(crop = crop)) else it }, changedAt = now)
     }
 
+    /** Notes which photos of a series are kept so far, so their copies can be made before the rest has an answer. */
+    fun keeping(keep: Set<String>, now: Long): Suggestion? {
+        if (state != State.SHOWN) return null
+        return copy(photos = photos.map { it.copy(kept = if (it.photo in keep) true else null) }, changedAt = now)
+    }
+
     /** Keeps all, some or none of the photos. What isn't kept is stored as a decision only. */
     fun decided(keep: Set<String>, now: Long): Suggestion? {
         if (state != State.SHOWN) return null
@@ -108,9 +114,11 @@ data class Suggestion(
         return copy(state = State.WAITING, photos = photos.map { SuggestedPhoto(it.photo) }, shownAt = null, decidedAt = null, changedAt = now)
     }
 
-    /** Nobody answered. */
+    /** Nobody answered. In a series the photos that were kept stay kept, and the rest are let go. */
     fun expired(now: Long): Suggestion? {
         if (state != State.SHOWN || now - (shownAt ?: now) < Proposals.EXPIRE_DAYS * DAY) return null
+        val keep = photos.filter { it.kept == true }.map { it.photo }.toSet()
+        if (keep.isNotEmpty()) return decided(keep, now)
         return copy(state = State.EXPIRED, photos = photos.map { SuggestedPhoto(it.photo) }, decidedAt = now, changedAt = now)
     }
 
