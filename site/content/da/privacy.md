@@ -1,14 +1,14 @@
 +++
 title = "Privatlivspolitik"
 description = "Hvad Late Developer gør med dine billeder og data, og hvad den ikke gør."
-date = 2026-12-27
+date = 2026-12-29
 type = "policy"
 slug = "privatliv"
 lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version, og det står der, hvis noget først kommer senere."
 short = [
   "Dine billeder bliver fremkaldt på din egen enhed. Appen uploader dem aldrig.",
   "Vi modtager intet fra den færdige app, medmindre du siger ja til at sende anonym statistik. Den handler om rettelserne, aldrig om billederne, og vi kan ikke se, hvem den kommer fra.",
-  "Appen kan lære, hvem menneskerne og dyrene på dine billeder er, men kun hvis du siger ja. Det, den lærer, bliver på din enhed. Indtil videre er det kun på Android.",
+  "Appen kan lære, hvem menneskerne og dyrene på dine billeder er, men kun hvis du siger ja. Det, den lærer, bliver på din enhed.",
   "Deling mellem dine enheder er ikke med i den første version. Når det kommer, er det slået fra, til du selv slår det til.",
 ]
 +++
@@ -40,7 +40,7 @@ Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har e
 
 ## Mennesker og dyr, hvis du siger ja
 
-På Android kan appen lære, hvem der er på dine billeder. Det er slået fra, til du siger ja i appen, og før det bliver hverken ansigter eller dyr sammenlignet. På iPhone og Mac kommer det senere og virker på samme måde.
+Appen kan lære, hvem der er på dine billeder. Det er slået fra, til du siger ja i appen, og før det bliver hverken ansigter eller dyr sammenlignet.
 
 Siger du ja, finder appen ansigter og dyr på dine billeder og samler dem, der ligner hinanden. Du kan give dem navne. Appen bruger navnene til at beskrive dine billeder for dig, og du kan vælge ikke at få vist billeder af en bestemt.
 

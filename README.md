@@ -75,7 +75,7 @@ The choice stays on the device and counts for the next photos. After a change, p
 
 ## People and animals
 
-On Android the app can learn who is in the photos, under *People and animals* in the *Log*. Nothing is looked for before you say yes there. Faces and names stay on the phone and are left out of backups, and *Forget everyone* deletes them at once.
+The app can learn who is in the photos, under *People and animals*. That is under *More* on iPhone and Mac, and in the *Log* on Android. Nothing is looked for before you say yes there. Faces and names stay on the device and are left out of backups, and *Forget everyone* deletes them at once.
 
 - **People:** a name goes for everyone who looks like the same one, also in photos found later.
 - **Animals:** they look too much alike for that. He asks about a few at a time, with the names it may be, and only the ones you agree to get the name.
@@ -83,7 +83,7 @@ On Android the app can learn who is in the photos, under *People and animals* in
 - Photos with someone you don't want to see are not suggested.
 - **The line about a photo or a trip** names up to three who are in at least half of the photos: "Found that trip with Ida, Tom and Nougat from last July." Notifications never have names in them.
 
-The rules are shared (`people.json` in `shared-tests/`). The iPhone and Mac app doesn't have the pages yet.
+The rules are shared (`people.json` in `shared-tests/`).
 
 ## One more round
 

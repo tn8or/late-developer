@@ -34,12 +34,7 @@ struct MoreView: View {
                     Button("When he got to work") { showsLog = true }
                 }
                 if let news { WhatsNewRow(news: news) }
-                if isTestBuild {
-                    LibraryShapeRow(model: model)
-                    #if os(iOS)
-                    FaceToolTrialRow()
-                    #endif
-                }
+                if isTestBuild { LibraryShapeRow(model: model) }
             }
             // Not in the rows themselves, because an empty section never starts its task.
             .task {
