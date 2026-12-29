@@ -10,6 +10,8 @@ struct LookScreen: View {
     @Environment(\.lookStart) private var start
     @State private var closeUp: CloseUp.Photo?
     @State private var words: Found?
+    /// When the photos of a series were taken, for VoiceOver.
+    @State private var dates: [String: Date] = [:]
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
@@ -30,7 +32,7 @@ struct LookScreen: View {
             if let photo, let recipe = photo.recipe {
                 Compare(
                     photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, isSeries: isSeries,
-                    name: Self.name(of: isSeries ? verdicts.current + 1 : nil, words: words?.title),
+                    name: name,
                     position: Binding { position } set: { dragged = $0 }
                 ) { closeUp = $0 }
                     .id(photo.photo)
@@ -76,10 +78,19 @@ struct LookScreen: View {
         .accessibilityAction(.escape) { Task { await model.close() } }
         .closeUp(of: $closeUp, model: model)
         .onChange(of: photo?.photo) { dragged = nil }
-        .task { words = await model.found(suggestion) }
+        .task {
+            words = await model.found(suggestion)
+            if isSeries { dates = await model.dates(of: suggestion) }
+        }
     }
 
-    /// What VoiceOver calls the photo on screen: its number in a series, and what Dodge said about the find, which has the date.
+    private var name: String {
+        guard isSeries else { return Self.name(of: nil, words: words?.title) }
+        // Often they are all from the same day, so the time is what tells them apart.
+        return Self.name(of: verdicts.current + 1, words: photo.flatMap { dates[$0.photo] }?.formatted(date: .long, time: .shortened) ?? words?.title)
+    }
+
+    /// What VoiceOver calls the photo on screen: its number and date in a series, and otherwise what Dodge said about the find.
     static func name(of number: Int?, words: String?) -> String {
         let parts = [number.map { String(localized: "Photo \($0)") }, words].compactMap { $0 }
         return parts.isEmpty ? String(localized: "Before and after") : parts.joined(separator: ": ")
@@ -89,7 +100,7 @@ struct LookScreen: View {
         Task {
             await model.judge(keep: keep)
             // VoiceOver stays on the button, so it has to be told that there is another photo.
-            if !verdicts.isDone { AccessibilityNotification.Announcement(Self.name(of: verdicts.current + 1, words: nil)).post() }
+            if !verdicts.isDone { AccessibilityNotification.Announcement(name).post() }
         }
     }
 

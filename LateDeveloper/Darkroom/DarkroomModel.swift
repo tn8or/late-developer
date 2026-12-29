@@ -319,6 +319,7 @@ final class DarkroomModel {
     // MARK: Pictures and words
 
     func found(_ suggestion: Suggestion) async -> Found? { await darkroom?.found(suggestion) }
+    func dates(of suggestion: Suggestion) async -> [String: Date] { await darkroom?.dates(of: suggestion) ?? [:] }
     func after(_ photo: String, in suggestion: Suggestion, side: Int) async -> CGImage? {
         guard let file = await darkroom?.preview(of: photo, in: suggestion) else { return nil }
         return await reader.picture(in: file, longestSide: side)

@@ -209,6 +209,14 @@ actor Darkroom {
         )
     }
 
+    /// When the photos in a suggestion were taken, for those that are found in the library.
+    func dates(of suggestion: Suggestion) async -> [String: Date] {
+        if photos.isEmpty { photos = await library.photos() }
+        var dates: [String: Date] = [:]
+        for photo in suggestion.photos { if let id = await localID(photo.photo) { dates[photo.photo] = taken[id] } }
+        return dates
+    }
+
     // MARK: Work
 
     /// Works until there is nothing left to do, the task is cancelled or the phone gets hot.
