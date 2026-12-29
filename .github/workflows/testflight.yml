@@ -52,7 +52,7 @@ jobs:
       actions: read
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: ci/wait-for-ci.sh
@@ -75,7 +75,7 @@ jobs:
       release: ${{ steps.version.outputs.release }}
       first: ${{ steps.version.outputs.first }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: ci/release-version.py
@@ -105,7 +105,7 @@ jobs:
       PLATFORM: ${{ matrix.platform }}
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # All of it, to see what is new since the last external build.
@@ -218,7 +218,7 @@ jobs:
       matrix:
         platform: ${{ fromJSON(inputs.platform == 'iPhone and Mac' && '["iPhone", "Mac"]' || format('["{0}"]', inputs.platform)) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -247,7 +247,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: ci/publish-release.sh
