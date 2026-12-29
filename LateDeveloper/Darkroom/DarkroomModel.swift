@@ -222,7 +222,13 @@ final class DarkroomModel {
 
     // MARK: The user's answers
 
+    /// If there are new faces in it, he asks about them first.
     func open(_ suggestion: Suggestion) async {
+        if await people?.ask(before: suggestion, then: { [weak self] in await self?.bringOut(suggestion) }) == true { return }
+        await bringOut(suggestion)
+    }
+
+    private func bringOut(_ suggestion: Suggestion) async {
         try? await darkroom?.show(suggestion.id)
         await refresh()
         guard let shown = suggestions.first(where: { $0.id == suggestion.id }), shown.state == .shown else { return }
@@ -319,6 +325,7 @@ final class DarkroomModel {
     // MARK: Pictures and words
 
     func found(_ suggestion: Suggestion) async -> Found? { await darkroom?.found(suggestion) }
+    func dates(of suggestion: Suggestion) async -> [String: Date] { await darkroom?.dates(of: suggestion) ?? [:] }
     func after(_ photo: String, in suggestion: Suggestion, side: Int) async -> CGImage? {
         guard let file = await darkroom?.preview(of: photo, in: suggestion) else { return nil }
         return await reader.picture(in: file, longestSide: side)

@@ -18,7 +18,7 @@ struct MoreView: View {
             List {
                 Section {
                     ForEach(model.binned) { BinnedRow(suggestion: $0, model: model) }
-                    if model.binned.isEmpty { Text("Empty.").foregroundStyle(.secondary) }
+                    if model.binned.isEmpty { Text("Empty.") }
                 } header: {
                     Text("The bin")
                 } footer: {
@@ -63,17 +63,25 @@ private struct BinnedRow: View {
     let model: DarkroomModel
     @State private var image: CGImage?
     @State private var words: Found?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        HStack(spacing: 12) {
+        // Side by side there is no room for very large text.
+        let row = textSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        row {
             Color.secondary.opacity(0.2)
                 .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
                 .frame(width: 56, height: 56)
                 .clipShape(.rect(cornerRadius: 10))
                 .accessibilityHidden(true)
             Text(words?.title ?? " ")
-            Spacer(minLength: 0)
-            Button("Put back") { Task { await model.undo(suggestion) } }.buttonStyle(.bordered)
+            if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
+            Button("Put back") { Task { await model.undo(suggestion) } }
+                .buttonStyle(.bordered)
+                // They would all sound the same.
+                .accessibilityLabel(Text(verbatim: [String(localized: "Put back"), words?.title].compactMap { $0 }.joined(separator: ": ")))
+                .accessibilityInputLabels([Text("Put back")])
         }
         .task {
             words = await model.found(suggestion)

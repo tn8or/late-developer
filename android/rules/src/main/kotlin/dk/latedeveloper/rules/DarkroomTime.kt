@@ -16,10 +16,10 @@ object DarkroomTime {
 
     /**
      * The find to bring out next, and when. Null if nothing is ready. Leaves out what was shown already.
-     * [taken] is when the first photo was taken, in seconds since 1970.
+     * [taken] is when the first photo was taken, in seconds since 1970. One that [waits] for names only comes if there is no other.
      */
-    fun next(suggestions: List<Suggestion>, now: Moment, taken: (Suggestion) -> Long?): Next? {
-        val queue = queue(suggestions, now, taken)
+    fun next(suggestions: List<Suggestion>, now: Moment, waits: (Suggestion) -> Boolean = { false }, taken: (Suggestion) -> Long?): Next? {
+        val queue = queue(suggestions, now, waits, taken)
         // Nobody waits for what they asked for themselves.
         queue.lastOrNull { it.kind == Kind.ASKED }?.let { return Next(it, now.seconds) }
         return queue.firstOrNull()?.let { Next(it, opens(suggestions, now)) }
@@ -29,20 +29,21 @@ object DarkroomTime {
      * What hangs up to dry while the user waits, the next one first. Empty when nobody has to wait.
      * Each is a day clearer than the one behind it, so it goes on from there when the first is taken down.
      */
-    fun line(suggestions: List<Suggestion>, now: Moment, taken: (Suggestion) -> Long?): List<Hanging> {
-        val opens = next(suggestions, now, taken)?.opens ?: return emptyList()
+    fun line(suggestions: List<Suggestion>, now: Moment, waits: (Suggestion) -> Boolean = { false }, taken: (Suggestion) -> Long?): List<Hanging> {
+        val opens = next(suggestions, now, waits, taken)?.opens ?: return emptyList()
         val shown = lastShown(suggestions, now) ?: return emptyList()
         if (opens <= now.seconds) return emptyList()
         val waited = (now.seconds - shown).toDouble() / (opens - shown)
-        return queue(suggestions, now, taken).take(ON_THE_LINE).mapIndexed { place, it -> Hanging(it, (waited + ON_THE_LINE - 1 - place) / ON_THE_LINE) }
+        return queue(suggestions, now, waits, taken).take(ON_THE_LINE).mapIndexed { place, it -> Hanging(it, (waited + ON_THE_LINE - 1 - place) / ON_THE_LINE) }
     }
 
     /** The ones with new photos, and then the others. Those that have waited the longest come first. */
-    private fun queue(suggestions: List<Suggestion>, now: Moment, taken: (Suggestion) -> Long?): List<Suggestion> {
+    private fun queue(suggestions: List<Suggestion>, now: Moment, waits: (Suggestion) -> Boolean, taken: (Suggestion) -> Long?): List<Suggestion> {
         val since = lastChoice(suggestions) ?: Long.MAX_VALUE
         val (new, old) = suggestions.filter { it.isReady(now.seconds) }.sortedWith(compareBy({ it.createdAt }, { it.id }))
             .partition { (taken(it) ?: Long.MIN_VALUE) > since }
-        return new + old
+        val (waiting, free) = (new + old).partition(waits)
+        return free + waiting
     }
 
     /** He starts from the photos taken after this. Null if one of those is waiting already, or he has never shown anything. */

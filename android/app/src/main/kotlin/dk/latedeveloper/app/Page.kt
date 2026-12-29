@@ -1,6 +1,7 @@
 package dk.latedeveloper.app
 
 import androidx.compose.ui.graphics.ImageBitmap
+import dk.latedeveloper.darkroom.Place
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.rules.Freedom
@@ -54,8 +55,8 @@ sealed interface Page {
     data object MayHeKnow : Page
     /** The ones with a name. [canAsk] when there is someone new to name. */
     data class People(val known: List<Known>, val canAsk: Boolean) : Page
-    /** "Who is this?" [number] of the [count] he asks about now. */
-    data class Who(val group: String, val picture: ImageBitmap?, val photos: Int, val hasOthers: Boolean, val animals: Animals? = null, val number: Int = 1, val count: Int = 1) : Page {
+    /** "Who is this?" [number] of the [count] he asks about now. [hint] when they are in a photo that is ready. */
+    data class Who(val group: String, val picture: ImageBitmap?, val photos: Int, val hasOthers: Boolean, val animals: Animals? = null, val number: Int = 1, val count: Int = 1, val hint: Place.Who.Hint? = null) : Page {
         /** Some that look alike, by their id, and the names they may have. The answer goes for those that aren't [leftOut]. */
         data class Animals(val faces: Map<String, ImageBitmap>, val leftOut: Set<String>, val likely: List<Named>)
         data class Named(val id: String, val name: String)

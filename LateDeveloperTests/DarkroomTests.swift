@@ -1542,6 +1542,9 @@ private final class Counter: Sendable {
     let inOrder = Mutex<[String]>([])
 }
 
+/// How many times the find came after the questions.
+@MainActor private final class Shown { var count = 0 }
+
 @Suite(.serialized, .timeLimit(.minutes(3)))
 @MainActor
 struct PeopleTests {
@@ -1604,6 +1607,7 @@ struct PeopleTests {
         let found = try #require(await darkroom.suggestions.first { $0.kind == .trip })
         #expect(await darkroom.found(found).title.contains("Bo"))
         #expect(await !darkroom.found(found, names: false).title.contains("Bo"))
+        #expect(await Set(darkroom.dates(of: found).keys) == Set(found.photos.map(\.photo)))
         let face = try #require(trip.faces.first)
         #expect(await darkroom.portrait(of: face).map { $0.width == $0.height } == true)
     }
@@ -1619,6 +1623,47 @@ struct PeopleTests {
         people.close()
         await people.askOnTheWay()
         #expect(people.isAsking)
+    }
+
+    @Test func heAsksWhoIsInAPhotoBeforeItIsShown() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        await people.refresh()
+        // Until someone has a name, the finds just come.
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        #expect(await !people.ask(before: trip) {})
+        await people.open()
+        people.ask()
+        await people.name("Ida")
+        #expect(people.close() == nil)
+
+        let shown = Shown()
+        #expect(await people.ask(before: trip) { shown.count += 1 })
+        #expect(people.isAsking && shown.count == 0)
+        guard case .who(let who) = people.page else { Issue.record("\(people.page)"); return }
+        #expect(who.group == "trip" && who.count == 1 && who.hint == .last)
+        await people.name("Bo")
+        #expect(await !people.goOn())
+        await people.close()?.value
+        #expect(shown.count == 1 && !people.isAsking)
+        #expect(await !people.ask(before: trip) {}, "asked is enough")
+    }
+
+    @Test func closingTheQuestionShowsThePhotoAnyway() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        await people.refresh()
+        people.ask()
+        await people.name("Ida")
+        people.close()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        let shown = Shown()
+        #expect(await people.ask(before: trip) { shown.count += 1 })
+        await people.close()?.value
+        #expect(shown.count == 1)
+        #expect(await darkroom.toAskBefore(trip).groups.isEmpty)
     }
 
     @Test func thoseThatAreWaitingAreLookedAtFirstAndThenTheNewest() async throws {

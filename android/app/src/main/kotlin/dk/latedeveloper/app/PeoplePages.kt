@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dk.latedeveloper.darkroom.Place
 
 private val Sky = Color(0xFFC9D6FF)
 private const val LONGEST_NAME = 40
@@ -108,6 +109,13 @@ private fun ListPage(page: Page.People, actions: Actions) = Ground(Mint, Mint, {
     }
 }
 
+/** Not the same words each time. */
+private fun hint(hint: Place.Who.Hint, page: Page.Who): Int = when (hint) {
+    Place.Who.Hint.SEVERAL -> R.string.who_hint_several
+    Place.Who.Hint.LAST -> R.string.who_hint_last
+    Place.Who.Hint.ONE -> if (page.animals != null) R.string.who_hint_animal else if (page.number % 2 == 1) R.string.who_hint_one else R.string.who_hint_ready
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WhoPage(page: Page.Who, actions: Actions) = Ground(Yellow, Yellow, { BackArrow(Ink, actions::back) }) {
@@ -122,6 +130,7 @@ private fun WhoPage(page: Page.Who, actions: Actions) = Ground(Yellow, Yellow, {
             else -> stringResource(R.string.who_three, likely[0].name, likely[1].name, likely[2].name)
         }
         if (page.count > 1) Text(stringResource(R.string.who_count, page.number, page.count), Modifier.padding(horizontal = 24.dp), Ink, style = body(16.sp))
+        page.hint?.let { Text(stringResource(hint(it, page)), Modifier.padding(horizontal = 24.dp), Ink, style = body(16.sp)) }
         Heading(title, if (page.animals != null) stringResource(R.string.who_alike) else pluralStringResource(R.plurals.who_line, page.photos, page.photos), Ink)
         if (page.animals != null) Alike(page.animals, actions::leaveOut)
         else Portrait(page.picture, 190.dp, Modifier.padding(vertical = 16.dp).align(Alignment.CenterHorizontally))

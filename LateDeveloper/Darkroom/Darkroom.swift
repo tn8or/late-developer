@@ -154,10 +154,42 @@ actor Darkroom {
         for suggestion in waiting { if let first = suggestion.photos.first { _ = await localID(first.photo) } }
         let all = store.suggestions.values.filter { asked || $0.kind != .asked }
         let time = moment(now())
-        return DarkroomTime.next(all, now: time, taken: whenTaken).map {
+        let held = Set(await waitingForNames().map(\.id)), waits = { (find: Suggestion) in held.contains(find.id) }
+        return DarkroomTime.next(all, now: time, waits: waits, taken: whenTaken).map {
             Upcoming(suggestion: $0.suggestion, opens: $0.opens, isOpen: $0.opens <= time.seconds,
-                     line: DarkroomTime.line(all, now: time, taken: whenTaken))
+                     line: DarkroomTime.line(all, now: time, waits: waits, taken: whenTaken))
         }
+    }
+
+    /// The finds with more new faces than he may still ask about today, oldest first.
+    private func waitingForNames() async -> [Suggestion] {
+        guard let all = await people?.people, all.isOn, !all.known.isEmpty else { return [] }
+        var waiting: [Suggestion] = []
+        for find in store.suggestions.values where find.kind != .asked && find.isReady(now: seconds) {
+            if await all.mustWait(photosHere(in: find), today: moment(now()).day) { waiting.append(find) }
+        }
+        return waiting.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+    }
+
+    /// Who he asks about before he shows `find`, and then those in the finds that wait for names. `inIt` are the ones in `find`.
+    func toAskBefore(_ find: Suggestion? = nil) async -> (groups: [String], inIt: Set<String>) {
+        guard let all = await people?.people else { return ([], []) }
+        let today = moment(now()).day
+        var finds: [Set<String>] = [], inIt: Set<String> = []
+        if let find {
+            finds = [await photosHere(in: find)]
+            inIt = Set(all.unasked(in: finds[0], today: today))
+        }
+        for other in await waitingForNames() where other.id != find?.id { finds.append(await photosHere(in: other)) }
+        let groups = all.toAskBefore(finds, today: today)
+        return (groups, inIt.intersection(groups))
+    }
+
+    /// The photos by the names they have on this device, as in the address book.
+    private func photosHere(in find: Suggestion) async -> Set<String> {
+        var ids: Set<String> = []
+        for photo in find.photos { if let id = await localID(photo.photo) { ids.insert(id) } }
+        return ids
     }
 
     /// Nil if the photo isn't found in the library.
@@ -207,6 +239,14 @@ actor Darkroom {
             kind: suggestion.kind, taken: taken.map(moment), now: moment(now()),
             count: developed == 0 ? suggestion.photos.count : developed, people: company
         )
+    }
+
+    /// When the photos in a suggestion were taken, for those that are found in the library.
+    func dates(of suggestion: Suggestion) async -> [String: Date] {
+        if photos.isEmpty { photos = await library.photos() }
+        var dates: [String: Date] = [:]
+        for photo in suggestion.photos { if let id = await localID(photo.photo) { dates[photo.photo] = taken[id] } }
+        return dates
     }
 
     // MARK: Work
