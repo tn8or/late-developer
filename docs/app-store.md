@@ -5,6 +5,7 @@ The texts for App Store Connect (LATE-87), written in December 2026. For the App
 It only says what the iPhone and Mac app on main does now. Read it again when the launch version is settled:
 
 - **Naming people and animals** (LATE-112) is mentioned in the description, the notes for App Review and the nomination. If it is taken out of the launch version, take it out there too.
+- **iPad** is in the nomination, because it launches the same day, but it is not built yet. The rest of the texts get it when it is.
 - **AI Balalaika** is not mentioned, because it is not developed yet.
 - **The other phone platform** must not be mentioned. Apple's guideline 2.3.10 forbids it. The front page of the site does mention it, which is fine.
 
@@ -50,14 +51,14 @@ Your phone is full of photos you never got back to. Dodge goes through them whil
 darkroom,camera roll,library,edit,enhance,straighten,crop,light,colour,memories,holiday,trip,private
 ```
 
-**Description** (1912 of 4,000)
+**Description** (1925 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
 
 So Late Developer does it for you. While your iPhone is charging, or your Mac is on power, it goes through your library and picks a photo (or a small series) worth another look. It develops a copy, and you get a before and after. Keep it or bin it. That's about it.
 
-The one doing the work is Dodge. He's a small film canister in an apron. He sorts out the light and colours, straightens the horizon if it needs it, and crops when that helps. Then he shows you, without making a fuss about it.
+The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm. He sorts out the light and colours, straightens the horizon if it needs it, and crops when that helps. Then he shows you.
 
 He can also spot a trip or a busy day, pick out the photos and give them the same look, so they belong together. And if you let him, he'll go through the video in a shaken Live Photo to find a sharper moment.
 
@@ -106,14 +107,14 @@ Telefonen er fuld af billeder, du aldrig fik kigget på igen. Dodge går dem ige
 mørkekammer,foto,kamerarulle,redigering,ret op,beskær,lys,farver,minder,ferie,tur,bibliotek,privat
 ```
 
-**Description** (2120 of 4,000)
+**Description** (2119 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
 
 Så det gør Late Developer for dig. Mens din iPhone lader, eller din Mac er på strøm, går den dit bibliotek igennem og finder et billede (eller en lille serie), der er værd at kigge på en gang til. Den fremkalder en kopi, og så får du et før og efter. Gem det eller kassér det. Det er sådan set det.
 
-Det er Dodge, der laver arbejdet. Han er en lille filmrulle i forklæde. Han får styr på lys og farver, retter horisonten op, hvis den trænger til det, og beskærer, når det hjælper. Bagefter viser han dig det - uden at gøre det store nummer ud af det.
+Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde, og det gør han med behørigt afmålt begejstring. Han får styr på lys og farver, retter horisonten op, hvis den trænger til det, og beskærer, når det hjælper. Bagefter viser han dig det.
 
 Han kan også få øje på en tur eller en travl dag, finde billederne frem og give dem samme udtryk, så de passer sammen. Og hvis han må for dig, leder han videoen i et rystet Live Photo igennem efter et skarpere øjeblik.
 
@@ -176,18 +177,18 @@ Late Developer: photos developed while you're busy
 App Launch
 ```
 
-**Description** (995 of 1,000)
+**Description** (987 of 1,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
 
-So Late Developer does it for you. While your iPhone or Mac is on power, it goes through the library, picks a photo (or a small series) worth another look, and develops a copy. Light, colour, crop, and a straight horizon if it needs one. When there's something to see, it tells you. You get a before and after, and you keep it or bin it. That's about it.
+So Late Developer does it for you. While your iPhone, iPad or Mac is on power, it goes through the library, picks a photo (or a small series) worth another look, and develops a copy. Light, colour, crop, and a straight horizon if it needs one. When there's something to see, it tells you. You get a before and after, and you keep it or bin it. That's about it.
 
-The one doing the work is Dodge, a small film canister in an apron. He shows you what he made of it, and he rarely gets excited about it. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video. Say yes, and he'll learn who's who, pets included.
+The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video. Say yes, and he'll learn who's who, pets included.
 
 The photos are developed on your own device, and the app never uploads them, or the names. The original is left alone. No account, no ads, no tracking.
 
-It's the first release, for iPhone and Mac on the same day. On the Mac, Dodge lives in the menu bar.
+It's the first release, for iPhone, iPad and Mac on the same day. On the Mac, Dodge lives in the menu bar.
 ```
 
 **Helpful details** (386 of 500)
@@ -212,26 +213,26 @@ Text follows Dynamic Type, and before and after works with VoiceOver.
 
 For the test versions, while the button for one more round is there (LATE-72).
 
-**Beta App Description, English** (556 of 4,000)
+**Beta App Description, English** (573 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
 
 So Late Developer does it for you. While your iPhone or Mac is on power, it picks a photo (or a small series) worth another look and develops a copy: light, colour and crop, and a straighter horizon if it needs one. You get a before and after, and you keep it or bin it.
 
-The one doing the work is Dodge, a small film canister in an apron. He rarely gets excited about it.
+The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm.
 
 The photos are developed on your own device, and the app never uploads them. The original is left alone.
 ```
 
-**Beta App Description, Danish** (613 of 4,000)
+**Beta App Description, Danish** (631 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
 
 Så det gør Late Developer for dig. Mens din iPhone eller Mac er på strøm, finder den et billede (eller en lille serie), der er værd at kigge på en gang til, og fremkalder en kopi: lys, farver og beskæring, og en lige horisont, hvis den trænger til det. Du får et før og efter, og så gemmer eller kasserer du.
 
-Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde. Han bliver sjældent ellevild.
+Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde, og det gør han med behørigt afmålt begejstring.
 
 Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Originalen rører han ikke.
 ```
