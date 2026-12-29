@@ -467,6 +467,44 @@ struct DarkroomTests {
         }
     }
 
+    @Test func theLogSaysWhyHeStoppedAndWhatBecameOfTodaysFinds() async throws {
+        let clock = TestClock(noon), library = FakeLibrary(library())
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), pace: .mac, seed: 1, now: { clock.time })
+        let made = await darkroom.work()
+        let first = try #require(await darkroom.suggestions.first), count = first.photos.count
+        #expect(made.hasPrefix("has made what he may today; made today: "))
+        #expect(made.hasSuffix(" \(first.kind.rawValue) waiting \(count)/\(count)"))
+        #expect(first.photos.allSatisfy { !made.contains($0.photo) })
+
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+        #expect(await darkroom.work().hasSuffix(" \(first.kind.rawValue) rejected"))
+
+        clock.time = noon + 86_400
+        #expect(await darkroom.work().contains(" waiting "), "yesterday's no longer counts")
+        let stopped = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await darkroom.work()
+        }
+        #expect(await stopped.value.hasPrefix("stopped; "))
+    }
+
+    @Test @MainActor func workWithTheAppOpenIsLoggedToo() async throws {
+        let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
+        let log = WakeLog(folder: tempFolder())
+        let model = DarkroomModel(darkroom: darkroom, log: log, requestNotifications: {}, access: { .authorized })
+        await model.start()
+        let entry = try #require(log.entries.first)
+        #expect(log.entries.count == 1 && entry.source == .open && entry.outcome == .finished)
+        #expect(entry.work?.developed ?? 0 > 0)
+        #expect(entry.detail?.contains("made today: ") == true)
+        #expect(Summary(log.entries, now: .now).days == 0, "it is no background time")
+
+        await model.leave()
+        await model.start()
+        #expect(log.entries.count == 1, "a visit with nothing new to tell is left out")
+    }
+
     @Test func onAMacANewPhotoGoesFirstTheNextDay() async throws {
         let clock = TestClock(noon), library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), pace: .mac, seed: 1, now: { clock.time })
@@ -566,8 +604,8 @@ struct DarkroomTests {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
         let short = Task { await darkroom.work { _ in withUnsafeCurrentTask { $0?.cancel() } } }
         let long = Task { await darkroom.work() }
-        await short.value
-        await long.value
+        _ = await short.value
+        _ = await long.value
         #expect(await darkroom.suggestions.count == Proposals.maxWaiting)
     }
 
@@ -611,10 +649,10 @@ struct DarkroomTests {
 
     @Test func oneMoreRoundFitsIntoAnOrdinaryOne() async throws {
         let darkroom = try Darkroom(folder: tempFolder(), library: FakeLibrary(library()), eyes: FakeEyes(), seed: 1, now: { noon })
-        async let ordinary: Void = darkroom.work()
+        async let ordinary = darkroom.work()
         async let asked = darkroom.oneMoreRound()
         let round = await asked
-        await ordinary
+        _ = await ordinary
         guard case .found(let id) = round else { Issue.record("\(round)"); return }
         #expect(await darkroom.suggestions.contains { $0.id == id })
         #expect(await darkroom.suggestions.count >= Proposals.maxWaiting)

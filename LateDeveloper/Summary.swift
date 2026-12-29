@@ -12,6 +12,7 @@ struct Summary: Equatable {
     var secondsBySource: [WakeSource: TimeInterval] = [:]
 
     init(_ entries: [WakeEntry], now: Date, calendar: Calendar = .current) {
+        let entries = entries.filter { $0.source != .open }
         guard let first = entries.map(\.start).min() else { return }
         let from = calendar.startOfDay(for: first)
         let to = calendar.startOfDay(for: now)

@@ -145,6 +145,7 @@ private extension WakeSource {
         case .refresh: String(localized: "Background refresh")
         case .shortcut: String(localized: "Charger automation")
         case .mac: String(localized: "On the Mac")
+        case .open: String(localized: "While the app was open")
         case .unplugged: String(localized: "Unplugged")
         }
     }
@@ -155,6 +156,7 @@ private extension WakeSource {
         case .refresh: "arrow.clockwise"
         case .shortcut: "bolt.fill"
         case .mac: "desktopcomputer"
+        case .open: "macwindow"
         case .unplugged: "bolt.slash"
         }
     }

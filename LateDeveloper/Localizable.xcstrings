@@ -1654,6 +1654,16 @@
         }
       }
     },
+    "While the app was open" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mens appen var åben"
+          }
+        }
+      }
+    },
     "Who is this?" : {
       "localizations" : {
         "da" : {
