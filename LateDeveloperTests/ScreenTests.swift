@@ -120,13 +120,32 @@ struct DarkroomModelTests {
 
     @Test(arguments: [PHAuthorizationStatus.authorized, .limited, .denied])
     func asksAboutNotificationsRightAfterAYesToPhotos(answer: PHAuthorizationStatus) async throws {
+        let suite = "test-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         var status = PHAuthorizationStatus.notDetermined, asked = 0
         let model = DarkroomModel(
-            darkroom: nil, requestPhotos: { status = answer }, requestNotifications: { asked += 1 }, access: { status }
+            darkroom: nil, defaults: defaults, requestPhotos: { status = answer }, requestNotifications: { asked += 1 }, access: { status }
         )
-        await model.ask()
+        await model.start()
         try await Task.sleep(for: .milliseconds(100))   // nothing waits for the answer
+        #expect(asked == 0)
+        await model.ask()
+        await model.start()   // the app comes back to the front after the question about photos
+        try await Task.sleep(for: .milliseconds(100))
         #expect(asked == (answer == .denied ? 0 : 1))
+    }
+
+    @Test func asksSomeoneWhoAlreadyHadTheAppOnce() async throws {
+        let suite = "test-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var asked = 0
+        for _ in 0..<2 {   // opened twice
+            let model = DarkroomModel(darkroom: nil, defaults: defaults, requestNotifications: { asked += 1 }, access: { .authorized })
+            await model.start()
+            await model.start()
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(asked == 1)
     }
 }
 

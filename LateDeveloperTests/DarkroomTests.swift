@@ -410,7 +410,7 @@ struct DarkroomTests {
         try await darkroom.decide(answered.id, keep: [])
         clock.time = noon + 2 * 86_400
 
-        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        let model = DarkroomModel(darkroom: darkroom, requestNotifications: {}, access: { .authorized })
         await model.refresh()
         guard case .found(let first) = model.screen else { Issue.record("\(model.screen)"); return }
         await library.take([LibraryPhoto(id: "new", taken: noon + 86_400)])
