@@ -1,0 +1,66 @@
+# Builds the Android app from main for the internal test on Google Play.
+# Started by hand: Actions > Google Play > Run workflow. The signed bundle is
+# under Artifacts on the run, and is uploaded in Play Console by hand.
+# Setup and details: docs/google-play.md.
+
+name: Google Play
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/main' && github.repository == 'tn8or/late-developer'
+    runs-on: ubuntu-latest
+    environment: google-play
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache: what is signed here is built from nothing that another run left behind.
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Test and build
+        run: ./gradlew :core:test :rules:test :darkroom:test :app:bundlePlaytest -PversionCode=$((100 + GITHUB_RUN_NUMBER))
+      # Only this step sees the key. Everything is built by now, so it signs and little else.
+      - name: Sign
+        env:
+          PLAY_UPLOAD_KEY: ${{ secrets.PLAY_UPLOAD_KEY }}
+          PLAY_UPLOAD_PASSWORD: ${{ secrets.PLAY_UPLOAD_PASSWORD }}
+        run: |
+          if [ -z "$PLAY_UPLOAD_KEY" ] || [ -z "$PLAY_UPLOAD_PASSWORD" ]; then
+            echo "::error::PLAY_UPLOAD_KEY and PLAY_UPLOAD_PASSWORD must be set in the google-play environment. See docs/google-play.md." >&2
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; base64 -d <<<"$PLAY_UPLOAD_KEY" > "$KEY")
+          mkdir -p "$RUNNER_TEMP/bundle"
+          BUNDLE="$RUNNER_TEMP/bundle/late-developer-$((100 + GITHUB_RUN_NUMBER)).aab"
+          jarsigner -keystore "$KEY" -storepass:env PLAY_UPLOAD_PASSWORD -signedjar "$BUNDLE" \
+            app/build/outputs/bundle/playtest/app-playtest.aab upload > /dev/null
+          ci/check-bundle.sh "$BUNDLE" signed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: late-developer-google-play
+          path: ${{ runner.temp }}/bundle
+          retention-days: 14
+      - name: Summary
+        run: |
+          {
+            echo "### Late Developer for Google Play, version $((100 + GITHUB_RUN_NUMBER))"
+            echo "From \`${GITHUB_SHA::7}\`. Download **late-developer-google-play** below, unzip it, and upload the .aab file in Play Console under *Internal testing*."
+          } >> "$GITHUB_STEP_SUMMARY"
