@@ -117,6 +117,17 @@ struct DarkroomModelTests {
         #expect(DarkroomModel(darkroom: nil, access: { .denied }).screen == .refused)
         #expect(DarkroomModel(darkroom: nil, access: { .limited }).screen == .nothing)
     }
+
+    @Test(arguments: [PHAuthorizationStatus.authorized, .limited, .denied])
+    func asksAboutNotificationsRightAfterAYesToPhotos(answer: PHAuthorizationStatus) async throws {
+        var status = PHAuthorizationStatus.notDetermined, asked = 0
+        let model = DarkroomModel(
+            darkroom: nil, requestPhotos: { status = answer }, requestNotifications: { asked += 1 }, access: { status }
+        )
+        await model.ask()
+        try await Task.sleep(for: .milliseconds(100))   // nothing waits for the answer
+        #expect(asked == (answer == .denied ? 0 : 1))
+    }
 }
 
 @MainActor
