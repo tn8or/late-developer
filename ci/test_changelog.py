@@ -48,8 +48,9 @@ class History(unittest.TestCase):
         self.write("docs/changelog/always.en.txt", "Try it")
         self.line("old", "Gammelt", "Old")
         self.base = self.commit()
-        self.write(changelog.EXTERNAL, f"# comment\n115 {self.base} 2026-12-28\n")
-        self.commit()
+        start = mock.patch.object(changelog, "START_COMMIT", self.base)
+        start.start()
+        self.addCleanup(start.stop)
 
     def git(self, *args):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
@@ -68,22 +69,15 @@ class History(unittest.TestCase):
         self.git("commit", "-qm", "x", "--allow-empty")
         return self.git("rev-parse", "HEAD")
 
-    def test_the_list_starts_over_at_the_external_build(self):
+    def test_the_list_has_all_since_the_start(self):
         self.assertTrue(changelog.texts("Mac")["en"].startswith("Nothing new to see"))
         self.line("a", "Nyt", "New")
         self.line("m", "Kun Mac", "Mac only", "only: Mac\n")
-        built = self.commit()
+        self.commit()
         self.assertIn("- Nyt\n", changelog.texts("iPhone")["da"])
         self.assertNotIn("Kun Mac", changelog.texts("iPhone")["da"])
         self.assertIn("Kun Mac", changelog.texts("Mac")["da"])
         self.assertNotIn("Gammelt", changelog.texts("Mac")["da"])
-        # Merged after the build, but before Tommy makes it the external one.
-        self.line("b", "Senere", "Later")
-        self.commit()
-        changelog.mark_external("116", built, "2027-01-04")
-        self.commit()
-        self.assertEqual(changelog.texts("iPhone")["en"],
-                         "New since the last external version (build 116):\n\n- Later\n\nTry it")
 
     def test_the_list_in_the_app(self):
         self.line("a", "Nyt på æ", "New")
