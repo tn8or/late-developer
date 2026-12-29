@@ -5,7 +5,12 @@ struct Verdicts: Equatable {
     private(set) var current = 0
     private var kept: [String: Bool] = [:]
 
-    init(photos: [String]) { self.photos = photos }
+    /// `keep` is what was kept the last time the photos were looked at.
+    init(photos: [String], keep: Set<String> = []) {
+        self.photos = photos
+        for photo in photos where keep.contains(photo) { kept[photo] = true }
+        current = photos.firstIndex { kept[$0] == nil } ?? 0
+    }
 
     var keep: Set<String> { Set(photos.filter { kept[$0] == true }) }
     var binned: Int { photos.count { kept[$0] == false } }
@@ -24,6 +29,9 @@ struct Verdicts: Equatable {
         let next = (1..<max(photos.count, 1)).map { (current + $0) % photos.count }.first { kept[photos[$0]] == nil }
         if let next { current = next }
     }
+
+    /// Its copy couldn't be taken away again.
+    mutating func keep(_ photo: String) { kept[photo] = true }
 
     mutating func keepTheRest() {
         for photo in photos where kept[photo] == nil { kept[photo] = true }

@@ -62,11 +62,14 @@ struct SharedPhotos: PhotoLibrary {
         return data
     }
 
-    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws {
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws -> String? {
         guard isShared(id) else { return try await library.save(copy, nextTo: id, recipe: recipe, mayDownload: mayDownload) }
         let shared = (try? FileManager.default.attributesOfItem(atPath: file(id).path))?[.creationDate] as? Date
         try await library.add(copy, taken: dateTaken(of: try await original(of: id, mayDownload: false)) ?? shared ?? .now)
+        return nil
     }
+
+    func removeCopy(_ id: String) async throws { try await library.removeCopy(id) }
 
     func add(_ copy: Data, taken: Date) async throws { try await library.add(copy, taken: taken) }
 

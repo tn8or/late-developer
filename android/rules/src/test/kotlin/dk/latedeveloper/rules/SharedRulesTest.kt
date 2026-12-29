@@ -422,6 +422,7 @@ class SharedRulesTest {
                 "develop" -> (names ?: ids).fold(item as Suggestion?) { it, id -> it?.developed(id, recipe, now) }
                 "show" -> item.shown(now)
                 "keep" -> item.decided(names!!.toSet(), now)
+                "keepSoFar" -> item.keeping(names!!.toSet(), now)
                 "saved" -> item.saved(now)
                 "undo" -> item.undone(now)
                 "expire" -> item.expired(now)

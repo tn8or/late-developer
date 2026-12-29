@@ -460,6 +460,7 @@ struct SharedRulesTests {
                 case "develop": (names ?? ids).reduce(suggestion) { $0?.developed($1, recipe: recipe, now: now) }
                 case "show": suggestion.shown(now: now)
                 case "keep": suggestion.decided(keep: Set(names ?? []), now: now)
+                case "keepSoFar": suggestion.keeping(Set(names ?? []), now: now)
                 case "saved": suggestion.saved(now: now)
                 case "undo": suggestion.undone(now: now)
                 case "expire": suggestion.expired(now: now)

@@ -137,7 +137,8 @@ private struct DemoLibrary: PhotoLibrary {
         return image
     }
     func original(of id: String, mayDownload: Bool) throws -> Data { try Data(contentsOf: file(id)) }
-    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) {}
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) -> String? { nil }
+    func removeCopy(_ id: String) {}
     func add(_ copy: Data, taken: Date) {}
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }
     func ids(forStable stableIDs: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: stableIDs.map { ($0, $0) }) }

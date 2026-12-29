@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 extension ApplePhotosTests {
     @Test func aLivePhotoStaysOneAndCanBeBroughtBack() async throws {
         let (id, photo, video) = try await addLivePhoto()
-        try await ApplePhotos().save(try developed(photo), nextTo: id, recipe: upperPart, mayDownload: false)
+        _ = try await ApplePhotos().save(try developed(photo), nextTo: id, recipe: upperPart, mayDownload: false)
 
         let copy = try #require(newest(besides: id))
         #expect(copy.mediaSubtypes.contains(.photoLive))
@@ -39,7 +39,7 @@ extension ApplePhotosTests {
         recipe.moment = 0.25
         let frame = try Picture(await videoFrame(in: video, at: 0.25))
         let still = try Renderer(frame, recipe).picture().file(detailsFrom: Data(contentsOf: photo), quality: 0.9)
-        try await ApplePhotos().save(still, nextTo: id, recipe: recipe, mayDownload: false)
+        _ = try await ApplePhotos().save(still, nextTo: id, recipe: recipe, mayDownload: false)
 
         let copy = try #require(newest(besides: id))
         #expect(copy.mediaSubtypes.contains(.photoLive), "Photos turned the pair down, and the copy became an ordinary photo")
@@ -55,7 +55,7 @@ extension ApplePhotosTests {
     /// Photos keeps the video when the user turns Live off, so the copy does too.
     @Test func aLivePhotoThatIsTurnedOffStaysAStillAndKeepsItsVideo() async throws {
         let (id, photo, video) = try await addLivePhoto(isOff: true)
-        try await ApplePhotos().save(try developed(photo), nextTo: id, recipe: upperPart, mayDownload: false)
+        _ = try await ApplePhotos().save(try developed(photo), nextTo: id, recipe: upperPart, mayDownload: false)
         let copy = try #require(newest(besides: id))
         #expect(!copy.mediaSubtypes.contains(.photoLive))
         #expect(copy.pixelHeight == 480)
@@ -70,7 +70,7 @@ extension ApplePhotosTests {
         let id = try await add(photo, video)
         let clock = ContinuousClock(), start = clock.now
         let still = try developed(photo), between = clock.now
-        try await ApplePhotos().save(still, nextTo: id, recipe: upperPart, mayDownload: false)
+        _ = try await ApplePhotos().save(still, nextTo: id, recipe: upperPart, mayDownload: false)
         print("➜ photo \(between - start), video and saving \(clock.now - between)")
 
         let copy = try #require(newest(besides: id))
