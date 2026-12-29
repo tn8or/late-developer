@@ -123,11 +123,10 @@ class PeopleTest {
         met()
         visit.ask(); visit.notNow()
         assertEquals(Place.People, visit.place.value)
+        val today = NOW / DAY
+        assertEquals(emptyList(), people.toAskAbout(today + 1, byItself = true))
         visit.ask()
-        assertEquals(Place.People, visit.place.value)
-        now += Proposals.ASK_AGAIN_DAYS * DAY
-        visit.ask()
-        assertIs<Place.Who>(visit.place.value)
+        assertIs<Place.Who>(visit.place.value, "the user went there to be asked")
         visit.neverAsk()
         now += 400 * DAY
         visit.ask()
@@ -146,8 +145,36 @@ class PeopleTest {
         assertEquals(Place.Front, visit.place.value)
         now += DAY
         decide()
+        assertEquals(Place.Front, visit.place.value, "no answer is a not now")
+        now += Proposals.ASK_AGAIN_DAYS * DAY
+        decide()
         assertIs<Place.Who>(visit.place.value)
         Unit
+    }
+
+    @Test fun `five new faces a day are enough, and the rest come the next day`() = runBlocking {
+        kind = Kind.PERSON
+        inPhoto = { (0..6).toList() }
+        met(12)
+        suspend fun decide() { visit.look(); visit.bin(); visit.moveOn() }
+        decide()
+        for (number in 1..5) {
+            val who = assertIs<Place.Who>(visit.place.value)
+            assertEquals(number to 5, who.number to who.count)
+            when (number) { 1 -> { visit.name("Ida"); visit.goOn() }; 2 -> visit.neverAsk(); else -> visit.notNow() }
+        }
+        assertEquals(Place.Front, visit.place.value)
+        now += DAY
+        decide()
+        val who = assertIs<Place.Who>(visit.place.value)
+        assertEquals(1 to 2, who.number to who.count)
+        visit.back()
+        assertEquals(Place.Front, visit.place.value)
+        now += DAY
+        decide()
+        assertIs<Place.Who>(visit.place.value)
+        visit.notNow()
+        assertEquals(Place.Front, visit.place.value, "everyone has been asked about")
     }
 
     @Test fun `about an animal he only asks by himself with a name to suggest`() = runBlocking {
@@ -215,8 +242,7 @@ class PeopleTest {
         visit.forget()
         assertEquals(Place.People, visit.place.value)
         assertTrue(people.known.isEmpty())
-        visit.ask()
-        assertEquals(Place.People, visit.place.value)
+        assertEquals(emptyList(), people.toAskAbout(NOW / DAY, byItself = true))
         visit.openForget(null)
         visit.back()
         assertTrue(people.isOn)

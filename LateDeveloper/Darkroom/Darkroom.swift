@@ -219,6 +219,7 @@ actor Darkroom {
         }
         isWorking = true
         defer { isWorking = false }
+        await people?.mayBeStopped(false)
         do {
             try await begin()
             while !Task.isCancelled, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue {
@@ -306,9 +307,15 @@ actor Darkroom {
         if unmet == nil {
             // An empty library is more likely one that can't be seen right now.
             if !photos.isEmpty { try? await people.keepOnly(Set(photos.map(\.id))) }
-            unmet = await people.unseen(photos.filter { photo in
+            // A whole library can take weeks in the background, so those he is about to show come first, and then the newest.
+            var waiting: Set<String> = []
+            for photo in store.suggestions.values.filter({ $0.state == .waiting }).flatMap(\.photos) {
+                if let id = await localID(photo.photo) { waiting.insert(id) }
+            }
+            let ids = photos.filter { photo in
                 !photo.isScreenshot && !failed.contains(photo.id) && store.surveyed[photo.id]?.isDocument == false
-            }.map(\.id))
+            }.sorted { $0.taken > $1.taken }.map(\.id)
+            unmet = await people.unseen(ids.filter(waiting.contains) + ids.filter { !waiting.contains($0) })
         }
         guard let next = unmet?.prefix(Self.glancesPerStep), !next.isEmpty, isMyTurn() else { return false }
         unmet?.removeFirst(next.count)

@@ -50,7 +50,7 @@ actor AddressBook {
     }
 
     /// Apple's tool for faces can stop the whole app, see `AppleRecogniser`. This is on disk before the tool gets a photo,
-    /// so the app knows about it afterwards. Being cut off by the system looks the same.
+    /// so the app knows about it afterwards. Being cut off by the system looks the same, unless `mayBeStopped` came first.
     private struct Risks: Codable {
         /// A new version of the app or the system gets a new chance.
         var version: String
@@ -80,11 +80,13 @@ actor AddressBook {
     private var volume = 0
     /// Photos with someone in them since the names were written. The whole file is written each time, so not for every photo.
     private var unsaved = 0
-    private static let saveEvery = 25
+    /// In the background on the charger a photo took an iPhone 12 about 17 seconds, so this is a few minutes of work.
+    private static let saveEvery = 10
     /// Faces that have come since they were last sorted. Until then nobody can be asked about them.
     private var unsorted = 0
     private static let sortEvery = 200
     private var risks: Risks
+    private var isAboutToRest = false
 
     var people: Acquaintances { book.people }
 
@@ -176,7 +178,7 @@ actor AddressBook {
         try FileManager.default.createDirectory(at: faceFolder, withIntermediateDirectories: true)
         var faces: [SeenFace] = []
         if !risks.photos.contains(photo) {
-            try note { $0.busy.insert(photo) }
+            if !isAboutToRest { try note { $0.busy.insert(photo) } }
             do {
                 faces = try await recogniser.faces(in: image, photo: photo, folder: faceFolder)
             } catch {
@@ -220,6 +222,13 @@ actor AddressBook {
         return true
     }
 
+    /// The app goes to the background or its time is up, and then the system may stop it at any moment, with nothing wrong.
+    /// Without this, a phone that often does so would soon be left without the tool.
+    func mayBeStopped(_ may: Bool) {
+        isAboutToRest = may
+        if may, !risks.busy.isEmpty { try? note { $0.busy = [] } }
+    }
+
     /// Sorts the faces, now that there are more of them, and writes down what `look` found.
     func regroup() async throws {
         guard book.people.isOn, !seen.isEmpty else { return }
@@ -235,9 +244,10 @@ actor AddressBook {
 
     /// Follow a run of `look` with this. It sorts what is new, writes it down and lets go of the models.
     func rest() async {
+        // First, because there may not be time left for the sorting.
+        if unsaved > 0, book.people.isOn { try? write(book) }
         // A task of its own, because the one that looked may have been cancelled.
         if unsorted > 0 { await Task { try? await regroup() }.value }
-        if unsaved > 0, book.people.isOn { try? write(book) }
         await recogniser.close()
     }
 

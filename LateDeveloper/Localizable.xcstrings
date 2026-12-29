@@ -904,6 +904,16 @@
         }
       }
     },
+    "Next" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Næste"
+          }
+        }
+      }
+    },
     "No background request is waiting." : {
       "localizations" : {
         "da" : {

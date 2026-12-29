@@ -121,6 +121,7 @@ private fun WhoPage(page: Page.Who, actions: Actions) = Ground(Yellow, Yellow, {
             2 -> stringResource(R.string.who_two, likely[0].name, likely[1].name)
             else -> stringResource(R.string.who_three, likely[0].name, likely[1].name, likely[2].name)
         }
+        if (page.count > 1) Text(stringResource(R.string.who_count, page.number, page.count), Modifier.padding(horizontal = 24.dp), Ink, style = body(16.sp))
         Heading(title, if (page.animals != null) stringResource(R.string.who_alike) else pluralStringResource(R.plurals.who_line, page.photos, page.photos), Ink)
         if (page.animals != null) Alike(page.animals, actions::leaveOut)
         else Portrait(page.picture, 190.dp, Modifier.padding(vertical = 16.dp).align(Alignment.CenterHorizontally))
@@ -179,7 +180,7 @@ private fun MetPage(page: Page.Met, actions: Actions) = Ground(Pink, Color(0xFFF
     }
     Buttons {
         Secondary(stringResource(R.string.met_undo), actions::undoMeeting)
-        Primary(stringResource(R.string.met_done), onClick = actions::back)
+        Primary(stringResource(if (page.hasMore) R.string.met_next else R.string.met_done), onClick = actions::goOn)
     }
 }
 

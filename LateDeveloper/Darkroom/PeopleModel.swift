@@ -14,7 +14,11 @@ final class PeopleModel {
         var isOnTheWay: Bool
         var faces: [String]
         var leftOut: Set<String> = []
+        /// The groups he asks about after this one, and which one of them all this is.
+        var rest: [String] = []
+        var number = 1
 
+        var count: Int { number + rest.count }
         var agreed: Set<String> { Set(faces).subtracting(leftOut) }
     }
 
@@ -35,6 +39,8 @@ final class PeopleModel {
     private(set) var all = Acquaintances()
     /// Whether the pages are open because he asked by himself.
     var isAsking = false
+    /// The user went to the pages and is still there.
+    private var isOpen = false
 
     private var sizes: [String: Double] = [:]
     /// The day he last asked by himself.
@@ -68,12 +74,14 @@ final class PeopleModel {
 
     /// The user went to the pages.
     func open() async {
+        isOpen = true
         await refresh()
         page = .list
     }
 
     /// The pages are gone from the screen, and no faces are kept in memory.
     func close() {
+        isOpen = false
         isAsking = false
         page = .list
         portraits = [:]
@@ -100,25 +108,53 @@ final class PeopleModel {
         return !who.isOnTheWay
     }
 
+    /// On to the next one he asks about. False when that was the last, and there is no list to go back to.
+    @discardableResult
+    func goOn() async -> Bool {
+        guard case .met(let who, _, _) = page else { return true }
+        return await goOn(from: who)
+    }
+
+    @discardableResult
+    private func goOn(from who: Who) async -> Bool {
+        // The others may have got a name or lost their photos in the meantime.
+        let left = all.toAskAbout(today: today, byItself: who.isOnTheWay)
+        guard let next = question(about: who.rest.filter(left.contains), number: who.number + 1, isOnTheWay: who.isOnTheWay) else { return leave(who) }
+        page = .who(next)
+        await hasAsked(next)
+        return true
+    }
+
+    /// Without an answer it is a "not now", or he would come back with the same one tomorrow.
+    private func hasAsked(_ who: Who) async {
+        let today = today
+        if who.isOnTheWay { await change { $0.notNow(group: who.group, today: today) } }
+    }
+
     // MARK: The questions
 
-    var canAsk: Bool { all.toAskAbout(today: today) != nil }
+    var canAsk: Bool { !all.toAskAbout(today: today).isEmpty }
 
-    private func question(isOnTheWay: Bool) -> Who? {
-        all.toAskAbout(today: today, byItself: isOnTheWay).map { group in
-            Who(group: group, isOnTheWay: isOnTheWay, faces: largestFirst(all.unnamed(in: group)).prefix(Self.mostAsked).map(\.id))
+    private func question(about groups: [String], number: Int = 1, isOnTheWay: Bool) -> Who? {
+        groups.first.map { group in
+            Who(
+                group: group, isOnTheWay: isOnTheWay, faces: largestFirst(all.unnamed(in: group)).prefix(Self.mostAsked).map(\.id),
+                rest: Array(groups.dropFirst()), number: number
+            )
         }
     }
 
-    func ask() { if let who = question(isOnTheWay: false) { page = .who(who) } }
+    /// A few at a time, those in most photos first.
+    func ask() { if let who = question(about: all.toAskAbout(today: today), isOnTheWay: false) { page = .who(who) } }
 
-    /// Never more than one question a day.
+    /// Never more than a few in one day, only about those he hasn't asked about before, and never on top of what the user is doing on the pages.
     func askOnTheWay() async {
         await refresh()
-        guard askedOn != today, let who = question(isOnTheWay: true) else { return }
+        guard !isOpen, askedOn != today, let who = question(about: all.toAskAbout(today: today, byItself: true), isOnTheWay: true) else { return }
         askedOn = today
         page = .who(who)
         isAsking = true
+        await hasAsked(who)
     }
 
     // MARK: The user's answers
@@ -139,7 +175,7 @@ final class PeopleModel {
         guard case .who(let who) = page, let name = Self.cleaned(name) else { return }
         let id = UUID().uuidString
         await change { $0.name(group: who.group, name, id: id, only: who.agreed) }
-        met(who, id, isNew: true)
+        await met(who, id, isNew: true)
     }
 
     /// One of those he knows, from the likely ones or from the list.
@@ -150,12 +186,12 @@ final class PeopleModel {
         default: return
         }
         await change { $0.join(group: who.group, to: id, only: who.agreed) }
-        met(who, id, isNew: false)
+        await met(who, id, isNew: false)
     }
 
-    private func met(_ who: Who, _ id: String, isNew: Bool) {
+    private func met(_ who: Who, _ id: String, isNew: Bool) async {
         // The last photo of them may just have been deleted.
-        if who.agreed.contains(where: { all.who($0)?.id == id }) { page = .met(who, id: id, isNew: isNew) } else { leave(who) }
+        if who.agreed.contains(where: { all.who($0)?.id == id }) { page = .met(who, id: id, isNew: isNew) } else { await goOn(from: who) }
     }
 
     func undoMeeting() async {
@@ -168,13 +204,13 @@ final class PeopleModel {
         guard case .who(let who) = page else { return }
         let today = today
         await change { $0.notNow(group: who.group, today: today) }
-        leave(who)
+        await goOn(from: who)
     }
 
     func neverAsk() async {
         guard case .who(let who) = page else { return }
         await change { $0.neverAsk(group: who.group) }
-        leave(who)
+        await goOn(from: who)
     }
 
     func rename(_ id: String, to name: String) async {

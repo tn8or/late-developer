@@ -76,9 +76,13 @@ final class WorkTally {
     guard ApplePhotos.isAllowed, let darkroom = Darkroom.shared else { return }
     await tally.start()
     async let sending: Void = darkroom.sendStatistics()
-    await darkroom.work { step in
-        await tally.add(step)
-        if step == .developed || step == .idle { await Teller.shared.tell(from: darkroom) }
+    await withTaskCancellationHandler {
+        await darkroom.work { step in
+            await tally.add(step)
+            if step == .developed || step == .idle { await Teller.shared.tell(from: darkroom) }
+        }
+    } onCancel: {
+        Task(priority: .high) { await darkroom.people?.mayBeStopped(true) }
     }
     await sending
 }

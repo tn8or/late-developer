@@ -40,10 +40,36 @@
       "ask": "g2", "who": {"g1-1": "Ida", "g2-1": null}
     },
     {
-      "name": "not now waits a month",
+      "name": "not now waits a month, unless the user goes to the page",
       "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
       "steps": [["notNow", "g1"]],
-      "ask": null, "askLater": {"29": null, "30": "g1"}
+      "ask": "g1", "askByItself": null, "askLater": {"29": null, "30": "g1"}
+    },
+    {
+      "name": "five at a time are enough, and those in most photos come first",
+      "seen": {
+        "g1": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g2": ["person", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"],
+        "g3": ["person", "p1", "p2", "p3", "p4", "p5", "p6"],
+        "g4": ["person", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"],
+        "g5": ["person", "p1", "p2", "p3", "p4", "p5", "p6", "p7"],
+        "g6": ["person", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"]
+      },
+      "steps": [],
+      "askAll": ["g6", "g2", "g4", "g5", "g3"]
+    },
+    {
+      "name": "and the next one takes the place of one with a name",
+      "seen": {
+        "g1": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g2": ["person", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"],
+        "g3": ["person", "p1", "p2", "p3", "p4", "p5", "p6"],
+        "g4": ["person", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"],
+        "g5": ["person", "p1", "p2", "p3", "p4", "p5", "p6", "p7"],
+        "g6": ["person", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10"]
+      },
+      "steps": [["name", "g6", "Ida"], ["never", "g4"]],
+      "askAll": ["g2", "g5", "g3", "g1"]
     },
     {
       "name": "never is never",

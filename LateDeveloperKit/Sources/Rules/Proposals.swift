@@ -6,6 +6,8 @@ public enum Proposals {
     public static let alikeMargin = 0.05
     public static let askAfterPhotos = 5
     public static let askAgainDays = 30
+    /// New faces he asks about in one go.
+    public static let askAtOnce = 5
     public static let seriesMin = 3
     /// What a photo must be worth to join a series, and how good it must be if the series has fewer than `seriesMin`.
     public static let seriesBar = 0.3
@@ -49,7 +51,7 @@ public enum Proposals {
 
     static let all: [String: Double] = [
         "personAlike": personAlike, "animalAlike": animalAlike, "alikeMargin": alikeMargin,
-        "askAfterPhotos": Double(askAfterPhotos), "askAgainDays": Double(askAgainDays),
+        "askAfterPhotos": Double(askAfterPhotos), "askAgainDays": Double(askAgainDays), "askAtOnce": Double(askAtOnce),
         "seriesMin": Double(seriesMin), "seriesBar": seriesBar, "seriesFair": seriesFair,
         "seriesWaitDays": Double(seriesWaitDays), "awayKilometres": awayKilometres, "tripGapHours": Double(tripGapHours),
         "tripQuietDays": Double(tripQuietDays), "tripQuietKilometres": tripQuietKilometres, "eventGapHours": Double(eventGapHours),

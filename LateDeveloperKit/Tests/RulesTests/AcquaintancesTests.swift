@@ -55,9 +55,10 @@ struct AcquaintancesTests {
             }
             all = try JSON(encoding: all).decoded(Acquaintances.self)
             let name = "\(item["name"])"
-            if let ask = item.object["ask"] { #expect(all.toAskAbout(today: 100) == ask.text, "\(name)") }
-            if let ask = item.object["askByItself"] { #expect(all.toAskAbout(today: 100, byItself: true) == ask.text, "\(name)") }
-            for (days, ask) in item["askLater"].object { #expect(all.toAskAbout(today: 100 + Int64(days)!) == ask.text, "\(name)") }
+            if let ask = item.object["ask"] { #expect(all.toAskAbout(today: 100).first == ask.text, "\(name)") }
+            if let ask = item.object["askByItself"] { #expect(all.toAskAbout(today: 100, byItself: true).first == ask.text, "\(name)") }
+            if let ask = item.object["askAll"] { #expect(all.toAskAbout(today: 100) == ask.texts, "\(name)") }
+            for (days, ask) in item["askLater"].object { #expect(all.toAskAbout(today: 100 + Int64(days)!, byItself: true).first == ask.text, "\(name)") }
             for (sighting, who) in item["who"].object { #expect(all.who(sighting)?.name == who.text, "\(name): \(sighting)") }
             for (group, names) in item["choices"].object { #expect(all.choices(for: group).map(\.name) == names.texts, "\(name)") }
             for (group, names) in item["likely"].object { #expect(all.likely(for: group).map(\.name) == names.texts, "\(name)") }

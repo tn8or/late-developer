@@ -56,9 +56,10 @@ class AcquaintancesTest {
         }
         all = Json.decodeFromString(Acquaintances.serializer(), Json.encodeToString(Acquaintances.serializer(), all))
         val name = case.text("name")
-        if ("ask" in case) assertEquals(name, case.text("ask"), all.toAskAbout(100))
-        if ("askByItself" in case) assertEquals(name, case.text("askByItself"), all.toAskAbout(100, byItself = true))
-        case.obj("askLater")?.let { later -> later.keys.forEach { assertEquals(name, later.text(it), all.toAskAbout(100 + it.toLong())) } }
+        if ("ask" in case) assertEquals(name, case.text("ask"), all.toAskAbout(100).firstOrNull())
+        if ("askByItself" in case) assertEquals(name, case.text("askByItself"), all.toAskAbout(100, byItself = true).firstOrNull())
+        if ("askAll" in case) assertEquals(name, case.list("askAll").map { it.text }, all.toAskAbout(100))
+        case.obj("askLater")?.let { later -> later.keys.forEach { assertEquals(name, later.text(it), all.toAskAbout(100 + it.toLong(), byItself = true).firstOrNull()) } }
         case.obj("who")?.let { who -> who.keys.forEach { assertEquals("$name: $it", who.text(it), all.who(it)?.name) } }
         case.obj("choices")?.let { choices -> choices.keys.forEach { group -> assertEquals(name, choices.list(group).map { it.text }, all.choices(group).map { it.name }) } }
         case.obj("likely")?.let { likely -> likely.keys.forEach { group -> assertEquals(name, likely.list(group).map { it.text }, all.likely(group).map { it.name }) } }

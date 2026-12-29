@@ -54,8 +54,8 @@ sealed interface Page {
     data object MayHeKnow : Page
     /** The ones with a name. [canAsk] when there is someone new to name. */
     data class People(val known: List<Known>, val canAsk: Boolean) : Page
-    /** "Who is this?" */
-    data class Who(val group: String, val picture: ImageBitmap?, val photos: Int, val hasOthers: Boolean, val animals: Animals? = null) : Page {
+    /** "Who is this?" [number] of the [count] he asks about now. */
+    data class Who(val group: String, val picture: ImageBitmap?, val photos: Int, val hasOthers: Boolean, val animals: Animals? = null, val number: Int = 1, val count: Int = 1) : Page {
         /** Some that look alike, by their id, and the names they may have. The answer goes for those that aren't [leftOut]. */
         data class Animals(val faces: Map<String, ImageBitmap>, val leftOut: Set<String>, val likely: List<Named>)
         data class Named(val id: String, val name: String)
@@ -63,7 +63,7 @@ sealed interface Page {
     /** "You know them already." */
     data class WhichOne(val picture: ImageBitmap?, val known: List<Known>) : Page
     /** Named just now. [pictures] are of the one he knew and the one he was told about, or only the new one. */
-    data class Met(val name: String, val isNew: Boolean, val pictures: List<ImageBitmap>) : Page
+    data class Met(val name: String, val isNew: Boolean, val pictures: List<ImageBitmap>, val hasMore: Boolean = false) : Page
     /** [faces] are by their id. */
     data class Someone(val who: Known, val faces: Map<String, ImageBitmap>) : Page
     /** Before a name is deleted, or everything without a [name]. */
@@ -93,6 +93,7 @@ interface Actions {
     fun knowThem() = Unit
     fun join(id: String) = Unit
     fun undoMeeting() = Unit
+    fun goOn() = Unit
     fun notNow() = Unit
     fun neverAsk() = Unit
     fun rename(id: String, name: String) = Unit

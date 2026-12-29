@@ -13,7 +13,7 @@ struct PeopleView: View {
             case .list: if people.all.isOn { KnownPage(people: people) } else { MayHeKnowPage(model: model) { dismiss() } }
             case .who(let who): WhoPage(who: who, people: people).id(who.group)
             case .whichOne(let who): WhichOnePage(who: who, people: people)
-            case .met(let who, let id, let isNew): MetPage(who: who, id: id, isNew: isNew, people: people) { if !people.back() { dismiss() } }
+            case .met(let who, let id, let isNew): MetPage(who: who, id: id, isNew: isNew, people: people) { Task { if await !people.goOn() { dismiss() } } }
             case .someone(let id): SomeonePage(id: id, people: people).id(id)
             case .forget(let id): ForgetPage(id: id, people: people)
             }
@@ -95,6 +95,7 @@ private struct WhoPage: View {
 
     var body: some View {
         PeoplePage(room: .found) {
+            if who.count > 1 { Text("\(who.number) of \(who.count)").font(.small) }
             title.asHeadline()
             if isAnimal {
                 Text("These look alike to him. Tap any that aren’t the same one.")
@@ -196,7 +197,7 @@ private struct MetPage: View {
             Dodge(mood: .pleased).frame(height: 150).frame(maxWidth: .infinity)
         } actions: {
             Button("Undo") { Task { await people.undoMeeting() } }.buttonStyle(.white)
-            Button("Done", action: close).buttonStyle(BigButton())
+            Button(who.rest.isEmpty ? "Done" : "Next", action: close).buttonStyle(BigButton())
         }
     }
 }

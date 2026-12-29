@@ -1527,6 +1527,7 @@ private struct FakeRecogniser: Recogniser {
     func animals(in image: CGImage) -> (animals: [SeenAnimal], people: [Box]) { ([], []) }
     func faces(in image: CGImage, photo: String, folder: URL) -> [SeenFace] {
         looked.photos.withLock { _ = $0.insert(photo) }
+        looked.inOrder.withLock { $0.append(photo) }
         return [SeenFace(id: photo, box: Box(x: 0.4, y: 0.2, width: 0.2, height: 0.3))]
     }
     func groups(in folder: URL) -> [String: String] {
@@ -1536,7 +1537,10 @@ private struct FakeRecogniser: Recogniser {
     func close() {}
 }
 
-private final class Counter: Sendable { let photos = Mutex<Set<String>>([]) }
+private final class Counter: Sendable {
+    let photos = Mutex<Set<String>>([])
+    let inOrder = Mutex<[String]>([])
+}
 
 @Suite(.serialized, .timeLimit(.minutes(3)))
 @MainActor
@@ -1583,8 +1587,11 @@ struct PeopleTests {
         #expect(people.page == .who(home))
         await people.name(" Ida ")
         #expect(people.known.map(\.name) == ["Ida"])
+        #expect(await people.goOn())
+        guard case .who(let second) = people.page else { Issue.record("\(people.page)"); return }
+        #expect((home.number, home.count) == (1, 2) && (second.number, second.count) == (2, 2) && second.group == "trip")
         #expect(!people.back() && !people.isAsking)
-        // One question a day, unless the user goes to the list.
+        // Once a day, unless the user goes to the list.
         await people.askOnTheWay()
         #expect(!people.isAsking)
         people.show(.list)
@@ -1599,6 +1606,34 @@ struct PeopleTests {
         #expect(await !darkroom.found(found, names: false).title.contains("Bo"))
         let face = try #require(trip.faces.first)
         #expect(await darkroom.portrait(of: face).map { $0.width == $0.height } == true)
+    }
+
+    @Test func heDoesNotAskOnTopOfThePages() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        await people.open()
+        people.show(.forget(nil))
+        await people.askOnTheWay()
+        #expect(people.page == .forget(nil) && !people.isAsking)
+        people.close()
+        await people.askOnTheWay()
+        #expect(people.isAsking)
+    }
+
+    @Test func thoseThatAreWaitingAreLookedAtFirstAndThenTheNewest() async throws {
+        let photos = library(), darkroom = try darkroom(photos)
+        await darkroom.work()
+        let waiting = Set(await darkroom.suggestions.filter { $0.state == .waiting }.flatMap(\.photos).map(\.photo))
+        try #require(!waiting.isEmpty)
+        try await darkroom.people?.turnOn()
+        await darkroom.work()
+        let order = recogniser.looked.inOrder.withLock { $0 }
+        #expect(order.count == photos.count)
+        #expect(Set(order.prefix(waiting.count)) == waiting)
+        let taken = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0.taken) })
+        let rest = order.dropFirst(waiting.count).compactMap { taken[$0] }
+        #expect(rest == rest.sorted(by: >))
     }
 
     @Test func twoGroupsCanBeTheSameOne() async throws {

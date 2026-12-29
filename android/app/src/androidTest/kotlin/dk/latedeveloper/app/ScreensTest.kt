@@ -603,10 +603,10 @@ class ScreensTest {
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", say("Found one from September 2024."), it) }),
             "how-far" to Page.HowFar(Freedom.STEADY),
             "may-he-know" to Page.MayHeKnow, "people-none" to Page.People(emptyList(), canAsk = false), "people" to Page.People(known, canAsk = true),
-            "who-person" to Page.Who("g", photos[0], 12, hasOthers = true),
+            "who-person" to Page.Who("g", photos[0], 12, hasOthers = true, number = 1, count = 5),
             "who-animals" to Page.Who("g", photos[0], 5, hasOthers = false, Page.Who.Animals(strip, setOf("b"), emptyList())),
             "who-likely" to Page.Who("g", photos[0], 5, hasOthers = true, Page.Who.Animals(strip, setOf("b"), known.take(3).map { Page.Who.Named(it.id, it.name) })),
-            "which-one" to Page.WhichOne(photos[1], known), "met" to Page.Met("Nougat", false, photos.take(2)), "met-new" to Page.Met("Nougat", true, photos.take(1)),
+            "which-one" to Page.WhichOne(photos[1], known), "met" to Page.Met("Nougat", false, photos.take(2)), "met-new" to Page.Met("Nougat", true, photos.take(1), hasMore = true),
             "someone" to Page.Someone(known[0], strip), "forget" to Page.Forget("Nougat"), "forget-all" to Page.Forget(null),
         )
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
