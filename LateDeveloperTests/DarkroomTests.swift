@@ -1191,6 +1191,26 @@ extension DarkroomTests {
         #expect(await postbox.reports.count == 2)
     }
 
+    @Test func sendsRightAwayWhenAskedButNeverWithoutAYes() async throws {
+        let postbox = Postbox()
+        let darkroom = try Darkroom(folder: prepared(decided: 0), library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
+        func send() async throws { try await darkroom.sendStatistics(from: .mac, app: "1.2", rightAway: true) { await postbox.take($0) } }
+        try await send()
+        try await darkroom.allowStatistics(true)
+        try await send()
+        #expect(await postbox.reports.isEmpty, "nothing is sent without a yes, or when nothing is waiting")
+
+        try await darkroom.show("new")
+        try await darkroom.decide("new", keep: ["a"])
+        await postbox.set(isOpen: false)
+        try await send()
+        #expect(await darkroom.statistics.edits.count == 1, "it stays until it is received")
+        await postbox.set(isOpen: true)
+        try await send()
+        #expect(await postbox.reports.map { $0.edits.map(\.count) } == [[1], [1]])
+        #expect(await darkroom.statistics.edits.isEmpty)
+    }
+
     @MainActor @Test func theQuestionComesWhenThePhotoIsGone() async throws {
         let darkroom = try Darkroom(folder: prepared(decided: Proposals.statisticsAskAfter - 1), library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
         let model = DarkroomModel(darkroom: darkroom, access: { .authorized })

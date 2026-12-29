@@ -38,7 +38,7 @@ What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Scree
 
 ## Anonymous statistics
 
-After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does.
+After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does. TestFlight builds also have a button on that page that sends what is waiting right away. It goes away when the app leaves TestFlight (LATE-72).
 
 ## Languages
 
