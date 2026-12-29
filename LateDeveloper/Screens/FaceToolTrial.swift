@@ -132,17 +132,13 @@ final class FaceToolTrial {
 
 #if os(iOS)
 struct FaceToolTrialRow: View {
-    @State private var isTestBuild = false
     @State private var isOpen = false
 
     var body: some View {
         Section {
-            if isTestBuild {
-                Button { isOpen = true } label: { Text("Try the face tool", tableName: "FaceToolTrial") }
-            }
+            Button { isOpen = true } label: { Text("Try the face tool", tableName: "FaceToolTrial") }
+                .sheet(isPresented: $isOpen) { FaceToolTrialView(trial: .shared) }
         }
-        .task { isTestBuild = await TestBuild.isThisOne() }
-        .sheet(isPresented: $isOpen) { FaceToolTrialView(trial: .shared) }
     }
 }
 

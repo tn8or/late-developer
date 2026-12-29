@@ -4,6 +4,9 @@ import SwiftUI
 /// What doesn't belong in the darkroom: the bin, and the log of when the app got to run.
 struct MoreView: View {
     let model: DarkroomModel
+    var checkForTestBuild: () async -> Bool = { await TestBuild.isThisOne() }
+    @State private var isTestBuild = false
+    @State private var news: WhatsNew?
     @State private var showsLog = false
     @State private var showsStatistics = false
     @State private var showsHowFar = false
@@ -28,11 +31,18 @@ struct MoreView: View {
                     Button("Statistics") { showsStatistics = true }
                     Button("When he got to work") { showsLog = true }
                 }
-                WhatsNewRow()
-                LibraryShapeRow(model: model)
-                #if os(iOS)
-                FaceToolTrialRow()
-                #endif
+                if let news { WhatsNewRow(news: news) }
+                if isTestBuild {
+                    LibraryShapeRow(model: model)
+                    #if os(iOS)
+                    FaceToolTrialRow()
+                    #endif
+                }
+            }
+            // Not in the rows themselves, because an empty section never starts its task.
+            .task {
+                isTestBuild = await checkForTestBuild()
+                news = await WhatsNew.inThisBuild()
             }
             .navigationTitle("More")
             #if os(iOS)

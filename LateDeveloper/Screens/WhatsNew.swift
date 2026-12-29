@@ -98,17 +98,14 @@ private struct TellWhatsNew: ViewModifier {
 
 /// Opens the same list again, from More.
 struct WhatsNewRow: View {
-    @State private var news: WhatsNew?
+    let news: WhatsNew
     @State private var isOpen = false
 
     var body: some View {
         Section {
-            if news != nil {
-                Button { isOpen = true } label: { Text("What’s new", tableName: "WhatsNew") }
-            }
+            Button { isOpen = true } label: { Text("What’s new", tableName: "WhatsNew") }
+                .sheet(isPresented: $isOpen) { WhatsNewView(news: news) }
         }
-        .task { news = await WhatsNew.inThisBuild() }
-        .sheet(isPresented: $isOpen) { if let news { WhatsNewView(news: news) } }
     }
 }
 
