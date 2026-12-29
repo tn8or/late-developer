@@ -90,9 +90,9 @@ jobs:
             shoot "$screen" $wait -sample "$screen"
           done
           shoot whatsNew 10 -sample nothing -whatsNew
-          xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
-          for screen in welcome refused working nothing found look kept binned question statistics howFar more; do shoot "$screen-large-text" 6 -sample "$screen"; done
-          for screen in lookSeries foundSeries doneSeries drying; do shoot "$screen-large-text" 15 -sample "$screen"; done
+          xcrun simctl ui "$UDID" content_size accessibility-extra-large
+          for screen in welcome found look question; do shoot "$screen-large-text" 6 -sample "$screen"; done
+          shoot lookSeries-large-text 15 -sample lookSeries
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
