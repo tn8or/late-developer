@@ -154,7 +154,7 @@ actor Darkroom {
         for suggestion in waiting { if let first = suggestion.photos.first { _ = await localID(first.photo) } }
         let all = store.suggestions.values.filter { asked || $0.kind != .asked }
         let time = moment(now())
-        let waiting = Set(await waitingForNames().map(\.id)), waits = { (find: Suggestion) in waiting.contains(find.id) }
+        let held = Set(await waitingForNames().map(\.id)), waits = { (find: Suggestion) in held.contains(find.id) }
         return DarkroomTime.next(all, now: time, waits: waits, taken: whenTaken).map {
             Upcoming(suggestion: $0.suggestion, opens: $0.opens, isOpen: $0.opens <= time.seconds,
                      line: DarkroomTime.line(all, now: time, waits: waits, taken: whenTaken))
