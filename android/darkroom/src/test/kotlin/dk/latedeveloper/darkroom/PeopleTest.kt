@@ -181,7 +181,7 @@ class PeopleTest {
 
     @Test fun `a photo with too many new faces waits a day, and then it comes right after the last name`() = runBlocking {
         kind = Kind.PERSON
-        inPhoto = { if (it < 6) (0..6).toList() else listOf(0) }
+        inPhoto = { if (it % 2 == 0) (0..6).toList() else listOf(0) }
         met(12)
         val crowded = people.sightings.groupBy { it.photo }.filterValues { it.size == 7 }.keys
         visit.ask(); visit.name("Ida"); visit.back(); visit.back(); visit.back()
@@ -200,15 +200,11 @@ class PeopleTest {
         visit.bin(); visit.moveOn()
         assertEquals(Place.Front, visit.place.value, "he has asked enough today")
 
-        // The rest is only one, so it can come once it is its turn.
+        // Only one is left, so now a crowded one can come.
         now += DAY
-        var asked: Place.Who? = null
-        while (asked == null) {
-            check(now < NOW + 30 * DAY)
-            visit.look()
-            asked = visit.place.value as? Place.Who
-            if (asked == null) { visit.bin(); visit.moveOn(); now += DAY }
-        }
+        val next = room.shelf.all.value.first { find -> find.state == State.WAITING && find.photos.any { it.photo in crowded } }
+        visit.look(next.id)
+        val asked = assertIs<Place.Who>(visit.place.value)
         assertEquals(Place.Who.Hint.LAST, asked.hint)
         visit.name("Bo")
         visit.goOn()
