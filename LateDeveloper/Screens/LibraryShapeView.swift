@@ -7,17 +7,15 @@ private let closes = Date(timeIntervalSince1970: 1_802_649_600)   // 15 February
 /// Opens the page below. For testing: it only shows in test builds, and goes away before the App Store (LATE-84).
 struct LibraryShapeRow: View {
     let model: DarkroomModel
-    @State private var isTestBuild = false
     @State private var isOpen = false
 
     var body: some View {
-        Section {
-            if isTestBuild, Date.now < closes {
+        if Date.now < closes {
+            Section {
                 Button { isOpen = true } label: { Text("Help with measuring", tableName: "LibraryShape") }
+                    .sheet(isPresented: $isOpen) { LibraryShapeView(model: model) }
             }
         }
-        .task { isTestBuild = await TestBuild.isThisOne() }
-        .sheet(isPresented: $isOpen) { LibraryShapeView(model: model) }
     }
 }
 
