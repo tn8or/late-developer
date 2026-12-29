@@ -16,7 +16,7 @@ jobs:
     outputs:
       android: ${{ steps.diff.outputs.android }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
@@ -39,10 +39,10 @@ jobs:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: 21
@@ -66,7 +66,7 @@ jobs:
           name='dk.latedeveloper.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
           END
           diff expected.txt found.txt
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: late-developer-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
@@ -80,10 +80,10 @@ jobs:
     env:
       IMAGE: system-images;android-36;google_apis;x86_64
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: late-developer-debug-apk
       - name: Allow the emulator to use hardware acceleration
@@ -113,7 +113,7 @@ jobs:
       - name: Emulator log
         if: failure()
         run: tail -50 emulator.log
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: android-smoke-test
