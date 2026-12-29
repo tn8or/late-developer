@@ -95,8 +95,9 @@ def added(base: str, head: str = "HEAD") -> list[str]:
 def changes(base: str) -> list[dict[str, str]]:
     """The lines since base, newest first."""
     paths = sorted(added(base))
-    # By when it was added, so that a corrected line stays where it is.
-    paths.sort(key=lambda p: int((git("log", "--diff-filter=A", "--format=%ct", "--", p).split() or ["0"])[-1]), reverse=True)
+    # By when it was merged, so that a corrected line stays where it is.
+    merged = ("log", "--first-parent", "-m", "--diff-filter=A", "--format=%ct", "--")
+    paths.sort(key=lambda p: int((git(*merged, p).split() or ["0"])[-1]), reverse=True)
     return [parse(read(p)) for p in paths]
 
 
