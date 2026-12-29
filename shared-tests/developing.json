@@ -107,7 +107,9 @@
     {"name": "a strong cast is only partly removed", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.3, "red": 0.6, "green": 0.4, "blue": 0.2},
       "balance": {"exposure": 0.0359, "shadows": 0.18, "red": 0.92, "green": 1, "blue": 1.08, "haze": 0, "colour": 1.0875, "clarity": 0.5431, "skin": 0}},
     {"name": "a sunset keeps its colour", "measured": {"p5": 0.05, "p25": 0.35, "p50": 0.46, "p95": 0.9, "saturation": 0.6, "red": 0.6, "green": 0.4, "blue": 0.2},
-      "balance": {"exposure": 0, "shadows": 0.18, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1, "clarity": 0.55, "skin": 0}}
+      "balance": {"exposure": 0, "shadows": 0.072, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 1, "clarity": 0.55, "skin": 0}},
+    {"name": "a sunny lawn that is full of colour gets less light and less of the colour of the style", "measured": {"p5": 0.06, "p25": 0.18, "p50": 0.36, "p95": 0.82, "saturation": 0.67, "red": 0.4, "green": 0.41, "blue": 0.16}, "style": "warm",
+      "balance": {"exposure": 0.2093, "shadows": 0.48, "red": 1, "green": 1, "blue": 1, "haze": 0, "colour": 0.88, "clarity": 0.5347, "skin": 0}}
   ],
   "colours": [
     {"name": "a neutral recipe changes nothing",

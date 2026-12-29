@@ -100,16 +100,20 @@ extension Balance {
         if stops > 0 { stops = min(stops, max(log2(1 / toLight(bright)), 0)) }
         // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
         let mood = 0.65 * min(max((m.saturation - 0.4) / 0.1, 0), 1) * min(max((0.85 - m.p95) / 0.15, 0), 1)
-        if stops > 0 { stops *= 1 - mood }
+        // A photo that is full of colour looks bright as it is. With more light and all the colour of the style, grass turns neon.
+        let vibrant = min(max((m.saturation - 0.4) / 0.2, 0), 1)
+        let kept = 1 - max(mood, 0.6 * vibrant)
+        if stops > 0 { stops *= kept }
         stops = min(max(stops, -0.25), 1)
         // The darker the dark quarter, the more it is lifted: a black dog by a window should be seen.
-        let lift = min(max(6 * (1 - mood) * (0.38 - cleared(m.p25)), 0), Self.mostShadows)
+        let lift = min(max(6 * kept * (0.38 - cleared(m.p25)), 0), Self.mostShadows)
         let fitted = Self.fitted(stops, lift, haze: haze, curve: Curve(style.curve), to: faces)
         stops = fitted.stops
         exposure = stops.toFourDecimals
         shadows = fitted.shadows.toFourDecimals
         self.haze = fitted.haze.toFourDecimals
-        colour = (1 + 0.35 * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
+        let ofStyle = style.saturation > 1 ? (1 + (style.saturation - 1) * (1 - 0.6 * vibrant)) / style.saturation : 1
+        colour = (ofStyle + 0.35 * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
 
         // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
         clarity = !faces.isEmpty ? 0 : ((0.55 + 0.15 * flat) * (1 - 0.35 * min(max(stops, 0), 1))).toFourDecimals
