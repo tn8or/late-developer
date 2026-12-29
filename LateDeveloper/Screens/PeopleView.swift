@@ -96,6 +96,7 @@ private struct WhoPage: View {
     var body: some View {
         PeoplePage(room: .found) {
             if who.count > 1 { Text("\(who.number) of \(who.count)").font(.small) }
+            hint
             title.asHeadline()
             if isAnimal {
                 Text("These look alike to him. Tap any that aren’t the same one.")
@@ -126,6 +127,17 @@ private struct WhoPage: View {
                 Button("Don’t ask again") { Task { await people.neverAsk() } }
             }
             .buttonStyle(TextButton())
+        }
+    }
+
+    /// Not the same words each time.
+    private var hint: Text? {
+        switch who.hint {
+        case nil: nil
+        case .several: Text("I found a photo with some I don’t know. What are they called?")
+        case .last: Text("Tell me, and I’ll show you the photo.")
+        case .one where isAnimal: Text("There’s an animal in a photo I found.")
+        case .one: who.number % 2 == 1 ? Text("I found a photo with someone I don’t know yet.") : Text("I have a photo ready with this one in it, too.")
         }
     }
 

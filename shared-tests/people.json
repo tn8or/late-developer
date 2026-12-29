@@ -248,6 +248,61 @@
       "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5"]},
       "steps": [["name", "g1", "Nougat"], ["forgetForGood", "Nougat"]],
       "ask": null
+    },
+    {
+      "name": "before anyone has a name, a find is just shown",
+      "seen": {"g1": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [],
+      "before": [{"finds": [["p1"]], "ask": [], "wait": [false]}]
+    },
+    {
+      "name": "then he asks about those in the find first, and then those in the others",
+      "seen": {
+        "ida": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g2": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g3": ["person", "p2", "p3", "p4", "p5", "p6", "p7"],
+        "g4": ["person", "p1", "p6"]
+      },
+      "steps": [["name", "ida", "Ida"]],
+      "before": [
+        {"finds": [["p1"], ["p7"]], "ask": ["g2", "g3"], "wait": [false, false]},
+        {"finds": [["p6", "p7"]], "ask": ["g3"], "wait": [false]},
+        {"finds": [["p9"]], "ask": [], "wait": [false]}
+      ]
+    },
+    {
+      "name": "asked is enough, but only so many in one day",
+      "seen": {
+        "ida": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g2": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g3": ["person", "p1", "p2", "p3", "p4", "p5", "p6"]
+      },
+      "steps": [["name", "ida", "Ida"], ["notNow", "g3"]],
+      "before": [
+        {"finds": [["p1"], ["p6"]], "ask": [], "wait": [true, false]},
+        {"day": 101, "finds": [["p1"], ["p6"]], "ask": ["g2"], "wait": [false, false]},
+        {"day": 200, "finds": [["p6"]], "ask": [], "wait": [false]}
+      ]
+    },
+    {
+      "name": "a photo with many new faces waits until there are few enough left",
+      "seen": {
+        "ida": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g1": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g2": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g3": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g4": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g5": ["person", "p1", "p2", "p3", "p4", "p5"],
+        "g6": ["person", "p1", "p2", "p3", "p4", "p5"]
+      },
+      "steps": [["name", "ida", "Ida"]],
+      "before": [{"finds": [["p9"], ["p1"]], "ask": ["g1", "g2", "g3", "g4", "g5"], "wait": [false, true]}]
+    },
+    {
+      "name": "an animal only holds a find back when there is a name to suggest",
+      "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5", "p6"], "g2": ["animal", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Nougat", ["g1-6"]]],
+      "before": [{"finds": [["p1"], ["p6"]], "ask": ["g1"], "wait": [false, false]}]
     }
   ]
 }

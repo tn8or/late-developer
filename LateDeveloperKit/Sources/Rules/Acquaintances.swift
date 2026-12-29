@@ -177,13 +177,44 @@ public struct Acquaintances: Codable, Equatable, Sendable {
     /// `byItself` the app waits after a "not now", and only asks about an animal when it has a name to suggest.
     /// The rest is left until the user looks.
     public func toAskAbout(today: Int64, byItself: Bool = false) -> [String] {
+        Array(mayAskAbout(today: today, byItself: byItself).prefix(Proposals.askAtOnce))
+    }
+
+    /// All of them, also those there isn't time for today.
+    public func mayAskAbout(today: Int64, byItself: Bool = false) -> [String] {
         let named = known.reduce(into: Set<String>()) { $0.formUnion($1.groups) }
         var photos: [String: Set<String>] = [:]
         for sighting in sightings where told[sighting.id] == nil { if let group = sighting.group { photos[group, default: []].insert(sighting.photo) } }
         return photos
             .filter { !named.contains($0.key) && $0.value.count >= Proposals.askAfterPhotos && (askFrom[$0.key] ?? 0) <= (byItself ? today : Self.never - 1) }
             .filter { group, _ in !byItself || sightings.contains { $0.group == group && ($0.kind == .person || told[$0.id] != nil) } }
-            .sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.prefix(Proposals.askAtOnce).map(\.key)
+            .sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map(\.key)
+    }
+
+    // Asking before a find is shown
+
+    /// Those in a find that he hasn't asked about yet. Once is enough, whatever the answer was, so no find waits for good.
+    /// Nobody until the first one has a name: in the beginning the user just gets the finds.
+    public func unasked(in photos: Set<String>, today: Int64) -> [String] {
+        if known.isEmpty { return [] }
+        let here = Set(sightings.filter { photos.contains($0.photo) && told[$0.id] == nil }.compactMap(\.group))
+        return mayAskAbout(today: today, byItself: true).filter { here.contains($0) && askFrom[$0] == nil }
+    }
+
+    /// Whether he has asked by himself today. Every question he asks starts as a "not now".
+    public func hasAsked(today: Int64) -> Bool { askFrom.values.contains(today + Int64(Proposals.askAgainDays)) }
+
+    /// Whether a find has to wait for another day, because there are more in it than he may still ask about today.
+    public func mustWait(_ photos: Set<String>, today: Int64) -> Bool {
+        unasked(in: photos, today: today).count > (hasAsked(today: today) ? 0 : Proposals.askAtOnce)
+    }
+
+    /// Who he asks about before he shows the first of these finds. If there is time for more, he goes on with those in the others.
+    public func toAskBefore(_ finds: [Set<String>], today: Int64) -> [String] {
+        if hasAsked(today: today) { return [] }
+        var groups: [String] = []
+        for find in finds { groups += unasked(in: find, today: today).filter { !groups.contains($0) } }
+        return Array(groups.prefix(Proposals.askAtOnce))
     }
 
     /// The ones to choose between after "you know them already".

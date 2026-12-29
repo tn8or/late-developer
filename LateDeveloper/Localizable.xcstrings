@@ -621,6 +621,36 @@
         }
       }
     },
+    "I found a photo with some I don’t know. What are they called?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeg har fundet et billede med nogle, jeg ikke kender. Hvad hedder de?"
+          }
+        }
+      }
+    },
+    "I found a photo with someone I don’t know yet." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeg har fundet et billede med en, jeg ikke kender endnu."
+          }
+        }
+      }
+    },
+    "I have a photo ready with this one in it, too." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den her er også med på et billede, jeg har klar."
+          }
+        }
+      }
+    },
     "In all" : {
       "localizations" : {
         "da" : {
@@ -1404,6 +1434,16 @@
         }
       }
     },
+    "Tell me, and I’ll show you the photo." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sig det, så viser jeg dig billedet."
+          }
+        }
+      }
+    },
     "That isn’t %@" : {
       "localizations" : {
         "da" : {
@@ -1490,6 +1530,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dem han kender."
+          }
+        }
+      }
+    },
+    "There’s an animal in a photo I found." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der er et dyr på et billede, jeg har fundet."
           }
         }
       }

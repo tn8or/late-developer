@@ -1,6 +1,8 @@
 package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Acquaintances
+import dk.latedeveloper.rules.Kind
+import dk.latedeveloper.rules.Proposals
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Suggestion
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,11 +43,20 @@ sealed interface Place {
      * "Who is this?" [isOnTheWay] when he asks by himself, and not because the user went to the list. The answer only
      * goes for the [faces] that are shown, without those that the user has [leftOut]. For a person it goes for the whole group.
      * After it he asks about the groups in [rest]. [number] is which one of them all this is.
+     * [before] is the find that comes right after the questions, and [inIt] the groups in it.
      */
     data class Who(
         val group: String, val isOnTheWay: Boolean, val faces: List<String>, val leftOut: Set<String> = emptySet(),
-        val rest: List<String> = emptyList(), val number: Int = 1,
+        val rest: List<String> = emptyList(), val number: Int = 1, val before: String? = null, val inIt: Set<String> = emptySet(),
     ) : Place {
+        /** What he says about the photo they are in: that there is one, that there are several in it, or that it comes now. */
+        enum class Hint { ONE, SEVERAL, LAST }
+        val hint: Hint? get() = when {
+            before == null -> null
+            number == 1 && inIt.size > 1 -> Hint.SEVERAL
+            rest.isEmpty() && group in inIt -> Hint.LAST
+            else -> Hint.ONE
+        }
         val agreed get() = faces.toSet() - leftOut
         val count get() = number + rest.size
     }
@@ -71,12 +82,25 @@ class Visit(private val room: Darkroom) {
 
     fun look() {
         val next = front() ?: return
-        open(room.show(next.id) ?: next)
+        if (!askBefore(next)) open(room.show(next.id) ?: next)
     }
 
     /** Opens this one, if the user hasn't gone somewhere else. */
     fun look(id: String) {
-        if (now.value == Place.Front) room.show(id)?.let { open(it) }
+        if (now.value != Place.Front) return
+        if (room.shelf[id]?.let(::askBefore) != true) room.show(id)?.let { open(it) }
+    }
+
+    /** Asks who is in a new find before it is shown. False if there is nobody to ask about. */
+    private fun askBefore(item: Suggestion): Boolean {
+        if (item.state != State.WAITING || item.kind == Kind.ASKED) return false
+        val groups = room.toAskBefore(item)
+        val inIt = people.all.value.unasked(item.photos.map { it.photo }.toSet(), room.today).toSet() intersect groups.toSet()
+        val who = question(groups, isOnTheWay = true)?.copy(before = item.id, inIt = inIt) ?: return false
+        now.value = who
+        askedOn = room.today
+        hasAsked(who)
+        return true
     }
 
     private fun open(item: Suggestion, photo: String = item.photos.first().photo) {
@@ -170,7 +194,9 @@ class Visit(private val room: Darkroom) {
         if (!hasDecided) return
         if (room.shouldAskAboutStatistics()) { now.compareAndSet(Place.Front, Place.Question); return }
         // Never more than a few in one day, and only about those he hasn't asked about before.
-        val who = question(people.all.value.toAskAbout(room.today, byItself = true), isOnTheWay = true)?.takeIf { askedOn != room.today } ?: return
+        if (askedOn == room.today || people.all.value.hasAsked(room.today)) return
+        val groups = room.toAskBefore(null) + people.all.value.toAskAbout(room.today, byItself = true)
+        val who = question(groups.distinct().take(Proposals.ASK_AT_ONCE), isOnTheWay = true) ?: return
         if (now.compareAndSet(Place.Front, who)) { askedOn = room.today; hasAsked(who) }
     }
 
@@ -198,8 +224,8 @@ class Visit(private val room: Darkroom) {
 
     private fun goOn(who: Place.Who) {
         // The others may have got a name or lost their photos in the meantime.
-        val left = people.all.value.toAskAbout(room.today, byItself = who.isOnTheWay)
-        val next = question(who.rest.filter { it in left }, who.isOnTheWay, who.number + 1)
+        val left = people.all.value.mayAskAbout(room.today, byItself = who.isOnTheWay)
+        val next = question(who.rest.filter { it in left }, who.isOnTheWay, who.number + 1)?.copy(before = who.before, inIt = who.inIt)
         if (next == null) return leave(who)
         now.value = next
         hasAsked(next)
@@ -253,7 +279,13 @@ class Visit(private val room: Darkroom) {
         goOn(who)
     }
 
-    private fun leave(who: Place.Who) { now.value = if (who.isOnTheWay) Place.Front else Place.People }
+    private fun leave(who: Place.Who) {
+        now.value = if (who.isOnTheWay) Place.Front else Place.People
+        if (who.before == null) return
+        // Closing the questions goes for them all, and then the photo comes anyway.
+        people.change { all -> who.rest.fold(all) { rest, group -> rest.notNow(group, room.today) } }
+        room.show(who.before)?.let { open(it) }
+    }
 
     fun rename(id: String, name: String) { if (name.isNotBlank()) people.change { it.rename(id, name.trim()) } }
     fun notThem(sighting: String, id: String) = people.change { it.notThem(sighting, id) }

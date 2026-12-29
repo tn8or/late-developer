@@ -80,6 +80,7 @@ The app can learn who is in the photos, under *People and animals*. That is unde
 - **People:** a name goes for everyone who looks like the same one, also in photos found later.
 - **Animals:** they look too much alike for that. He asks about a few at a time, with the names it may be, and only the ones you agree to get the name.
 - **When he asks:** at most five a day by himself, those in most photos first, and the rest the next day. No answer counts as *not now*, and then he waits a month. All of them can always be named from the page.
+- **Names before the photo:** once someone has a name, he asks about the new faces in a find right before he shows it. With more of them than he may ask about that day, another find comes first. Asked is enough, whatever the answer was, and a find is never held back when there is no other.
 - **You know them already** joins a new look to someone who has a name.
 - Photos with someone you don't want to see are not suggested.
 - **The line about a photo or a trip** names up to three who are in at least half of the photos: "Found that trip with Ida, Tom and Nougat from last July." Notifications never have names in them.

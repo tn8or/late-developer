@@ -222,7 +222,13 @@ final class DarkroomModel {
 
     // MARK: The user's answers
 
+    /// If there are new faces in it, he asks about them first.
     func open(_ suggestion: Suggestion) async {
+        if await people?.ask(before: suggestion, then: { [weak self] in await self?.bringOut(suggestion) }) == true { return }
+        await bringOut(suggestion)
+    }
+
+    private func bringOut(_ suggestion: Suggestion) async {
         try? await darkroom?.show(suggestion.id)
         await refresh()
         guard let shown = suggestions.first(where: { $0.id == suggestion.id }), shown.state == .shown else { return }

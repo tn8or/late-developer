@@ -104,7 +104,7 @@ class PhotoModel(
                 val faces = room.people.unnamed(place.group)
                 val animals = if (faces.firstOrNull()?.kind != Sighting.Kind.ANIMAL) null else
                     Page.Who.Animals(portraits(faces.filter { it.id in place.faces }), place.leftOut, all.likely(place.group).map { Page.Who.Named(it.id, it.name) })
-                emit(Page.Who(place.group, portrait(faces), photosIn(faces), all.choices(place.group).isNotEmpty(), animals, place.number, place.count))
+                emit(Page.Who(place.group, portrait(faces), photosIn(faces), all.choices(place.group).isNotEmpty(), animals, place.number, place.count, place.hint))
             }
             is Place.WhichOne -> emit(Page.WhichOne(
                 portrait(room.people.unnamed(place.who.group).filter { it.id in place.who.agreed }),

@@ -123,7 +123,7 @@ struct SharedRulesTests {
     @Test func givesEachFindItsTime() throws {
         for item in try Shared.cases("darkroom-time.json", "next") {
             let (finds, taken) = try finds(item["finds"])
-            let next = DarkroomTime.next(finds, now: try #require(item["now"].moment)) { taken[$0.id] }
+            let next = DarkroomTime.next(finds, now: try #require(item["now"].moment), waits: { item["waits"].texts.contains($0.id) }) { taken[$0.id] }
             #expect(next?.suggestion.id == item["next"].text, "\(item["name"])")
             #expect(next?.opens == item["opens"].moment?.seconds, "\(item["name"])")
         }
@@ -132,7 +132,7 @@ struct SharedRulesTests {
     @Test func hangsTheNextOnesUpToDry() throws {
         for item in try Shared.cases("darkroom-time.json", "line") {
             let (finds, taken) = try finds(item["finds"])
-            let line = DarkroomTime.line(finds, now: try #require(item["now"].moment)) { taken[$0.id] }
+            let line = DarkroomTime.line(finds, now: try #require(item["now"].moment), waits: { item["waits"].texts.contains($0.id) }) { taken[$0.id] }
             #expect(line.map(\.suggestion.id) == item["line"].array.compactMap { $0["id"].text }, "\(item["name"])")
             for (hanging, expected) in zip(line, item["line"].array) {
                 let clarity = try #require(expected["clarity"].number)
