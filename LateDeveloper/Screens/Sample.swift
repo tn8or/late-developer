@@ -62,7 +62,7 @@ private struct SampleView: View {
             default: .authorized
             }
             guard let darkroom = try? await library.darkroom() else { return }
-            let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, access: { access })
+            let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, requestNotifications: {}, access: { access })
             self.model = model
             if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
 

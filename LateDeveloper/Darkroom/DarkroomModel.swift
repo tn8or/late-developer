@@ -52,6 +52,7 @@ final class DarkroomModel {
     private let darkroom: Darkroom?
     private let reader = PictureReader()
     private let access: () -> PHAuthorizationStatus
+    private static let askedToNotify = "askedToNotify"
     private let requestPhotos, requestNotifications: @MainActor () async -> Void
     private let defaults: UserDefaults
 
@@ -116,7 +117,8 @@ final class DarkroomModel {
         checkAccess()
         Task { await darkroom?.sendStatistics() }
         // The answer can take a while, and until the work starts the screen says that there is nothing.
-        Task { mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined }
+        Task { await checkNotifications() }
+        askToNotifyOnce()
         await work()
     }
 
@@ -129,14 +131,25 @@ final class DarkroomModel {
     func ask() async {
         await requestPhotos()
         checkAccess()
-        // Without photos there is nothing to tell about. The work doesn't wait for the answer.
-        if isAllowed { Task { await askToNotify() } }
+        askToNotifyOnce()
         await work()
     }
 
     func askToNotify() async {
         await requestNotifications()
-        mayAskToNotify = false
+        await checkNotifications()
+    }
+
+    /// Also for someone who gave access to photos before the app asked by itself. After that there is only the button.
+    private func askToNotifyOnce() {
+        // Without photos there is nothing to tell about.
+        guard isAllowed, !defaults.bool(forKey: Self.askedToNotify) else { return }
+        defaults.set(true, forKey: Self.askedToNotify)
+        Task { await askToNotify() }   // the work doesn't wait for the answer
+    }
+
+    private func checkNotifications() async {
+        mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
     }
 
     private func checkAccess() {
