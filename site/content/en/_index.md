@@ -27,7 +27,7 @@ slider = "Compare before and after"
 
 [series]
 heading = "“Found that trip from last July. Five of them.”"
-text = "Some photos belong together. He can spot a trip or a busy day and pick out the best photos. He gives them one look and shows them as one thing, and you keep all of it, some of it or none of it."
+text = "Some photos belong together. He can spot a trip or busy day and pick out the best photos. He develops them for you, and you pick the ones you want to keep, if any."
 alt = "A film strip with five photos from the same day in Nørre Vorupør, Denmark: a red and white beacon, the beach, a toy truck, steps in the sand and a fishing boat"
 
 [privacy]

@@ -27,7 +27,7 @@ slider = "Sammenlign før og efter"
 
 [series]
 heading = "”Fandt den der tur fra sidste juli. Fem billeder.”"
-text = "Nogle billeder hører sammen. Han kan få øje på en tur eller en travl dag og finde de bedste billeder frem. Dem giver han samme udtryk og viser samlet, og du gemmer dem alle, nogle af dem eller ingen."
+text = "Nogle billeder hører sammen. Han kan få øje på en tur eller en travl dag og finde de bedste billeder frem. Han fremkalder dem for dig, og så vælger du dem, du vil gemme, hvis der er nogen."
 alt = "En filmstrimmel med fem billeder fra samme dag i Nørre Vorupør: et rødt og hvidt fyr, stranden, en legetøjslastbil, en trappe i sandet og en fiskerbåd"
 
 [privacy]
