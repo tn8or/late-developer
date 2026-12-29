@@ -20,6 +20,7 @@ struct CloseUp: View {
     let photo: Photo
     let sharper: Sharper
     let close: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var showsBefore = false
     @State private var sharp = Sharp()
 
@@ -60,6 +61,7 @@ struct CloseUp: View {
         .background(Color.black.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, close)
         // One at a time, because each takes a lot of memory. After is seen first.
         .task {
             let after = await sharper.after()
@@ -82,7 +84,7 @@ struct CloseUp: View {
 
     private func choice(_ name: LocalizedStringResource, isChosen: Bool, choose: @escaping () -> Void) -> some View {
         Button(action: choose) {
-            Text(name).font(.label).padding(.horizontal, 24).frame(minHeight: 44)
+            Text(name).font(.label).lineLimit(1).keepsWordsWhole().padding(.horizontal, textSize.isAccessibilitySize ? 14 : 24).frame(minHeight: 44)
                 .background(isChosen ? Color.sunny : .clear, in: .capsule)
                 .foregroundStyle(isChosen ? Color.ink : .white)
                 .contentShape(.capsule)
@@ -196,7 +198,8 @@ final class ZoomScrollView: NSScrollView {
     }
 
     @objc private func toggle(_ click: NSClickGestureRecognizer) {
-        animator().setMagnification(magnification > 1 ? 1 : Zoom.tapped, centeredAt: click.location(in: contentView))
+        let view = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? self : animator()
+        view.setMagnification(magnification > 1 ? 1 : Zoom.tapped, centeredAt: click.location(in: contentView))
     }
 
     @objc private func move(_ drag: NSPanGestureRecognizer) {
@@ -283,9 +286,10 @@ final class ZoomScrollView: UIScrollView, UIScrollViewDelegate {
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
 
     @objc private func toggle(_ tap: UITapGestureRecognizer) {
-        if zoomScale > 1 { return setZoomScale(1, animated: true) }
+        let isAnimated = !UIAccessibility.isReduceMotionEnabled
+        if zoomScale > 1 { return setZoomScale(1, animated: isAnimated) }
         let at = tap.location(in: photo), size = CGSize(width: space.width / Zoom.tapped, height: space.height / Zoom.tapped)
-        zoom(to: CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2, width: size.width, height: size.height), animated: true)
+        zoom(to: CGRect(x: at.x - size.width / 2, y: at.y - size.height / 2, width: size.width, height: size.height), animated: isAnimated)
     }
 }
 #endif

@@ -42,8 +42,13 @@ struct Room {
 extension Text {
     /// The font asks for far more air between its lines than a headline should have.
     func asHeadline() -> some View {
-        font(.headline1).lineHeight(.multiple(factor: 1.05)).accessibilityAddTraits(.isHeader)
+        font(.headline1).lineHeight(.multiple(factor: 1.05)).keepsWordsWhole().accessibilityAddTraits(.isHeader)
     }
+}
+
+extension View {
+    /// Text that is large to begin with stops growing at more than twice the size, before a long word is wider than the phone.
+    func keepsWordsWhole() -> some View { dynamicTypeSize(...DynamicTypeSize.accessibility3) }
 }
 
 extension EnvironmentValues {
@@ -110,6 +115,8 @@ struct Stage<Art: View, Actions: View>: View {
         .foregroundStyle(room.text)
         .background(room.wall.ignoresSafeArea())
         .preferredColorScheme(room.isDark ? .dark : .light)   // for the clock and the battery
+        // VoiceOver would otherwise stay where a button of the last screen was.
+        .onAppear { AccessibilityNotification.ScreenChanged().post() }
     }
 
     /// A photo decides its own size, and very large text scrolls anyway.
@@ -145,8 +152,9 @@ struct BigButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.label)
+            .keepsWordsWhole()
             .multilineTextAlignment(.center)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 8)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 58)
             .background(fill, in: .rect(cornerRadius: 29))
@@ -160,6 +168,7 @@ struct TextButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.label)
+            .keepsWordsWhole()
             .underline()
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: 48)

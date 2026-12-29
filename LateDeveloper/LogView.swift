@@ -79,7 +79,7 @@ struct LogView: View {
     private var runs: some View {
         Section {
             if log.entries.isEmpty {
-                Text("Nothing yet. Leave it on power and go and do something else.").foregroundStyle(.secondary)
+                Text("Nothing yet. Leave it on power and go and do something else.")
             }
             ForEach(log.entries) { WakeRow(entry: $0) }
         } header: {
@@ -108,7 +108,6 @@ private struct WakeRow: View {
                 if let detail = entry.detail { Text(detail) }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }

@@ -64,7 +64,7 @@ struct StatisticsView: View {
                 }
                 Section {
                     ForEach(model.statistics.edits, id: \.edit) { WaitingRow(waiting: $0) }
-                    if model.statistics.edits.isEmpty { Text("Nothing is waiting to be sent.").foregroundStyle(.secondary) }
+                    if model.statistics.edits.isEmpty { Text("Nothing is waiting to be sent.") }
                 } header: {
                     Text("Waiting to be sent")
                 } footer: {
