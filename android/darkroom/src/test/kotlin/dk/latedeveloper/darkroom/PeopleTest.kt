@@ -231,6 +231,8 @@ class PeopleTest {
         visit.back()
         now += DAY   // for the next find
         visit.look()
+        // If it is one of the two with a name, there is nobody to ask about before it, and he asks after it.
+        if (visit.place.value is Place.Look) { visit.bin(); visit.moveOn() }
         val again = assertIs<Place.Who>(visit.place.value)
         assertEquals(listOf(kiks), people.likely(again.group))
         assertEquals(10, again.faces.size)
