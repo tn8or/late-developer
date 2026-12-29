@@ -63,6 +63,7 @@ private struct StepCard: View {
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
+        .keepsWordsWhole()
         .multilineTextAlignment(.leading)
         .padding(16)
         .background { if step.isReady { shape.fill(.white) } }

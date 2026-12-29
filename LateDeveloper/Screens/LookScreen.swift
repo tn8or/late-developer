@@ -9,7 +9,9 @@ struct LookScreen: View {
     @State private var dragged: Double?
     @Environment(\.lookStart) private var start
     @State private var closeUp: CloseUp.Photo?
+    @State private var words: Found?
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
 
     private var position: Double { dragged ?? start }
@@ -28,6 +30,7 @@ struct LookScreen: View {
             if let photo, let recipe = photo.recipe {
                 Compare(
                     photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, isSeries: isSeries,
+                    name: Self.name(of: isSeries ? verdicts.current + 1 : nil, words: words?.title),
                     position: Binding { position } set: { dragged = $0 }
                 ) { closeUp = $0 }
                     .id(photo.photo)
@@ -45,11 +48,13 @@ struct LookScreen: View {
             }
         } actions: {
             if isSeries { film }
-            HStack(spacing: 12) {
-                Button("Bin it") { Task { await model.judge(keep: false) } }
+            // Side by side there is no room for very large text.
+            let row = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+            row {
+                Button("Bin it") { judge(keep: false) }
                     .buttonStyle(BigButton(fill: .white, text: .ink))
                     .keyboardShortcut(.delete, modifiers: [])
-                Button("Keep it") { Task { await model.judge(keep: true) } }
+                Button("Keep it") { judge(keep: true) }
                     .buttonStyle(BigButton(fill: .sunny, text: .ink))
                     .keyboardShortcut(.return, modifiers: [])
             }
@@ -67,8 +72,25 @@ struct LookScreen: View {
                 .foregroundStyle(.white)
                 .padding(.leading, 8)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(.escape) { Task { await model.close() } }
         .closeUp(of: $closeUp, model: model)
         .onChange(of: photo?.photo) { dragged = nil }
+        .task { words = await model.found(suggestion) }
+    }
+
+    /// What VoiceOver calls the photo on screen: its number in a series, and what Dodge said about the find, which has the date.
+    static func name(of number: Int?, words: String?) -> String {
+        let parts = [number.map { String(localized: "Photo \($0)") }, words].compactMap { $0 }
+        return parts.isEmpty ? String(localized: "Before and after") : parts.joined(separator: ": ")
+    }
+
+    private func judge(keep: Bool) {
+        Task {
+            await model.judge(keep: keep)
+            // VoiceOver stays on the button, so it has to be told that there is another photo.
+            if !verdicts.isDone { AccessibilityNotification.Announcement(Self.name(of: verdicts.current + 1, words: nil)).post() }
+        }
     }
 
     /// A short series fills the width. A long one runs off the edge, and follows the photo on screen.
@@ -84,7 +106,7 @@ struct LookScreen: View {
                     .scrollIndicators(.hidden)
                     .scrollClipDisabled()
                     .onChange(of: verdicts.current, initial: true) { _, current in
-                        withAnimation { reader.scrollTo(verdicts.photos[current], anchor: .center) }
+                        withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(verdicts.photos[current], anchor: .center) }
                     }
                 }
             }
@@ -138,6 +160,8 @@ private struct Compare: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     let isSeries: Bool
+    /// For VoiceOver.
+    let name: String
     @Binding var position: Double
     let open: (CloseUp.Photo) -> Void
     @Environment(\.stageHeight) private var stageHeight
@@ -173,12 +197,24 @@ private struct Compare: View {
         .clipShape(.rect(cornerRadius: 18))
         .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.ink, lineWidth: 4) }
         .accessibilityRepresentation {
-            Slider(value: $position, in: 0...1) { Text("Compare before and after") }
+            Slider(value: $position, in: 0...1) { Text(name) }
+                .accessibilityValue(shownPart)
+                .accessibilityHint(Text("Compare before and after"))
+                .accessibilityInputLabels([Text("Compare before and after")])
         }
         .accessibilityAction(named: Text("See it on the whole screen"), openCloseUp)
         .task(id: recipe.crop) {
             after = await model.after(photo, in: suggestion, side: 2_048)
             if before == nil { before = await model.before(photo) }
+        }
+    }
+
+    /// Which of the two is on screen, or how much there is of the original.
+    private var shownPart: Text {
+        switch position {
+        case ..<0.01: Text("After")
+        case 0.99...: Text("Before")
+        default: Text(verbatim: position.formatted(.percent.precision(.fractionLength(0))))
         }
     }
 

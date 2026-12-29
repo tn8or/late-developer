@@ -54,14 +54,21 @@ final class DarkroomModel {
     private let darkroom: Darkroom?
     private let reader = PictureReader()
     private let access: () -> PHAuthorizationStatus
+    private let requestPhotos, requestNotifications: @MainActor () async -> Void
     private let defaults: UserDefaults
 
     init(darkroom: Darkroom? = .shared, defaults: UserDefaults = .standard,
+         requestPhotos: @escaping @MainActor () async -> Void = { _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
+         requestNotifications: @escaping @MainActor () async -> Void = {
+             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+         },
          access: @escaping () -> PHAuthorizationStatus = { PHPhotoLibrary.authorizationStatus(for: .readWrite) }) {
         self.darkroom = darkroom
         people = darkroom.flatMap { PeopleModel(darkroom: $0) }
         self.defaults = defaults
         self.access = access
+        self.requestPhotos = requestPhotos
+        self.requestNotifications = requestNotifications
         freedom = .chosen(in: defaults)
         isAllowed = [.authorized, .limited].contains(access())
         wasAsked = access() != .notDetermined
@@ -123,13 +130,15 @@ final class DarkroomModel {
     }
 
     func ask() async {
-        _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        await requestPhotos()
         checkAccess()
+        // Without photos there is nothing to tell about. The work doesn't wait for the answer.
+        if isAllowed { Task { await askToNotify() } }
         await work()
     }
 
     func askToNotify() async {
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        await requestNotifications()
         mayAskToNotify = false
     }
 
