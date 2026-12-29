@@ -4,7 +4,7 @@ The texts for App Store Connect (LATE-87), written in December 2026. For the App
 
 It only says what the iPhone and Mac app on main does now. Read it again when the launch version is settled:
 
-- **Naming people and animals** (LATE-112) is not mentioned. If it makes the launch version, add it here and check the line about privacy.
+- **Naming people and animals** (LATE-112) is mentioned in the description, the notes for App Review and the nomination. If it is taken out of the launch version, take it out there too.
 - **AI Balalaika** is not mentioned, because it is not developed yet.
 - **The other phone platform** must not be mentioned. Apple's guideline 2.3.10 forbids it. The front page of the site does mention it, which is fine.
 
@@ -50,7 +50,7 @@ Your phone is full of photos you never got back to. Dodge goes through them whil
 darkroom,camera roll,library,edit,enhance,straighten,crop,light,colour,memories,holiday,trip,private
 ```
 
-**Description** (1634 of 4,000)
+**Description** (1912 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
@@ -60,6 +60,8 @@ So Late Developer does it for you. While your iPhone is charging, or your Mac is
 The one doing the work is Dodge. He's a small film canister in an apron. He sorts out the light and colours, straightens the horizon if it needs it, and crops when that helps. Then he shows you, without making a fuss about it.
 
 He can also spot a trip or a busy day, pick out the photos and give them the same look, so they belong together. And if you let him, he'll go through the video in a shaken Live Photo to find a sharper moment.
+
+He can learn who's who, too, if you say yes. He groups the people and animals he sees, asks what they're called (at most five a day), and then he can tell you who's in a photo. If there's someone you'd rather not be shown, you can tell him that as well.
 
 You're still the one deciding:
 
@@ -71,7 +73,7 @@ You're still the one deciding:
 
 If you already have a photo in mind, share it to the app and it jumps the queue.
 
-The photos are developed on your own device, and the app never uploads them. No account, no ads, no tracking. You can say yes to sending anonymous statistics about his edits, so I can make them better. It's off until you do.
+The photos are developed on your own device, and the app never uploads them. The same goes for faces and names. No account, no ads, no tracking. You can say yes to sending anonymous statistics about his edits, so I can make them better. It's off until you do.
 
 On the Mac, Dodge lives in the menu bar. You can close the window, and he'll carry on as long as the Mac is on power.
 
@@ -104,7 +106,7 @@ Telefonen er fuld af billeder, du aldrig fik kigget på igen. Dodge går dem ige
 mørkekammer,foto,kamerarulle,redigering,ret op,beskær,lys,farver,minder,ferie,tur,bibliotek,privat
 ```
 
-**Description** (1817 of 4,000)
+**Description** (2120 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
@@ -114,6 +116,8 @@ Så det gør Late Developer for dig. Mens din iPhone lader, eller din Mac er på
 Det er Dodge, der laver arbejdet. Han er en lille filmrulle i forklæde. Han får styr på lys og farver, retter horisonten op, hvis den trænger til det, og beskærer, når det hjælper. Bagefter viser han dig det - uden at gøre det store nummer ud af det.
 
 Han kan også få øje på en tur eller en travl dag, finde billederne frem og give dem samme udtryk, så de passer sammen. Og hvis han må for dig, leder han videoen i et rystet Live Photo igennem efter et skarpere øjeblik.
+
+Han kan også lære, hvem der er hvem, hvis du siger ja til det. Han samler de mennesker og dyr, han ser, spørger, hvad de hedder (højst fem om dagen), og så kan han fortælle dig, hvem der er med på et billede. Er der nogen, du helst ikke vil have vist, kan du også sige det til ham.
 
 Det er stadig dig, der bestemmer:
 
@@ -125,7 +129,7 @@ Det er stadig dig, der bestemmer:
 
 Har du allerede et billede i tankerne, så del det til appen. Så kommer det foran i køen.
 
-Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Ingen konto, ingen reklamer og ingen sporing. Du kan sige ja til at sende anonym statistik om hans rettelser, så jeg kan gøre dem bedre. Det er slået fra, til du siger ja.
+Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Det samme gælder ansigter og navne. Ingen konto, ingen reklamer og ingen sporing. Du kan sige ja til at sende anonym statistik om hans rettelser, så jeg kan gøre dem bedre. Det er slået fra, til du siger ja.
 
 På din Mac bor Dodge i menulinjen. Du kan godt lukke vinduet - han arbejder videre, så længe din Mac er på strøm.
 
@@ -144,6 +148,8 @@ The quickest way to see it work: open any photo in the Photos app, tap Share and
 To see it find photos by itself, give it access to the photo library and keep the app open. It looks through the library first, and shows something when it has seen enough. With a large library that can take several minutes.
 
 After that it works in the background with BGProcessingTask while the iPhone is charging. On a Mac it works from the menu bar while the Mac is on power.
+
+Recognising people and animals is off until the user says yes under More > People and animals. Faces are compared with Apple's MediaIntelligence framework, and animals with two models in the app, all on the device. The face data and the names stay on that device, are left out of backups and are never sent to anyone. "Forget everyone" deletes them all at once.
 
 All the photo work is done on the device, and the original is never changed. The only thing the app sends is anonymous counts of edits, and only if the user has said yes.
 ```
@@ -170,26 +176,26 @@ Late Developer: photos developed while you're busy
 App Launch
 ```
 
-**Description** (980 of 1,000)
+**Description** (995 of 1,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
 
-So Late Developer does it for you. While your iPhone or Mac is on power, it goes through the library, picks a photo (or a small series) worth another look, and develops a copy. Light, colour, crop, and it straightens the horizon if it needs it. When there's something to see, it tells you. Never at night, though. You get a before and after, and you keep it or bin it. That's about it.
+So Late Developer does it for you. While your iPhone or Mac is on power, it goes through the library, picks a photo (or a small series) worth another look, and develops a copy. Light, colour, crop, and a straight horizon if it needs one. When there's something to see, it tells you. You get a before and after, and you keep it or bin it. That's about it.
 
-The one doing the work is Dodge, a small film canister in an apron. He shows you what he made of it, and he rarely gets excited about it. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video.
+The one doing the work is Dodge, a small film canister in an apron. He shows you what he made of it, and he rarely gets excited about it. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video. Say yes, and he'll learn who's who, pets included.
 
-The photos are developed on your own device, and the app never uploads them. The original is left alone. No account, no ads, no tracking.
+The photos are developed on your own device, and the app never uploads them, or the names. The original is left alone. No account, no ads, no tracking.
 
-This is the first release, for iPhone and Mac on the same day, in English and Danish. On the Mac, Dodge lives in the menu bar.
+It's the first release, for iPhone and Mac on the same day. On the Mac, Dodge lives in the menu bar.
 ```
 
-**Helpful details** (376 of 500)
+**Helpful details** (386 of 500)
 
 ```
 Most photo apps wait for you to open them and do the work. This one does the work while the phone is charging anyway, and only needs a few seconds of yours.
 
-It picks photos with Apple's Vision framework and its own rules, on the device, so it doesn't need the newest iPhone. It learns from what you keep and bin.
+It uses Apple's Vision and MediaIntelligence frameworks and its own rules, on the device, so it doesn't need the newest iPhone. It learns from what you keep and bin.
 
 It's made by one independent developer in Denmark. That's me.
 ```
@@ -230,17 +236,19 @@ Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde. Han bliver sj�
 Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Originalen rører han ikke.
 ```
 
-**Review Notes** (551 of 4,000)
+**Review Notes** (674 of 4,000)
 
 ```
 There's no account and no login. The app asks for access to the photo library, because it needs it to find photos and save the developed copies.
 
 Normally it works by itself while the device is on power. To see it right away, use the button at the top left, "One more round". It's only there in test versions. The device needs some photos in its library.
 
+Recognising people and animals is off until the user says yes under More. The face data and the names stay on the device.
+
 The photos never leave the device. A page under More can send an anonymous summary of how the library is grouped, with no photos, places or names. It's only sent if the tester presses the button.
 ```
 
-**What to Test, English** (484 of 4,000)
+**What to Test, English** (541 of 4,000)
 
 ```
 Let Dodge find a few photos, or press "One more round" at the top left if you can't wait. Then I'd like to know:
@@ -248,12 +256,13 @@ Let Dodge find a few photos, or press "One more round" at the top left if you ca
 - Were they photos you were glad to see again?
 - Is the copy better than the original? If not, what went wrong?
 - If he found a trip or a day out, did he pick the right photos?
+- If you let him learn who's who, does he mix anyone up?
 - Did anything look odd, feel slow or stop working?
 
 Please hang on to your originals for now, especially Live Photos. It's a test version, after all. A screenshot and a line of text is plenty.
 ```
 
-**What to Test, Danish** (534 of 4,000)
+**What to Test, Danish** (602 of 4,000)
 
 ```
 Lad Dodge finde et par billeder, eller tryk på "Kør en runde mere" øverst til venstre, hvis du ikke kan vente. Så vil jeg rigtig gerne vide:
@@ -261,6 +270,7 @@ Lad Dodge finde et par billeder, eller tryk på "Kør en runde mere" øverst til
 - Var det billeder, du var glad for at se igen?
 - Er kopien bedre end originalen? Hvis ikke, hvad gik der så galt?
 - Hvis han fandt en tur eller en særlig dag, var det så de rigtige billeder?
+- Hvis han må lære, hvem der er hvem, bytter han så rundt på nogen?
 - Var der noget, der så mærkeligt ud, var langsomt eller gik i stå?
 
 Behold lige dine originaler lidt endnu, især Live Photos - det er jo en testversion. Et skærmbillede og en linje tekst er rigeligt.
