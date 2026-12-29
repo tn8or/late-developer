@@ -157,15 +157,16 @@ data class Acquaintances(
     }
 
     /**
-     * The largest group with someone nobody has named, once they are seen in enough photos.
-     * The app only asks [byItself] about an animal when it has a name to suggest. Otherwise it is left until the user looks.
+     * The groups nobody has named, once they are seen in enough photos. The one in most photos comes first, and a few are enough.
+     * [byItself] the app waits after a "not now", and only asks about an animal when it has a name to suggest.
+     * The rest is left until the user looks.
      */
-    fun toAskAbout(today: Long, byItself: Boolean = false): String? {
+    fun toAskAbout(today: Long, byItself: Boolean = false): List<String> {
         val named = known.flatMap { it.groups }.toSet()
         return sightings.filter { it.group != null && it.id !in told }.groupBy({ it.group!! }, { it.photo }).mapValues { it.value.toSet().size }
-            .filter { (group, photos) -> group !in named && photos >= Proposals.ASK_AFTER_PHOTOS && (askFrom[group] ?: today) <= today }
+            .filter { (group, photos) -> group !in named && photos >= Proposals.ASK_AFTER_PHOTOS && (askFrom[group] ?: 0) <= (if (byItself) today else NEVER - 1) }
             .filter { (group, _) -> !byItself || sightings.any { it.group == group && (it.kind == Sighting.Kind.PERSON || it.id in told) } }
-            .entries.minWithOrNull(compareBy({ -it.value }, { it.key }))?.key
+            .entries.sortedWith(compareBy({ -it.value }, { it.key })).take(Proposals.ASK_AT_ONCE).map { it.key }
     }
 
     /** The ones to choose between after "you know them already". */

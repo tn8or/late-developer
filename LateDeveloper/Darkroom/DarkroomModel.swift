@@ -35,6 +35,8 @@ final class DarkroomModel {
     private(set) var statistics = Statistics()
     /// How far the user lets him go.
     private(set) var freedom: Freedom
+    /// Nil if the darkroom doesn't look for anyone.
+    let people: PeopleModel?
 
     private var asksAboutStatistics = false
     private var isAllowed: Bool
@@ -52,6 +54,7 @@ final class DarkroomModel {
     private let darkroom: Darkroom?
     private let reader = PictureReader()
     private let access: () -> PHAuthorizationStatus
+    private static let askedToNotify = "askedToNotify"
     private let requestPhotos, requestNotifications: @MainActor () async -> Void
     private let defaults: UserDefaults
 
@@ -62,6 +65,7 @@ final class DarkroomModel {
          },
          access: @escaping () -> PHAuthorizationStatus = { PHPhotoLibrary.authorizationStatus(for: .readWrite) }) {
         self.darkroom = darkroom
+        people = darkroom.flatMap { PeopleModel(darkroom: $0) }
         self.defaults = defaults
         self.access = access
         self.requestPhotos = requestPhotos
@@ -116,7 +120,8 @@ final class DarkroomModel {
         checkAccess()
         Task { await darkroom?.sendStatistics() }
         // The answer can take a while, and until the work starts the screen says that there is nothing.
-        Task { mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined }
+        Task { await checkNotifications() }
+        askToNotifyOnce()
         await work()
     }
 
@@ -129,14 +134,25 @@ final class DarkroomModel {
     func ask() async {
         await requestPhotos()
         checkAccess()
-        // Without photos there is nothing to tell about. The work doesn't wait for the answer.
-        if isAllowed { Task { await askToNotify() } }
+        askToNotifyOnce()
         await work()
     }
 
     func askToNotify() async {
         await requestNotifications()
-        mayAskToNotify = false
+        await checkNotifications()
+    }
+
+    /// Also for someone who gave access to photos before the app asked by itself. After that there is only the button.
+    private func askToNotifyOnce() {
+        // Without photos there is nothing to tell about.
+        guard isAllowed, !defaults.bool(forKey: Self.askedToNotify) else { return }
+        defaults.set(true, forKey: Self.askedToNotify)
+        Task { await askToNotify() }   // the work doesn't wait for the answer
+    }
+
+    private func checkNotifications() async {
+        mayAskToNotify = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined
     }
 
     private func checkAccess() {
@@ -248,6 +264,8 @@ final class DarkroomModel {
         // A quiet moment: the answer is given, and there is no photo on screen.
         asksAboutStatistics = await darkroom?.shouldAskAboutStatistics ?? false
         openID = nil
+        // One question at a time.
+        if !asksAboutStatistics { await people?.askOnTheWay() }
     }
 
     func allowStatistics(_ yes: Bool) async {
@@ -261,6 +279,12 @@ final class DarkroomModel {
         guard freedom.isReady, freedom != self.freedom else { return }
         freedom.choose(in: defaults)
         self.freedom = freedom
+        Task { await work() }
+    }
+
+    /// The yes that everything about people and animals waits for. He begins right away.
+    func meetPeople() async {
+        await people?.turnOn()
         Task { await work() }
     }
 

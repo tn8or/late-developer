@@ -50,7 +50,8 @@ private struct StoreSampleView: View {
     private func go() async throws {
         let library = DemoLibrary(folder: try argument("photos"), isTrip: page.isTrip, isEndless: page == .working)
         let model = DarkroomModel(
-            darkroom: try library.darkroom(), defaults: UserDefaults(suiteName: "sample") ?? .standard, access: { .authorized }
+            darkroom: try library.darkroom(), defaults: UserDefaults(suiteName: "sample") ?? .standard,
+            requestNotifications: {}, access: { .authorized }
         )
         self.model = model
         if page == .working {

@@ -14,9 +14,9 @@ struct Found: Equatable, Sendable {
     /// How many there are. Empty for a single photo.
     var line: String
 
-    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, in language: Language = .current) {
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, people: [String] = [], in language: Language = .current) {
         // The line for a photo the user picked says nothing about when it was taken.
-        let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, in: language) }
+        let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, people: people, in: language) }
         let isDanish = language == .danish
         if !kind.isSeries {
             title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
@@ -34,6 +34,8 @@ struct Found: Equatable, Sendable {
 actor Darkroom {
     enum Step: Equatable {
         case looked(Int), planned, developed, saved, idle
+        /// Found out who is in some photos.
+        case met
     }
 
     struct Progress: Equatable, Sendable {
@@ -44,7 +46,8 @@ actor Darkroom {
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
         folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here,
-        mayDownload: connectionIsFree, freedom: { .chosen(in: .standard) }
+        mayDownload: connectionIsFree, freedom: { .chosen(in: .standard) },
+        people: AddressBook(folder: .applicationSupportDirectory.appending(path: "People"), recogniser: AppleRecogniser())
     )
 
     private static let glanceSide = 512
@@ -61,6 +64,9 @@ actor Darkroom {
     /// Its own thread, because reading, drawing and writing pictures would hold up everything else that is async.
     private let queue = DispatchSerialQueue(label: "dk.latedeveloper.app.darkroom", qos: .utility)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    /// Who is in the photos, by local id, once the user has said yes.
+    nonisolated let people: AddressBook?
 
     private let library: SharedPhotos
     private let eyes: any PhotoEyes
@@ -98,6 +104,10 @@ actor Darkroom {
     /// The rest of a trip or an event, to look at before anything else. Nil when it has to be found out again.
     private var lookFirst: Set<String>?
     private var series: SeriesInProgress?
+    /// Photos to look for people and animals in. Nil until this round has got that far.
+    private var unmet: [String]?
+    /// Those that someone the user doesn't want to see is in, by local id.
+    private var hidden: Set<String> = []
     /// False once this round has found nothing worth showing among the photos taken since last time.
     private var mayHaveNew = true
 
@@ -105,7 +115,7 @@ actor Darkroom {
         folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes, pace: Pace = .phone,
         seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now },
         mayDownload: @escaping @Sendable () async -> Bool = { true },
-        freedom: @escaping @Sendable () -> Freedom = { .classic }
+        freedom: @escaping @Sendable () -> Freedom = { .classic }, people: AddressBook? = nil
     ) throws {
         store = try DarkroomStore(folder: folder)
         self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
@@ -114,6 +124,7 @@ actor Darkroom {
         self.now = now
         self.mayDownload = mayDownload
         chosenFreedom = freedom
+        self.people = people
         random = SeededRandom(seed: seed)
     }
 
@@ -180,15 +191,21 @@ actor Darkroom {
         try Renderer(Picture(image), recipe, depth: depth).picture().image()
     }
 
-    /// The words for a suggestion, from what is known about its photos.
-    func found(_ suggestion: Suggestion) async -> Found {
+    /// The words for a suggestion, from what is known about its photos. `names` are those of the people and animals in it.
+    func found(_ suggestion: Suggestion, names: Bool = true) async -> Found {
         if photos.isEmpty { photos = await library.photos() }
         let developed = suggestion.photos.count { $0.recipe != nil }
         var taken: Date?
         if let first = suggestion.photos.first, let id = await localID(first.photo) { taken = photos.first { $0.id == id }?.taken }
+        var company: [String] = []
+        if names, let people {
+            var ids: [String] = []
+            for photo in suggestion.photos { if let id = await localID(photo.photo) { ids.append(id) } }
+            company = await people.people.company(in: ids).map(\.name)
+        }
         return Found(
             kind: suggestion.kind, taken: taken.map(moment), now: moment(now()),
-            count: developed == 0 ? suggestion.photos.count : developed
+            count: developed == 0 ? suggestion.photos.count : developed, people: company
         )
     }
 
@@ -202,16 +219,22 @@ actor Darkroom {
         }
         isWorking = true
         defer { isWorking = false }
+        await people?.mayBeStopped(false)
         do {
             try await begin()
             while !Task.isCancelled, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue {
-                let step = try await step()
+                var step = try await step()
+                // Last, because the photos matter most.
+                if step == .idle, !onlyRound, try await meet() { step = .met }
                 await onStep(step)
-                if step == .idle || onlyRound && round.isOver { return }
+                if step == .idle || onlyRound && round.isOver { break }
             }
         } catch {
             // A file could not be written. Nothing is lost: the next round starts from what is on disk.
         }
+        // Also when the time is up, so what was found isn't lost.
+        if unmet != nil { await people?.rest() }
+        await leaveOutHidden()
     }
 
     private func begin() async throws {
@@ -222,6 +245,7 @@ actor Darkroom {
         inCloud = []
         notFetched = []
         lookFirst = nil
+        unmet = nil
         mayHaveNew = true
         photos = await library.photos()
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
@@ -241,6 +265,7 @@ actor Darkroom {
         }
         let needed = store.suggestions.values.filter { [.waiting, .shown, .kept].contains($0.state) || $0.undone(now: seconds) != nil }
         library.clear(except: Set(needed.flatMap(\.photos).map(\.photo)))
+        await leaveOutHidden()
     }
 
     private func step() async throws -> Step {
@@ -272,6 +297,70 @@ actor Darkroom {
         if series == nil, hasRoom(), try await plan() { return .planned }
         guard mayLook else { return .idle }
         return .looked(try await look(at: next.photos, mayFetch: next.mayFetch))
+    }
+
+    // MARK: The people and animals
+
+    /// Finds out who is in a few photos, if the user has said yes. False if there are no more.
+    private func meet() async throws -> Bool {
+        guard let people, await people.people.isOn else { return false }
+        if unmet == nil {
+            // An empty library is more likely one that can't be seen right now.
+            if !photos.isEmpty { try? await people.keepOnly(Set(photos.map(\.id))) }
+            // A whole library can take weeks in the background, so those he is about to show come first, and then the newest.
+            var waiting: Set<String> = []
+            for photo in store.suggestions.values.filter({ $0.state == .waiting }).flatMap(\.photos) {
+                if let id = await localID(photo.photo) { waiting.insert(id) }
+            }
+            let ids = photos.filter { photo in
+                !photo.isScreenshot && !failed.contains(photo.id) && store.surveyed[photo.id]?.isDocument == false
+            }.sorted { $0.taken > $1.taken }.map(\.id)
+            unmet = await people.unseen(ids.filter(waiting.contains) + ids.filter { !waiting.contains($0) })
+        }
+        guard let next = unmet?.prefix(Self.glancesPerStep), !next.isEmpty, isMyTurn() else { return false }
+        unmet?.removeFirst(next.count)
+        let library = library
+        for photo in next where !Task.isCancelled {
+            // One that is only in iCloud, or that the tools can't read, waits for another round.
+            _ = try? await people.look(at: photo) { try await library.picture(of: photo, longestSide: Self.previewSide, mayDownload: false) }
+        }
+        return true
+    }
+
+    /// Takes what is waiting out of the buffer if someone the user doesn't want to see is in it. What the user asked for stays.
+    private func leaveOutHidden() async {
+        hidden = await people?.people.hiddenPhotos ?? []
+        if hidden.isEmpty { return }
+        for suggestion in store.suggestions.values where suggestion.state == .waiting && suggestion.kind != .asked {
+            var left = suggestion
+            for photo in suggestion.photos where localIDs[photo.photo].map(hidden.contains) == true {
+                guard let next = left.without(photo.photo, now: seconds) else {
+                    try? store.remove(suggestion)
+                    left = suggestion
+                    break
+                }
+                left = next
+            }
+            if left != suggestion { try? store.save(left) }
+        }
+    }
+
+    /// "Don't show me this one."
+    func hide(_ id: String, _ isHidden: Bool) async throws {
+        try await people?.change { $0.hide(id, isHidden) }
+        for photo in store.suggestions.values.filter({ $0.state == .waiting }).flatMap(\.photos) { _ = await localID(photo.photo) }
+        await leaveOutHidden()
+    }
+
+    /// A square picture of a face or an animal, with a little air around it.
+    func portrait(of sighting: String) async -> CGImage? {
+        guard let place = await people?.place(of: sighting),
+              let image = try? await library.picture(of: place.photo, longestSide: Self.previewSide, mayDownload: true) else { return nil }
+        let width = Double(image.width), height = Double(image.height), box = place.box
+        let side = min(max(box.width * width, box.height * height) * 1.3, width, height)
+        let x = min(max((box.x + box.width / 2) * width - side / 2, 0), width - side)
+        let y = min(max((box.y + box.height / 2) * height - side / 2, 0), height - side)
+        return image.cropping(to: CGRect(x: x, y: y, width: side, height: side).integral)
     }
 
     private func hasRoom(forNew: Bool = false) -> Bool {
@@ -421,8 +510,8 @@ actor Darkroom {
             return PhotoFacts(
                 id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
                 rank: places[photo.id] ?? 0, look: look?.look, isScreenshot: photo.isScreenshot, isDocument: look?.isDocument ?? false,
-                isUnavailable: used.contains(photo.id), wasInSeries: usedInSeries.contains(photo.id),
-                mayJoinSeries: used.contains(photo.id) && !notForSeries.contains(photo.id), isSeen: look != nil
+                isUnavailable: used.contains(photo.id) || hidden.contains(photo.id), wasInSeries: usedInSeries.contains(photo.id),
+                mayJoinSeries: used.contains(photo.id) && !notForSeries.contains(photo.id) && !hidden.contains(photo.id), isSeen: look != nil
             )
         }
     }

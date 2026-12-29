@@ -10,6 +10,7 @@ struct MoreView: View {
     @State private var showsLog = false
     @State private var showsStatistics = false
     @State private var showsHowFar = false
+    @State private var showsPeople = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -28,16 +29,12 @@ struct MoreView: View {
                 #endif
                 Section {
                     if Freedom.isChoice { Button("How far may he go?") { showsHowFar = true } }
+                    if model.people != nil { Button("People and animals") { showsPeople = true } }
                     Button("Statistics") { showsStatistics = true }
                     Button("When he got to work") { showsLog = true }
                 }
                 if let news { WhatsNewRow(news: news) }
-                if isTestBuild {
-                    LibraryShapeRow(model: model)
-                    #if os(iOS)
-                    FaceToolTrialRow()
-                    #endif
-                }
+                if isTestBuild { LibraryShapeRow(model: model) }
             }
             // Not in the rows themselves, because an empty section never starts its task.
             .task {
@@ -50,6 +47,7 @@ struct MoreView: View {
             #endif
             .toolbar { Button("Done") { dismiss() } }
             .sheet(isPresented: $showsHowFar) { HowFarView(model: model) }
+            .sheet(isPresented: $showsPeople) { if let people = model.people { PeopleView(people: people, model: model) } }
             .sheet(isPresented: $showsStatistics) { StatisticsView(model: model) }
             .sheet(isPresented: $showsLog) { LogView(log: .forDisplay, scheduler: .shared) }
         }

@@ -97,14 +97,14 @@ class PhotoModel(
             Place.Statistics -> room.tally.all.collect { emit(Page.Statistics(it)) }
             Place.HowFar -> darkroom.choice.all.collect { emit(Page.HowFar(it)) }
             Place.People -> room.people.all.collect { all ->
-                emit(if (!all.isOn) Page.MayHeKnow else Page.People(all.known.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).map { known(it) }, all.toAskAbout(room.today) != null))
+                emit(if (!all.isOn) Page.MayHeKnow else Page.People(all.known.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).map { known(it) }, all.toAskAbout(room.today).isNotEmpty()))
             }
             is Place.Who -> {
                 val all = room.people.all.value
                 val faces = room.people.unnamed(place.group)
                 val animals = if (faces.firstOrNull()?.kind != Sighting.Kind.ANIMAL) null else
                     Page.Who.Animals(portraits(faces.filter { it.id in place.faces }), place.leftOut, all.likely(place.group).map { Page.Who.Named(it.id, it.name) })
-                emit(Page.Who(place.group, portrait(faces), photosIn(faces), all.choices(place.group).isNotEmpty(), animals))
+                emit(Page.Who(place.group, portrait(faces), photosIn(faces), all.choices(place.group).isNotEmpty(), animals, place.number, place.count))
             }
             is Place.WhichOne -> emit(Page.WhichOne(
                 portrait(room.people.unnamed(place.who.group).filter { it.id in place.who.agreed }),
@@ -112,7 +112,7 @@ class PhotoModel(
             ))
             is Place.Met -> room.people.all.value.known.find { it.id == place.id }?.let { someone ->
                 val (new, before) = room.people.faces(someone.id).partition { it.group == place.who.group && (it.kind == Sighting.Kind.PERSON || it.id in place.who.agreed) }
-                emit(Page.Met(someone.name, place.isNew, listOfNotNull(portrait(before), portrait(new))))
+                emit(Page.Met(someone.name, place.isNew, listOfNotNull(portrait(before), portrait(new)), place.who.rest.isNotEmpty()))
             }
             is Place.Someone -> room.people.all.collect { all ->
                 val someone = all.known.find { it.id == place.id } ?: return@collect
@@ -235,6 +235,7 @@ class PhotoModel(
     override fun knowThem() = tap { it.knowThem() }
     override fun join(id: String) = tap { it.join(id) }
     override fun undoMeeting() = tap { it.undoMeeting() }
+    override fun goOn() = tap { it.goOn() }
     override fun notNow() = tap { it.notNow() }
     override fun neverAsk() = tap { it.neverAsk() }
     override fun rename(id: String, name: String) = tap { it.rename(id, name) }

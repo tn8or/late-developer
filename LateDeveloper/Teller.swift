@@ -87,7 +87,8 @@ final class Teller {
     }
 
     private func content(for suggestion: Suggestion, in darkroom: Darkroom) async -> UNNotificationContent {
-        let words = await darkroom.found(suggestion)
+        // Others can see a notification, so it has no names.
+        let words = await darkroom.found(suggestion, names: false)
         let content = UNMutableNotificationContent()
         content.title = words.title
         content.body = words.line

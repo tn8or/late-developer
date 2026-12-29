@@ -173,16 +173,17 @@ public struct Acquaintances: Codable, Equatable, Sendable {
             .sorted { (-counts[$0.id]!, $0.name, $0.id) < (-counts[$1.id]!, $1.name, $1.id) }.prefix(Self.mostLikely))
     }
 
-    /// The largest group with someone nobody has named, once they are seen in enough photos.
-    /// The app only asks `byItself` about an animal when it has a name to suggest. Otherwise it is left until the user looks.
-    public func toAskAbout(today: Int64, byItself: Bool = false) -> String? {
+    /// The groups nobody has named, once they are seen in enough photos. The one in most photos comes first, and a few are enough.
+    /// `byItself` the app waits after a "not now", and only asks about an animal when it has a name to suggest.
+    /// The rest is left until the user looks.
+    public func toAskAbout(today: Int64, byItself: Bool = false) -> [String] {
         let named = known.reduce(into: Set<String>()) { $0.formUnion($1.groups) }
         var photos: [String: Set<String>] = [:]
         for sighting in sightings where told[sighting.id] == nil { if let group = sighting.group { photos[group, default: []].insert(sighting.photo) } }
         return photos
-            .filter { !named.contains($0.key) && $0.value.count >= Proposals.askAfterPhotos && (askFrom[$0.key] ?? today) <= today }
+            .filter { !named.contains($0.key) && $0.value.count >= Proposals.askAfterPhotos && (askFrom[$0.key] ?? 0) <= (byItself ? today : Self.never - 1) }
             .filter { group, _ in !byItself || sightings.contains { $0.group == group && ($0.kind == .person || told[$0.id] != nil) } }
-            .min { ($1.value.count, $0.key) < ($0.value.count, $1.key) }?.key
+            .sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.prefix(Proposals.askAtOnce).map(\.key)
     }
 
     /// The ones to choose between after "you know them already".

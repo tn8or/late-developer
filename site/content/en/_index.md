@@ -36,6 +36,6 @@ points = [
   "The original is never changed.",
   "No account, no ads and no tracking.",
   "You can help Dodge with anonymous statistics about his edits. They are off until you say yes.",
-  "If you say yes, he can learn who’s who, so far on Android. Later on your devices can share what you’ve chosen. Both are off until you turn them on, and faces never leave the phone.",
+  "If you say yes, he can learn who’s who. Later on your devices can share what you’ve chosen. Both are off until you turn them on, and faces never leave the phone.",
 ]
 +++

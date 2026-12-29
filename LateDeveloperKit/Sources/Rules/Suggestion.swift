@@ -151,6 +151,12 @@ public struct Suggestion: Codable, Equatable, Identifiable, Sendable {
         suggestions.count { $0.state == .waiting && $0.kind != .asked } < Proposals.maxWaiting
     }
 
+    /// Without a photo that shouldn't be shown after all. Nil if it is the last one, or the user has seen the suggestion.
+    public func without(_ photo: String, now: Int64) -> Suggestion? {
+        guard state == .waiting, photos.contains(where: { $0.photo != photo }) else { return nil }
+        return changed(now) { $0.photos.removeAll { $0.photo == photo } }
+    }
+
     private func changed(_ now: Int64, _ change: (inout Suggestion) -> Void) -> Suggestion {
         var next = self
         change(&next)

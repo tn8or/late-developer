@@ -36,6 +36,6 @@ points = [
   "Originalen bliver aldrig ændret.",
   "Ingen konto, ingen reklamer og ingen sporing.",
   "Du kan hjælpe Dodge med anonym statistik om hans rettelser. Den er slået fra, til du siger ja.",
-  "Siger du ja, kan han lære, hvem der er hvem, indtil videre på Android. Senere kan dine enheder dele det, du har valgt. Begge dele er slået fra, til du selv slår dem til, og ansigter forlader aldrig telefonen.",
+  "Siger du ja, kan han lære, hvem der er hvem. Senere kan dine enheder dele det, du har valgt. Begge dele er slået fra, til du selv slår dem til, og ansigter forlader aldrig telefonen.",
 ]
 +++

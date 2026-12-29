@@ -1,14 +1,14 @@
 +++
 title = "Privacy policy"
 description = "What Late Developer does with your photos and data, and what it doesn’t."
-date = 2026-12-27
+date = 2026-12-29
 type = "policy"
 slug = "privacy"
 lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version and says so where something comes later."
 short = [
   "Your photos are developed on your own device. The app never uploads them.",
   "We receive nothing from the finished app unless you agree to send anonymous statistics. They are about the edits, never the photos, and we can’t see who they come from.",
-  "The app can learn who the people and animals in your photos are, but only if you say yes. What it learns stays on your device. So far this is only on Android.",
+  "The app can learn who the people and animals in your photos are, but only if you say yes. What it learns stays on your device.",
   "Sharing between your devices is not in the first version. When it comes, it is off until you turn it on.",
 ]
 +++
@@ -40,7 +40,7 @@ Recipes and choices may be part of your phone’s own backup, if you have one. P
 
 ## People and animals, if you say yes
 
-On Android the app can learn who is in your photos. It is off until you say yes in the app, and before that no faces or animals are compared. On iPhone and Mac it comes later and will work the same way.
+The app can learn who is in your photos. It is off until you say yes in the app, and before that no faces or animals are compared.
 
 If you say yes, the app finds faces and animals in your photos and groups those that look alike. You can give them names. It uses the names to describe your photos for you, and you can choose not to be shown photos of someone.
 

@@ -4,6 +4,7 @@
   "alikeMargin": 0.05,
   "askAfterPhotos": 5,
   "askAgainDays": 30,
+  "askAtOnce": 5,
   "seriesMin": 3,
   "seriesBar": 0.3,
   "seriesFair": 0.2,

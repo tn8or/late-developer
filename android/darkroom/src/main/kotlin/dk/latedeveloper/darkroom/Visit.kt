@@ -40,9 +40,14 @@ sealed interface Place {
     /**
      * "Who is this?" [isOnTheWay] when he asks by himself, and not because the user went to the list. The answer only
      * goes for the [faces] that are shown, without those that the user has [leftOut]. For a person it goes for the whole group.
+     * After it he asks about the groups in [rest]. [number] is which one of them all this is.
      */
-    data class Who(val group: String, val isOnTheWay: Boolean, val faces: List<String>, val leftOut: Set<String> = emptySet()) : Place {
+    data class Who(
+        val group: String, val isOnTheWay: Boolean, val faces: List<String>, val leftOut: Set<String> = emptySet(),
+        val rest: List<String> = emptyList(), val number: Int = 1,
+    ) : Place {
         val agreed get() = faces.toSet() - leftOut
+        val count get() = number + rest.size
     }
     /** "You know them already." */
     data class WhichOne(val who: Who) : Place
@@ -164,9 +169,9 @@ class Visit(private val room: Darkroom) {
         val hasDecided = from is Place.Done || from is Place.Binned || from == Place.Kept || from == Place.NotSaved
         if (!hasDecided) return
         if (room.shouldAskAboutStatistics()) { now.compareAndSet(Place.Front, Place.Question); return }
-        // Never more than one question a day.
-        val who = question(isOnTheWay = true)?.takeIf { askedOn != room.today } ?: return
-        if (now.compareAndSet(Place.Front, who)) askedOn = room.today
+        // Never more than a few in one day, and only about those he hasn't asked about before.
+        val who = question(people.all.value.toAskAbout(room.today, byItself = true), isOnTheWay = true)?.takeIf { askedOn != room.today } ?: return
+        if (now.compareAndSet(Place.Front, who)) { askedOn = room.today; hasAsked(who) }
     }
 
     // The people and animals
@@ -174,8 +179,9 @@ class Visit(private val room: Darkroom) {
     private var askedOn: Long? = null
     private val people get() = room.people
 
-    private fun question(isOnTheWay: Boolean): Place.Who? =
-        people.all.value.toAskAbout(room.today, byItself = isOnTheWay)?.let { group -> Place.Who(group, isOnTheWay, people.unnamed(group).take(MOST_ASKED).map { it.id }) }
+    private fun question(groups: List<String>, isOnTheWay: Boolean, number: Int = 1): Place.Who? = groups.firstOrNull()?.let { group ->
+        Place.Who(group, isOnTheWay, people.unnamed(group).take(MOST_ASKED).map { it.id }, rest = groups.drop(1), number = number)
+    }
 
     fun openPeople() { now.value = Place.People }
     fun openSomeone(id: String) { now.value = Place.Someone(id) }
@@ -184,8 +190,23 @@ class Visit(private val room: Darkroom) {
     /** The yes that everything about people and animals waits for. */
     fun meetPeople() = people.turnOn()
 
-    /** From the list. */
-    fun ask() { question(isOnTheWay = false)?.let { now.value = it } }
+    /** From the list. A few at a time, those in most photos first. */
+    fun ask() { question(people.all.value.toAskAbout(room.today), isOnTheWay = false)?.let { now.value = it } }
+
+    /** On to the next one he asks about. */
+    fun goOn() { (now.value as? Place.Met)?.let { goOn(it.who) } }
+
+    private fun goOn(who: Place.Who) {
+        // The others may have got a name or lost their photos in the meantime.
+        val left = people.all.value.toAskAbout(room.today, byItself = who.isOnTheWay)
+        val next = question(who.rest.filter { it in left }, who.isOnTheWay, who.number + 1)
+        if (next == null) return leave(who)
+        now.value = next
+        hasAsked(next)
+    }
+
+    /** Without an answer it is a "not now", or he would come back with the same one tomorrow. */
+    private fun hasAsked(who: Place.Who) { if (who.isOnTheWay) people.change { it.notNow(who.group, room.today) } }
 
     /** "That one isn't the same", or it is after all. There is always one left to ask about. */
     fun leaveOut(face: String) {
@@ -214,7 +235,7 @@ class Visit(private val room: Darkroom) {
     private fun met(who: Place.Who, id: String, isNew: Boolean) {
         // The last photo of them may just have been deleted.
         val isDone = people.all.value.let { all -> who.agreed.any { all.who(it)?.id == id } }
-        if (isDone) now.value = Place.Met(who, id, isNew) else leave(who)
+        if (isDone) now.value = Place.Met(who, id, isNew) else goOn(who)
     }
 
     fun undoMeeting() {
@@ -229,7 +250,7 @@ class Visit(private val room: Darkroom) {
     private fun turnDown(step: Acquaintances.(String) -> Acquaintances) {
         val who = now.value as? Place.Who ?: return
         people.change { it.step(who.group) }
-        leave(who)
+        goOn(who)
     }
 
     private fun leave(who: Place.Who) { now.value = if (who.isOnTheWay) Place.Front else Place.People }

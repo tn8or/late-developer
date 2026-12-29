@@ -14,6 +14,7 @@ struct LateDeveloperApp: App {
             if phase == .active {
                 Task { await BackgroundScheduler.shared.submitMissing() }
             }
+            if phase != .inactive { Task(priority: .high) { await Darkroom.shared?.people?.mayBeStopped(phase == .background) } }
         }
     }
 }

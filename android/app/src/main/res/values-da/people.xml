@@ -13,6 +13,7 @@
     <string name="people_none_line">Han kigger, mens du lader, og spørger, når han har set den samme på nogle billeder.</string>
     <string name="people_hidden">Vises ikke</string>
     <string name="who_title">Hvem er det?</string>
+    <string name="who_count">%1$d af %2$d</string>
     <string name="who_one">Er det %1$s?</string>
     <string name="who_two">Er det %1$s eller %2$s?</string>
     <string name="who_three">Er det %1$s, %2$s eller %3$s?</string>
@@ -26,10 +27,11 @@
     <string name="which_title">Nå. Hvem af dem?</string>
     <string name="which_none">Ingen af dem</string>
     <string name="met_new_title">Javel. %1$s.</string>
-    <string name="met_new_line">Så kender han også den.</string>
+    <string name="met_new_line">Så kender han én mere.</string>
     <string name="met_title">Nå ja. %1$s.</string>
     <string name="met_line">Han lægger billederne sammen.</string>
     <string name="met_undo">Fortryd</string>
+    <string name="met_next">Næste</string>
     <string name="met_done">Færdig</string>
     <string name="someone_faces">Tryk på et, der ikke er %1$s.</string>
     <string name="someone_not">Det er ikke %1$s</string>

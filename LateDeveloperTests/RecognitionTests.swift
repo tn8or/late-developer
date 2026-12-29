@@ -151,6 +151,26 @@ struct AddressBookTests {
         #expect(await book.people.sightings.filter { $0.photo == "b" }.count == 2)
     }
 
+    /// iOS stops apps in the background all the time, and that says nothing about the tool.
+    @Test func beingStoppedInTheBackgroundIsNotTheToolsFault() async throws {
+        let folder = tempFolder(), stopped = tempFolder()
+        var fake = Fake()
+        let later = Later()
+        fake.whileFinding = {
+            await later.book.withLock { $0 }?.mayBeStopped(true)
+            try? FileManager.default.copyItem(at: folder, to: stopped)
+        }
+        fake.shows(faces: [SeenFace(id: "face", box: place)])
+        let first = AddressBook(folder: folder, recogniser: fake)
+        later.book.withLock { $0 = first }
+        try await first.turnOn()
+        try await first.look(at: "a") { dot }
+        fake.whileFinding = {}
+        let book = AddressBook(folder: stopped, recogniser: fake)
+        #expect(try await book.look(at: "a") { dot })
+        #expect(await book.people.sightings.count == 1)
+    }
+
     @Test func theToolIsLeftAloneAfterThreeStopsUntilANewVersion() async throws {
         var folder = tempFolder()
         var fake = Fake()

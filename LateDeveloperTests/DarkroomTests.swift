@@ -410,7 +410,7 @@ struct DarkroomTests {
         try await darkroom.decide(answered.id, keep: [])
         clock.time = noon + 2 * 86_400
 
-        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        let model = DarkroomModel(darkroom: darkroom, requestNotifications: {}, access: { .authorized })
         await model.refresh()
         guard case .found(let first) = model.screen else { Issue.record("\(model.screen)"); return }
         await library.take([LibraryPhoto(id: "new", taken: noon + 86_400)])
@@ -1518,5 +1518,158 @@ struct ApplePhotosTests {
         #expect(await !library.photos().contains { $0.id == id })
         #expect(library.looseCopies.ids.isEmpty, "it is in the album now")
         #expect(await !library.photos().contains { $0.id == id })
+    }
+}
+
+/// A face in every photo that is taken for the person its photo is named after, such as "ida-3".
+private struct FakeRecogniser: Recogniser {
+    let looked = Counter()
+    func animals(in image: CGImage) -> (animals: [SeenAnimal], people: [Box]) { ([], []) }
+    func faces(in image: CGImage, photo: String, folder: URL) -> [SeenFace] {
+        looked.photos.withLock { _ = $0.insert(photo) }
+        looked.inOrder.withLock { $0.append(photo) }
+        return [SeenFace(id: photo, box: Box(x: 0.4, y: 0.2, width: 0.2, height: 0.3))]
+    }
+    func groups(in folder: URL) -> [String: String] {
+        looked.photos.withLock { Dictionary(uniqueKeysWithValues: $0.map { ($0, String($0.prefix { $0 != "-" })) }) }
+    }
+    func forget(photos: [String], in folder: URL) { looked.photos.withLock { $0.subtract(photos) } }
+    func close() {}
+}
+
+private final class Counter: Sendable {
+    let photos = Mutex<Set<String>>([])
+    let inOrder = Mutex<[String]>([])
+}
+
+@Suite(.serialized, .timeLimit(.minutes(3)))
+@MainActor
+struct PeopleTests {
+    private let recogniser = FakeRecogniser()
+
+    private func darkroom(_ photos: [LibraryPhoto]) throws -> Darkroom {
+        let folder = tempFolder()
+        return try Darkroom(
+            folder: folder, library: FakeLibrary(photos), eyes: FakeEyes(), seed: 1, now: { noon },
+            people: AddressBook(folder: folder.appending(path: "people"), recogniser: recogniser)
+        )
+    }
+
+    private func model(_ darkroom: Darkroom) throws -> PeopleModel { try #require(PeopleModel(darkroom: darkroom, now: { noon })) }
+
+    @Test func nobodyIsLookedForBeforeAYesAndEverythingIsGoneAfterANo() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await darkroom.work()
+        await people.askOnTheWay()
+        #expect(recogniser.looked.photos.withLock { $0.isEmpty })
+        #expect(!people.isAsking && !people.all.isOn)
+
+        await people.turnOn()
+        await darkroom.work()
+        await people.refresh()
+        #expect(people.all.sightings.count == 26)
+        people.show(.forget(nil))
+        await people.forget()
+        #expect(people.all == Acquaintances() && people.page == .list)
+        await darkroom.work()
+        #expect(await darkroom.people?.people == Acquaintances())
+    }
+
+    @Test func aNameIsAskedForAndTold() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        await people.askOnTheWay()
+        #expect(people.isAsking)
+        guard case .who(let home) = people.page else { Issue.record("\(people.page)"); return }
+        #expect(home.group == "home" && home.faces.count == 12)
+        await people.name("  ")
+        #expect(people.page == .who(home))
+        await people.name(" Ida ")
+        #expect(people.known.map(\.name) == ["Ida"])
+        #expect(await people.goOn())
+        guard case .who(let second) = people.page else { Issue.record("\(people.page)"); return }
+        #expect((home.number, home.count) == (1, 2) && (second.number, second.count) == (2, 2) && second.group == "trip")
+        #expect(!people.back() && !people.isAsking)
+        // Once a day, unless the user goes to the list.
+        await people.askOnTheWay()
+        #expect(!people.isAsking)
+        people.show(.list)
+        people.ask()
+        guard case .who(let trip) = people.page else { Issue.record("\(people.page)"); return }
+        await people.name("Bo")
+        await people.undoMeeting()
+        #expect(people.page == .who(trip) && people.known.count == 1)
+        await people.name("Bo")
+        let found = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        #expect(await darkroom.found(found).title.contains("Bo"))
+        #expect(await !darkroom.found(found, names: false).title.contains("Bo"))
+        let face = try #require(trip.faces.first)
+        #expect(await darkroom.portrait(of: face).map { $0.width == $0.height } == true)
+    }
+
+    @Test func heDoesNotAskOnTopOfThePages() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        await people.open()
+        people.show(.forget(nil))
+        await people.askOnTheWay()
+        #expect(people.page == .forget(nil) && !people.isAsking)
+        people.close()
+        await people.askOnTheWay()
+        #expect(people.isAsking)
+    }
+
+    @Test func thoseThatAreWaitingAreLookedAtFirstAndThenTheNewest() async throws {
+        let photos = library(), darkroom = try darkroom(photos)
+        await darkroom.work()
+        let waiting = Set(await darkroom.suggestions.filter { $0.state == .waiting }.flatMap(\.photos).map { String($0.photo.dropFirst("cloud:".count)) })
+        try #require(!waiting.isEmpty)
+        try await darkroom.people?.turnOn()
+        await darkroom.work()
+        let order = recogniser.looked.inOrder.withLock { $0 }
+        #expect(order.count == photos.count)
+        #expect(Set(order.prefix(waiting.count)) == waiting)
+        let taken = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0.taken) })
+        let rest = order.dropFirst(waiting.count).compactMap { taken[$0] }
+        #expect(rest == rest.sorted(by: >))
+    }
+
+    @Test func twoGroupsCanBeTheSameOne() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        await people.open()
+        people.ask()
+        await people.name("Ida")
+        #expect(people.back())
+        people.ask()
+        let ida = try #require(people.known.first)
+        guard case .who(let who) = people.page else { Issue.record("\(people.page)"); return }
+        people.show(.whichOne(who))
+        await people.join(ida.id)
+        #expect(people.page == .met(who, id: ida.id, isNew: false))
+        #expect(people.photos(people.faces(of: ida.id)) == 26)
+        await people.undoMeeting()
+        #expect(people.photos(people.faces(of: ida.id)) == 20)
+    }
+
+    @Test func someoneHiddenIsLeftOutOfWhatIsWaiting() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        await people.open()
+        people.ask()
+        await people.name("Ida")
+        let ida = try #require(people.known.first)
+        await people.hide(ida.id, true)
+        func shown() async -> [String] { await darkroom.suggestions.flatMap(\.photos).map(\.photo) }
+        #expect(await shown().allSatisfy { !$0.contains("home") })
+        await darkroom.work()
+        #expect(await shown().allSatisfy { !$0.contains("home") })
+        await people.hide(ida.id, false)
+        await darkroom.work()
+        #expect(await shown().contains { $0.contains("home") })
     }
 }
