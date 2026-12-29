@@ -27,7 +27,7 @@
     <string name="who_name">Name</string>
     <string name="who_save">Remember the name</string>
     <string name="who_known">You know them already</string>
-    <string name="who_never">Don’t ask again</string>
+    <string name="who_never">No need to remember them</string>
     <string name="who_note">The name and the face stay on this phone.</string>
     <string name="which_title">Well. Which one?</string>
     <string name="which_none">None of them</string>
