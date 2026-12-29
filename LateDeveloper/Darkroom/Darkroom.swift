@@ -831,11 +831,13 @@ actor Darkroom {
 
     /// Sends what has been counted, if the user said yes and a week has passed. It tries once a day at most,
     /// and nothing is taken out of the count unless `post` says that it was received.
-    func sendStatistics(from platform: Report.Platform, app: String, post: @Sendable (Report) async -> Bool) async throws {
+    /// `rightAway` doesn't wait for any of that, but still needs the yes. It is only for test builds (LATE-72).
+    func sendStatistics(from platform: Report.Platform, app: String, rightAway: Bool = false, post: @Sendable (Report) async -> Bool) async throws {
         let start = seconds
         // A clock that was set back must not stop it for good.
         let hasJustTried = store.tally.triedAt.map { (0..<86_400).contains(start - $0) } ?? false
-        guard !isSending, !hasJustTried, statistics.isDue(now: start) else { return }
+        let isTime = rightAway ? statistics.choice == true && !statistics.edits.isEmpty : !hasJustTried && statistics.isDue(now: start)
+        guard !isSending, isTime else { return }
         isSending = true
         defer { isSending = false }
 

@@ -50,8 +50,8 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
 }
 
 extension Darkroom {
-    /// Sends the anonymous statistics to us, if it is time.
-    func sendStatistics() async {
+    /// Sends the anonymous statistics to us, if it is time or `rightAway`.
+    func sendStatistics(rightAway: Bool = false) async {
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         guard let mail = StatisticsMail.toUs, let version = name.flatMap(StatisticsMail.version) else { return }
         #if os(macOS)
@@ -59,6 +59,6 @@ extension Darkroom {
         #else
         let platform = Report.Platform.iphone
         #endif
-        try? await sendStatistics(from: platform, app: version) { await mail.send($0) }
+        try? await sendStatistics(from: platform, app: version, rightAway: rightAway) { await mail.send($0) }
     }
 }

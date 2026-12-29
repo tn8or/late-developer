@@ -322,6 +322,15 @@ final class DarkroomModel {
 
     func forgetRound() { if round?.isOver == true { round = nil } }
 
+    // MARK: Statistics right away, only in test builds (LATE-72)
+
+    /// Whether everything that was waiting has been received.
+    func sendStatisticsNow() async -> Bool {
+        await darkroom?.sendStatistics(rightAway: true)
+        await refresh()
+        return statistics.edits.isEmpty
+    }
+
     // MARK: Pictures and words
 
     func found(_ suggestion: Suggestion) async -> Found? { await darkroom?.found(suggestion) }
