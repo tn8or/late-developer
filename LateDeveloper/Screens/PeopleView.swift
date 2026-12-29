@@ -124,7 +124,7 @@ private struct WhoPage: View {
             }
             HStack {
                 Button("Not now") { Task { await people.notNow() } }
-                Button("Don’t ask again") { Task { await people.neverAsk() } }
+                Button("No need to remember them") { Task { await people.neverAsk() } }
             }
             .buttonStyle(TextButton())
         }

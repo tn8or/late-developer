@@ -261,16 +261,6 @@
         }
       }
     },
-    "Don’t ask again" : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spørg ikke igen"
-          }
-        }
-      }
-    },
     "Don’t open the door." : {
       "localizations" : {
         "da" : {
@@ -950,6 +940,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der venter ingen kørsel i baggrunden."
+          }
+        }
+      }
+    },
+    "No need to remember them" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dem behøver du ikke huske"
           }
         }
       }
