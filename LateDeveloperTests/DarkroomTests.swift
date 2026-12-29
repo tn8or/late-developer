@@ -1624,7 +1624,7 @@ struct PeopleTests {
     @Test func thoseThatAreWaitingAreLookedAtFirstAndThenTheNewest() async throws {
         let photos = library(), darkroom = try darkroom(photos)
         await darkroom.work()
-        let waiting = Set(await darkroom.suggestions.filter { $0.state == .waiting }.flatMap(\.photos).map(\.photo))
+        let waiting = Set(await darkroom.suggestions.filter { $0.state == .waiting }.flatMap(\.photos).map { String($0.photo.dropFirst("cloud:".count)) })
         try #require(!waiting.isEmpty)
         try await darkroom.people?.turnOn()
         await darkroom.work()
