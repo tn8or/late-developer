@@ -80,6 +80,10 @@ Test versions of the app for iPhone and Mac have an extra measurement that helps
 - The summaries are kept one by one at Cloudflare in the EU and deleted by 28 February 2027. Until then we can’t find and delete yours, because we don’t know which one it is.
 - The IP address is handled in the same way as for the statistics. The legal basis is your consent.
 
+The test versions come through Apple’s TestFlight. Apple automatically tells us about crashes and how the test version is used, such as the device model, the system version and how many times the app was opened. That can’t be turned off while you’re testing. If you joined through the link on this site, we can’t see your name or email address.
+
+If you send feedback through TestFlight, we get what you write and the screenshots you attach. Consider whether they show photos you’d rather not share. We only use it to finish the app. The legal basis is our legitimate interest in finding and fixing faults. Apple explains [what TestFlight collects](https://www.apple.com/legal/privacy/data/en/test-flight/).
+
 ## Later: sharing between your devices
 
 Not in the first version. When it comes, it is off until you turn it on. It then uses your own iCloud on Apple devices, or a folder only the app can open in your own Google Drive on Android.
@@ -95,7 +99,7 @@ No one gets any from us, except that Cloudflare stores the anonymous statistics 
 
 If you turn on sharing on Android once it exists, you sign in with Google. Google then handles your sign-in and may log that it was used.
 
-Apple and Google can send developers crash reports and general statistics from people who have agreed to that in their phone’s settings. These don’t contain your photos. You can turn it off in the same settings.
+Apple and Google can send developers crash reports and general statistics from people who have agreed to that in their phone’s settings. These don’t contain your photos. You can turn it off in the same settings. For test versions, what is said above applies.
 
 ## Deleting and changing your mind
 

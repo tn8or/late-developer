@@ -5,6 +5,10 @@
 
 {{ $p.hero.soon }}
 
+[{{ $p.hero.test }}]({{ site.Params.testflight }})
+
+{{ $p.hero.test_note }}
+
 ## {{ $p.compare.heading }}
 
 {{ $p.compare.text }}

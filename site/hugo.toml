@@ -18,6 +18,7 @@ defaultContentLanguage = "en"
 
 [params]
   email = "t@latedeveloper.dk"
+  testflight = "https://testflight.apple.com/join/ZJWNXymv"
 
 # A Markdown copy of every page, which the Worker serves to clients that ask
 # for text/markdown.

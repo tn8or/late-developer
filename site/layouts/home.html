@@ -3,6 +3,7 @@
 <section class="hero" id="darkroom">
 <div class="wrap">
 <div class="words"><h1>{{ $p.hero.heading }}</h1><p>{{ $p.hero.lead }}</p><p class="soon">{{ $p.hero.soon }}</p>
+<p><a class="btn" href="{{ site.Params.testflight }}">{{ $p.hero.test }}</a></p><p class="small">{{ $p.hero.test_note }}</p>
 <button type="button" id="door" aria-pressed="false" data-open="{{ $p.hero.door_open }}" data-shut="{{ $p.hero.door_shut }}" hidden>{{ $p.hero.door_open }}</button>
 <p class="quip" id="quip" role="status" data-open="{{ $p.hero.door_quip }}"></p></div>
 {{ partial "darkroom.html" $p }}

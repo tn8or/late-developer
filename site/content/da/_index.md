@@ -2,12 +2,14 @@
 title = "Late Developer"
 # The title and the text a search result shows.
 page_title = "Late Developer – dine billeder, fremkaldt mens du laver noget andet"
-description = "Late Developer går dit fotobibliotek igennem, mens telefonen lader, finder et billede, der fortjener et kig mere, og fremkalder det nænsomt. Kommer til iPhone og Android."
+description = "Late Developer går dit fotobibliotek igennem, mens telefonen lader, finder et billede, der fortjener et kig mere, og fremkalder det nænsomt. Prøv testversionen på iPhone og Mac."
 
 [hero]
 heading = "Dine billeder, fremkaldt mens du lavede noget andet."
-lead = "Late Developer går dit fotobibliotek igennem, mens telefonen lader. Den finder et billede eller en lille serie, der fortjener et kig mere, fremkalder det nænsomt og siger til, når der er noget at se."
-soon = "Ikke ude endnu. Kommer til iPhone og Android."
+lead = "Late Developer går dit fotobibliotek igennem, mens telefonen lader, eller din Mac er på strøm. Den finder et billede eller en lille serie, der fortjener et kig mere, fremkalder det nænsomt og siger til, når der er noget at se."
+soon = "Ikke helt færdig endnu, men du kan godt prøve den på iPhone og Mac. Android kommer senere."
+test = "Prøv testversionen"
+test_note = "Du skal bruge iOS 27 eller macOS 27 og Apples gratis app TestFlight. Behold lige dine originaler lidt endnu - det er jo en testversion."
 door_open = "Åbn døren"
 door_shut = "Luk døren"
 door_quip = "Nå. Der røg det billede."
@@ -15,8 +17,8 @@ scene_alt = "Dodge, en lille filmrulle i forklæde, fremkalder et billede under 
 
 [compare]
 heading = "Rettede det op. Løftede skyggerne. Lige tilpas."
-text = "Dodge arbejder med lys, farve og beskæring."
-more = "Gem det, eller kassér det. Originalen rører han ikke."
+text = "Dodge arbejder med lys, farve og beskæring. Hvis han må for dig, leder han også videoen i et rystet Live Photo igennem efter et skarpere øjeblik. Du vælger selv, hvor langt han må gå."
+more = "Gem det, eller kassér det. Du har 30 dage til at fortryde, og originalen rører han ikke."
 note = "Træk i håndtaget for at sammenligne på et foto fra udviklerens egen telefon."
 alt = "En orange kanin med hængeører ligger på et træhus i sin løbegård"
 before = "Før"
@@ -25,17 +27,18 @@ slider = "Sammenlign før og efter"
 
 [series]
 heading = "”Fandt den der tur fra sidste juli. Fem billeder.”"
-text = "Nogle billeder hører sammen. Han giver dem samme udtryk og viser dem samlet, og du gemmer dem alle, nogle af dem eller ingen."
+text = "Nogle billeder hører sammen. Han kan få øje på en tur eller en travl dag og finde de bedste billeder frem. Dem giver han samme udtryk og viser samlet, og du gemmer dem alle, nogle af dem eller ingen."
 alt = "En filmstrimmel med fem billeder fra samme dag i Nørre Vorupør: et rødt og hvidt fyr, stranden, en legetøjslastbil, en trappe i sandet og en fiskerbåd"
 
 [privacy]
 heading = "Dine billeder kommer ikke på nettet. Ikke via os."
-text = "Alt bliver fremkaldt på din egen telefon. Vi har ikke noget sted at gøre af dine billeder, selv hvis vi ville have dem."
+text = "Alt bliver fremkaldt på din egen enhed. Vi har ikke noget sted at gøre af dine billeder, selv hvis vi ville have dem."
 link = "Læs privatlivspolitikken"
 points = [
   "Originalen bliver aldrig ændret.",
   "Ingen konto, ingen reklamer og ingen sporing.",
   "Du kan hjælpe Dodge med anonym statistik om hans rettelser. Den er slået fra, til du siger ja.",
-  "Siger du ja, kan han lære, hvem der er hvem. Senere kan dine enheder dele det, du har valgt. Begge dele er slået fra, til du selv slår dem til, og ansigter forlader aldrig telefonen.",
+  "Siger du ja, lærer han menneskerne og dyrene på dine billeder at kende. Han spørger, hvad de hedder, og kan fortælle dig, hvem der er med på et billede. Ansigter og navne bliver på din enhed.",
+  "Senere kan dine enheder dele det, du har valgt. Også kun, hvis du slår det til.",
 ]
 +++
