@@ -80,6 +80,10 @@ Testudgaver af appen til iPhone og Mac har en ekstra måling, som hjælper os me
 - Oversigterne ligger hver for sig hos Cloudflare i EU og bliver slettet senest 28. februar 2027. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din.
 - IP-adressen bliver behandlet på samme måde som for statistikken. Retsgrundlaget er dit samtykke.
 
+Testudgaverne kommer gennem Apples TestFlight. Apple giver os automatisk besked om nedbrud og om, hvordan testudgaven bliver brugt, for eksempel enhedens model, styresystemet og hvor mange gange appen er åbnet. Det kan ikke slås fra, så længe du tester. Er du kommet med via linket her på siden, kan vi ikke se dit navn eller din mailadresse.
+
+Sender du feedback gennem TestFlight, får vi det, du skriver, og de skærmbilleder, du vedhæfter. Tænk over, om der er billeder på dem, som du ikke vil dele. Vi bruger det kun til at gøre appen færdig. Retsgrundlaget er vores legitime interesse i at finde og rette fejl. Apple beskriver selv, [hvad TestFlight indsamler](https://www.apple.com/legal/privacy/data/en/test-flight/).
+
 ## Senere: deling mellem dine enheder
 
 Ikke med i den første version. Når det kommer, er det slået fra, til du selv slår det til. Så bruger det din egen iCloud på Apple-enheder eller en mappe i dit eget Google Drev på Android, som kun appen kan åbne.
@@ -95,7 +99,7 @@ Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statist
 
 Hvis du slår deling til på Android, når det kommer, logger du ind med Google. Så håndterer Google dit login og kan registrere, at det er brugt.
 
-Apple og Google kan sende udviklere fejlrapporter og generel statistik fra folk, der har sagt ja til det i telefonens indstillinger. De indeholder ikke dine billeder. Du kan slå det fra samme sted.
+Apple og Google kan sende udviklere fejlrapporter og generel statistik fra folk, der har sagt ja til det i telefonens indstillinger. De indeholder ikke dine billeder. Du kan slå det fra samme sted. For testudgaver gælder det, der står ovenfor.
 
 ## Slette og fortryde
 
