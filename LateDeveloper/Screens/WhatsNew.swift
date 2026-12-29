@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What is new since the last build for external testers. The TestFlight workflow puts the list in the app
+/// What is new for testers. The TestFlight workflow puts the list in the app
 /// (docs/changelog/README.md), so a build from Xcode has none.
 struct WhatsNew: Decodable, Equatable {
     struct Change: Decodable, Equatable {

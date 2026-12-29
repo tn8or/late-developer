@@ -108,7 +108,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # All of it, to see what is new since the last external build.
+          # All of it, to see what is new for testers.
           fetch-depth: 0
 
       - name: Select newest stable Xcode
@@ -205,8 +205,8 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/LateDeveloper.xcarchive" "$RUNNER_TEMP/export" "$RUNNER_TEMP/check"
 
-  # What testers read under "What to Test": everything since the last external
-  # build (docs/changelog/README.md). Apple needs a while before the build can
+  # What testers read under "What to Test": the list in
+  # docs/changelog/README.md. Apple needs a while before the build can
   # be found, so this waits on a Linux runner and not on a Mac.
   changelog:
     needs: upload

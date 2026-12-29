@@ -3,17 +3,16 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""What's new since the last external TestFlight build (docs/changelog/README.md).
+"""What's new for testers since the list began (docs/changelog/README.md).
 
   changelog.py show                      the text of the next build
   changelog.py check [BASE]              are the files right, and does what
                                          changed since BASE have a line?
-  changelog.py external BUILD SHA DATE   BUILD is now the external one
   changelog.py publish                   write the text on an uploaded build
   changelog.py app                       the list as the app reads it, for PLATFORM
 
-A line belongs to the list when its file isn't in the last external build's
-commit, so the whole git history is needed.
+A line belongs to the list when its file isn't in the commit the list starts
+from, so the whole git history is needed.
 
 publish needs PLATFORM (iPhone or Mac), BUILD_NUMBER, ASC_KEY_PATH, ASC_KEY_ID
 and ASC_ISSUER_ID. It uses only Python and openssl, so nothing is downloaded
@@ -32,7 +31,10 @@ import urllib.parse
 import urllib.request
 
 FOLDER = "docs/changelog"
-EXTERNAL = f"{FOLDER}/external-builds.txt"
+# Where the list starts: the first build that went to external testers. It isn't
+# moved for later ones, so that nobody who skips a build misses anything.
+START_BUILD = "115"
+START_COMMIT = "23afb076d417fa6fb66147f3216ebda4f9a2e40f"
 BUNDLE_ID = "dk.latedeveloper.app"
 API = "https://api.appstoreconnect.apple.com"
 PLATFORMS = {"iPhone": "IOS", "Mac": "MAC_OS"}
@@ -40,11 +42,11 @@ LIMIT = 4000  # Apple's, in bytes
 WAIT = 45 * 60  # Apple needs 10-30 minutes before a build can be found
 APP = ("LateDeveloper/", "LateDeveloperKit/Sources/")
 TEXT = {
-    "da": ("Nyt siden sidste eksterne version (build {}):",
-           "Der er ikke noget nyt at se siden sidste eksterne version (build {}).",
+    "da": ("Nyt siden build {}, det nyeste først:",
+           "Der er ikke noget nyt at se siden build {}.",
            "- og {} ting mere"),
-    "en": ("New since the last external version (build {}):",
-           "Nothing new to see since the last external version (build {}).",
+    "en": ("New since build {}, newest first:",
+           "Nothing new to see since build {}.",
            "- and {} more"),
 }
 
@@ -81,15 +83,6 @@ def parse(text: str) -> dict[str, str]:
     return fields
 
 
-def external() -> tuple[str, str]:
-    """Build number and commit of the last external build."""
-    lines = [line.split() for line in read(EXTERNAL).splitlines() if line.strip() and line[0] != "#"]
-    for line in lines:
-        if len(line) != 3 or not line[0].isdigit() or not re.fullmatch("[0-9a-f]{40}", line[1]):
-            raise ValueError(f"{EXTERNAL}: expected build, full commit and date, not {' '.join(line)!r}")
-    return lines[-1][0], lines[-1][1]
-
-
 def is_line(path: str) -> bool:
     return path.startswith(f"{FOLDER}/") and path.endswith(".md") and path != f"{FOLDER}/README.md"
 
@@ -102,7 +95,9 @@ def added(base: str, head: str = "HEAD") -> list[str]:
 def changes(base: str) -> list[dict[str, str]]:
     """The lines since base, newest first."""
     paths = sorted(added(base))
-    paths.sort(key=lambda p: int(git("log", "-1", "--format=%ct", "--", p)), reverse=True)
+    # By when it was merged, so that a corrected line stays where it is.
+    merged = ("log", "--first-parent", "-m", "--diff-filter=A", "--format=%ct", "--")
+    paths.sort(key=lambda p: int((git(*merged, p).split() or ["0"])[-1]), reverse=True)
     return [parse(read(p)) for p in paths]
 
 
@@ -121,16 +116,14 @@ def compose(lang: str, build: str, lines: list[str], always: str) -> str:
 
 
 def texts(platform: str) -> dict[str, str]:
-    build, commit = external()
-    mine = [c for c in changes(commit) if c.get("only", platform) == platform]
-    return {lang: compose(lang, build, [c[lang] for c in mine], read(f"{FOLDER}/always.{lang}.txt")) for lang in TEXT}
+    mine = [c for c in changes(START_COMMIT) if c.get("only", platform) == platform]
+    return {lang: compose(lang, START_BUILD, [c[lang] for c in mine], read(f"{FOLDER}/always.{lang}.txt")) for lang in TEXT}
 
 
 def for_app(platform: str) -> str:
     """What LateDeveloper/Screens/WhatsNew.swift reads."""
-    build, commit = external()
-    mine = [{lang: c[lang] for lang in TEXT} for c in changes(commit) if c.get("only", platform) == platform]
-    return json.dumps({"since": build, "changes": mine}, ensure_ascii=False, indent=1)
+    mine = [{lang: c[lang] for lang in TEXT} for c in changes(START_COMMIT) if c.get("only", platform) == platform]
+    return json.dumps({"since": START_BUILD, "changes": mine}, ensure_ascii=False, indent=1)
 
 
 def without_line(commit: str) -> list[str]:
@@ -152,7 +145,7 @@ def summary() -> str:
             continue
         name = "iPhone and Mac" if all_texts["iPhone"] == all_texts["Mac"] else platform
         out += [f"### What to Test, {name}, {lang}\n\n{text}\n" for lang, text in by_lang.items()]
-    missing = without_line(external()[1])
+    missing = without_line(START_COMMIT)
     if missing:
         out.append("### Changed the app, but has no line\n\n" + "\n".join(f"- {m}" for m in missing) + "\n")
     return "\n".join(out)
@@ -160,11 +153,6 @@ def summary() -> str:
 
 def check(base: str | None) -> int:
     bad = 0
-    try:
-        external()
-    except ValueError as e:
-        print(f"::error::{e}")
-        bad = 1
     for path in git("ls-files", FOLDER).splitlines():
         if is_line(path):
             try:
@@ -178,17 +166,6 @@ def check(base: str | None) -> int:
             print("::warning::The app has changed, but docs/changelog has no new line. "
                   "Add one if a tester can notice it (docs/changelog/README.md).")
     return bad
-
-
-def mark_external(build: str, sha: str, date: str) -> None:
-    last, _ = external()
-    if not build.isdigit() or int(build) <= int(last):
-        raise ValueError(f"The build must be a number above {last}.")
-    if not re.fullmatch("[0-9a-f]{40}", sha):
-        raise ValueError("The commit must be the full one, 40 characters.")
-    git("merge-base", "--is-ancestor", sha, "HEAD")
-    with open(EXTERNAL, "a", encoding="utf-8") as f:
-        f.write(f"{build:<8} {sha}  {date}\n")
 
 
 def b64(data: bytes) -> bytes:
@@ -285,8 +262,6 @@ def main(args: list[str]) -> int:
                 return check(None)
             case ["check", base]:
                 return check(base)
-            case ["external", build, sha, date]:
-                mark_external(build, sha, date)
             case ["publish"]:
                 publish(os.environ["PLATFORM"], os.environ["BUILD_NUMBER"])
             case ["app"]:

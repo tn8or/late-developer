@@ -1,6 +1,6 @@
 name: Changelog
 
-# The list of what's new since the last external TestFlight build
+# The list of what's new for testers
 # (docs/changelog/README.md). Warns when the app changed without a line.
 on:
   pull_request:

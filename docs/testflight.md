@@ -6,7 +6,7 @@ Started by hand: *Actions → TestFlight → Run workflow* on `main`. The run:
 2. works out the version from the `v*` tags. The build number is 100 plus the run number, so every upload is higher than the last;
 3. builds the iPhone app and the Mac app, or the one you chose, signs them with an App Store Connect API key, and checks the signed apps;
 4. uploads them. Apple then needs 10-30 minutes before it shows up in TestFlight.;
-5. writes *What to Test* on the build in Danish and English: everything new since the last external build, from [docs/changelog](changelog/README.md). If this fails, the build is still uploaded, and the run's summary has the text to paste in.
+5. writes *What to Test* on the build in Danish and English: everything new since build 115, from [docs/changelog](changelog/README.md). If this fails, the build is still uploaded, and the run's summary has the text to paste in.
 
 ## Versions and releases
 
