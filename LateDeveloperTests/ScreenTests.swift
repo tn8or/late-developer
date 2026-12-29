@@ -421,18 +421,6 @@ struct MoreTests {
         #expect(testing > usual)
     }
 
-    // TEMPORARY: the way the rows were made before. Shows that this is the cause.
-    private struct OldRow: View {
-        @State private var isTestBuild = false
-        var body: some View {
-            Section { if isTestBuild { Text(verbatim: "Row") } }.task { isTestBuild = true }
-        }
-    }
-
-    @Test func oldRowsNeverShow() async throws {
-        #expect(try await rows(in: List { Section { Text(verbatim: "First") }; OldRow() }) == 1)
-    }
-
     private func rows(in screen: some View) async throws -> Int {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
