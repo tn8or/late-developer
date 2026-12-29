@@ -38,7 +38,7 @@ What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Scree
 
 ## Anonymous statistics
 
-After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does.
+After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does. TestFlight builds also have a button on that page that sends what is waiting right away. It goes away when the app leaves TestFlight (LATE-72).
 
 ## Languages
 
@@ -61,6 +61,8 @@ Run the *TestFlight* workflow under *Actions*. Setup and details are in [docs/te
 - **On CarPlay** only covers CarPlay. A car on plain Bluetooth counts as "everywhere else", but its name is in the CSV.
 - **Background task:** expect about 5 minutes every half hour on power. Stopping earlier does not bring the next run sooner.
 - **Ended without warning** means that iOS killed the app. The time shown is up to the last heartbeat.
+- **While the app was open** is work he did with the app on screen. It is not counted as background time.
+- The last column of the CSV says why he stopped, and what became of the suggestions he made that day. It never says which photos, where they were taken or who is in them.
 - **Frozen** is time when iOS paused the app. It is not counted as running.
 
 ## How far he may go

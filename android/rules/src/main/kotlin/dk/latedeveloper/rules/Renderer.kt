@@ -1,5 +1,6 @@
 package dk.latedeveloper.rules
 
+import kotlin.math.abs
 import kotlin.math.pow
 
 /** Pixels row by row as Android stores them: alpha, red, green, blue, with the sRGB curve. */
@@ -66,7 +67,8 @@ class Renderer(private val original: Picture, recipe: Recipe, depth: Depth? = nu
                 // What stands out as lighter gets less and less towards white, so clouds and hazy skies aren't washed out.
                 val near = (light * toWhite).coerceAtMost(1.0)
                 val room = if (detail > 0) 1 - near * near * near * near else 1.0
-                val clearer = light + clarity * detail * room
+                // What stands out a lot already gets a smaller share, so wood grain and fur don't turn harsh.
+                val clearer = light + clarity * detail * room * SOFT / (SOFT + abs(detail))
                 // The same for all three, and never past the top of any, so the colour stays the same.
                 val scale = if (light < 1) 1.0 else (clearer / light).coerceIn(0.0, 255 / maxOf(red, green, blue))
                 red *= scale
@@ -93,6 +95,9 @@ class Renderer(private val original: Picture, recipe: Recipe, depth: Depth? = nu
         return top + (bottom - top) * y
     }
 }
+
+/** In a detail that stands out this much, from 0 to 255, clarity brings out half as much as in a faint one. */
+private const val SOFT = 12.0
 
 internal fun pack(red: Int, green: Int, blue: Int): Int = (255 shl 24) or (red shl 16) or (green shl 8) or blue
 

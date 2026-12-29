@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en-GB",
   "strings" : {
+    "A build from Xcode never sends anything." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En udgave fra Xcode sender aldrig noget."
+          }
+        }
+      }
+    },
     "Couldn’t fetch the photo" : {
       "localizations" : {
         "da" : {
@@ -51,12 +61,42 @@
         }
       }
     },
+    "It didn’t get through. Try again later." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kom ikke igennem. Prøv igen senere."
+          }
+        }
+      }
+    },
     "One more round" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kør en runde mere"
+          }
+        }
+      }
+    },
+    "Send now" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send nu"
+          }
+        }
+      }
+    },
+    "Sent." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendt."
           }
         }
       }

@@ -30,6 +30,7 @@ struct WakeRecorder {
             entry.beat(at: .now, state: state(), interval: interval)
             let workedBefore = entry.work?.activeSeconds ?? 0
             entry.work = tally.work
+            entry.detail = tally.detail
             entry.work?.activeSeconds = wasWorking ? entry.activeSeconds : workedBefore
 
             if cancelled {
@@ -53,9 +54,12 @@ struct WakeRecorder {
 final class WorkTally {
     private(set) var work: PhotoWork?
     private(set) var isFinished = false
+    /// Why the work ended.
+    private(set) var detail: String?
 
     func start() { work = PhotoWork() }
     func finish() { isFinished = true }
+    func explain(_ detail: String) { self.detail = detail }
 
     func add(_ step: Darkroom.Step) {
         switch step {
@@ -77,10 +81,11 @@ final class WorkTally {
     await tally.start()
     async let sending: Void = darkroom.sendStatistics()
     await withTaskCancellationHandler {
-        await darkroom.work { step in
+        let account = await darkroom.work { step in
             await tally.add(step)
             if step == .developed || step == .idle { await Teller.shared.tell(from: darkroom) }
         }
+        await tally.explain(account)
     } onCancel: {
         Task(priority: .high) { await darkroom.people?.mayBeStopped(true) }
     }

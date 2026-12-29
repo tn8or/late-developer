@@ -47,6 +47,7 @@ struct QuestionScreen: View {
 /// Turns the anonymous statistics on and off, and shows everything that is waiting to be sent.
 struct StatisticsView: View {
     let model: DarkroomModel
+    @State private var isTestBuild = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -70,6 +71,7 @@ struct StatisticsView: View {
                 } footer: {
                     if !model.statistics.edits.isEmpty { Text("Sent along with it: \(Here.device), version \(version).") }
                 }
+                if isTestBuild { SendNowSection(model: model) }
             }
             .navigationTitle("Statistics")
             #if os(iOS)
@@ -77,13 +79,46 @@ struct StatisticsView: View {
             #endif
             .toolbar { Button("Done") { dismiss() } }
         }
-        .task { await model.refresh() }
+        .task {
+            await model.refresh()
+            isTestBuild = await TestBuild.isThisOne()
+        }
         #if os(macOS)
         .frame(width: 460, height: 560)
         #endif
     }
 
     private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+}
+
+/// Sends what is waiting without the wait for the weekly report. For testing: it only shows in test builds,
+/// and goes away when the app leaves TestFlight (LATE-72).
+private struct SendNowSection: View {
+    private enum Sending { case no, going, sent, failed }
+
+    let model: DarkroomModel
+    @State private var sending = Sending.no
+
+    var body: some View {
+        if !model.statistics.edits.isEmpty || sending == .sent {
+            Section {
+                if model.statistics.edits.isEmpty {
+                    Text("Sent.", tableName: "OneMoreRound")
+                } else if StatisticsMail.toUs == nil {
+                    Text("A build from Xcode never sends anything.", tableName: "OneMoreRound")
+                } else {
+                    Button { Task { await send() } } label: { Text("Send now", tableName: "OneMoreRound") }
+                        .disabled(sending == .going)
+                    if sending == .failed { Text("It didn’t get through. Try again later.", tableName: "OneMoreRound") }
+                }
+            }
+        }
+    }
+
+    private func send() async {
+        sending = .going
+        sending = await model.sendStatisticsNow() ? .sent : .failed
+    }
 }
 
 private struct PolicyLink: View {

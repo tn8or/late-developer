@@ -23,7 +23,7 @@ final class DarkroomModel {
     }
 
     /// The one behind the app's window.
-    static let shared = DarkroomModel()
+    static let shared = DarkroomModel(log: .shared)
 
     private(set) var progress = Darkroom.Progress()
     private(set) var suggestions: [Suggestion] = []
@@ -52,19 +52,21 @@ final class DarkroomModel {
     private var couldNotRead = false
     private var hasMoreWork = false
     private let darkroom: Darkroom?
+    private let log: WakeLog?
     private let reader = PictureReader()
     private let access: () -> PHAuthorizationStatus
     private static let askedToNotify = "askedToNotify"
     private let requestPhotos, requestNotifications: @MainActor () async -> Void
     private let defaults: UserDefaults
 
-    init(darkroom: Darkroom? = .shared, defaults: UserDefaults = .standard,
+    init(darkroom: Darkroom? = .shared, log: WakeLog? = nil, defaults: UserDefaults = .standard,
          requestPhotos: @escaping @MainActor () async -> Void = { _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite) },
          requestNotifications: @escaping @MainActor () async -> Void = {
              _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
          },
          access: @escaping () -> PHAuthorizationStatus = { PHPhotoLibrary.authorizationStatus(for: .readWrite) }) {
         self.darkroom = darkroom
+        self.log = log
         people = darkroom.flatMap { PeopleModel(darkroom: $0) }
         self.defaults = defaults
         self.access = access
@@ -169,10 +171,30 @@ final class DarkroomModel {
         while hasMoreWork {
             hasMoreWork = false
             await refresh()
-            await darkroom.work { _ in await self.refresh() }
+            await workAndLog(in: darkroom)
             await refresh()
         }
         isWorking = false   // with nothing to wait for since the last check, so no work is missed
+    }
+
+    /// The scheduler logs its own runs, so without this the log would miss what is made while the app is open.
+    private func workAndLog(in darkroom: Darkroom) async {
+        let tally = WorkTally()
+        tally.start()
+        var entry = WakeEntry(source: .open, start: .now, state: .current())
+        entry.detail = await darkroom.work { step in
+            await tally.add(step)
+            await self.refresh()
+        }
+        let end = Date.now
+        entry.beat(at: end, state: .current(), interval: end.timeIntervalSince(entry.start))
+        entry.work = tally.work
+        entry.work?.activeSeconds = entry.activeSeconds
+        entry.outcome = .finished
+        // He looks in at every visit and answer, so one with nothing new to tell is left out.
+        let didNothing = tally.work?.looked == 0 && tally.work?.developed == 0
+        if didNothing, log?.entries.first(where: { $0.source == .open })?.detail == entry.detail { return }
+        log?.save(entry)
     }
 
     /// Someone else may have worked in the darkroom.
@@ -321,6 +343,15 @@ final class DarkroomModel {
     }
 
     func forgetRound() { if round?.isOver == true { round = nil } }
+
+    // MARK: Statistics right away, only in test builds (LATE-72)
+
+    /// Whether everything that was waiting has been received.
+    func sendStatisticsNow() async -> Bool {
+        await darkroom?.sendStatistics(rightAway: true)
+        await refresh()
+        return statistics.edits.isEmpty
+    }
 
     // MARK: Pictures and words
 

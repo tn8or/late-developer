@@ -95,6 +95,8 @@ actor Darkroom {
     private var styles: [String: [String: StyleName]] = [:]
     /// Photos that failed in this round. The next round tries again.
     private var failed: Set<String> = []
+    /// Suggestions taken away in this round because the user has deleted their photos.
+    private var removed = 0
     /// Photos whose video could not be read in this round.
     private var videoFailed: Set<String> = []
     /// Photos he hasn't looked at because they are only in iCloud. They are fetched if a trip or an event needs them.
@@ -251,15 +253,19 @@ actor Darkroom {
 
     // MARK: Work
 
-    /// Works until there is nothing left to do, the task is cancelled or the phone gets hot.
-    func work(onlyRound: Bool = false, onStep: @Sendable (Step) async -> Void = { _ in }) async {
+    /// Works until there is nothing left to do, the task is cancelled or the phone gets hot. Gives the reason it stopped, for the log.
+    @discardableResult
+    func work(onlyRound: Bool = false, onStep: @Sendable (Step) async -> Void = { _ in }) async -> String {
+        let asked = now()
         // iOS may start a long run while a short one is going on. The long one then takes over when the short one ends.
         while isWorking {
-            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return "stopped while another round was going on" }
         }
+        let waited = Int(now().timeIntervalSince(asked))
         isWorking = true
         defer { isWorking = false }
         await people?.mayBeStopped(false)
+        var reason: String?
         do {
             try await begin()
             while !Task.isCancelled, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue {
@@ -267,18 +273,53 @@ actor Darkroom {
                 // Last, because the photos matter most.
                 if step == .idle, !onlyRound, try await meet() { step = .met }
                 await onStep(step)
-                if step == .idle || onlyRound && round.isOver { break }
+                if step == .idle || onlyRound && round.isOver {
+                    reason = step == .idle ? whyIdle : "one more round is over"
+                    break
+                }
             }
         } catch {
             // A file could not be written. Nothing is lost: the next round starts from what is on disk.
+            let error = error as NSError
+            reason = "error \(error.domain) \(error.code)"
         }
         // Also when the time is up, so what was found isn't lost.
         if unmet != nil { await people?.rest() }
         await leaveOutHidden()
+        return account(reason ?? (Task.isCancelled ? "stopped" : "too warm"), waited: waited)
+    }
+
+    /// Why there was nothing more to do.
+    private var whyIdle: String {
+        if series != nil { return "in the middle of a series" }
+        if !hasRoom(forNew: true) { return "has made what he may today" }
+        if !hasRoom() { return "enough is waiting" }
+        let passed = turnBegan.map { now().timeIntervalSince($0) } ?? 0
+        return !unseen.isEmpty && passed >= pace.turn && passed < pace.every ? "resting" : "nothing left"
+    }
+
+    /// One line for the log. It never says which photos, where they were taken or who is in them.
+    private func account(_ reason: String, waited: Int) -> String {
+        let today = moment(now()).day
+        let made = suggestions.reversed().filter { moment(Date(timeIntervalSince1970: TimeInterval($0.createdAt))).day == today }.map { find in
+            let time = moment(Date(timeIntervalSince1970: TimeInterval(find.createdAt)))
+            let minute = (time.seconds + Int64(time.offset)) % 86_400 / 60
+            let developed = find.state == .waiting ? " \(find.photos.count { $0.recipe != nil })/\(find.photos.count)" : ""
+            return String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) + " \(find.kind.rawValue) \(find.state.rawValue)\(developed)"
+        }
+        return [
+            reason,
+            "made today: " + (made.isEmpty ? "none" : made.joined(separator: " + ")),
+            waited > 0 ? "waited \(waited) s for another round" : nil,
+            removed > 0 ? "removed \(removed) whose photos are gone" : nil,
+            failed.isEmpty ? nil : "\(failed.count) photos failed",
+            inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
+        ].compactMap { $0 }.joined(separator: "; ")
     }
 
     private func begin() async throws {
         failed = []
+        removed = 0
         videoFailed = []
         styles = [:]
         freedom = chosenFreedom()
@@ -301,6 +342,7 @@ actor Darkroom {
                       suggestion.photos.allSatisfy({ stable.contains($0.photo) && found[$0.photo] == nil }) {
                 // The user deleted the photo, so there is nothing to suggest.
                 try store.remove(suggestion)
+                removed += 1
             }
         }
         let needed = store.suggestions.values.filter { [.waiting, .shown, .kept].contains($0.state) || $0.undone(now: seconds) != nil }
@@ -831,11 +873,13 @@ actor Darkroom {
 
     /// Sends what has been counted, if the user said yes and a week has passed. It tries once a day at most,
     /// and nothing is taken out of the count unless `post` says that it was received.
-    func sendStatistics(from platform: Report.Platform, app: String, post: @Sendable (Report) async -> Bool) async throws {
+    /// `rightAway` doesn't wait for any of that, but still needs the yes. It is only for test builds (LATE-72).
+    func sendStatistics(from platform: Report.Platform, app: String, rightAway: Bool = false, post: @Sendable (Report) async -> Bool) async throws {
         let start = seconds
         // A clock that was set back must not stop it for good.
         let hasJustTried = store.tally.triedAt.map { (0..<86_400).contains(start - $0) } ?? false
-        guard !isSending, !hasJustTried, statistics.isDue(now: start) else { return }
+        let isTime = rightAway ? statistics.choice == true && !statistics.edits.isEmpty : !hasJustTried && statistics.isDue(now: start)
+        guard !isSending, isTime else { return }
         isSending = true
         defer { isSending = false }
 

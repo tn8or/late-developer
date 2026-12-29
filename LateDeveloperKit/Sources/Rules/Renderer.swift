@@ -14,6 +14,9 @@ public struct Picture: Sendable {
     }
 }
 
+/// In a detail that stands out this much, from 0 to 255, clarity brings out half as much as in a faint one.
+private let soft = 12.0
+
 /// Draws the result of a recipe. Works on a preview and on the full original alike,
 /// since a recipe has no sizes in pixels. A blurred background needs the `Depth` of the photo, and is left out without it. Runs on the processor, so it works in the background too.
 public struct Renderer: Sendable {
@@ -82,7 +85,8 @@ public struct Renderer: Sendable {
                             // What stands out as lighter gets less and less towards white, so clouds and hazy skies aren't washed out.
                             let near = min(light * toWhite, 1)
                             let room = detail > 0 ? 1 - near * near * near * near : 1
-                            let clearer = light + clarity * detail * room
+                            // What stands out a lot already gets a smaller share, so wood grain and fur don't turn harsh.
+                            let clearer = light + clarity * detail * room * soft / (soft + abs(detail))
                             // The same for all three, and never past the top of any, so the colour stays the same.
                             let scale = light < 1 ? 1 : Float(min(max(clearer / light, 0), 255 / Double(max(red, green, blue))))
                             red = min(red * scale, 255)
