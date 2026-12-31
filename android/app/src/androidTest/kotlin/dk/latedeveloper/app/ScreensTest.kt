@@ -67,6 +67,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Figure
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
@@ -595,8 +596,9 @@ class ScreensTest {
             "ready-names" to Page.Ready(Words(say("Found that trip with Ida, Karamel and Nougat from last September."), say("Five of them.")), photos),
             "look" to Page.Look(Review(listOf("a")), false, photos[0], photos[2]),
             "look-tall" to Page.Look(Review(listOf("a")), false, photos[1], photos[1]),
-            "look-series" to Page.Look(some, true, photos[2], photos[3], strip = strip),
-            "look-long-series" to Page.Look(far, true, photos[2], photos[3], strip = many.associateWith { photos[it.toInt() % 5] }),
+            "look-series" to Page.Look(some, true, photos[2], photos[3], strip = strip, copies = mapOf("a" to Copy.SAVED)),
+            "look-series-not-saved" to Page.Look(some.keep().keep(), true, photos[2], photos[3], strip = strip, copies = mapOf("a" to Copy.SAVED, "c" to Copy.FAILED)),
+            "look-long-series" to Page.Look(far, true, photos[2], photos[3], strip = many.associateWith { photos[it.toInt() % 5] }, copies = far.kept.associateWith { Copy.SAVED }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,

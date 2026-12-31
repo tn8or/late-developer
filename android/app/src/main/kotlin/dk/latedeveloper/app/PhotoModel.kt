@@ -5,6 +5,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Darkroom
 import dk.latedeveloper.darkroom.Place
 import dk.latedeveloper.darkroom.Visit
@@ -50,7 +51,7 @@ class PhotoModel(
     private val wake: () -> Unit,
 ) : Actions {
     private val room = darkroom.room
-    private val visit = Visit(room)
+    private val visit = Visit(room) { scope.launch(Dispatchers.Default) { it() } }
 
     /** Taps are dealt with one at a time and away from the screen's own thread, because some of them draw a photo. */
     private val taps = Dispatchers.Default.limitedParallelism(1)
@@ -65,12 +66,12 @@ class PhotoModel(
     }
 
     /** Null until the first page is ready. */
-    val page: StateFlow<Page?> = combine(visit.place, room.shelf.all, isWorking, access, language) { place, _, working, access, language ->
+    val page: StateFlow<Page?> = combine(visit.place, combine(room.shelf.all, room.copies) { _, copies -> copies }, isWorking, access, language) { place, copies, working, access, language ->
         visit.check()
-        Now(place, working, access, language)
+        Now(place, copies, working, access, language)
     }.transformLatest { page(it) }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private data class Now(val place: Place, val isWorking: Boolean, val access: Access, val language: Language)
+    private data class Now(val place: Place, val copies: Map<String, Map<String, Copy>>, val isWorking: Boolean, val access: Access, val language: Language)
 
     private suspend fun FlowCollector<Page>.page(now: Now) {
         when (val place = now.place) {
@@ -81,7 +82,7 @@ class PhotoModel(
                 if (page !is Page.Drying) break
                 delay(60_000)
             }
-            is Place.Look -> look(place)
+            is Place.Look -> look(place, now.copies[place.id].orEmpty())
             is Place.Done -> emit(Page.Done(place.id, place.review))
             Place.Saving -> emit(Page.Saving())
             Place.NotSaved -> emit(Page.Saving(failed = true))
@@ -158,7 +159,7 @@ class PhotoModel(
         developed(first.photo, first.recipe!!, 400)?.let { Page.Drying.Hanging(it, one.clarity) }
     }
 
-    private suspend fun FlowCollector<Page>.look(place: Place.Look) {
+    private suspend fun FlowCollector<Page>.look(place: Place.Look, copies: Map<String, Copy>) {
         val item = room.shelf[place.id] ?: return
         val key = place.review.current
         val recipe = item.photos.find { it.photo == key }?.recipe ?: return
@@ -168,6 +169,7 @@ class PhotoModel(
             strip = if (!isSeries) emptyMap() else item.photos.mapNotNull { photo ->
                 photo.recipe?.let { developed(photo.photo, it, STRIP_AT) }?.let { photo.photo to it }
             }.toMap(),
+            copies = copies,
         )
         // The old pictures stay until the new ones are there. Another photo starts empty.
         val shown = page.value as? Page.Look

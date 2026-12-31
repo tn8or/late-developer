@@ -35,6 +35,7 @@
     <string name="keep_all">Gem alle %1$s</string>
     <string name="keep_rest">Gem resten</string>
     <string name="original_stays">Originalen bliver, som den var.</string>
+    <string name="not_all_saved">Ikke alle er gemt endnu. Han prøver igen.</string>
     <string name="full_screen">Vis i fuld skærm</string>
 
     <!-- After a decision -->
@@ -69,6 +70,8 @@
     <string name="back">Tilbage</string>
     <string name="photo_number">Billede %1$d</string>
     <string name="photo_kept">Billede %1$d, gemt</string>
+    <string name="photo_saving">Billede %1$d, bliver gemt</string>
+    <string name="photo_not_saved">Billede %1$d, ikke gemt endnu</string>
     <string name="photo_binned">Billede %1$d, kasseret</string>
     <string name="compare">Sammenlign før og efter</string>
     <string name="developed_photo">Det fremkaldte billede</string>

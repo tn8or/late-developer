@@ -138,6 +138,97 @@ class VisitTest {
         assertEquals(photos.size - 1, album.saved.size)
     }
 
+    @Test fun `a photo in a series is saved as soon as it is kept, and only once`() = runBlocking {
+        val start = series()
+        visit.keep()
+        assertEquals(1, album.saved.size)
+        assertEquals(mapOf(start.review.current to Copy.SAVED), room.copies.value[start.id])
+        assertEquals(State.SHOWN, room.shelf[start.id]!!.state)
+        visit.keep()
+        assertEquals(2, album.saved.size)
+        visit.keepRest()
+        visit.moveOn()
+        assertEquals(State.SAVED, room.shelf[start.id]!!.state)
+        assertEquals(start.review.photos.size, album.saved.size)
+        assertTrue(room.copies.value.isEmpty())
+    }
+
+    @Test fun `a change of mind takes the copy away again, and nothing else`() = runBlocking {
+        val start = series()
+        visit.keep()
+        visit.keep()
+        val second = album.saved.last()
+        visit.pick(start.review.current)
+        visit.bin()
+        assertEquals(listOf(second), album.saved.toList())
+        assertNull(room.copies.value[start.id]!![start.review.current])
+    }
+
+    @Test fun `a change of mind while the copy is made leaves no copy either`() = runBlocking {
+        val start = series()
+        album.whileSaving = { room.keep(start.id, emptySet()) }
+        visit.keep()
+        assertTrue(album.saved.isEmpty())
+        assertTrue(room.copies.value.isEmpty())
+    }
+
+    @Test fun `a copy that can't be taken away is tried again`() = runBlocking {
+        val start = series()
+        visit.keep()
+        album.letsGo = false
+        visit.pick(start.review.current)
+        visit.bin()
+        assertEquals(1, album.saved.size)
+        album.letsGo = true
+        room.run()
+        assertTrue(album.saved.isEmpty())
+    }
+
+    @Test fun `a copy that fails says so, and is saved later`() = runBlocking {
+        val start = series()
+        album.works = false
+        visit.keep()
+        assertEquals(Copy.FAILED, room.copies.value[start.id]!![start.review.current])
+        album.works = true
+        room.run()
+        assertEquals(Copy.SAVED, room.copies.value[start.id]!![start.review.current])
+        assertEquals(1, album.saved.size)
+    }
+
+    @Test fun `what was kept is remembered when the user leaves halfway, also after a restart`() = runBlocking {
+        val start = series()
+        visit.keep()
+        visit.back()
+        assertEquals(Place.Front, visit.place.value)
+        val later = Darkroom(library, eyes, album, previews, folder, clock = { Moment(now, 0) }, seed = { 7uL })
+        val again = Visit(later).apply { look() }
+        val review = assertIs<Place.Look>(again.place.value).review
+        assertEquals(setOf(start.review.current), review.kept)
+        assertEquals(start.review.photos[1], review.current)
+        later.saveKept()
+        assertEquals(1, album.saved.size)
+        again.bin()
+        assertEquals(1, album.saved.size)
+    }
+
+    @Test fun `a saved copy stays when the original is deleted, and when the original is edited`() = runBlocking {
+        val start = series()
+        visit.keep()
+        visit.keep()
+        val (first, second) = album.saved.map { it.first }
+        val changed = library.entries.getValue(second)
+        changed.photo = changed.photo.copy(modified = 2)
+        changed.sighting = library.entries.getValue(1).sighting
+        library.entries.remove(first)
+        room.run()
+        assertEquals(State.SHOWN, room.shelf[start.id]!!.state)
+        now += 31 * DAY
+        room.run()
+        room.run()
+        assertEquals(State.SAVED, room.shelf[start.id]!!.state)
+        assertEquals(listOf(first, second), album.saved.map { it.first })
+    }
+
     @Test fun `putting one back from a series asks about it again`() = runBlocking {
         val first = series().review.current
         visit.bin()

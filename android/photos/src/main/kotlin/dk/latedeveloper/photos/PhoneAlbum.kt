@@ -32,12 +32,11 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
     private val resolver = context.contentResolver
 
     override suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String, depth: Depth?) {
-        val fileName = "Late Developer $name.jpg"
-        // Some gallery apps only look for a video if the name ends like this.
-        val movingName = "Late Developer $name MP.jpg"
-        val (finished, halfDone) = copies(fileName, movingName)
-        halfDone.forEach { resolver.delete(it, null, null) }
-        if (finished) return
+        val fileName = fileName(name)
+        val movingName = movingName(name)
+        val (halfDone, finished) = copies(fileName, movingName).partition { it.isHalfDone }
+        halfDone.forEach { resolver.delete(it.uri, null, null) }
+        if (finished.isNotEmpty()) return
 
         val folder = File(context.cacheDir, "saving").apply { mkdirs() }
         val file = File(folder, fileName)
@@ -53,19 +52,33 @@ class PhoneAlbum(private val context: Context, private val library: PhoneLibrary
         }
     }
 
-    /** If a finished copy exists, and what an interrupted run left behind. */
-    private fun copies(vararg fileNames: String): Pair<Boolean, List<Uri>> {
-        var finished = false
-        val halfDone = mutableListOf<Uri>()
+    /** Android lets an app delete the files it made itself without asking the user. */
+    override suspend fun remove(name: String) = withContext(Dispatchers.IO) {
+        try {
+            copies(fileName(name), movingName(name)).forEach { resolver.delete(it.uri, null, null) }
+        } catch (e: SecurityException) {
+            throw IOException(e)
+        }
+    }
+
+    private fun fileName(name: String) = "Late Developer $name.jpg"
+    /** Some gallery apps only look for a video if the name ends like this. */
+    private fun movingName(name: String) = "Late Developer $name MP.jpg"
+
+    /** [isHalfDone] if an interrupted run left it behind. */
+    private class Found(val uri: Uri, val isHalfDone: Boolean)
+
+    private fun copies(vararg fileNames: String): List<Found> {
+        val found = mutableListOf<Found>()
         val query = Bundle().apply {
             putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, "${Media.RELATIVE_PATH} = ? AND ${Media.DISPLAY_NAME} IN (${fileNames.joinToString { "?" }})")
             putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(FOLDER, *fileNames))
             putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
         }
         resolver.query(PhoneLibrary.COLLECTION, arrayOf(Media._ID, Media.IS_PENDING), query, null)?.use { rows ->
-            while (rows.moveToNext()) if (rows.getInt(1) == 0) finished = true else halfDone += PhoneLibrary.uri(rows.getLong(0))
+            while (rows.moveToNext()) found += Found(PhoneLibrary.uri(rows.getLong(0)), isHalfDone = rows.getInt(1) != 0)
         }
-        return finished to halfDone
+        return found
     }
 
     private suspend fun draw(photo: LibraryPhoto, recipe: Recipe, depth: Depth?, file: File) = withContext(Dispatchers.Default) {
