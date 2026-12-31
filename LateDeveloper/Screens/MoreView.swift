@@ -24,6 +24,9 @@ struct MoreView: View {
                 } footer: {
                     Text("Put something back within 30 days and he’ll develop it again.")
                 }
+                Section { EditOriginalToggle(model: model) } footer: {
+                    Text("No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you say no, or have edited the photo yourself, he saves a copy.")
+                }
                 #if os(macOS)
                 Section { OpenAtLoginToggle() } footer: { Text("Otherwise he only works after you’ve opened the app yourself.") }
                 #endif
@@ -55,6 +58,14 @@ struct MoreView: View {
         .frame(width: 460, height: 520)
         .onAppear { LoginItem.shared.refresh() }
         #endif
+    }
+}
+
+private struct EditOriginalToggle: View {
+    let model: DarkroomModel
+
+    var body: some View {
+        Toggle("Edit the original instead of saving a copy", isOn: Binding { model.saving == .edit } set: { model.choose($0 ? .edit : .copy) })
     }
 }
 

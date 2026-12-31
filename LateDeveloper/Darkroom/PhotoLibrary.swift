@@ -28,7 +28,15 @@ enum PhotoLibraryError: Error {
     case inCloud
 }
 
-/// The user's photos. Reads originals and adds copies, and can't change or delete anything.
+/// A finished photo in a file, to put on the original.
+struct DevelopedPhoto: Sendable {
+    var id: String
+    var file: URL
+    var recipe: Recipe
+}
+
+/// The user's photos. Reads originals and adds copies. It only changes an original if the user has chosen that, in a way Photos can take back,
+/// and never deletes one.
 protocol PhotoLibrary: Sendable {
     /// Whether the user lets the app see any photos. If not, there are none.
     var isAllowed: Bool { get }
@@ -48,19 +56,30 @@ protocol PhotoLibrary: Sendable {
     func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) async throws -> String?
     /// Deletes a copy that `save` made, and nothing else. Photos asks the user first, and a no is an error.
     func removeCopy(_ id: String) async throws
+    /// Whether the photo can be edited without losing something the user or the camera did to it. If not, it gets a copy.
+    func mayEdit(_ id: String) async -> Bool
+    /// Puts the developed photos on the originals. Photos asks the user once for all of them, and a no is an error.
+    /// Gives the ids of those that were edited. The others couldn't be made ready.
+    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String>
+    /// Brings the original back, if `edit` was the last to change it. Photos asks the user first, and a no is an error.
+    func undoEdit(_ id: String) async throws
     /// Adds a new photo that has no original in the library. Works without access to the user's photos.
     func add(_ copy: Data, taken: Date) async throws
     /// Identities that hold across the user's devices. A photo without one is left out.
     func stableIDs(for ids: [String]) async -> [String: String]
     func ids(forStable stableIDs: [String]) async -> [String: String]
-    /// When photos were last edited. One that is as the camera took it is left out.
+    /// When the user last edited photos. One that is as the camera took it is left out, and so is one that only this app has edited.
     func edited(_ ids: [String]) async -> [String: Date]
 }
 
 extension PhotoLibrary {
     var isAllowed: Bool { true }
     func edited(_ ids: [String]) async -> [String: Date] { [:] }
-    // Made-up libraries have no videos.
+    // Made-up libraries only take copies.
+    func mayEdit(_ id: String) async -> Bool { false }
+    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> { throw PhotoLibraryError.notSaved }
+    func undoEdit(_ id: String) async throws { throw PhotoLibraryError.notSaved }
+    // Nor have they videos.
     func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame] { [] }
     func frame(of id: String, at seconds: Double, mayDownload: Bool) async throws -> CGImage { throw PhotoLibraryError.missing }
 }

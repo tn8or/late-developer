@@ -58,7 +58,7 @@ struct LookScreen: View {
                 }
                 .buttonStyle(TextButton())
             }
-            (model.failedCopies.isEmpty ? Text("Your original stays as it was.") : Text("Not all are saved yet. He’ll try again.")).font(.small).frame(maxWidth: .infinity)
+            note.font(.small).frame(maxWidth: .infinity)
         }
         .overlay(alignment: .topLeading) {
             CornerButton(title: "Back", symbol: "chevron.left") { Task { await model.close() } }
@@ -74,6 +74,12 @@ struct LookScreen: View {
             words = await model.found(suggestion)
             if isSeries { dates = await model.dates(of: suggestion) }
         }
+    }
+
+    private var note: Text {
+        if !model.failedCopies.isEmpty { return Text("Not all are saved yet. He’ll try again.") }
+        if model.saving == .copy { return Text("Your original stays as it was.") }
+        return isSeries ? Text("He edits the originals when you’re done here.") : Text("He edits the original. You can always get it back.")
     }
 
     private var name: String {
@@ -140,6 +146,7 @@ struct LookScreen: View {
         switch verdicts.isKept(photo) {
         case true where model.savedCopies.contains(photo): Text("Photo \(number), kept")
         case true where model.failedCopies.contains(photo): Text("Photo \(number), not saved yet")
+        case true where model.saving == .edit: Text("Photo \(number), saved when you’re done")
         case true: Text("Photo \(number), being saved")
         case false: Text("Photo \(number), binned")
         default: Text("Photo \(number)")

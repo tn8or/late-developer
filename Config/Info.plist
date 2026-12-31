@@ -28,11 +28,11 @@
 		</dict>
 	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Late Developer saves the developed copy next to your other photos. Your original is never changed.</string>
+	<string>Late Developer saves the developed copy next to your other photos. Your original is only changed if you ask for it.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Late Developer looks for photos you'd forgotten about and develops a copy, all on this device. Your originals are never changed.</string>
+	<string>Late Developer looks for photos you'd forgotten about and develops a copy, all on this device. Your originals are only changed if you ask for it.</string>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
 	<key>UIAppFonts</key>

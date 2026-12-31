@@ -38,7 +38,7 @@ struct ApplePhotos: PhotoLibrary {
     func edited(_ ids: [String]) async -> [String: Date] {
         guard isAllowed, !ids.isEmpty else { return [:] }
         // The date also moves when a photo becomes a favourite, so on its own it doesn't say that the picture has changed.
-        let changed = Self.list(PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)).filter(\.hasAdjustments)
+        let changed = Self.list(PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)).filter { $0.hasAdjustments && !Self.hasOwnEdit($0) }
         return Dictionary(changed.compactMap { asset in asset.modificationDate.map { (asset.localIdentifier, $0) } }) { first, _ in first }
     }
 
@@ -47,6 +47,7 @@ struct ApplePhotos: PhotoLibrary {
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat   // calls back exactly once
         options.resizeMode = .fast
+        options.version = Self.hasOwnEdit(asset) ? .unadjusted : .current
         options.isNetworkAccessAllowed = mayDownload
         let size = CGSize(width: longestSide, height: longestSide)
         /// Photos may answer with the small version it keeps on the phone when the photo itself is in iCloud.
@@ -104,7 +105,7 @@ struct ApplePhotos: PhotoLibrary {
         let asset = try Self.asset(id)
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
-        options.version = .current
+        options.version = Self.hasOwnEdit(asset) ? .unadjusted : .current
         options.isNetworkAccessAllowed = mayDownload
         let data: Data? = await withCheckedContinuation { continuation in
             PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in
@@ -163,7 +164,7 @@ struct ApplePhotos: PhotoLibrary {
         })
     }
 
-    private static func asset(_ id: String) throws -> PHAsset {
+    static func asset(_ id: String) throws -> PHAsset {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw PhotoLibraryError.missing }
         return asset
     }
