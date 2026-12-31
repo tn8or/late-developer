@@ -1,0 +1,127 @@
+import CoreImage
+import Photos
+import Rules
+
+/// Puts the developed photo on the user's own photo, as an edit. Photos keeps the untouched one, and "Revert to Original" brings it back.
+/// Only done when the user has asked for it, see `Saving`.
+extension ApplePhotos {
+    /// Not the name that the copies carry, because there the app made the whole photo.
+    private static let format = "dk.latedeveloper.app.original"
+
+    /// Whether what Photos shows now is this app's edit of the user's own photo. Then the app looks at the photo below it,
+    /// or it would develop what is developed already.
+    static func hasOwnEdit(_ asset: PHAsset) -> Bool { asset.hasAdjustments && asset.adjustmentFormatIdentifier == format }
+
+    /// Photos only keeps the first version and the last. So an edit on top of what the user or the camera did would lose that for good.
+    func mayEdit(_ id: String) async -> Bool {
+        guard isAllowed, let asset = try? Self.asset(id) else { return false }
+        return Self.mayEdit(asset)
+    }
+
+    private static func mayEdit(_ asset: PHAsset) -> Bool {
+        asset.canPerform(.content) && (!asset.hasAdjustments || hasOwnEdit(asset))
+    }
+
+    /// All in one change, because Photos asks the user about each change.
+    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> {
+        var ready: [Ready] = []
+        for photo in photos {
+            if let edit = try? await Self.ready(photo, mayDownload: mayDownload) { ready.append(edit) }
+        }
+        let edits = ready
+        if edits.isEmpty { return [] }
+        try await PHPhotoLibrary.shared().performChanges {
+            for edit in edits { PHAssetChangeRequest(for: edit.asset).contentEditingOutput = edit.output }
+        }
+        return Set(edits.map(\.asset.localIdentifier))
+    }
+
+    func undoEdit(_ id: String) async throws {
+        guard isAllowed else { throw PhotoLibraryError.notSaved }
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject, asset.hasAdjustments else { return }
+        // The user has done more to it since, and that would be lost.
+        guard Self.hasOwnEdit(asset) else { throw PhotoLibraryError.notSaved }
+        // Photos can only go back to an original that is on this device.
+        for part in PHAssetResource.assetResources(for: asset) where [.photo, .alternatePhoto, .pairedVideo].contains(part.type) {
+            try await Self.fetch(part)
+        }
+        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).revertAssetContentToOriginal() }
+    }
+
+    /// Handed over once and used in one place, which the compiler can't see.
+    private struct Ready: @unchecked Sendable {
+        var asset: PHAsset
+        var output: PHContentEditingOutput
+    }
+
+    private struct Input: @unchecked Sendable { var input: PHContentEditingInput? }
+
+    private static func ready(_ photo: DevelopedPhoto, mayDownload: Bool) async throws -> Ready {
+        let asset = try asset(photo.id)
+        guard mayEdit(asset), let input = await input(for: asset, mayDownload: mayDownload).input else { throw PhotoLibraryError.unreadable }
+        let output = PHContentEditingOutput(contentEditingInput: input)
+        output.adjustmentData = PHAdjustmentData(formatIdentifier: format, formatVersion: "1", data: Data("developed".utf8))
+        if asset.mediaSubtypes.contains(.photoLive) {
+            // Better not at all than to make a still of a Live Photo.
+            guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw PhotoLibraryError.notSaved }
+            try await develop(live, photo, to: output)
+        } else {
+            try FileManager.default.copyItem(at: photo.file, to: output.renderedContentURL(for: .heic))
+        }
+        return Ready(asset: asset, output: output)
+    }
+
+    private static func input(for asset: PHAsset, mayDownload: Bool) async -> Input {
+        let options = PHContentEditingInputRequestOptions()
+        options.isNetworkAccessAllowed = mayDownload
+        // With a yes Photos hands over the untouched photo.
+        options.canHandleAdjustmentData = { $0.formatIdentifier == format }
+        return await withCheckedContinuation { continuation in
+            let once = Once(continuation)
+            let request = asset.requestContentEditingInput(with: options) { input, _ in once.resume(Input(input: input)) }
+            Task {
+                // As with pictures, there may never be an answer.
+                try? await Task.sleep(for: .seconds(120))
+                if once.resume(Input()) { asset.cancelContentEditingInputRequest(request) }
+            }
+        }
+    }
+
+    /// The photo is developed already. The video gets the same recipe, one frame at a time.
+    private static func develop(_ live: PHLivePhotoEditingContext, _ photo: DevelopedPhoto, to output: PHContentEditingOutput) async throws {
+        guard let still = CIImage(contentsOf: photo.file) else { throw PhotoLibraryError.unreadable }
+        // Photos hands over the pictures the way the camera stored them, and wants them back like that.
+        let turn = live.orientation, recipe = photo.recipe, drawing = CIContext()
+        live.frameProcessor = { frame, _ in
+            let upright = frame.type == .photo ? still : LiveVideo.developed(frame.image.oriented(turn), recipe, drawing)
+            return upright.map { $0.oriented(turn.back) }.map { $0.transformed(by: CGAffineTransform(translationX: -$0.extent.minX, y: -$0.extent.minY)) }
+        }
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            live.saveLivePhoto(to: output, options: nil) { isSaved, error in
+                if isSaved { done.resume() } else { done.resume(throwing: error ?? PhotoLibraryError.notSaved) }
+            }
+        }
+    }
+
+    /// Brings a file to this device, where Photos keeps it.
+    private static func fetch(_ part: PHAssetResource) async throws {
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = true
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            PHAssetResourceManager.default().requestData(for: part, options: options) { _ in } completionHandler: { error in
+                if let error { done.resume(throwing: error) } else { done.resume() }
+            }
+        }
+    }
+}
+
+private extension CGImagePropertyOrientation {
+    /// The turn that undoes this one.
+    var back: Self {
+        switch self {
+        case .left: .right
+        case .right: .left
+        default: self
+        }
+    }
+}

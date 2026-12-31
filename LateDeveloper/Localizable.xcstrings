@@ -2133,6 +2133,86 @@
           }
         }
       }
+    },
+    "No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you say no, or have edited the photo yourself, he saves a copy." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen dubletter, og albummer bliver, som de er. Med iCloud-billeder ændrer billedet sig også på dine andre enheder. Du kan altid vende tilbage til originalen i Fotos. Fotos spørger dig hver gang. Siger du nej, eller har du selv redigeret billedet, gemmer han en kopi."
+          }
+        }
+      }
+    },
+    "Edit the original instead of saving a copy" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ret originalen i stedet for at gemme en kopi"
+          }
+        }
+      }
+    },
+    "You can always get the original back." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan altid få originalen tilbage."
+          }
+        }
+      }
+    },
+    "Nearly there." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Næsten færdig."
+          }
+        }
+      }
+    },
+    "Photos will ask you first. Say no, and he saves a copy instead." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos spørger dig først. Siger du nej, gemmer han en kopi i stedet."
+          }
+        }
+      }
+    },
+    "He edits the originals when you’re done here." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han retter originalerne, når du er færdig her."
+          }
+        }
+      }
+    },
+    "He edits the original. You can always get it back." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han retter originalen. Du kan altid få den tilbage."
+          }
+        }
+      }
+    },
+    "Photo %lld, saved when you’re done" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billede %lld, bliver gemt, når du er færdig"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

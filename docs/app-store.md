@@ -66,7 +66,7 @@ He can learn who's who, too, if you say yes. He groups the people and animals he
 
 You're still the one deciding:
 
-• The original is left alone. What you keep is saved as a copy next to it.
+• The original is left alone. What you keep is saved as a copy next to it. If you'd rather have the original edited, you can choose that, and still get it back.
 • Not a fan of the crop? Undo it.
 • Binned one by mistake? You've got 30 days to change your mind.
 • He learns from what you keep and what you bin.
@@ -122,7 +122,7 @@ Han kan også lære, hvem der er hvem, hvis du siger ja til det. Han samler de m
 
 Det er stadig dig, der bestemmer:
 
-• Originalen rører han ikke. Det, du gemmer, bliver lagt som en kopi ved siden af.
+• Originalen rører han ikke. Det, du gemmer, bliver lagt som en kopi ved siden af. Vil du hellere have originalen rettet, kan du vælge det, og du kan stadig få den tilbage.
 • Er du ikke vild med beskæringen, så fortryder du den bare.
 • Kom du til at kassere et billede? Du har 30 dage til at fortryde.
 • Han lærer af, hvad du gemmer, og hvad du kasserer.
@@ -152,7 +152,7 @@ After that it works in the background with BGProcessingTask while the iPhone or 
 
 Recognising people and animals is off until the user says yes under More > People and animals. Faces are compared with Apple's MediaIntelligence framework, and animals with two models in the app, all on the device. The face data and the names stay on that device, are left out of backups and are never sent to anyone. "Forget everyone" deletes them all at once.
 
-All the photo work is done on the device, and the original is never changed. The only thing the app sends is anonymous counts of edits, and only if the user has said yes.
+All the photo work is done on the device. What the user keeps is saved as a copy. Under More the user can choose to have the original edited instead (off by default): iOS asks before each change, and "Revert to Original" in Photos undoes it. The only thing the app sends is anonymous counts of edits, and only if the user has said yes.
 ```
 
 ## Pictures

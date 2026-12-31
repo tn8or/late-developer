@@ -18,7 +18,7 @@ scene_alt = "Dodge, en lille filmrulle i forklæde, fremkalder et billede under 
 [compare]
 heading = "Rettede det op. Løftede skyggerne. Lige tilpas."
 text = "Dodge arbejder med lys, farve og beskæring. Hvis han må for dig, leder han også videoen i et rystet Live Photo igennem efter et skarpere øjeblik. Du vælger selv, hvor langt han må gå."
-more = "Gem det, eller kassér det. Du har 30 dage til at fortryde, og originalen rører han ikke."
+more = "Gem det, eller kassér det. Du har 30 dage til at fortryde, og originalen rører han kun, hvis du beder om det."
 note = "Træk i håndtaget for at sammenligne på et foto fra udviklerens egen telefon."
 alt = "En orange kanin med hængeører ligger på et træhus i sin løbegård"
 before = "Før"
@@ -35,7 +35,7 @@ heading = "Dine billeder kommer ikke på nettet. Ikke via os."
 text = "Alt bliver fremkaldt på din egen enhed. Vi har ikke noget sted at gøre af dine billeder, selv hvis vi ville have dem."
 link = "Læs privatlivspolitikken"
 points = [
-  "Originalen bliver aldrig ændret.",
+  "Originalen bliver kun ændret, hvis du beder om det, og så kan du få den tilbage.",
   "Ingen konto, ingen reklamer og ingen sporing.",
   "Du kan hjælpe Dodge med anonym statistik om hans rettelser. Den er slået fra, til du siger ja.",
   "Siger du ja, lærer han menneskerne og dyrene på dine billeder at kende. Han spørger, hvad de hedder, og kan fortælle dig, hvem der er med på et billede. Ansigter og navne bliver på din enhed.",

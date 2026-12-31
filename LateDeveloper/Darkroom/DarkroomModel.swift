@@ -38,6 +38,8 @@ final class DarkroomModel {
     private(set) var statistics = Statistics()
     /// How far the user lets him go.
     private(set) var freedom: Freedom
+    /// Whether what is kept becomes a copy or an edit of the original.
+    private(set) var saving: Saving
     /// Nil if the darkroom doesn't look for anyone.
     let people: PeopleModel?
 
@@ -76,6 +78,7 @@ final class DarkroomModel {
         self.requestPhotos = requestPhotos
         self.requestNotifications = requestNotifications
         freedom = .chosen(in: defaults)
+        saving = .chosen(in: defaults)
         isAllowed = [.authorized, .limited].contains(access())
         wasAsked = access() != .notDetermined
     }
@@ -185,7 +188,7 @@ final class DarkroomModel {
         let tally = WorkTally()
         tally.start()
         var entry = WakeEntry(source: .open, start: .now, state: .current())
-        entry.detail = await darkroom.work { step in
+        entry.detail = await darkroom.work(mayAsk: { [weak self] in await self?.isVisiting ?? false }) { step in
             await tally.add(step)
             await self.refresh()
         }
@@ -221,6 +224,7 @@ final class DarkroomModel {
     func take(_ file: URL) async {
         await settle()   // answers on the screen it replaces
         openID = nil
+        await darkroom?.close()
         couldNotRead = false
         isTaking = true
         defer { isTaking = false }
@@ -304,6 +308,9 @@ final class DarkroomModel {
         // A quiet moment: the answer is given, and there is no photo on screen.
         asksAboutStatistics = await darkroom?.shouldAskAboutStatistics ?? false
         openID = nil
+        await darkroom?.close()
+        // Those that are kept halfway through a series were waiting for this.
+        if saving == .edit, !isFinal, !verdicts.keep.isEmpty { Task { await work() } }
         // One question at a time.
         if !asksAboutStatistics { await people?.askOnTheWay() }
     }
@@ -319,6 +326,13 @@ final class DarkroomModel {
         guard freedom.isReady, freedom != self.freedom else { return }
         freedom.choose(in: defaults)
         self.freedom = freedom
+        Task { await work() }
+    }
+
+    /// Counts for what is saved from now on. What is saved already stays as it is.
+    func choose(_ saving: Saving) {
+        saving.choose(in: defaults)
+        self.saving = saving
         Task { await work() }
     }
 
@@ -397,5 +411,19 @@ extension Freedom {
     private static let key = "freedom"
 
     static func chosen(in defaults: UserDefaults) -> Freedom { chosen(defaults.string(forKey: key)) }
+    func choose(in defaults: UserDefaults) { defaults.set(rawValue, forKey: Self.key) }
+}
+
+/// What happens to a photo that is kept. Only on iPhone, iPad and Mac, because Android has no way back to the original.
+enum Saving: String, Sendable {
+    /// A new photo next to the original.
+    case copy
+    /// An edit of the original, which Photos can take back.
+    case edit
+
+    private static let key = "saving"
+
+    static func chosen(in defaults: UserDefaults) -> Saving { defaults.string(forKey: key).flatMap(Saving.init) ?? .copy }
+    /// Kept on this device.
     func choose(in defaults: UserDefaults) { defaults.set(rawValue, forKey: Self.key) }
 }

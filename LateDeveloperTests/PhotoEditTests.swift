@@ -1,0 +1,117 @@
+import AVFoundation
+import Foundation
+import Photos
+import Rules
+import Testing
+@testable import LateDeveloper
+
+/// Edits of originals, in the machine's own library. The photos are drawn, and added by the test itself.
+extension ApplePhotosTests {
+    @Test func anOriginalIsEditedInPlaceAndCanBeBroughtBack() async throws {
+        let library = ApplePhotos(), photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        let picture = Picture(width: 1_600, height: 1_200, rgba: (0..<1_600 * 1_200).flatMap { [UInt8($0 % 1_600 / 8), 90, 120, 255] })
+        try picture.file(quality: 0.9).write(to: photo)
+        let id = try await add(photo)
+        #expect(await library.mayEdit(id))
+        let file = try developedFile(photo)
+        #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
+
+        let edited = try asset(id)
+        #expect(edited.pixelWidth == 1_600 && edited.pixelHeight == 900, "Photos shows the developed picture")
+        #expect(ApplePhotos.hasOwnEdit(edited))
+        #expect(try await part(.photo, of: edited) == Data(contentsOf: photo), "the original is below, byte for byte")
+        #expect(await library.photos().contains { $0.id == id }, "it is still the user's own photo")
+        // The app goes on from the untouched photo, or it would develop what is developed.
+        #expect(try Picture(file: await library.original(of: id, mayDownload: false)).height == 1_200)
+        let seen = try await library.picture(of: id, longestSide: 800, mayDownload: false)
+        #expect(abs(Double(seen.width) / Double(seen.height) - 4.0 / 3) < 0.02)
+        #expect(await library.edited([id]).isEmpty, "the user hasn't edited it")
+
+        // Once more, which replaces the first.
+        #expect(await library.mayEdit(id))
+        #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
+        #expect(try asset(id).pixelHeight == 900)
+
+        try await library.undoEdit(id)
+        #expect(try asset(id).pixelHeight == 1_200)
+        #expect(try !asset(id).hasAdjustments)
+        try await library.undoEdit(id)   // nothing left to undo is no error
+    }
+
+    @Test func whatTheUserHasEditedIsLeftAlone() async throws {
+        let library = ApplePhotos(), photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        try Picture(width: 800, height: 600, rgba: (0..<800 * 600).flatMap { [UInt8($0 % 800 / 4), 90, 120, 255] }).file(quality: 0.9).write(to: photo)
+        let id = try await add(photo), file = try developedFile(photo)
+        try await editElsewhere(id, with: file)
+        #expect(await !library.mayEdit(id))
+        #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false).isEmpty)
+        await #expect(throws: PhotoLibraryError.self) { try await library.undoEdit(id) }
+        #expect(try asset(id).pixelHeight == 450, "as the user left it")
+        #expect(await library.edited([id]).count == 1)
+    }
+
+    /// Stored on its side, as from an iPhone held upright, and stored upright.
+    @Test(arguments: [true, false]) func aLivePhotoEditedInPlaceStaysOne(isOnItsSide: Bool) async throws {
+        let library = ApplePhotos(), (id, photo, video) = try await addLivePhoto(isOnItsSide: isOnItsSide)
+        #expect(try asset(id).pixelHeight == 640)
+        let file = try developedFile(photo)
+        #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
+
+        let edited = try asset(id)
+        #expect(edited.mediaSubtypes.contains(.photoLive))
+        #expect(edited.pixelWidth == 480 && edited.pixelHeight == 480)
+        #expect(await livePhoto(edited) != nil, "Photos can play it")
+        #expect(try await part(.photo, of: edited) == Data(contentsOf: photo))
+        #expect(try await part(.pairedVideo, of: edited) == Data(contentsOf: video))
+
+        // Dark at the top and lighter further down.
+        let still = try Picture(file: await part(.fullSizePhoto, of: edited))
+        #expect(still.width == 480 && still.height == 480)
+        #expect(colour(still, 0.1)[0] < 60 && colour(still, 0.9)[0] > 110, "\(colour(still, 0.1)) \(colour(still, 0.9))")
+        // Red at the top and blue at the bottom.
+        let movie = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+        try await part(.fullSizePairedVideo, of: edited).write(to: movie)
+        let frame = try Picture(await videoFrame(in: movie, at: 0.5))
+        print("➜ on its side \(isOnItsSide): video \(frame.width)x\(frame.height), \(colour(frame, 0.1)) \(colour(frame, 0.95))")
+        #expect(frame.width == frame.height)
+        #expect(colour(frame, 0.1)[0] > 150 && colour(frame, 0.95)[2] > 150)
+        #expect(try await AVURLAsset(url: movie).loadTracks(withMediaType: .audio).count == 1)
+
+        // The app still sees the untouched video.
+        #expect(try await library.frame(of: id, at: 0.5, mayDownload: false).height == 320)
+
+        try await library.undoEdit(id)
+        let reverted = try asset(id)
+        #expect(reverted.mediaSubtypes.contains(.photoLive) && reverted.pixelHeight == 640)
+    }
+
+    private func colour(_ picture: Picture, _ down: Double) -> [UInt8] {
+        let start = (Int(Double(picture.height) * down) * picture.width + picture.width / 2) * 4
+        return Array(picture.rgba[start..<start + 3])
+    }
+
+    private func asset(_ id: String) throws -> PHAsset {
+        try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
+    }
+
+    private func developedFile(_ photo: URL) throws -> URL {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        try developed(photo).write(to: file)
+        return file
+    }
+
+    /// The way another app would.
+    private func editElsewhere(_ id: String, with file: URL) async throws {
+        let asset = try asset(id)
+        nonisolated(unsafe) let output: PHContentEditingOutput = try await withCheckedThrowingContinuation { done in
+            asset.requestContentEditingInput(with: nil) { input, _ in
+                guard let input else { return done.resume(throwing: PhotoLibraryError.unreadable) }
+                nonisolated(unsafe) let output = PHContentEditingOutput(contentEditingInput: input)
+                done.resume(returning: output)
+            }
+        }
+        output.adjustmentData = PHAdjustmentData(formatIdentifier: "test", formatVersion: "1", data: Data("mine".utf8))
+        try FileManager.default.copyItem(at: file, to: output.renderedContentURL(for: .heic))
+        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).contentEditingOutput = output }
+    }
+}

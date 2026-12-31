@@ -34,6 +34,8 @@ The app keeps this in its own storage on your device:
 
 When you keep a photo, a copy is saved in your photo library with the original’s date and place. From then on it is treated like your other photos. If you use iCloud Photos or Google Photos, it goes there too.
 
+On an iPhone, iPad or Mac you can choose to have the original edited instead. It is off until you turn it on, and Apple asks you before each change. Photos keeps the original, so you can bring it back. With iCloud Photos the edit goes to your other devices too.
+
 If a photo is only in iCloud, your phone fetches it from Apple when it’s needed. That is between your phone and Apple.
 
 Recipes and choices may be part of your phone’s own backup, if you have one. Previews, shared photos and the notes on each photo are left out.

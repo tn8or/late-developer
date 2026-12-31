@@ -18,7 +18,7 @@ scene_alt = "Dodge, a small film canister in an apron, develops a photo under a 
 [compare]
 heading = "Straightened it up. Lifted the shadows. Stopped there."
 text = "Dodge works with light, colour and crop. If you let him, he’ll also go through the video in a shaken Live Photo to find a sharper moment. You choose how far he can go."
-more = "Keep it or bin it. You’ve got 30 days to change your mind, and he never touches the original."
+more = "Keep it or bin it. You’ve got 30 days to change your mind, and he leaves the original alone unless you say otherwise."
 note = "Drag the handle to compare, on a photo from the developer’s own phone."
 alt = "An orange lop-eared rabbit lying on a wooden hutch in its run"
 before = "Before"
@@ -35,7 +35,7 @@ heading = "Your photos don’t go online. Not through us."
 text = "Everything is developed on your own device. There’s nowhere for us to put your photos even if we wanted them."
 link = "Read the privacy policy"
 points = [
-  "The original is never changed.",
+  "The original is only changed if you ask for it, and then you can get it back.",
   "No account, no ads and no tracking.",
   "You can help Dodge with anonymous statistics about his edits. They are off until you say yes.",
   "If you say yes, he gets to know the people and animals in your photos. He asks what they’re called, and can tell you who’s in a photo. Faces and names stay on your device.",

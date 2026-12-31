@@ -20,11 +20,11 @@ extension ApplePhotos {
         return try await videoFrame(in: file, at: seconds)
     }
 
-    /// A copy of the video, which the caller deletes. If the user has edited the photo, it is the edited video.
+    /// A copy of the video, which the caller deletes. If the user has edited the photo, it is the edited video, but never the one this app made.
     private static func video(of id: String, mayDownload: Bool) async throws -> URL {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw PhotoLibraryError.missing }
         let resources = PHAssetResource.assetResources(for: asset)
-        let isEdited = resources.contains { $0.type == .adjustmentData }
+        let isEdited = !hasOwnEdit(asset) && resources.contains { $0.type == .adjustmentData }
         guard let video = resources.first(where: { $0.type == (isEdited ? .fullSizePairedVideo : .pairedVideo) })
         else { throw PhotoLibraryError.missing }
         let options = PHAssetResourceRequestOptions()

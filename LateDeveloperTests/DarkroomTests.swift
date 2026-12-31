@@ -182,6 +182,24 @@ private actor FakeLibrary: PhotoLibrary {
         if keepsCopies { throw PhotoLibraryError.notSaved }
         removed.append(id)
     }
+    /// Each time Photos would have asked the user, with the ids of the photos it was about.
+    private(set) var asked: [Set<String>] = []
+    private(set) var originals: [String: Data] = [:]
+    private var saysNo = false
+    private var cannotEdit: Set<String> = []
+    func refuseEdits() { saysNo = true }
+    func set(cannotEdit: Set<String>) { self.cannotEdit = cannotEdit }
+    func mayEdit(_ id: String) -> Bool { !cannotEdit.contains(id) }
+    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) throws -> Set<String> {
+        asked.append(Set(photos.map(\.id)))
+        if saysNo { throw PhotoLibraryError.notSaved }
+        for photo in photos { originals[photo.id] = try Data(contentsOf: photo.file) }
+        return Set(photos.map(\.id))
+    }
+    func undoEdit(_ id: String) throws {
+        if saysNo { throw PhotoLibraryError.notSaved }
+        originals[id] = nil
+    }
     func add(_ copy: Data, taken: Date) { added.append((copy, taken)) }
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, "cloud:\($0)") }) }
     func ids(forStable stableIDs: [String]) async -> [String: String] {
@@ -948,6 +966,82 @@ struct DarkroomTests {
         #expect(await darkroom.copies(of: trip.id).saved == [first])
     }
 
+    /// A trip on screen, for someone who wants the originals edited.
+    private func shownTripToEdit() async throws -> (Darkroom, FakeLibrary, Suggestion, [String]) {
+        let library = FakeLibrary(library())
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, saving: { .edit })
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        try await darkroom.show(trip.id)
+        return (darkroom, library, trip, trip.photos.map { String($0.photo.dropFirst(6)) })
+    }
+
+    @Test func theOriginalsOfASeriesAreEditedTogether() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        _ = try await darkroom.keep(trip.id, [trip.photos[0].photo])
+        await darkroom.work(mayAsk: { true })
+        #expect(await library.asked.isEmpty, "Photos would ask about each one")
+
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.work()
+        #expect(await library.asked == [Set(ids)])
+        #expect(await library.saved.isEmpty, "no copies")
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+        let edited = try #require(await library.originals[ids[0]])
+        #expect(try Picture(file: edited).width > 500, "made from the original, not the preview")
+        await darkroom.work()
+        #expect(await library.asked.count == 1, "never edited twice")
+    }
+
+    @Test func noOriginalIsEditedWhileNobodyIsThereToAnswer() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.work(mayAsk: { false })
+        #expect(await library.asked.isEmpty)
+        #expect(await library.saved.isEmpty)
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .kept)
+        await darkroom.work(mayAsk: { true })
+        #expect(await library.asked == [Set(ids)])
+    }
+
+    @Test func aNoToTheEditGivesCopies() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        await library.refuseEdits()
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.work(mayAsk: { true })
+        #expect(await library.asked.count == 1, "asked once and not again")
+        #expect(await Set(library.saved.map(\.id)) == Set(ids))
+        #expect(await library.originals.isEmpty)
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+    }
+
+    @Test func aPhotoTheUserHasEditedGetsACopy() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        await library.set(cannotEdit: [ids[1]])
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.work(mayAsk: { true })
+        #expect(await library.asked == [Set(ids).subtracting([ids[1]])])
+        #expect(await library.saved.map(\.id) == [ids[1]])
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+    }
+
+    @Test func whatIsKeptHalfwayIsEditedOnTheWayOutAndCanBeUndone() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        let first = trip.photos[0].photo
+        _ = try await darkroom.keep(trip.id, [first])
+        await darkroom.close()
+        await darkroom.work(mayAsk: { true })
+        #expect(await library.asked == [[ids[0]]])
+        #expect(await darkroom.copies(of: trip.id).saved == [first])
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .shown)
+
+        try await darkroom.show(trip.id)
+        #expect(try await darkroom.keep(trip.id, []).isEmpty)
+        #expect(await library.originals.isEmpty, "the original is back")
+        #expect(await library.removed.isEmpty, "and nothing is deleted")
+        #expect(await darkroom.copies(of: trip.id).saved.isEmpty)
+    }
+
     @Test func aKeptPhotoThatCantBeSavedSaysSo() async throws {
         let (darkroom, library, trip) = try await shownTrip()
         let first = trip.photos[0].photo
@@ -1135,6 +1229,15 @@ struct DarkroomTests {
         #expect(model.verdicts.keep == [trip.photos[0].photo])
         #expect(model.verdicts.current == 1)
         #expect(model.savedCopies == [trip.photos[0].photo])
+    }
+
+    @Test func editingTheOriginalIsAChoiceThatIsRemembered() async throws {
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = DarkroomModel(darkroom: nil, defaults: defaults, access: { .notDetermined })
+        #expect(model.saving == .copy, "off until the user turns it on")
+        model.choose(.edit)
+        #expect(DarkroomModel(darkroom: nil, defaults: defaults, access: { .notDetermined }).saving == .edit)
     }
 
     @Test func whatWasBinnedCanBeTakenBack() async throws {
