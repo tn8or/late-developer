@@ -171,6 +171,7 @@ final class DarkroomModel {
     private func work() async {
         guard let darkroom else { return }
         if !isAllowed, await darkroom.suggestions.isEmpty { return }   // nothing was shared either
+        await darkroom.photosMayAsk { [weak self] in await self?.isVisiting ?? false }
         hasMoreWork = true
         if isWorking { return }   // the round that is going on sees that there is more
         isWorking = true
@@ -188,7 +189,7 @@ final class DarkroomModel {
         let tally = WorkTally()
         tally.start()
         var entry = WakeEntry(source: .open, start: .now, state: .current())
-        entry.detail = await darkroom.work(mayAsk: { [weak self] in await self?.isVisiting ?? false }) { step in
+        entry.detail = await darkroom.work { step in
             await tally.add(step)
             await self.refresh()
         }

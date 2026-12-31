@@ -979,7 +979,8 @@ struct DarkroomTests {
     @Test func theOriginalsOfASeriesAreEditedTogether() async throws {
         let (darkroom, library, trip, ids) = try await shownTripToEdit()
         _ = try await darkroom.keep(trip.id, [trip.photos[0].photo])
-        await darkroom.work(mayAsk: { true })
+        await darkroom.photosMayAsk { true }
+        await darkroom.work()
         #expect(await library.asked.isEmpty, "Photos would ask about each one")
 
         try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
@@ -996,11 +997,13 @@ struct DarkroomTests {
     @Test func noOriginalIsEditedWhileNobodyIsThereToAnswer() async throws {
         let (darkroom, library, trip, ids) = try await shownTripToEdit()
         try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
-        await darkroom.work(mayAsk: { false })
+        await darkroom.photosMayAsk { false }
+        await darkroom.work()
         #expect(await library.asked.isEmpty)
         #expect(await library.saved.isEmpty)
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .kept)
-        await darkroom.work(mayAsk: { true })
+        await darkroom.photosMayAsk { true }
+        await darkroom.work()
         #expect(await library.asked == [Set(ids)])
     }
 
@@ -1008,7 +1011,8 @@ struct DarkroomTests {
         let (darkroom, library, trip, ids) = try await shownTripToEdit()
         await library.refuseEdits()
         try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
-        await darkroom.work(mayAsk: { true })
+        await darkroom.photosMayAsk { true }
+        await darkroom.work()
         #expect(await library.asked.count == 1, "asked once and not again")
         #expect(await Set(library.saved.map(\.id)) == Set(ids))
         #expect(await library.originals.isEmpty)
@@ -1019,7 +1023,8 @@ struct DarkroomTests {
         let (darkroom, library, trip, ids) = try await shownTripToEdit()
         await library.set(cannotEdit: [ids[1]])
         try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
-        await darkroom.work(mayAsk: { true })
+        await darkroom.photosMayAsk { true }
+        await darkroom.work()
         #expect(await library.asked == [Set(ids).subtracting([ids[1]])])
         #expect(await library.saved.map(\.id) == [ids[1]])
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
@@ -1030,7 +1035,8 @@ struct DarkroomTests {
         let first = trip.photos[0].photo
         _ = try await darkroom.keep(trip.id, [first])
         await darkroom.close()
-        await darkroom.work(mayAsk: { true })
+        await darkroom.photosMayAsk { true }
+        await darkroom.work()
         #expect(await library.asked == [[ids[0]]])
         #expect(await darkroom.copies(of: trip.id).saved == [first])
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .shown)

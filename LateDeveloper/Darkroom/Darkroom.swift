@@ -262,11 +262,8 @@ actor Darkroom {
     // MARK: Work
 
     /// Works until there is nothing left to do, the task is cancelled or the phone gets hot. Gives the reason it stopped, for the log.
-    /// `mayAsk` is whether the user is there to answer if Photos asks something. It goes for a round that is going on too, and for later ones.
-    /// Until it says yes, no original is edited.
     @discardableResult
-    func work(onlyRound: Bool = false, mayAsk: (@Sendable () async -> Bool)? = nil, onStep: @Sendable (Step) async -> Void = { _ in }) async -> String {
-        if let mayAsk { self.mayAsk = mayAsk }
+    func work(onlyRound: Bool = false, onStep: @Sendable (Step) async -> Void = { _ in }) async -> String {
         let asked = now()
         // iOS may start a long run while a short one is going on. The long one then takes over when the short one ends.
         while isWorking {
@@ -1010,6 +1007,9 @@ actor Darkroom {
     }
 
     // MARK: Editing the originals
+
+    /// Until this says that the user is there to answer Photos, no original is edited. It goes for a round that is going on too.
+    func photosMayAsk(_ mayAsk: @escaping @Sendable () async -> Bool) { self.mayAsk = mayAsk }
 
     private func isToBeEdited(_ photo: SuggestedPhoto, in suggestion: Suggestion) -> Bool {
         chosenSaving() == .edit && !copyInstead.contains(photo.photo) && !hasSameCopy(photo, in: suggestion)

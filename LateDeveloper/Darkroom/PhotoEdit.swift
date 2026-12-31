@@ -92,7 +92,15 @@ extension ApplePhotos {
         guard let still = CIImage(contentsOf: photo.file) else { throw PhotoLibraryError.unreadable }
         let recipe = photo.recipe, drawing = CIContext()
         // The pictures come upright, also when the camera stored them on their side.
-        live.frameProcessor = { frame, _ in frame.type == .photo ? still : LiveVideo.developed(frame.image, recipe, drawing) }
+        let width = live.fullSizeImage.oriented(live.orientation).extent.width
+        live.frameProcessor = { frame, _ in
+            if frame.type == .photo { return still }
+            // If only one of the photo and the video is stored on its side, Photos makes the video smaller than the pictures it hands over,
+            // and would cut off the rest.
+            let scale = width * frame.renderScale / frame.image.extent.width
+            let picture = LiveVideo.developed(frame.image, recipe, drawing)
+            return abs(scale - 1) < 0.01 ? picture : picture?.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        }
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
             live.saveLivePhoto(to: output, options: nil) { isSaved, error in
                 if isSaved { done.resume() } else { done.resume(throwing: error ?? PhotoLibraryError.notSaved) }
