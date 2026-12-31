@@ -51,7 +51,7 @@ Your phone is full of photos you never got back to. Dodge goes through them whil
 darkroom,camera roll,library,edit,enhance,straighten,crop,light,colour,memories,holiday,trip,private
 ```
 
-**Description** (1933 of 4,000)
+**Description** (2019 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
@@ -107,7 +107,7 @@ Telefonen er fuld af billeder, du aldrig fik kigget på igen. Dodge går dem ige
 mørkekammer,foto,kamerarulle,redigering,ret op,beskær,lys,farver,minder,ferie,tur,bibliotek,privat
 ```
 
-**Description** (2130 of 4,000)
+**Description** (2220 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
