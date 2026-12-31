@@ -261,10 +261,13 @@ private struct FoundPrint: View {
     let look: () -> Void
     @Environment(\.stage) private var stage
 
+    /// An upright photo would look small on an upright iPad, which has height to spare.
+    private var taller: CGFloat { stage.isBeside ? 1 : min(stage.scale, 1.3) }
+
     var body: some View {
         VStack(spacing: -24 * stage.scale) {
             PrintView(photo: photo, suggestion: suggestion, model: model)
-                .frame(maxHeight: 336 * stage.scale)
+                .frame(maxHeight: 336 * stage.scale * taller)
                 .onTapGesture(perform: look)
                 .rotationEffect(.degrees(-3))
                 .frame(maxWidth: .infinity, alignment: .leading)
