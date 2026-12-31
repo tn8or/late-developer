@@ -28,6 +28,14 @@ You need Xcode 27 and an iPhone with iOS 27.
 
 To measure on two phones, install the app on both and share one file from each, because the log stays on its own phone. The file name and the first column show the model, such as `iPhone13,2` for an iPhone 12. Two phones of the same model look alike, so rename the files yourself.
 
+## On an iPad
+
+The iPad app is the iPhone app with more room. How a screen uses its space is decided by `StagePlan` in `LateDeveloper/Screens/Look.swift`, which only looks at the space. So an iPad, an iPad window and a Mac window of the same size look the same: in a wide, low one the words and buttons stand beside the photo, and in a tall one the photo and Dodge grow. When a photo is shown larger than its preview is sharp, it is drawn again from the original.
+
+It has only been tried in the simulator, so how much time iPadOS gives it in the background isn't known.
+
+To look at it, run the *iPhone screenshots* workflow with an iPad chosen, upright or on its side. A debug build on a Mac opens in a given size with `-window 1400x900`.
+
 ## Put it on your Mac
 
 The Mac app is built from the same target as the iPhone app, so a new screen or rule is in both. You need macOS 27. In Xcode, choose *My Mac* and run it.

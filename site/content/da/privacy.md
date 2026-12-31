@@ -65,7 +65,7 @@ Siger du ja, tæller appen fra da af, hvor mange billeder der passer på hver ko
 - om det var et enkelt billede eller en del af en serie
 - om du beholdt det, kasserede det eller fortrød beskæringen
 
-Cirka en gang om ugen sender den tallene sammen med appens version, og om det er iPhone, Mac eller Android. Du kan se i appen, hvad der venter på at blive sendt.
+Cirka en gang om ugen sender den tallene sammen med appens version, og om det er iPhone, iPad, Mac eller Android. Du kan se i appen, hvad der venter på at blive sendt.
 
 - Der er aldrig billeder, steder, datoer, navne eller ansigter med, og heller ikke et nummer, der kan følge dig eller din enhed.
 - Vi lægger tallene sammen med alle andres uge for uge og gemmer ikke det, den enkelte har sendt. Vi noterer også, hvor mange der har sendt noget. Tallene ligger hos Cloudflare i EU.
@@ -74,7 +74,7 @@ Cirka en gang om ugen sender den tallene sammen med appens version, og om det er
 
 ## Testudgaver
 
-Testudgaver af appen til iPhone og Mac har en ekstra måling, som hjælper os med at gøre appen færdig: en oversigt i runde tal over, hvordan dit fotobibliotek er grupperet, for eksempel hvor mange ture der er, og hvor lange de er. Den bliver kun sendt, når du selv trykker på knappen, og siden i appen viser præcis hvad. Den er ikke med i den færdige app.
+Testudgaver af appen til iPhone, iPad og Mac har en ekstra måling, som hjælper os med at gøre appen færdig: en oversigt i runde tal over, hvordan dit fotobibliotek er grupperet, for eksempel hvor mange ture der er, og hvor lange de er. Den bliver kun sendt, når du selv trykker på knappen, og siden i appen viser præcis hvad. Den er ikke med i den færdige app.
 
 - Der er aldrig billeder, steder, datoer eller navne med. Der er kun få, der tester, så vi kan måske gætte, hvem en oversigt kommer fra.
 - Oversigterne ligger hver for sig hos Cloudflare i EU og bliver slettet senest 28. februar 2027. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din.
