@@ -15,9 +15,21 @@ private func brightened(_ light: Double, _ gain: Double) -> Double {
     return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
 }
 
-/// Brightness without its haze, with its light and with the shadows lifted.
-private func lifted(_ brightness: Double, haze: Double, gain: Double, shadows: Double) -> Double {
-    let before = min(fromLight(brightened(toLight(withoutHaze(brightness, haze)), gain)), 1)
+/// Takes light down by `gain`, but light parts less and less towards white, so a white background stays white.
+private func dimmed(_ light: Double, _ gain: Double) -> Double {
+    if light <= 0.5 { return light * gain }
+    if light >= 1 { return light }
+    let middle = 0.5 * gain
+    let steep = middle / (1 - middle)
+    let way = (light - 0.5) / 0.5
+    return middle + (1 - middle) * steep * way / (1 + (steep - 1) * way)
+}
+
+/// Brightness without its haze, with its light and with the shadows lifted. `extraStops` is the light of a touch.
+private func lifted(_ brightness: Double, haze: Double, stops: Double, shadows: Double, extraStops: Double = 0) -> Double {
+    let clear = toLight(withoutHaze(brightness, haze))
+    let given = stops < 0 ? brightened(dimmed(clear, pow(2, stops)), pow(2, extraStops)) : brightened(clear, pow(2, stops + extraStops))
+    let before = min(fromLight(given), 1)
     let dark = 1 - before
     // What is nearly black gets the least, so black stays black and its noise stays hidden.
     return before + shadows * before * before / (before + 0.03) * dark * dark * dark
@@ -62,7 +74,7 @@ extension Balance {
         /// How much lighter a face gets, in stops.
         func gain(_ face: Double, _ stops: Double, _ shadows: Double, _ haze: Double) -> Double {
             let face = max(face, 0.02)
-            return log2(toLight(curve.at(lifted(face, haze: haze, gain: pow(2, stops), shadows: shadows))) / toLight(face))
+            return log2(toLight(curve.at(lifted(face, haze: haze, stops: stops, shadows: shadows))) / toLight(face))
         }
         func isTooLight(_ stops: Double, _ shadows: Double, _ haze: Double) -> Bool {
             faces.contains { gain($0, stops, shadows, haze) > mostForFaces }
@@ -169,7 +181,6 @@ public struct Developer: Sendable {
 
     /// The same from 0 to 1. A little can land outside. `toByte` cuts it off, after `ColourTable` has read in between.
     func develop(red redIn: Double, green greenIn: Double, blue blueIn: Double, extraStops: Double) -> (Double, Double, Double) {
-        let gain = pow(2, balance.exposure + extraStops)
         // A cast is taken off what has it. White fur in the light of a window is blue already, and must not turn bluer.
         let cast = cast(redIn, greenIn, blueIn)
         let red = toLight(redIn) * (1 + (balance.red - 1) * cast)
@@ -178,7 +189,7 @@ public struct Developer: Sendable {
 
         // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
         let light = lightOf(red, green, blue)
-        let after = curve.at(lifted(fromLight(light), haze: balance.haze, gain: gain, shadows: balance.shadows))
+        let after = curve.at(lifted(fromLight(light), haze: balance.haze, stops: balance.exposure, shadows: balance.shadows, extraStops: extraStops))
         let scale = light > 1e-6 ? toLight(after) / light : 0
 
         let r = scale > 0 ? fromLight(red * scale) : after

@@ -20,9 +20,21 @@ private fun brightened(light: Double, gain: Double): Double {
     return 0.5 + 0.5 * steep * way / (1 + (steep - 1) * way)
 }
 
-/** Brightness without its haze, with its light and with the shadows lifted. */
-private fun lifted(brightness: Double, haze: Double, gain: Double, shadows: Double): Double {
-    val before = fromLight(brightened(toLight(withoutHaze(brightness, haze)), gain)).coerceAtMost(1.0)
+/** Takes light down by [gain], but light parts less and less towards white, so a white background stays white. */
+private fun dimmed(light: Double, gain: Double): Double {
+    if (light <= 0.5) return light * gain
+    if (light >= 1) return light
+    val middle = 0.5 * gain
+    val steep = middle / (1 - middle)
+    val way = (light - 0.5) / 0.5
+    return middle + (1 - middle) * steep * way / (1 + (steep - 1) * way)
+}
+
+/** Brightness without its haze, with its light and with the shadows lifted. [extraStops] is the light of a touch. */
+private fun lifted(brightness: Double, haze: Double, stops: Double, shadows: Double, extraStops: Double = 0.0): Double {
+    val clear = toLight(withoutHaze(brightness, haze))
+    val given = if (stops < 0) brightened(dimmed(clear, 2.0.pow(stops)), 2.0.pow(extraStops)) else brightened(clear, 2.0.pow(stops + extraStops))
+    val before = fromLight(given).coerceAtMost(1.0)
     val dark = 1 - before
     // What is nearly black gets the least, so black stays black and its noise stays hidden.
     return before + shadows * before * before / (before + 0.03) * dark * dark * dark
@@ -54,7 +66,7 @@ private fun fitted(stops: Double, shadows: Double, haze: Double, curve: Curve, f
     /** How much lighter a face gets, in stops. */
     fun gain(brightness: Double, stops: Double, shadows: Double, haze: Double): Double {
         val face = brightness.coerceAtLeast(0.02)
-        return log2(toLight(curve.at(lifted(face, haze, 2.0.pow(stops), shadows))) / toLight(face))
+        return log2(toLight(curve.at(lifted(face, haze, stops, shadows))) / toLight(face))
     }
     fun isTooLight(stops: Double, shadows: Double, haze: Double) = faces.any { gain(it, stops, shadows, haze) > MOST_FOR_FACES }
     // A light face may come down with a photo that is too bright.
@@ -151,7 +163,6 @@ class Developer(private val balance: Balance, private val style: Style) {
      * A little can land outside 0 to 1. [toByte] cuts it off, after [ColourTable] has read in between.
      */
     internal fun develop(redIn: Double, greenIn: Double, blueIn: Double, extraStops: Double, out: DoubleArray) {
-        val gain = 2.0.pow(balance.exposure + extraStops)
         // A cast is taken off what has it. White fur in the light of a window is blue already, and must not turn bluer.
         val cast = cast(redIn, greenIn, blueIn)
         val red = toLight(redIn) * (1 + (balance.red - 1) * cast)
@@ -160,7 +171,7 @@ class Developer(private val balance: Balance, private val style: Style) {
 
         // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
         val light = lightOf(red, green, blue)
-        val after = curve.at(lifted(fromLight(light), balance.haze, gain, balance.shadows))
+        val after = curve.at(lifted(fromLight(light), balance.haze, balance.exposure, balance.shadows, extraStops))
         val scale = if (light > 1e-6) toLight(after) / light else 0.0
 
         val r = if (scale > 0) fromLight(red * scale) else after
