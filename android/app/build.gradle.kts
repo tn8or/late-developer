@@ -24,20 +24,9 @@ android {
 
     buildTypes {
         release { buildConfigField("String", "STATISTICS_ADDRESS", "\"https://latedeveloper.dk/statistics\"") }
-        // For the internal test on Google Play, which refuses a debug build. Has the button for one more round, and never sends
-        // statistics. The workflow signs it, see docs/google-play.md. It goes away together with the button (LATE-72).
-        create("playtest") {
-            initWith(getByName("release"))
-            buildConfigField("String", "STATISTICS_ADDRESS", "\"\"")
-            matchingFallbacks += "release"
-        }
-    }
-    sourceSets.named("playtest") {
-        kotlin.directories.add("src/debug/kotlin")
-        res.directories.add("src/debug/res")
     }
 
-    // The store screenshots show the app people get, without what is only for testing. Signed with the debug key, so it can be installed.
+    // The store screenshots show the app people get. Signed with the debug key, so it can be installed.
     if (providers.gradleProperty("storeScreenshots").isPresent) {
         testBuildType = "release"
         buildTypes.named("release") { signingConfig = signingConfigs.getByName("debug") }

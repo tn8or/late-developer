@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Only for test builds, and goes away with the button (LATE-72). -->
-<resources>
-    <string name="round_start">One more round</string>
-    <string name="round_running">He’s at it…</string>
-    <string name="round_nothing">Found nothing new</string>
-    <string name="round_stopped">Didn’t get to the end</string>
-</resources>

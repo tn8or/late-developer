@@ -90,7 +90,7 @@ class Visit(
     }
 
     /** Opens this one, if the user hasn't gone somewhere else. */
-    fun look(id: String) {
+    internal fun look(id: String) {
         if (now.value != Place.Front) return
         if (room.shelf[id]?.let(::askBefore) != true) room.show(id)?.let { open(it) }
     }
