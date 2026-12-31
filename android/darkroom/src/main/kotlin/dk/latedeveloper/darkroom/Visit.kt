@@ -70,7 +70,11 @@ sealed interface Place {
 }
 
 /** What each tap does, one at a time. [check] can be called from anywhere. */
-class Visit(private val room: Darkroom) {
+class Visit(
+    private val room: Darkroom,
+    /** Saves what was kept in a series without holding up the next tap. */
+    private val meanwhile: suspend (suspend () -> Unit) -> Unit = { it() },
+) {
     private val now = MutableStateFlow<Place>(Place.Front)
     val place: StateFlow<Place> = now.asStateFlow()
 
@@ -103,8 +107,12 @@ class Visit(private val room: Darkroom) {
         return true
     }
 
-    private fun open(item: Suggestion, photo: String = item.photos.first().photo) {
-        now.value = Place.Look(item.id, Review(item.photos.map { it.photo }, current = photo))
+    /** What was kept in a series the last time stays kept, and it goes on with the first one without an answer. */
+    private fun open(item: Suggestion, photo: String? = null) {
+        val photos = item.photos.map { it.photo }
+        val kept = item.photos.filter { it.kept == true }.associate { it.photo to true }
+        val review = Review(photos, kept, current = photo ?: photos.firstOrNull { it !in kept } ?: photos.first())
+        now.value = if (review.isDone) Place.Done(item.id, review) else Place.Look(item.id, review)
     }
 
     /** Develops a photo that was shared to the app. [hand] fetches the private copy, or gives null if it can't be read. */
@@ -155,7 +163,7 @@ class Visit(private val room: Darkroom) {
     fun pick(photo: String) = review { it.look(photo) }
     suspend fun keep() = answer(true)
     suspend fun bin() = answer(false)
-    fun keepRest() = review { it.keepRest() }
+    suspend fun keepRest() = answer { it.keepRest() }
 
     fun putOneBack() {
         val done = now.value as? Place.Done ?: return
@@ -168,10 +176,18 @@ class Visit(private val room: Darkroom) {
         now.value = if (next.isDone) Place.Done(at.id, next) else at.copy(review = next)
     }
 
+    /** In a series each photo is saved as soon as it is kept. If it is binned after that, its copy goes again. */
+    private suspend fun answer(step: (Review) -> Review) {
+        val id = (now.value as? Place.Look)?.id ?: return
+        review(step)
+        val review = when (val at = now.value) { is Place.Look -> at.review; is Place.Done -> at.review; else -> return }
+        if (room.keep(id, review.kept) != null) meanwhile { room.saveKept() }
+    }
+
     private suspend fun answer(keep: Boolean) {
         val at = now.value as? Place.Look ?: return
         val item = room.shelf[at.id]
-        if (item != null && item.kind.isSeries) return review { if (keep) it.keep() else it.bin() }
+        if (item != null && item.kind.isSeries) return answer { if (keep) it.keep() else it.bin() }
         if (room.decide(at.id, if (keep) at.review.photos.toSet() else emptySet()) == null) { now.value = Place.Front; return }
         if (!keep) { now.value = Place.Binned(at.id); return }
         now.value = Place.Saving
@@ -307,7 +323,7 @@ class Visit(private val room: Darkroom) {
         now.value = Place.Front
         if (done == null) return
         room.decide(done.id, done.review.kept)
-        room.saveKept()
+        meanwhile { room.saveKept() }
     }
 
     private companion object {

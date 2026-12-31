@@ -102,6 +102,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.rules.Caption
 import dk.latedeveloper.rules.Freedom
 
@@ -308,6 +309,7 @@ private fun SideBySide(page: Page.Look, at: MutableFloatState, actions: Actions,
             Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = actions::keepRest), Alignment.Center) {
                 Text(if (page.review.verdicts.isEmpty()) stringResource(R.string.keep_all, inWords(page.review.photos.size)) else stringResource(R.string.keep_rest), color = Color.White, style = body(17.sp, FontWeight.Bold))
             }
+            if (page.review.kept.any { page.copies[it] == Copy.FAILED }) Note(stringResource(R.string.not_all_saved), Color.White)
         } else {
             Note(stringResource(R.string.original_stays), Color.White)
             Spacer(Modifier.height(16.dp))
@@ -576,25 +578,41 @@ private fun Strip(page: Page.Look, actions: Actions) = FilmBase(104.dp, Modifier
 @Composable
 private fun Frame(page: Page.Look, index: Int, photo: String, modifier: Modifier, actions: Actions) {
     val verdict = page.review.verdicts[photo]
-    val said = stringResource(when (verdict) { true -> R.string.photo_kept; false -> R.string.photo_binned; null -> R.string.photo_number }, index + 1)
+    val sign = when (verdict) {
+        null -> null
+        false -> Sign.BINNED
+        // The check mark only shows once the copy is in the photo library.
+        true -> when (page.copies[photo]) { Copy.SAVED -> Sign.SAVED; Copy.FAILED -> Sign.NOT_SAVED; else -> Sign.SAVING }
+    }
+    val said = stringResource(sign?.said ?: R.string.photo_number, index + 1)
     Box(
         modifier.height(58.dp).clip(RoundedCornerShape(6.dp)).background(Ink)
             .then(if (photo == page.review.current) Modifier.border(4.dp, Yellow, RoundedCornerShape(6.dp)) else Modifier)
             .clickable(role = Role.Button) { actions.pick(photo) }.semantics { contentDescription = said },
     ) {
         page.strip[photo]?.let { Image(it, null, Modifier.fillMaxSize().padding(4.dp).alpha(if (verdict == false) 0.35f else 1f), contentScale = ContentScale.Crop) }
-        if (verdict != null) Mark(verdict, Modifier.align(Alignment.BottomEnd).padding(3.dp))
+        if (sign != null) Mark(sign, Modifier.align(Alignment.BottomEnd).padding(3.dp))
     }
 }
 
+private enum class Sign(val said: Int) {
+    SAVED(R.string.photo_kept), SAVING(R.string.photo_saving), NOT_SAVED(R.string.photo_not_saved), BINNED(R.string.photo_binned)
+}
+
 @Composable
-private fun Mark(kept: Boolean, modifier: Modifier) = Canvas(modifier.size(22.dp).background(if (kept) Yellow else Color.White, CircleShape).border(2.dp, Ink, CircleShape)) {
+private fun Mark(sign: Sign, modifier: Modifier) = Canvas(modifier.size(22.dp).background(if (sign == Sign.BINNED) Color.White else Yellow, CircleShape).border(2.dp, Ink, CircleShape)) {
     val w = size.width
-    val sign = Path().apply {
-        if (kept) { moveTo(w * 0.28f, w * 0.5f); lineTo(w * 0.45f, w * 0.68f); lineTo(w * 0.72f, w * 0.34f) }
-        else { moveTo(w * 0.33f, w * 0.33f); lineTo(w * 0.67f, w * 0.67f); moveTo(w * 0.67f, w * 0.33f); lineTo(w * 0.33f, w * 0.67f) }
+    val lines = Path().apply {
+        when (sign) {
+            Sign.SAVED -> { moveTo(w * 0.28f, w * 0.5f); lineTo(w * 0.45f, w * 0.68f); lineTo(w * 0.72f, w * 0.34f) }
+            Sign.BINNED -> { moveTo(w * 0.33f, w * 0.33f); lineTo(w * 0.67f, w * 0.67f); moveTo(w * 0.67f, w * 0.33f); lineTo(w * 0.33f, w * 0.67f) }
+            Sign.NOT_SAVED -> { moveTo(w * 0.5f, w * 0.24f); lineTo(w * 0.5f, w * 0.56f) }
+            Sign.SAVING -> {}
+        }
     }
-    drawPath(sign, Ink, style = Stroke(3.dp.toPx()))
+    drawPath(lines, Ink, style = Stroke(3.dp.toPx()))
+    if (sign == Sign.NOT_SAVED) drawCircle(Ink, w * 0.07f, Offset(w * 0.5f, w * 0.72f))
+    if (sign == Sign.SAVING) for (x in listOf(0.28f, 0.5f, 0.72f)) drawCircle(Ink, w * 0.07f, Offset(w * x, w * 0.5f))
 }
 
 /** Before on the left of the handle, after on the right. It opens on after. A tap opens the photo on the whole screen. */

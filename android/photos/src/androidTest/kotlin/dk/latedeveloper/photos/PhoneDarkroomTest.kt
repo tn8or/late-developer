@@ -132,6 +132,21 @@ class PhoneDarkroomTest {
         assertEquals(4080 to 3060, size.outWidth to size.outHeight)
     }
 
+    @Test fun aCopyCanBeTakenAwayAgainAndNothingElse() = runBlocking {
+        val id = drawn.shoot("late-developer-test-regret", landscape(4), "2025:07:01 12:00:00")
+        val library = PhoneLibrary(context)
+        val recipe = Recipe(balance = Balance(0.2, 0.1, 1.0, 1.0, 1.0), style = StyleName.WARM.style)
+        val before = sha(id)
+        val album = PhoneAlbum(context, library)
+        for (name in listOf("regret", "keep")) album.save(library.photo(id)!!, recipe, name, depth = null)
+        assertEquals(2, copies().size)
+        album.remove("regret")
+        album.remove("regret")
+        val left = copies().single()
+        assertTrue(context.contentResolver.query(PhoneLibrary.uri(left.id), arrayOf(Media.DISPLAY_NAME), null, null)!!.use { it.moveToFirst(); it.getString(0) }.contains("keep"))
+        assertEquals("the original is untouched", before, sha(id))
+    }
+
     /** The video is black for a second and then white. */
     @Test fun aMotionPhotoShowsItsMoments() = runBlocking {
         val video = InstrumentationRegistry.getInstrumentation().context.assets.open("video.mp4").use { it.readBytes() }
