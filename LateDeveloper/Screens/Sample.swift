@@ -40,9 +40,7 @@ private struct SampleView: View {
 
     var body: some View {
         Group {
-            if screen == "libraryShape", let model {
-                LibraryShapeView(model: model)
-            } else if screen == "more", let model {
+            if screen == "more", let model {
                 MoreView(model: model)
             } else if screen.hasPrefix("people"), let model, let people = model.people {
                 PeopleView(people: people, model: model)
@@ -57,7 +55,7 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasPrefix("people") ? 12 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : screen == "drying" ? 3 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0, hasJustShown: screen == "drying")
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasPrefix("people") ? 12 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : screen == "drying" ? 3 : 1, isSlow: screen == "working", isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0, hasJustShown: screen == "drying")
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
@@ -66,7 +64,7 @@ private struct SampleView: View {
             guard let darkroom = try? await library.darkroom() else { return }
             let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, requestNotifications: {}, access: { access })
             self.model = model
-            if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
+            if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "howFar"].contains(screen) { return }
 
             if screen.hasPrefix("people") { return await model.people?.showSample(screen, darkroom) ?? () }
             if screen == "statistics" { await model.allowStatistics(true) }

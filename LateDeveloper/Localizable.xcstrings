@@ -581,16 +581,6 @@
         }
       }
     },
-    "He’s been through %@ of %@ photos." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Han har kigget %1$@ af %2$@ billeder igennem."
-          }
-        }
-      }
-    },
     "Hold the camera still" : {
       "localizations" : {
         "da" : {

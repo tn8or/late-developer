@@ -57,9 +57,7 @@ jobs:
             case $screen in *Series|drying) wait=16;; *) wait=6;; esac
             shoot "$screen" $wait -sample "$screen"
           done
-          # The button that only test builds have. A flag without a value goes last.
-          shoot round 6 -sample found -oneMoreRound
-          shoot round-danish 6 -AppleLanguages "(da)" -sample nothing -oneMoreRound
+          # A flag without a value goes last.
           shoot whatsNew 6 -sample nothing -whatsNew
           shoot whatsNew-danish 6 -AppleLanguages "(da)" -sample nothing -whatsNew
           # In a wide window, where the words stand beside the photo. No larger than the screen of the Macs in CI.

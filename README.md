@@ -46,7 +46,7 @@ What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Scree
 
 ## Anonymous statistics
 
-After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does. TestFlight builds also have a button on that page that sends what is waiting right away. It goes away when the app leaves TestFlight (LATE-72).
+After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does.
 
 ## Languages
 
@@ -96,10 +96,6 @@ The app can learn who is in the photos, under *People and animals*. That is unde
 - **The line about a photo or a trip** names up to three who are in at least half of the photos: "Found that trip with Ida, Tom and Nougat from last July." Notifications never have names in them.
 
 The rules are shared (`people.json` in `shared-tests/`).
-
-## One more round
-
-Builds from Xcode and TestFlight have a button in the top corner that makes one new suggestion right away, also on battery and when enough is waiting. A version from the App Store doesn't show it: the app checks at launch how it was installed. It goes away when the app leaves TestFlight (LATE-72).
 
 ## Try the background task without waiting
 
