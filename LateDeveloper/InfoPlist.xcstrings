@@ -7,13 +7,13 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Late Developer gemmer den fremkaldte kopi ved siden af dine andre billeder. Originalen bliver aldrig ændret."
+            "value" : "Late Developer gemmer den fremkaldte kopi ved siden af dine andre billeder. Originalen bliver kun ændret, hvis du selv beder om det."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Late Developer saves the developed copy next to your other photos. Your original is never changed."
+            "value" : "Late Developer saves the developed copy next to your other photos. Your original is only changed if you ask for it."
           }
         }
       }
@@ -24,13 +24,13 @@
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Late Developer leder efter billeder, du har glemt, og fremkalder en kopi. Alt sker på din egen enhed, og originalerne bliver aldrig ændret."
+            "value" : "Late Developer leder efter billeder, du har glemt, og fremkalder en kopi. Alt sker på din egen enhed, og originalerne bliver kun ændret, hvis du selv beder om det."
           }
         },
         "en-GB" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Late Developer looks for photos you'd forgotten about and develops a copy, all on this device. Your originals are never changed."
+            "value" : "Late Developer looks for photos you'd forgotten about and develops a copy, all on this device. Your originals are only changed if you ask for it."
           }
         }
       }

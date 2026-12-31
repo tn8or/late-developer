@@ -21,7 +21,7 @@ extension ApplePhotos {
             parts.append(try await Self.part(resource, in: folder, mayDownload: mayDownload))
         }
         // The video as it plays now, which the user may have edited. A Live Photo that is turned off keeps only the untouched one.
-        let video = resources.first { $0.type == .fullSizePairedVideo } ?? resources.first { $0.type == .pairedVideo }
+        let video = resources.first { $0.type == .fullSizePairedVideo && !Self.hasOwnEdit(original) } ?? resources.first { $0.type == .pairedVideo }
         let isLive = original.mediaSubtypes.contains(.photoLive) && video != nil
         var moving: URL?
         if isLive, let video {

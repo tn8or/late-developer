@@ -51,7 +51,7 @@ Your phone is full of photos you never got back to. Dodge goes through them whil
 darkroom,camera roll,library,edit,enhance,straighten,crop,light,colour,memories,holiday,trip,private
 ```
 
-**Description** (1933 of 4,000)
+**Description** (2019 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
@@ -66,7 +66,7 @@ He can learn who's who, too, if you say yes. He groups the people and animals he
 
 You're still the one deciding:
 
-• The original is left alone. What you keep is saved as a copy next to it.
+• The original is left alone. What you keep is saved as a copy next to it. If you'd rather have the original edited, you can choose that, and still get it back.
 • Not a fan of the crop? Undo it.
 • Binned one by mistake? You've got 30 days to change your mind.
 • He learns from what you keep and what you bin.
@@ -107,7 +107,7 @@ Telefonen er fuld af billeder, du aldrig fik kigget på igen. Dodge går dem ige
 mørkekammer,foto,kamerarulle,redigering,ret op,beskær,lys,farver,minder,ferie,tur,bibliotek,privat
 ```
 
-**Description** (2130 of 4,000)
+**Description** (2220 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
@@ -122,7 +122,7 @@ Han kan også lære, hvem der er hvem, hvis du siger ja til det. Han samler de m
 
 Det er stadig dig, der bestemmer:
 
-• Originalen rører han ikke. Det, du gemmer, bliver lagt som en kopi ved siden af.
+• Originalen rører han ikke. Det, du gemmer, bliver lagt som en kopi ved siden af. Vil du hellere have originalen rettet, kan du vælge det, og du kan stadig få den tilbage.
 • Er du ikke vild med beskæringen, så fortryder du den bare.
 • Kom du til at kassere et billede? Du har 30 dage til at fortryde.
 • Han lærer af, hvad du gemmer, og hvad du kasserer.
@@ -152,7 +152,7 @@ After that it works in the background with BGProcessingTask while the iPhone or 
 
 Recognising people and animals is off until the user says yes under More > People and animals. Faces are compared with Apple's MediaIntelligence framework, and animals with two models in the app, all on the device. The face data and the names stay on that device, are left out of backups and are never sent to anyone. "Forget everyone" deletes them all at once.
 
-All the photo work is done on the device, and the original is never changed. The only thing the app sends is anonymous counts of edits, and only if the user has said yes.
+All the photo work is done on the device. What the user keeps is saved as a copy. Under More the user can choose to have the original edited instead (off by default): iOS asks before each change, and "Revert to Original" in Photos undoes it. The only thing the app sends is anonymous counts of edits, and only if the user has said yes.
 ```
 
 ## Pictures
@@ -177,7 +177,7 @@ Late Developer: photos developed while you're busy
 App Launch
 ```
 
-**Description** (987 of 1,000)
+**Description** (997 of 1,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
@@ -186,7 +186,7 @@ So Late Developer does it for you. While your iPhone, iPad or Mac is on power, i
 
 The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video. Say yes, and he'll learn who's who, pets included.
 
-The photos are developed on your own device, and the app never uploads them, or the names. The original is left alone. No account, no ads, no tracking.
+The photos are developed on your own device, and the app never uploads them, or the names. You can always get the original back. No account, no ads, no tracking.
 
 It's the first release, for iPhone, iPad and Mac on the same day. On the Mac, Dodge lives in the menu bar.
 ```
@@ -213,7 +213,7 @@ Text follows Dynamic Type, and before and after works with VoiceOver.
 
 For the test versions, while the button for one more round is there (LATE-72).
 
-**Beta App Description, English** (579 of 4,000)
+**Beta App Description, English** (589 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
@@ -222,10 +222,10 @@ So Late Developer does it for you. While your iPhone, iPad or Mac is on power, i
 
 The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm.
 
-The photos are developed on your own device, and the app never uploads them. The original is left alone.
+The photos are developed on your own device, and the app never uploads them. You can always get the original back.
 ```
 
-**Beta App Description, Danish** (637 of 4,000)
+**Beta App Description, Danish** (646 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
@@ -234,7 +234,7 @@ Så det gør Late Developer for dig. Mens din iPhone, iPad eller Mac er på str�
 
 Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde, og det gør han med behørigt afmålt begejstring.
 
-Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Originalen rører han ikke.
+Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Originalen kan du altid få tilbage.
 ```
 
 **Review Notes** (674 of 4,000)

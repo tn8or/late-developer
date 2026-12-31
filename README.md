@@ -2,7 +2,7 @@
 
 *Your photos, developed while you were busy.*
 
-Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No photos in the cloud. Your originals stay exactly as they were.
+Late Developer will go through your library while your phone is charging, pick a few photos you'd forgotten about, and give them a gentle polish. No photos in the cloud. Your originals stay exactly as they were, unless you ask for them to be edited.
 
 ## Where it is now
 
@@ -82,6 +82,17 @@ Under *More* on iPhone and Mac, and under *Log* on Android, you choose between t
 - **AI Balalaika** can be seen, but not chosen, because it isn't built.
 
 The choice stays on the device and counts for the next photos. After a change, photos that would look clearly different can come back as new suggestions. The rules are in `Freedom`, in Swift and Kotlin, with their cases in `shared-tests/freedom.json`.
+
+## Copy or edit
+
+What you keep is saved as a copy next to the original. Under *More* on iPhone, iPad and Mac you can choose to have the original edited instead. Android has no such choice, because it has no way back to the original.
+
+- **Getting it back:** the edit is one that Photos can take back with *Revert to Original*. If you change your mind while you look at a series, the app does that itself.
+- **Photos asks each time** an app changes a photo it didn't make. So a series is edited in one go when you leave it, and nothing is edited while the app isn't on screen. After a no, the app saves a copy.
+- **A photo that has been edited already** gets a copy. Photos only keeps the first version and the last, so what you did yourself would be lost. That includes Portrait photos, which the camera itself has edited.
+- **A photo the app has edited** is always read without that edit, so it is never developed twice. It is recognised by the name `dk.latedeveloper.app.original` on the edit. Copies have another name.
+
+The code is in `PhotoEdit.swift`.
 
 ## People and animals
 

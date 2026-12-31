@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import Rules
 import Synchronization
 
@@ -179,6 +180,22 @@ enum LiveVideo {
                 if state.withLock({ SuspendingClock.now - $0.last > patience }) { end(false) } else { giveUp(after: patience, on: queue) }
             }
         }
+    }
+
+    /// One frame of it, for when Photos writes the video.
+    static func developed(_ frame: CIImage, _ recipe: Recipe, _ drawing: CIContext) -> CIImage? {
+        let space = CGColorSpace(name: CGColorSpace.displayP3)!
+        guard let image = drawing.createCGImage(frame, from: frame.extent, format: .RGBA8, colorSpace: space),
+              let picture = try? Picture(image) else { return nil }
+        let renderer = Renderer(picture, recipe)
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(
+            nil, even(Double(renderer.width)), even(Double(renderer.height)), kCVPixelFormatType_32BGRA,
+            [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer
+        )
+        guard let buffer else { return nil }
+        draw(renderer, into: buffer)
+        return CIImage(cvPixelBuffer: buffer, options: [.colorSpace: space])
     }
 
     private static func draw(_ renderer: Renderer, into buffer: CVPixelBuffer) {

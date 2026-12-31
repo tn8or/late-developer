@@ -26,7 +26,7 @@ struct DoneScreen: View {
     private var title: Text {
         if kept == 0 { return Text("Fair enough.") }
         if binned > 0 { return Text("Kept \(word(kept)). Binned \(word(binned)).") }
-        if isSaving { return Text("Making the full print.") }
+        if isSaving { return model.saving == .edit ? Text("Nearly there.") : Text("Making the full print.") }
         return kept == 1 ? Text("Saved.") : Text("Kept all \(word(kept)).")
     }
 
@@ -36,6 +36,7 @@ struct DoneScreen: View {
                 ? Text("Binned. You’ve 30 days to change your mind.") : Text("All \(word(binned)) binned. You’ve 30 days to change your mind.")
         }
         if binned > 0 { return Text("Last chance to change your mind.") }
+        if isSaving, model.saving == .edit { return Text("Photos will ask you first. Say no, and he saves a copy instead.") }
         if isSaving { return Text("Won’t be long. You can leave, he’ll finish it.") }
         return Text("This is him being thrilled.")
     }

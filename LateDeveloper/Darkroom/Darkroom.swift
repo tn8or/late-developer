@@ -46,7 +46,7 @@ actor Darkroom {
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
         folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here,
-        mayDownload: connectionIsFree, freedom: { .chosen(in: .standard) },
+        mayDownload: connectionIsFree, freedom: { .chosen(in: .standard) }, saving: { .chosen(in: .standard) },
         people: AddressBook(folder: .applicationSupportDirectory.appending(path: "People"), recogniser: AppleRecogniser())
     )
 
@@ -75,6 +75,13 @@ actor Darkroom {
     /// Asked before each photo when the app works by itself. What the user is waiting for may always be fetched.
     private let mayDownload: @Sendable () async -> Bool
     private let chosenFreedom: @Sendable () -> Freedom
+    private let chosenSaving: @Sendable () -> Saving
+    /// Whether Photos may ask the user something now. The app must be on screen for that.
+    private var mayAsk: @Sendable () async -> Bool = { false }
+    /// The suggestion the user is looking at.
+    private var openID: String?
+    /// Photos that get a copy although the user wants the original edited: it can't be, or they said no when Photos asked.
+    private var copyInstead: Set<String> = []
     /// As it was when this round began.
     private var freedom = Freedom.classic
     private var store: DarkroomStore
@@ -117,7 +124,7 @@ actor Darkroom {
         folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes, pace: Pace = .phone,
         seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now },
         mayDownload: @escaping @Sendable () async -> Bool = { true },
-        freedom: @escaping @Sendable () -> Freedom = { .classic }, people: AddressBook? = nil
+        freedom: @escaping @Sendable () -> Freedom = { .classic }, saving: @escaping @Sendable () -> Saving = { .copy }, people: AddressBook? = nil
     ) throws {
         store = try DarkroomStore(folder: folder)
         self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
@@ -126,6 +133,7 @@ actor Darkroom {
         self.now = now
         self.mayDownload = mayDownload
         chosenFreedom = freedom
+        chosenSaving = saving
         self.people = people
         random = SeededRandom(seed: seed)
     }
@@ -351,6 +359,10 @@ actor Darkroom {
     }
 
     private func step() async throws -> Step {
+        if let (suggestion, photos) = nextEdits(), await mayAsk() {
+            try await edit(photos, in: suggestion)
+            return .saved
+        }
         if let photo = nextCopy() {
             try await saveCopy(photo)
             return .saved
@@ -829,9 +841,13 @@ actor Darkroom {
     // MARK: The user's answers
 
     func show(_ id: String) throws {
+        openID = id
         guard let shown = store.suggestions[id]?.shown(now: seconds) else { return }
         try store.save(shown)
     }
+
+    /// The user no longer looks at any suggestion.
+    func close() { openID = nil }
 
     /// Notes which photos of a series are kept so far. The copies of new ones are made by the next steps, and those of
     /// photos that are no longer kept are removed. Gives the photos that stay kept because the user didn't let their copy go.
@@ -847,9 +863,11 @@ actor Darkroom {
 
     /// False if the user said no. Then the photo is kept again.
     private func removeCopy(of photo: String, in id: String) async throws -> Bool {
-        if let copy = store.copyID(of: photo, in: id) {
+        let copy = store.copyID(of: photo, in: id), isEdit = store.isEdit(photo, in: id)
+        if copy != nil || isEdit {
             do {
-                try await library.removeCopy(copy)
+                if let copy { try await library.removeCopy(copy) }
+                if isEdit, let original = await localID(photo) { try await library.undoEdit(original) }
             } catch {
                 // The user may have answered more in the meantime.
                 let kept = store.suggestions[id]?.photos.filter { $0.kept == true }.map(\.photo) ?? []
@@ -937,9 +955,10 @@ actor Darkroom {
         // In a series that is being looked at, those that are kept don't wait for the rest.
         for suggestion in store.suggestions.values where [.kept, .shown].contains(suggestion.state) {
             let kept = suggestion.photos.filter { $0.kept == true }
-            let left = kept.filter { !store.isCopySaved($0.photo, in: suggestion.id) }
+            let left = kept.filter { !store.isCopySaved($0.photo, in: suggestion.id) && !isToBeEdited($0, in: suggestion) }
+            if let photo = left.first(where: { !failed.contains($0.photo) }) { return (suggestion, photo) }
             // If all copies are saved but the app was stopped before it noted that, any of them will do.
-            if let photo = left.isEmpty && suggestion.state == .kept ? kept.first : left.first(where: { !failed.contains($0.photo) }) {
+            if suggestion.state == .kept, let photo = kept.first, kept.allSatisfy({ store.isCopySaved($0.photo, in: suggestion.id) }) {
                 return (suggestion, photo)
             }
         }
@@ -955,21 +974,7 @@ actor Darkroom {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 let isFree = await mayDownload()
-                let original = try await library.original(of: id, mayDownload: isFree)
-                let picture = if let moment = recipe.moment {
-                    try Picture(await library.frame(of: id, at: moment, mayDownload: isFree))
-                } else {
-                    try Picture(file: original)
-                }
-                var depth: Depth?
-                if recipe.touch?.kind == .bokeh {
-                    // As large as when the recipe was made. The photo itself has just been fetched.
-                    let image = try await self.picture(of: id, moment: recipe.moment, mayDownload: true)
-                    depth = try await self.depth(in: image, for: recipe)
-                }
-                let developed = try Renderer(picture, recipe, depth: depth).picture()
-                // The original's HDR belongs to another moment than the frame.
-                let copy = try developed.file(detailsFrom: original, recipe: recipe.moment == nil ? recipe : nil, quality: 0.9)
+                let copy = try await fullSize(id, recipe, mayDownload: isFree)
                 guard isKept(photo.photo, in: suggestion.id) else { return }   // the user has changed their mind
                 copyID = try await library.save(copy, nextTo: id, recipe: recipe, mayDownload: isFree)
             } catch {
@@ -979,8 +984,90 @@ actor Darkroom {
             try store.markCopySaved(photo.photo, in: suggestion.id, as: copyID)
             if !isKept(photo.photo, in: suggestion.id) { _ = try await removeCopy(of: photo.photo, in: suggestion.id) }
         }
+        try noteIfAllSaved(suggestion.id)
+    }
+
+    /// The developed photo as a file, made from the original.
+    private func fullSize(_ id: String, _ recipe: Recipe, mayDownload: Bool) async throws -> Data {
+        let original = try await library.original(of: id, mayDownload: mayDownload)
+        let picture = if let moment = recipe.moment {
+            try Picture(await library.frame(of: id, at: moment, mayDownload: mayDownload))
+        } else {
+            try Picture(file: original)
+        }
+        var depth: Depth?
+        if recipe.touch?.kind == .bokeh {
+            // As large as when the recipe was made. The photo itself has just been fetched.
+            let image = try await self.picture(of: id, moment: recipe.moment, mayDownload: true)
+            depth = try await self.depth(in: image, for: recipe)
+        }
+        let developed = try Renderer(picture, recipe, depth: depth).picture()
+        // The original's HDR belongs to another moment than the frame.
+        return try developed.file(detailsFrom: original, recipe: recipe.moment == nil ? recipe : nil, quality: 0.9)
+    }
+
+    // MARK: Editing the originals
+
+    /// Until this says that the user is there to answer Photos, no original is edited. It goes for a round that is going on too.
+    func photosMayAsk(_ mayAsk: @escaping @Sendable () async -> Bool) { self.mayAsk = mayAsk }
+
+    private func isToBeEdited(_ photo: SuggestedPhoto, in suggestion: Suggestion) -> Bool {
+        chosenSaving() == .edit && !copyInstead.contains(photo.photo) && !hasSameCopy(photo, in: suggestion)
+    }
+
+    /// The kept photos of a suggestion whose originals are to be edited. Photos asks about each change, so those in a series that is being
+    /// looked at wait until the user is done with it, and are then edited together.
+    private func nextEdits() -> (suggestion: Suggestion, photos: [SuggestedPhoto])? {
+        for suggestion in store.suggestions.values where suggestion.state == .kept || suggestion.state == .shown && suggestion.id != openID {
+            let photos = suggestion.photos.filter {
+                $0.kept == true && !store.isCopySaved($0.photo, in: suggestion.id) && !failed.contains($0.photo) && isToBeEdited($0, in: suggestion)
+            }
+            if !photos.isEmpty { return (suggestion, photos) }
+        }
+        return nil
+    }
+
+    private func edit(_ photos: [SuggestedPhoto], in suggestion: Suggestion) async throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let isFree = await mayDownload()
+        var ready: [String: DevelopedPhoto] = [:]
+        for photo in photos {
+            do {
+                guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
+                guard await library.mayEdit(id) else {
+                    copyInstead.insert(photo.photo)
+                    continue
+                }
+                let file = folder.appending(path: "\(ready.count).heic")
+                try await fullSize(id, recipe, mayDownload: isFree).write(to: file)
+                ready[photo.photo] = DevelopedPhoto(id: id, file: file, recipe: recipe)
+            } catch {
+                failed.insert(photo.photo)   // stays kept, and is tried again next time
+            }
+        }
+        // The user may have changed their mind, or left, while they were made.
+        ready = ready.filter { isKept($0.key, in: suggestion.id) }
+        guard !ready.isEmpty, await mayAsk() else { return }
+        let edited: Set<String>
+        do {
+            edited = try await library.edit(Array(ready.values), mayDownload: isFree)
+        } catch {
+            // Most likely a no. They did want to keep them, and a copy needs no permission.
+            copyInstead.formUnion(ready.keys)
+            return
+        }
+        let done = Set(ready.filter { edited.contains($0.value.id) }.keys)
+        failed.formUnion(Set(ready.keys).subtracting(done))
+        try store.markEdited(done, in: suggestion.id)
+        for photo in done where !isKept(photo, in: suggestion.id) { _ = try await removeCopy(of: photo, in: suggestion.id) }
+        try noteIfAllSaved(suggestion.id)
+    }
+
+    private func noteIfAllSaved(_ id: String) throws {
         // It may have been decided while the copy was made.
-        guard let suggestion = store.suggestions[suggestion.id] else { return }
+        guard let suggestion = store.suggestions[id] else { return }
         let kept = suggestion.photos.filter { $0.kept == true }
         if kept.allSatisfy({ store.isCopySaved($0.photo, in: suggestion.id) }), let saved = suggestion.saved(now: seconds) {
             try store.save(saved)

@@ -12,7 +12,7 @@ struct HowFarView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("How far may he go?").asHeadline()
-                Text("He never touches the original.").font(.reading).padding(.bottom, 8)
+                (model.saving == .edit ? Text("You can always get the original back.") : Text("He never touches the original.")).font(.reading).padding(.bottom, 8)
                 ForEach(Freedom.allCases, id: \.self) { step in
                     if step.isReady {
                         Button { model.choose(step) } label: { StepCard(step: step, isChosen: step == model.freedom) }

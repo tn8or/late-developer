@@ -84,35 +84,51 @@ extension ApplePhotosTests {
         #expect(HDRLayer.layers(of: before).isEmpty == HDRLayer.layers(of: after).isEmpty)
     }
 
-    private var upperPart: Recipe { Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 1, height: 0.75, angle: 0)) }
+    var upperPart: Recipe { Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 1, height: 0.75, angle: 0)) }
 
     /// The way the app does it.
-    private func developed(_ photo: URL) throws -> Data {
+    func developed(_ photo: URL) throws -> Data {
         let original = try Data(contentsOf: photo)
         return try Renderer(Picture(file: original), upperPart).picture().file(detailsFrom: original, recipe: upperPart, quality: 0.9)
     }
 
-    private func addLivePhoto(isOff: Bool = false) async throws -> (id: String, photo: URL, video: URL) {
+    func addLivePhoto(isOff: Bool = false, isOnItsSide: Bool = false, hasHDR: Bool = false) async throws -> (id: String, photo: URL, video: URL) {
         let identifier = UUID().uuidString, video = try await makeLiveVideo(identifier: identifier)
         var pixels: [UInt8] = []
-        for y in 0..<640 { for _ in 0..<480 { pixels += [UInt8(y * 200 / 640), 90, 120, 255] } }
-        let picture = Picture(width: 480, height: 640, rgba: pixels)
+        // The left of a picture that is stored on its side is the top of the upright one.
+        let width = isOnItsSide ? 640 : 480, height = isOnItsSide ? 480 : 640
+        for y in 0..<height { for x in 0..<width { pixels += [UInt8((isOnItsSide ? x : y) * 200 / 640), 90, 120, 255] } }
+        let picture = Picture(width: width, height: height, rgba: pixels)
         let data = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(data, UTType.heic.identifier as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, try picture.image(), [kCGImagePropertyMakerAppleDictionary: ["17": identifier]] as CFDictionary)
+        CGImageDestinationAddImage(destination, try picture.image(), [
+            kCGImagePropertyMakerAppleDictionary: ["17": identifier], kCGImagePropertyOrientation: isOnItsSide ? 6 : 1,
+        ] as CFDictionary)
+        if hasHDR {
+            let reading = CGImageMetadataCreateMutable()
+            CGImageMetadataRegisterNamespaceForPrefix(reading, "http://ns.apple.com/HDRGainMap/1.0/" as CFString, "HDRGainMap" as CFString, nil)
+            CGImageMetadataSetValueWithPath(reading, nil, "HDRGainMap:HDRGainMapVersion" as CFString, 65_536 as CFNumber)
+            CGImageDestinationAddAuxiliaryDataInfo(destination, kCGImageAuxiliaryDataTypeHDRGainMap, [
+                kCGImageAuxiliaryDataInfoData: Data(repeating: 200, count: width * height / 4), kCGImageAuxiliaryDataInfoMetadata: reading,
+                kCGImageAuxiliaryDataInfoDataDescription: [
+                    kCGImagePropertyWidth: width / 2, kCGImagePropertyHeight: height / 2, kCGImagePropertyBytesPerRow: width / 2,
+                    kCGImagePropertyPixelFormat: Int(kCVPixelFormatType_OneComponent8),
+                ],
+            ] as CFDictionary)
+        }
         #expect(CGImageDestinationFinalize(destination))
         let photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
         try (data as Data).write(to: photo)
         return (try await add(photo, video, isOff: isOff), photo, video)
     }
 
-    private func add(_ photo: URL, _ video: URL, isOff: Bool = false) async throws -> String {
+    func add(_ photo: URL, _ video: URL? = nil, isOff: Bool = false) async throws -> String {
         nonisolated(unsafe) var created: String?
         nonisolated(unsafe) var problem: (any Error)?
         try await PHPhotoLibrary.shared().performChanges {
             let request = PHAssetCreationRequest.forAsset()
             request.addResource(with: .photo, fileURL: photo, options: nil)
-            request.addResource(with: .pairedVideo, fileURL: video, options: nil)
+            if let video { request.addResource(with: .pairedVideo, fileURL: video, options: nil) }
             guard let placeholder = request.placeholderForCreatedAsset else { return }
             created = placeholder.localIdentifier
             guard isOff else { return }
@@ -134,14 +150,14 @@ extension ApplePhotosTests {
         return photos.objects(at: IndexSet(integersIn: 0..<photos.count)).first { $0.localIdentifier != id }
     }
 
-    private func part(_ type: PHAssetResourceType, of asset: PHAsset) async throws -> Data {
+    func part(_ type: PHAssetResourceType, of asset: PHAsset) async throws -> Data {
         let resource = try #require(PHAssetResource.assetResources(for: asset).first { $0.type == type })
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try await PHAssetResourceManager.default().writeData(for: resource, toFile: file, options: nil)
         return try Data(contentsOf: file)
     }
 
-    private func livePhoto(_ asset: PHAsset) async -> PHLivePhoto? {
+    func livePhoto(_ asset: PHAsset) async -> PHLivePhoto? {
         let options = PHLivePhotoRequestOptions()
         options.deliveryMode = .highQualityFormat
         return await withCheckedContinuation { done in

@@ -28,6 +28,8 @@ struct DarkroomStore {
         var savedCopies: [String: [String]] = [:]
         /// Where those copies are in the library, by suggestion and photo. Older versions didn't note it.
         var copyIDs: [String: [String: String]]?
+        /// Those that are an edit of the original instead of a copy, by suggestion.
+        var edits: [String: Set<String>]?
         var alike: Alike?
     }
 
@@ -142,9 +144,20 @@ struct DarkroomStore {
         try saveNotes()
     }
 
+    func isEdit(_ photo: String, in suggestion: String) -> Bool { notes.edits?[suggestion]?.contains(photo) ?? false }
+
+    mutating func markEdited(_ photos: Set<String>, in suggestion: String) throws {
+        notes.savedCopies[suggestion, default: []] += photos.sorted()
+        var edits = notes.edits ?? [:]
+        edits[suggestion, default: []].formUnion(photos)
+        notes.edits = edits
+        try saveNotes()
+    }
+
     mutating func markCopyRemoved(_ photo: String, in suggestion: String) throws {
         notes.savedCopies[suggestion]?.removeAll { $0 == photo }
         notes.copyIDs?[suggestion]?[photo] = nil
+        notes.edits?[suggestion]?.remove(photo)
         try saveNotes()
     }
 
