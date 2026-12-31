@@ -5,12 +5,40 @@ extension RootView {
     /// What the app's window holds: the app, or a page for the App Store pictures when a debug build is asked for one.
     @ViewBuilder static var forWindow: some View {
         #if DEBUG
-        if let page = StorePage.asked { StoreSampleView(page: page) } else { forDisplay }
+        if ProcessInfo.processInfo.arguments.contains("-landscape") {
+            OnItsSide { asked }
+        } else {
+            asked
+        }
         #else
         forDisplay
         #endif
     }
+
+    #if DEBUG
+    @ViewBuilder private static var asked: some View {
+        if let page = StorePage.asked { StoreSampleView(page: page) } else { forDisplay }
+    }
+    #endif
 }
+
+#if DEBUG
+/// For pictures of an iPad on its side, because the simulator can't be turned from the command line, and iPadOS
+/// doesn't turn when the app asks. The picture has to be turned back afterwards. Sheets stay upright.
+private struct OnItsSide<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        GeometryReader { space in
+            content
+                .frame(width: space.size.height, height: space.size.width)
+                .rotationEffect(.degrees(90))
+                .position(x: space.size.width / 2, y: space.size.height / 2)
+        }
+        .ignoresSafeArea()
+    }
+}
+#endif
 
 #if DEBUG
 /// The pages in the App Store pictures, named as in design/screenshots/frame.mjs.
