@@ -70,13 +70,11 @@ jobs:
         with:
           name: late-developer-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
-      - name: Compile the release version
-        run: ./gradlew :app:compileReleaseKotlin
       # The one for Google Play, but without the key. See docs/google-play.md.
-      - name: Build the test version for Google Play
+      - name: Build the release version
         run: |
-          ./gradlew :app:bundlePlaytest
-          ci/check-bundle.sh app/build/outputs/bundle/playtest/app-playtest.aab
+          ./gradlew :app:bundleRelease
+          ci/check-bundle.sh app/build/outputs/bundle/release/app-release.aab
 
   emulator:
     needs: build

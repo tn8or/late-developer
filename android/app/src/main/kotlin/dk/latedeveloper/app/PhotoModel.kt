@@ -246,8 +246,6 @@ class PhotoModel(
     override fun hide(id: String, hidden: Boolean) = tap { it.hide(id, hidden); wake() }
     override fun openBin() = tap { it.openBin() }
     override fun look() = tap { it.look() }
-    /** Straight to one that was just made. */
-    fun look(id: String) = tap { it.look(id) }
     override fun back() = tap { it.back() }
     override fun pick(photo: String) = tap { it.pick(photo) }
     override fun keep() = tap { it.keep() }

@@ -34,7 +34,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Test and build
-        run: ./gradlew :core:test :rules:test :darkroom:test :app:bundlePlaytest -PversionCode=$((100 + GITHUB_RUN_NUMBER))
+        run: ./gradlew :core:test :rules:test :darkroom:test :app:bundleRelease -PversionCode=$((100 + GITHUB_RUN_NUMBER))
       # Only this step sees the key. Everything is built by now, so it signs and little else.
       - name: Sign
         env:
@@ -51,7 +51,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bundle"
           BUNDLE="$RUNNER_TEMP/bundle/late-developer-$((100 + GITHUB_RUN_NUMBER)).aab"
           jarsigner -keystore "$KEY" -storepass:env PLAY_UPLOAD_PASSWORD -signedjar "$BUNDLE" \
-            app/build/outputs/bundle/playtest/app-playtest.aab upload > /dev/null
+            app/build/outputs/bundle/release/app-release.aab upload > /dev/null
           ci/check-bundle.sh "$BUNDLE" signed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
