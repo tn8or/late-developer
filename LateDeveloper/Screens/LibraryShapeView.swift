@@ -39,7 +39,7 @@ struct LibraryShapeView: View {
                     Facts(shape: shape)
                     ForEach(LibraryShape.Count.allCases, id: \.self) { Counted(count: $0, steps: shape[$0]) }
                     Section { button(shape) } footer: {
-                        Text("Sent along with it: \(Here.device), version \(shape.app).", tableName: "LibraryShape")
+                        Text("Sent along with it: \(shape.platform == .mac ? "Mac" : "iPhone"), version \(shape.app).", tableName: "LibraryShape")
                     }
                 } else if isEmpty {
                     Text("There are no photos to summarise. Has Dodge been let in?", tableName: "LibraryShape")

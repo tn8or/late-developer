@@ -1,7 +1,7 @@
 +++
 title = "Privacy policy"
 description = "What Late Developer does with your photos and data, and what it doesn’t."
-date = 2026-12-29
+date = 2026-12-31
 type = "policy"
 slug = "privacy"
 lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version and says so where something comes later."

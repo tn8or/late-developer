@@ -1,7 +1,7 @@
 +++
 title = "Privatlivspolitik"
 description = "Hvad Late Developer gør med dine billeder og data, og hvad den ikke gør."
-date = 2026-12-29
+date = 2026-12-31
 type = "policy"
 slug = "privatliv"
 lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version, og det står der, hvis noget først kommer senere."
