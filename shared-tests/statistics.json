@@ -67,6 +67,12 @@
     },
     {
       "version": 1,
+      "platform": "ipad",
+      "app": "1.0",
+      "edits": [{"style": "vivid", "light": "little", "colour": "some", "crop": "little", "series": false, "kept": true, "count": 2}]
+    },
+    {
+      "version": 1,
       "platform": "mac",
       "app": "1.2.3",
       "edits": [

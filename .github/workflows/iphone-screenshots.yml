@@ -1,6 +1,6 @@
 name: iPhone screenshots
 
-# Pictures of every iPhone screen, for people to look at. Started by hand, on any branch:
+# Pictures of every screen on an iPhone or iPad, for people to look at. Started by hand, on any branch:
 # Actions > iPhone screenshots > Run workflow. Not part of CI, because the simulator sometimes
 # stands still in the middle of them and then holds a Mac until the job is stopped.
 on:
@@ -12,10 +12,14 @@ on:
         options: [en, da]
         default: en
       device:
-        description: The iPhone. The smallest is iPhone SE (3rd generation)
+        description: The device. The smallest iPhone is iPhone SE (3rd generation)
         type: choice
-        options: [the newest, iPhone SE (3rd generation), iPhone 13 mini, iPhone 16, iPhone 12 Pro Max]
+        options: [the newest, iPhone SE (3rd generation), iPhone 13 mini, iPhone 16, iPhone 12 Pro Max, the largest iPad, the smallest iPad]
         default: the newest
+      landscape:
+        description: On its side (iPad only)
+        type: boolean
+        default: false
       only:
         description: Only these screens, by name with a space between. Empty takes them all
         required: false
@@ -24,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: iphone-screenshots-${{ github.ref }}-${{ inputs.language }}-${{ inputs.device }}
+  group: iphone-screenshots-${{ github.ref }}-${{ inputs.language }}-${{ inputs.device }}-${{ inputs.landscape }}
   cancel-in-progress: true
 
 jobs:
@@ -45,12 +49,21 @@ jobs:
             udid=$(xcrun simctl list devices available -j | jq -r '
               [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
           else
-            # Not every simulator can be every iPhone.
+            # Not every simulator can be every device.
             xcrun simctl list runtimes available -j | jq '[.runtimes[] | select(.identifier | contains("iOS-27"))]' > runtimes.json
+            case $DEVICE in
+              "the largest iPad") model="iPad Pro 13-inch" ;;
+              "the smallest iPad") model="iPad mini" ;;
+              *) model="" ;;
+            esac
+            if [ -n "$model" ]; then
+              DEVICE=$(jq -r --arg model "$model" '[.[].supportedDeviceTypes[]?.name | select(startswith($model))][-1] // "'"$model"'"' runtimes.json)
+              echo "$DEVICE"
+            fi
             runtime=$(jq -r --arg device "$DEVICE" '[.[] | select(any(.supportedDeviceTypes[]?; .name == $device))][-1].identifier // empty' runtimes.json)
             if [ -z "$runtime" ]; then
-              echo "::error::No simulator here can be an $DEVICE. These are possible:"
-              jq -r '.[] | "\(.identifier): \([.supportedDeviceTypes[]?.name | select(startswith("iPhone"))] | join(", "))"' runtimes.json
+              echo "::error::No simulator here can be: $DEVICE. These are possible:"
+              jq -r '.[] | "\(.identifier): \([.supportedDeviceTypes[]?.name | select(startswith("iPhone") or startswith("iPad"))] | join(", "))"' runtimes.json
               exit 1
             fi
             udid=$(xcrun simctl create screenshots "$DEVICE" "$runtime")
@@ -64,6 +77,7 @@ jobs:
         timeout-minutes: 40
         env:
           ONLY: ${{ inputs.only }}
+          LANDSCAPE: ${{ inputs.landscape }}
           APP_LANGUAGE: ${{ inputs.language }}
           APP_LOCALE: ${{ inputs.language == 'da' && 'da_DK' || 'en_US' }}
         run: |
@@ -75,9 +89,10 @@ jobs:
             [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
             local name=$1 wait=$2; shift 2
             xcrun simctl launch --terminate-running-process "$UDID" dk.latedeveloper.app \
-              -AppleLanguages "($APP_LANGUAGE)" -AppleLocale "$APP_LOCALE" "$@"
+              -AppleLanguages "($APP_LANGUAGE)" -AppleLocale "$APP_LOCALE" "$@" $([ "$LANDSCAPE" = true ] && echo -landscape)
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
+            sips -g pixelWidth -g pixelHeight "screenshots/$name.png" | tail -2
             # A small copy in the log, for readers who can't reach the artifact.
             sips -s format jpeg -s formatOptions 45 -Z 900 "screenshots/$name.png" --out small.jpg >/dev/null
             echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END

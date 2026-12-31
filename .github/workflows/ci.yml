@@ -78,6 +78,9 @@ jobs:
           # Needed next to CFBundleDocumentTypes. Only for the iPhone, because macOS doesn't take it.
           test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$plist")" = false
           test -f "$(dirname "$plist")/PrivacyInfo.xcprivacy"
+          # An iPad app has to work every way up.
+          test "$(plutil -extract UIDeviceFamily raw "$plist")" = 2
+          test "$(plutil -extract 'UISupportedInterfaceOrientations~ipad' raw "$plist")" = 4
       # They run in iphone-tests.yml. Here they only have to compile, which also lists the texts for the next step.
       - name: Build the tests
         run: |

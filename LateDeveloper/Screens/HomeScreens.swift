@@ -1,13 +1,23 @@
 import Rules
 import SwiftUI
 
+/// As high as this on a phone, and larger where there is room.
+struct BigDodge: View {
+    var mood: Dodge.Mood
+    var height: CGFloat
+    var hasFilm = true
+    @Environment(\.stage) private var stage
+
+    var body: some View { Dodge(mood: mood, hasFilm: hasFilm).frame(maxHeight: height * stage.scale) }
+}
+
 struct WelcomeScreen: View {
     let model: DarkroomModel
 
     var body: some View {
         Stage(room: .hello, title: Text("Your photos, developed while you were busy."),
               line: Text("This is Dodge. He looks for photos you’d forgotten about and develops a copy.")) {
-            Dodge(mood: .idle).frame(maxHeight: 320)
+            BigDodge(mood: .idle, height: 320)
         } actions: {
             Text(Here.itAllHappens).font(.small)
             Button("Let him look") { Task { await model.ask() } }.buttonStyle(BigButton())
@@ -20,7 +30,7 @@ struct RefusedScreen: View {
 
     var body: some View {
         Stage(room: .hello, title: Text("He can’t see your photos."), line: Text(Here.letHimIn)) {
-            Dodge(mood: .shrug).frame(maxHeight: 320)
+            BigDodge(mood: .shrug, height: 320)
         } actions: {
             Button("Open Settings") {
                 if let settings = Here.settings { openURL(settings) }
@@ -65,7 +75,7 @@ struct UnreadableScreen: View {
 
     var body: some View {
         Stage(room: .hello, title: Text("He can’t make that out."), line: Text("It doesn’t open as a photo. Try another one.")) {
-            Dodge(mood: .shrug).frame(maxHeight: 320)
+            BigDodge(mood: .shrug, height: 320)
         } actions: {
             Button("Never mind") { model.dismissUnreadable() }.buttonStyle(BigButton())
         }
@@ -77,7 +87,7 @@ struct NothingScreen: View {
 
     var body: some View {
         Stage(room: .quiet, title: Text("Nothing worth waking you for."), line: Text(Here.anotherGo)) {
-            Dodge(mood: .asleep).frame(maxHeight: 360)
+            BigDodge(mood: .asleep, height: 360)
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
         }
@@ -89,10 +99,10 @@ struct DryingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .quiet, title: Text("The next one is hanging up to dry."), line: Text("He won’t be rushed.")) {
+        Stage(room: .quiet, title: Text("The next one is hanging up to dry."), line: Text("He won’t be rushed."), mayStandBeside: false) {
             VStack(spacing: 8) {
                 DryingLine(model: model).padding(.horizontal, -24)
-                Dodge(mood: .asleep).frame(maxHeight: 300)
+                BigDodge(mood: .asleep, height: 300)
             }
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
@@ -110,13 +120,13 @@ struct DryingScreen: View {
 /// The next few finds on a sagging line, the next one first and the clearest.
 private struct DryingLine: View {
     let model: DarkroomModel
-    @Environment(\.stageWidth) private var stageWidth
+    @Environment(\.stage) private var stage
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             ForEach(Array(model.line.enumerated()), id: \.element.suggestion.id) { place, hanging in
                 DryingPrint(hanging: hanging, model: model)
-                    .frame(maxWidth: 124)
+                    .frame(maxWidth: 124 * stage.scale)
                     .rotationEffect(.degrees([-3, 2, -2][place % 3]), anchor: .top)
                     // The line hangs lowest in the middle.
                     .padding(.top, model.line.count == 3 && place != 1 ? 0 : 6)
@@ -127,7 +137,7 @@ private struct DryingLine: View {
         .frame(maxWidth: .infinity)
         .background(alignment: .top) {
             // One curve from side to side, also in a window that is wider than the photos have room for.
-            Sag().stroke(Color.ink, lineWidth: 4).frame(width: stageWidth, height: 22)
+            Sag().stroke(Color.ink, lineWidth: 4).frame(width: stage.size.width, height: 22)
         }
         .accessibilityHidden(true)
     }
@@ -146,8 +156,10 @@ private struct DryingLine: View {
 private struct DryingPrint: View {
     let hanging: DarkroomTime.Hanging
     let model: DarkroomModel
+    @Environment(\.stage) private var stage
     @State private var image: CGImage?
 
+    private var side: Int { stage.scale > 1 ? 800 : 400 }
     /// Most of it comes at the end, so the find isn't given away.
     private var murk: Double { 1 - hanging.clarity * hanging.clarity }
 
@@ -157,7 +169,7 @@ private struct DryingPrint: View {
             .overlay {
                 GeometryReader { space in
                     if let image {
-                        Image(decorative: image, scale: 1).resizable().scaledToFill()
+                        Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill()
                             .frame(width: space.size.width, height: space.size.height)
                             .blur(radius: space.size.width * 0.16 * murk, opaque: true)
                             .overlay(Color.ink.opacity(0.9 * murk))
@@ -173,9 +185,9 @@ private struct DryingPrint: View {
                 RoundedRectangle(cornerRadius: 4).fill(Color(hex: 0xFF5A43)).strokeBorder(Color.ink, lineWidth: 3)
                     .frame(width: 12, height: 28).offset(y: -12)
             }
-            .task(id: hanging.suggestion.id) {
+            .task(id: [hanging.suggestion.id, "\(side)"]) {
                 guard let photo = hanging.suggestion.photos.first(where: { $0.recipe != nil })?.photo else { return }
-                image = await model.after(photo, in: hanging.suggestion, side: 400)
+                image = await model.after(photo, in: hanging.suggestion, side: side)
             }
     }
 }
@@ -191,17 +203,19 @@ private struct TellMeButton: View {
 /// Dodge bent over a print in the tray, under the red lamp.
 private struct Tray: View {
     @State private var isTilted = false
+    @Environment(\.stage) private var stage
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: -34) {
-            Dodge(mood: .working).frame(maxHeight: 290)
+        let scale = stage.scale
+        VStack(spacing: -34 * scale) {
+            BigDodge(mood: .working, height: 290)
             RoundedRectangle(cornerRadius: 16)
                 .fill(Color.paper)
                 .strokeBorder(Color.ink, lineWidth: 5)
                 .overlay { RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0xD9A79B)).padding(11) }
-                .overlay { Rectangle().fill(.white).padding(4).background(Color.ink.opacity(0.2)).frame(width: 118, height: 70) }
-                .frame(width: 260, height: 112)
+                .overlay { Rectangle().fill(.white).padding(4).background(Color.ink.opacity(0.2)).frame(width: 118 * scale, height: 70 * scale) }
+                .frame(width: 260 * scale, height: 112 * scale)
                 .rotationEffect(.degrees(isTilted ? 1.8 : reduceMotion ? 0 : -1.8))
         }
         .colorMultiply(Color(hex: 0xF0383F))
@@ -223,8 +237,9 @@ struct FoundScreen: View {
     private var photos: [String] { suggestion.photos.filter { $0.recipe != nil }.map(\.photo) }
 
     var body: some View {
-        Stage(room: .found, title: Text(words?.title ?? " "), line: suggestion.kind.isSeries ? Text(words?.line ?? " ") : nil) {
-            if photos.count == 1 { print } else { strips }
+        Stage(room: .found, title: Text(words?.title ?? " "), line: suggestion.kind.isSeries ? Text(words?.line ?? " ") : nil, mayStandBeside: photos.count == 1) {
+            if photos.count == 1 { FoundPrint(photo: photos[0], suggestion: suggestion, model: model, look: look) }
+            else { FoundStrips(photos: photos, suggestion: suggestion, model: model, look: look) }
         } actions: {
             Button("Have a look", action: look).buttonStyle(BigButton(text: .sunny))
         }
@@ -237,28 +252,43 @@ struct FoundScreen: View {
     }
 
     private func look() { Task { await model.open(suggestion) } }
+}
 
-    private var print: some View {
-        VStack(spacing: -24) {
-            PrintView(photo: photos[0], suggestion: suggestion, model: model)
-                .frame(maxHeight: 336)
+private struct FoundPrint: View {
+    let photo: String
+    let suggestion: Suggestion
+    let model: DarkroomModel
+    let look: () -> Void
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        VStack(spacing: -24 * stage.scale) {
+            PrintView(photo: photo, suggestion: suggestion, model: model)
+                .frame(maxHeight: 336 * stage.scale)
                 .onTapGesture(perform: look)
                 .rotationEffect(.degrees(-3))
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Dodge(mood: .ready).frame(maxHeight: 210).frame(maxWidth: .infinity, alignment: .trailing)
+            BigDodge(mood: .ready, height: 210).frame(maxWidth: .infinity, alignment: .trailing)
         }
+        // Or they would stand far apart in a wide window.
+        .frame(maxWidth: 472 * stage.scale)
     }
+}
 
-    private var strips: some View {
+private struct FoundStrips: View {
+    let photos: [String]
+    let suggestion: Suggestion
+    let model: DarkroomModel
+    let look: () -> Void
+
+    var body: some View {
         // A few from all of a long series, as the strips have room for no more.
         let some = photos.count <= 10 ? photos : (0..<10).map { photos[$0 * (photos.count - 1) / 9] }
         let half = (some.count + 1) / 2
-        return VStack(spacing: -10) {
-            FilmStrip(photos: Array(some[..<half]), suggestion: suggestion, model: model)
-                .padding(.horizontal, overhang).contentShape(.rect).onTapGesture(perform: look).padding(.horizontal, -overhang).rotationEffect(.degrees(-3))
-            FilmStrip(photos: Array(some[half...]), suggestion: suggestion, model: model)
-                .padding(.horizontal, overhang).contentShape(.rect).onTapGesture(perform: look).padding(.horizontal, -overhang).rotationEffect(.degrees(2))
-            Dodge(mood: .ready, hasFilm: false).frame(maxHeight: 250).frame(maxWidth: .infinity, alignment: .trailing)
+        VStack(spacing: -10) {
+            FilmStrip(photos: Array(some[..<half]), suggestion: suggestion, model: model, look: look).rotationEffect(.degrees(-3))
+            FilmStrip(photos: Array(some[half...]), suggestion: suggestion, model: model, look: look).rotationEffect(.degrees(2))
+            BigDodge(mood: .ready, height: 250, hasFilm: false).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }
@@ -269,15 +299,24 @@ private struct PrintView: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     @State private var image: CGImage?
+    @State private var sharp: CGImage?
+    @State private var space = CGSize.zero
+    @Environment(\.stage) private var stage
+    @Environment(\.displayScale) private var displayScale
+
+    private var isShort: Bool { image?.isShort(of: space, scale: displayScale) ?? false }
+    private var side: Int { stage.scale > 1 ? Darkroom.previewSide : 1_000 }
 
     var body: some View {
         Group {
+            // The sharper one is cropped the same, so nothing moves.
             if let image {
-                Image(decorative: image, scale: 1).resizable().scaledToFit()
+                Image(decorative: sharp ?? image, scale: 1).resizable().interpolation(.high).aspectRatio(image.shape, contentMode: .fit)
             } else {
                 Color.ink.opacity(0.15).aspectRatio(4 / 3, contentMode: .fit)
             }
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { space = $0 }
         .padding([.horizontal, .top], 12)
         .padding(.bottom, 32)
         .background(.white)
@@ -293,7 +332,8 @@ private struct PrintView: View {
         }
         .padding(.top, 16)
         .accessibilityHidden(true)
-        .task { image = await model.after(photo, in: suggestion, side: 1_000) }
+        .task(id: side) { image = await model.after(photo, in: suggestion, side: side) }
+        .task(id: isShort) { if isShort, side == Darkroom.previewSide, sharp == nil { sharp = await model.sharper(photo, in: suggestion) } }
     }
 
     private var peg: some View {
@@ -301,38 +341,45 @@ private struct PrintView: View {
     }
 }
 
-/// How far the film goes on past its photos on each side. A tap there counts too.
-private let overhang: CGFloat = 60
-
 /// A length of film that runs off both sides of the screen.
 struct FilmStrip: View {
     let photos: [String]
     let suggestion: Suggestion
     let model: DarkroomModel
+    let look: () -> Void
+    @Environment(\.stage) private var stage
+
+    /// How far the film goes on past its photos on each side. A tap there counts too.
+    private var overhang: CGFloat { stage.overhang(past: min(stage.size.width, stage.width) - 2 * StagePlan.margin) }
 
     var body: some View {
-        FilmRow {
+        FilmRow(tallest: 100 * stage.scale) {
             ForEach(photos, id: \.self) { WholeFrame(photo: $0, suggestion: suggestion, model: model) }
         }
         .padding(.vertical, 20)
         .background { FilmBase().padding(.horizontal, -overhang) }
         .accessibilityHidden(true)
+        .padding(.horizontal, overhang)
+        .contentShape(.rect)
+        .onTapGesture(perform: look)
+        .padding(.horizontal, -overhang)
     }
 }
 
 /// Frames side by side, all the same height, each as wide as its photo needs. So nobody loses their head.
 struct FilmRow: Layout {
     private static let gap: CGFloat = 8
+    var tallest: CGFloat = 100
 
     /// As high as there is room for, but low enough for all the photos to fit in the width.
-    static func height(shapes: [CGFloat], width: CGFloat, offered: CGFloat) -> CGFloat {
+    static func height(shapes: [CGFloat], width: CGFloat, offered: CGFloat, tallest: CGFloat = 100) -> CGFloat {
         let room = width - gap * CGFloat(max(shapes.count - 1, 0))
-        return min(max(room, 0) / max(shapes.reduce(0, +), 0.1), min(max(offered, 64), 100))
+        return min(max(room, 0) / max(shapes.reduce(0, +), 0.1), min(max(offered, 64), tallest))
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 100)).width
-        return CGSize(width: width, height: Self.height(shapes: shapes(subviews), width: width, offered: proposal.height ?? 100))
+        let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: tallest)).width
+        return CGSize(width: width, height: Self.height(shapes: shapes(subviews), width: width, offered: proposal.height ?? tallest, tallest: tallest))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -356,14 +403,17 @@ private struct WholeFrame: View {
     let photo: String
     let suggestion: Suggestion
     let model: DarkroomModel
+    @Environment(\.stage) private var stage
     @State private var image: CGImage?
+
+    private var side: Int { stage.scale > 1 ? 800 : 400 }
 
     var body: some View {
         Color.ink
-            .overlay { if let image { Image(decorative: image, scale: 1).resizable() } }
+            .overlay { if let image { Image(decorative: image, scale: 1).resizable().interpolation(.high) } }
             .aspectRatio(image.map { CGFloat($0.width) / CGFloat($0.height) } ?? 4 / 3, contentMode: .fit)
             .clipShape(.rect(cornerRadius: 6))
-            .task(id: photo) { image = await model.after(photo, in: suggestion, side: 400) }
+            .task(id: [photo, "\(side)"]) { image = await model.after(photo, in: suggestion, side: side) }
     }
 }
 
@@ -402,7 +452,7 @@ struct FrameView: View {
 
     var body: some View {
         Color.ink
-            .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
+            .overlay { if let image { Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill() } }
             .clipShape(.rect(cornerRadius: 6))
             .task(id: photo) { image = await model.after(photo, in: suggestion, side: 300) }
     }

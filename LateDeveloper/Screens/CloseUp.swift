@@ -44,6 +44,7 @@ struct CloseUp: View {
                     .foregroundStyle(.white)
                     .background(.black.opacity(0.5), in: .circle)
                     .padding(.leading, 8)
+                    .besideWindowControls()
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Spacer()
                 if photo.before != nil {

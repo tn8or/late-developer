@@ -62,6 +62,13 @@ jobs:
           shoot round-danish 6 -AppleLanguages "(da)" -sample nothing -oneMoreRound
           shoot whatsNew 6 -sample nothing -whatsNew
           shoot whatsNew-danish 6 -AppleLanguages "(da)" -sample nothing -whatsNew
+          # In large windows. The photos fill them, and the words stand beside the photo where it is wide and low.
+          for size in 1300x850 1000x1000; do
+            for screen in welcome working drying found look foundSeries lookSeries kept; do
+              case $screen in *Series|drying) wait=16;; *) wait=8;; esac
+              shoot "$screen-$size" $wait -sample "$screen" -window $size
+            done
+          done
           shoot reopened 11 -sample found -reopen
           # In Danish, in the smallest window there can be. A flag without a value goes last: otherwise the
           # Mac takes a later value for a file to open, and shows no window.

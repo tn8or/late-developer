@@ -97,7 +97,7 @@ struct LibraryShapeView: View {
     #if os(macOS)
     let platform = Report.Platform.mac
     #else
-    let platform = Report.Platform.iphone
+    let platform = Report.Platform.iphone   // also for an iPad: the receiver knows no more, and is soon gone (LATE-84)
     #endif
     return LibraryShape(photos, platform: platform, app: name.flatMap(StatisticsMail.version) ?? "0.0") { ProcessInfo.processInfo.systemUptime }
 }

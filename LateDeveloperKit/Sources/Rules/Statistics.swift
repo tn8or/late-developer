@@ -131,7 +131,7 @@ public struct Statistics: Codable, Equatable, Sendable {
 
 /// Exactly what is sent, and all of it.
 public struct Report: Codable, Equatable, Sendable {
-    public enum Platform: String, Codable, Sendable { case iphone, mac, android }
+    public enum Platform: String, Codable, Sendable { case iphone, ipad, mac, android }
 
     public var version = 1
     public var platform: Platform
