@@ -17,7 +17,7 @@ struct StatisticsMail: Sendable {
     var configuration: @Sendable () -> URLSessionConfiguration = { .ephemeral }
 
     /// Whether it was received.
-    func send(_ report: some Encodable) async -> Bool {
+    func send(_ report: Report) async -> Bool {
         guard let body = try? JSONEncoder().encode(report) else { return false }
         let settings = configuration()
         settings.httpCookieStorage = nil
@@ -50,8 +50,8 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
 }
 
 extension Darkroom {
-    /// Sends the anonymous statistics to us, if it is time or `rightAway`.
-    func sendStatistics(rightAway: Bool = false) async {
+    /// Sends the anonymous statistics to us, if it is time.
+    func sendStatistics() async {
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         guard let mail = StatisticsMail.toUs, let version = name.flatMap(StatisticsMail.version) else { return }
         #if os(macOS)
@@ -59,6 +59,6 @@ extension Darkroom {
         #else
         let platform = await Here.isPad ? Report.Platform.ipad : .iphone
         #endif
-        try? await sendStatistics(from: platform, app: version, rightAway: rightAway) { await mail.send($0) }
+        try? await sendStatistics(from: platform, app: version) { await mail.send($0) }
     }
 }

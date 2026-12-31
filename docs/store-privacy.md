@@ -23,8 +23,6 @@ The app's `PrivacyInfo.xcprivacy` must say the same: `NSPrivacyCollectedDataType
 
 The IP address is not declared, because it isn't kept after the request.
 
-The summary of the photo library that test builds can send (LATE-83) is not declared, here or in `PrivacyInfo.xcprivacy`. It must be gone before the first review (LATE-84).
-
 ## Google Play
 
 [Google's definitions](https://support.google.com/googleplay/android-developer/answer/10787469)

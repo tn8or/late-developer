@@ -74,12 +74,6 @@ Cirka en gang om ugen sender den tallene sammen med appens version, og om det er
 
 ## Testudgaver
 
-Testudgaver af appen til iPhone, iPad og Mac har en ekstra måling, som hjælper os med at gøre appen færdig: en oversigt i runde tal over, hvordan dit fotobibliotek er grupperet, for eksempel hvor mange ture der er, og hvor lange de er. Den bliver kun sendt, når du selv trykker på knappen, og siden i appen viser præcis hvad. Den er ikke med i den færdige app.
-
-- Der er aldrig billeder, steder, datoer eller navne med. Der er kun få, der tester, så vi kan måske gætte, hvem en oversigt kommer fra.
-- Oversigterne ligger hver for sig hos Cloudflare i EU og bliver slettet senest 28. februar 2027. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din.
-- IP-adressen bliver behandlet på samme måde som for statistikken. Retsgrundlaget er dit samtykke.
-
 Testudgaverne kommer gennem Apples TestFlight. Apple giver os automatisk besked om nedbrud og om, hvordan testudgaven bliver brugt, for eksempel enhedens model, styresystemet og hvor mange gange appen er åbnet. Det kan ikke slås fra, så længe du tester. Er du kommet med via linket her på siden, kan vi ikke se dit navn eller din mailadresse.
 
 Sender du feedback gennem TestFlight, får vi det, du skriver, og de skærmbilleder, du vedhæfter. Tænk over, om der er billeder på dem, som du ikke vil dele. Vi bruger det kun til at gøre appen færdig. Retsgrundlaget er vores legitime interesse i at finde og rette fejl. Apple beskriver selv, [hvad TestFlight indsamler](https://www.apple.com/legal/privacy/data/en/test-flight/).
@@ -95,7 +89,7 @@ Ikke med i den første version. Når det kommer, er det slået fra, til du selv 
 
 ## Hvem får ellers data fra appen
 
-Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statistik og oversigterne fra testudgaver for os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer fra andre, og ingen dele, der melder tilbage til andre.
+Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statistik for os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer fra andre, og ingen dele, der melder tilbage til andre.
 
 Hvis du slår deling til på Android, når det kommer, logger du ind med Google. Så håndterer Google dit login og kan registrere, at det er brugt.
 

@@ -25,7 +25,6 @@ final class DarkroomModel {
     /// The one behind the app's window.
     static let shared = DarkroomModel(log: .shared)
 
-    private(set) var progress = Darkroom.Progress()
     private(set) var suggestions: [Suggestion] = []
     private(set) var isWorking = false
     private(set) var verdicts = Verdicts(photos: [])
@@ -49,7 +48,7 @@ final class DarkroomModel {
     /// The find on the first screen. It stays for the whole visit, also if one with newer photos gets ready.
     private var frontID: String?
     private var isVisiting = false
-    /// Taken back from the bin or made by one more round, so it doesn't have to wait for its time.
+    /// Taken back from the bin, so it doesn't have to wait for its time.
     private var wantedID: String?
     private var isTaking = false
     private var couldNotRead = false
@@ -91,7 +90,6 @@ final class DarkroomModel {
             return .found(wanted)
         }
         if let find = front ?? next { return .found(find) }
-        if round?.isOver == false { return .working }
         if upcoming != nil { return .drying }
         return isWorking ? .working : .nothing
     }
@@ -205,7 +203,6 @@ final class DarkroomModel {
         guard let darkroom else { return }
         let upcoming = await darkroom.upcoming()
         let suggestions = await darkroom.suggestions
-        progress = await darkroom.progress
         statistics = await darkroom.statistics
         let copies = if let openID { await darkroom.copies(of: openID) } else { (saved: Set<String>(), failed: Set<String>()) }
         savedCopies = copies.saved
@@ -333,36 +330,6 @@ final class DarkroomModel {
         try? await darkroom?.undo(suggestion.id)
         await refresh()
         Task { await work() }
-    }
-
-    // MARK: Measuring the library, only in test builds (LATE-84)
-
-    /// Empty without access to the photos.
-    func libraryFacts() async -> [PhotoFacts] { isAllowed ? await darkroom?.libraryFacts() ?? [] : [] }
-
-    // MARK: One more round, only in test builds (LATE-72)
-
-    /// The one that was asked for, and then how it ended.
-    private(set) var round: Darkroom.Round?
-
-    func oneMoreRound() async {
-        guard isAllowed, let darkroom, round?.isOver != false else { return }
-        round = .looking
-        let ended = await darkroom.oneMoreRound { _ in await self.refresh() }
-        if case .found(let id) = ended { wantedID = id }
-        await refresh()
-        round = ended
-    }
-
-    func forgetRound() { if round?.isOver == true { round = nil } }
-
-    // MARK: Statistics right away, only in test builds (LATE-72)
-
-    /// Whether everything that was waiting has been received.
-    func sendStatisticsNow() async -> Bool {
-        await darkroom?.sendStatistics(rightAway: true)
-        await refresh()
-        return statistics.edits.isEmpty
     }
 
     // MARK: Pictures and words

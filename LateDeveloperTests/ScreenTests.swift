@@ -472,33 +472,3 @@ struct FittingTests {
     }
 }
 #endif
-
-#if os(iOS)
-@MainActor
-struct MoreTests {
-    /// The rows for test builds stayed away on the phone, though the check said yes.
-    @Test func testBuildsHaveMoreRows() async throws {
-        let model = DarkroomModel(darkroom: nil, access: { .notDetermined })
-        let usual = try await rows(in: MoreView(model: model) { false }), testing = try await rows(in: MoreView(model: model) { true })
-        #expect(usual > 0)
-        #expect(testing > usual)
-    }
-
-    private func rows(in screen: some View) async throws -> Int {
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: screen)
-        window.isHidden = false
-        defer { window.isHidden = true }
-        // The check runs after the list is on screen.
-        try await Task.sleep(for: .seconds(1))
-        window.layoutIfNeeded()
-        let list = try #require(list(in: window))
-        return (0..<list.numberOfSections).reduce(0) { $0 + list.numberOfItems(inSection: $1) }
-    }
-
-    private func list(in view: UIView) -> UICollectionView? {
-        view as? UICollectionView ?? view.subviews.lazy.compactMap(list).first
-    }
-}
-#endif

@@ -74,12 +74,6 @@ About once a week it sends the numbers, together with the app’s version and wh
 
 ## Test versions
 
-Test versions of the app for iPhone, iPad and Mac have an extra measurement that helps us finish it: a summary in round numbers of how your photo library is grouped, such as how many trips there are and how long they are. It is only sent when you press the button yourself, and the page in the app shows exactly what. It is not in the finished app.
-
-- It never holds photos, places, dates or names. Only a few people are testing, so we might guess who a summary comes from.
-- The summaries are kept one by one at Cloudflare in the EU and deleted by 28 February 2027. Until then we can’t find and delete yours, because we don’t know which one it is.
-- The IP address is handled in the same way as for the statistics. The legal basis is your consent.
-
 The test versions come through Apple’s TestFlight. Apple automatically tells us about crashes and how the test version is used, such as the device model, the system version and how many times the app was opened. That can’t be turned off while you’re testing. If you joined through the link on this site, we can’t see your name or email address.
 
 If you send feedback through TestFlight, we get what you write and the screenshots you attach. Consider whether they show photos you’d rather not share. We only use it to finish the app. The legal basis is our legitimate interest in finding and fixing faults. Apple explains [what TestFlight collects](https://www.apple.com/legal/privacy/data/en/test-flight/).
@@ -95,7 +89,7 @@ Not in the first version. When it comes, it is off until you turn it on. It then
 
 ## Who else gets data from the app
 
-No one gets any from us, except that Cloudflare stores the anonymous statistics and the summaries from test versions for us. The app has no ads, no tracking and no analytics tools from others, and no parts that report back to others.
+No one gets any from us, except that Cloudflare stores the anonymous statistics for us. The app has no ads, no tracking and no analytics tools from others, and no parts that report back to others.
 
 If you turn on sharing on Android once it exists, you sign in with Google. Google then handles your sign-in and may log that it was used.
 

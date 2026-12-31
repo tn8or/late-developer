@@ -255,7 +255,7 @@ actor Darkroom {
 
     /// Works until there is nothing left to do, the task is cancelled or the phone gets hot. Gives the reason it stopped, for the log.
     @discardableResult
-    func work(onlyRound: Bool = false, onStep: @Sendable (Step) async -> Void = { _ in }) async -> String {
+    func work(onStep: @Sendable (Step) async -> Void = { _ in }) async -> String {
         let asked = now()
         // iOS may start a long run while a short one is going on. The long one then takes over when the short one ends.
         while isWorking {
@@ -271,10 +271,10 @@ actor Darkroom {
             while !Task.isCancelled, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue {
                 var step = try await step()
                 // Last, because the photos matter most.
-                if step == .idle, !onlyRound, try await meet() { step = .met }
+                if step == .idle, try await meet() { step = .met }
                 await onStep(step)
-                if step == .idle || onlyRound && round.isOver {
-                    reason = step == .idle ? whyIdle : "one more round is over"
+                if step == .idle {
+                    reason = whyIdle
                     break
                 }
             }
@@ -355,9 +355,8 @@ actor Darkroom {
             try await saveCopy(photo)
             return .saved
         }
-        // Looking closer is looking too, so it keeps to his turns, unless somebody is waiting for it.
-        if series != nil, !round.isOver || isMyTurn() { return try await stepOfSeries() }
-        if let step = try await stepOfRound() { return step }
+        // Looking closer is looking too, so it keeps to his turns.
+        if series != nil, isMyTurn() { return try await stepOfSeries() }
         if let (suggestion, photo) = nextToDevelop() {
             try await develop(photo, in: suggestion, mayDownload: mayDownload())
             return .developed
@@ -663,12 +662,11 @@ actor Darkroom {
         let new = Suggestion(id: UUID().uuidString, kind: kind, photos: photos.map { stable[$0]! }, now: seconds, device: store.device)
         try store.save(new)
         if kind.isSeries { lookFirst = nil }
-        if round == .looking { round = .developing(new.id) }
     }
 
     private func nextToDevelop() -> (Suggestion, String)? {
-        let oldestFirst = suggestions.reversed()
-        for suggestion in oldestFirst.filter({ round == .developing($0.id) }) + oldestFirst where suggestion.state == .waiting {
+        // The oldest first.
+        for suggestion in suggestions.reversed() where suggestion.state == .waiting {
             if let photo = suggestion.photos.first(where: { $0.recipe == nil && !failed.contains($0.photo) }) {
                 return (suggestion, photo.photo)
             }
@@ -912,13 +910,11 @@ actor Darkroom {
 
     /// Sends what has been counted, if the user said yes and a week has passed. It tries once a day at most,
     /// and nothing is taken out of the count unless `post` says that it was received.
-    /// `rightAway` doesn't wait for any of that, but still needs the yes. It is only for test builds (LATE-72).
-    func sendStatistics(from platform: Report.Platform, app: String, rightAway: Bool = false, post: @Sendable (Report) async -> Bool) async throws {
+    func sendStatistics(from platform: Report.Platform, app: String, post: @Sendable (Report) async -> Bool) async throws {
         let start = seconds
         // A clock that was set back must not stop it for good.
         let hasJustTried = store.tally.triedAt.map { (0..<86_400).contains(start - $0) } ?? false
-        let isTime = rightAway ? statistics.choice == true && !statistics.edits.isEmpty : !hasJustTried && statistics.isDue(now: start)
-        guard !isSending, isTime else { return }
+        guard !isSending, !hasJustTried, statistics.isDue(now: start) else { return }
         isSending = true
         defer { isSending = false }
 
@@ -999,72 +995,5 @@ actor Darkroom {
     /// Photos doesn't tell apps which time zone a photo was taken in, so this uses the phone's own at that date.
     private func moment(_ date: Date) -> Moment {
         Moment(seconds: Int64(date.timeIntervalSince1970), offset: TimeZone.current.secondsFromGMT(for: date))
-    }
-
-    // MARK: Measuring the library, only in test builds (LATE-84)
-
-    /// The whole library, with what is known about the photos that have been looked at.
-    func libraryFacts() async -> [PhotoFacts] {
-        await library.photos().map { photo in
-            let seen = store.surveyed[photo.id]
-            return PhotoFacts(
-                id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
-                look: seen?.look, isScreenshot: photo.isScreenshot, isDocument: seen?.isDocument ?? false
-            )
-        }
-    }
-
-    // MARK: One more round, only in test builds (LATE-72)
-
-    enum Round: Equatable, Sendable {
-        case looking, developing(String)
-        case found(String), nothing
-        /// Something was picked, but not every photo in it could be fetched. A later round tries again.
-        case notReady
-        /// The phone got hot, or something went wrong.
-        case stopped
-
-        var isOver: Bool {
-            switch self {
-            case .looking, .developing: false
-            case .found, .nothing, .notReady, .stopped: true
-            }
-        }
-    }
-
-    private var round = Round.stopped
-
-    /// Makes one new suggestion right away, however many there are. Work that is going on makes it on the way.
-    func oneMoreRound(onStep: @Sendable (Step) async -> Void = { _ in }) async -> Round {
-        round = .looking
-        while !round.isOver {
-            if isWorking {
-                if (try? await Task.sleep(for: .milliseconds(200))) == nil { round = .stopped }
-            } else {
-                await work(onlyRound: true, onStep: onStep)
-                if !round.isOver { round = .stopped }
-            }
-        }
-        return round
-    }
-
-    /// Nil if there is no such round, or the next step is to develop what it picked.
-    private func stepOfRound() async throws -> Step? {
-        switch round {
-        case .found, .nothing, .notReady, .stopped: return nil
-        case .developing(let id):
-            let photos = store.suggestions[id]?.photos ?? []
-            if photos.contains(where: { $0.recipe == nil && !failed.contains($0.photo) }) { return nil }
-            round = !photos.isEmpty && photos.allSatisfy { $0.recipe != nil } ? .found(id) : .notReady
-            return .planned
-        case .looking:
-            let next = await next()
-            if next.photos.isEmpty || store.surveyed.count >= Self.looksBeforePlanning {
-                if try await plan() { return .planned }
-            }
-            if !next.photos.isEmpty { return .looked(try await look(at: next.photos, mayFetch: next.mayFetch)) }
-            round = .nothing
-            return .planned
-        }
     }
 }

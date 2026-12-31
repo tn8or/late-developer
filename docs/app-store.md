@@ -211,7 +211,7 @@ Text follows Dynamic Type, and before and after works with VoiceOver.
 
 ## TestFlight
 
-For the test versions, while the button for one more round is there (LATE-72).
+For the test versions.
 
 **Beta App Description, English** (579 of 4,000)
 
@@ -237,22 +237,22 @@ Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde, og det gør ha
 Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Originalen rører han ikke.
 ```
 
-**Review Notes** (674 of 4,000)
+**Review Notes** (598 of 4,000)
 
 ```
 There's no account and no login. The app asks for access to the photo library, because it needs it to find photos and save the developed copies.
 
-Normally it works by itself while the device is on power. To see it right away, use the button at the top left, "One more round". It's only there in test versions. The device needs some photos in its library.
+Normally it works by itself while the device is on power. To see it right away, open any photo in the Photos app, tap Share and choose Late Developer. On a Mac, open a photo file with Late Developer.
 
 Recognising people and animals is off until the user says yes under More. The face data and the names stay on the device.
 
-The photos never leave the device. A page under More can send an anonymous summary of how the library is grouped, with no photos, places or names. It's only sent if the tester presses the button.
+The photos never leave the device. The only thing the app sends is anonymous counts of edits, and only if the user has said yes.
 ```
 
-**What to Test, English** (541 of 4,000)
+**What to Test, English** (548 of 4,000)
 
 ```
-Let Dodge find a few photos, or press "One more round" at the top left if you can't wait. Then I'd like to know:
+Let Dodge find a few photos. If you can't wait, share one to Late Developer from the Photos app. Then I'd like to know:
 
 - Were they photos you were glad to see again?
 - Is the copy better than the original? If not, what went wrong?
@@ -263,10 +263,10 @@ Let Dodge find a few photos, or press "One more round" at the top left if you ca
 Please hang on to your originals for now, especially Live Photos. It's a test version, after all. A screenshot and a line of text is plenty.
 ```
 
-**What to Test, Danish** (602 of 4,000)
+**What to Test, Danish** (594 of 4,000)
 
 ```
-Lad Dodge finde et par billeder, eller tryk på "Kør en runde mere" øverst til venstre, hvis du ikke kan vente. Så vil jeg rigtig gerne vide:
+Lad Dodge finde et par billeder. Hvis du ikke kan vente, så del et med Late Developer fra appen Fotos. Så vil jeg rigtig gerne vide:
 
 - Var det billeder, du var glad for at se igen?
 - Er kopien bedre end originalen? Hvis ikke, hvad gik der så galt?
