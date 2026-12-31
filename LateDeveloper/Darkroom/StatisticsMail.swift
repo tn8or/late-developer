@@ -57,7 +57,7 @@ extension Darkroom {
         #if os(macOS)
         let platform = Report.Platform.mac
         #else
-        let platform = Report.Platform.iphone
+        let platform = await Here.isPad ? Report.Platform.ipad : .iphone
         #endif
         try? await sendStatistics(from: platform, app: version, rightAway: rightAway) { await mail.send($0) }
     }

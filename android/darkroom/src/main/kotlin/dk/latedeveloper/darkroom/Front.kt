@@ -27,7 +27,7 @@ object Front {
     }
 }
 
-/** Going through a series. Nothing is decided until it is handed to [Darkroom.decide]. */
+/** Going through a series. What is kept is saved on the way, but nothing is final until it is handed to [Darkroom.decide]. */
 data class Review(val photos: List<String>, val verdicts: Map<String, Boolean> = emptyMap(), val current: String = photos.first()) {
     val kept: Set<String> get() = verdicts.filterValues { it }.keys
     val binned: Set<String> get() = verdicts.filterValues { !it }.keys

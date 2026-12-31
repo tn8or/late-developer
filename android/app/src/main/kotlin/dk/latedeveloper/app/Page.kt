@@ -2,6 +2,7 @@ package dk.latedeveloper.app
 
 import androidx.compose.ui.graphics.ImageBitmap
 import dk.latedeveloper.darkroom.Place
+import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.rules.Freedom
@@ -28,8 +29,10 @@ sealed interface Page {
         val before: ImageBitmap?,
         val after: ImageBitmap?,
         val strip: Map<String, ImageBitmap> = emptyMap(),
+        /** How far the copies of those that are kept are. */
+        val copies: Map<String, Copy> = emptyMap(),
     ) : Page
-    /** The end of a series. Nothing is saved or binned until the user moves on. */
+    /** The end of a series. The answers aren't final until the user moves on. */
     data class Done(val id: String, val review: Review) : Page
     data class Saving(val failed: Boolean = false) : Page
     data object Kept : Page

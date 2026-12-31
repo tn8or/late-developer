@@ -173,6 +173,38 @@ struct FilmRowTests {
     }
 }
 
+struct StagePlanTests {
+    /// What is between the status bar and the bottom edge, or in the smallest and the usual window on a Mac.
+    @Test(arguments: [CGSize(width: 375, height: 647), CGSize(width: 440, height: 860), CGSize(width: 460, height: 640), CGSize(width: 560, height: 820)])
+    func phonesAndNarrowWindowsStayAsTheyWere(size: CGSize) {
+        let plan = StagePlan(size)
+        #expect(!plan.isBeside && plan.scale == 1 && plan.width == 520)
+    }
+
+    @Test func theWordsStandBesideTheArtWhereItIsWideAndLow() {
+        #expect(StagePlan(CGSize(width: 1_133, height: 720)).isBeside)
+        #expect(StagePlan(CGSize(width: 1_752, height: 1_300)).isBeside)
+        #expect(!StagePlan(CGSize(width: 834, height: 1_150)).isBeside)
+        #expect(!StagePlan(CGSize(width: 780, height: 560)).isBeside)
+        #expect(!StagePlan(CGSize(width: 1_133, height: 720), mayStandBeside: false).isBeside)
+    }
+
+    @Test func theArtGrowsWithTheSpaceUpToAPoint() {
+        let small = StagePlan(CGSize(width: 834, height: 1_150)).scale, large = StagePlan(CGSize(width: 1_032, height: 1_330)).scale
+        #expect(small > 1.2 && large > small)
+        #expect(StagePlan(CGSize(width: 5_000, height: 2_800)).scale == 2.4)
+    }
+
+    /// 1,600 by 1,200 pixels.
+    @Test func onlyAPhotoWithTooFewPixelsIsDrawnAgain() throws {
+        let image = try Picture(width: 1_600, height: 1_200, rgba: [UInt8](repeating: 255, count: 1_600 * 1_200 * 4)).image()
+        #expect(!image.isShort(of: CGSize(width: 800, height: 600), scale: 2))
+        #expect(!image.isShort(of: CGSize(width: 900, height: 675), scale: 2), "too little to see")
+        #expect(image.isShort(of: CGSize(width: 1_000, height: 750), scale: 2))
+        #expect(!image.isShort(of: CGSize(width: 1_000, height: 750), scale: 1))
+    }
+}
+
 @MainActor
 struct BeforeAndAfterTests {
     private let size = CGSize(width: 200, height: 150)
@@ -376,11 +408,12 @@ struct ClosedPhotoTests {
 #endif
 
 #if os(iOS)
-/// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16.
+/// What is between the status bar and the bottom edge on iPhone SE, 13 mini and 16, and on iPads both ways and in a small window.
 @MainActor
 struct FittingTests {
     nonisolated static let sizes: [CGSize] = [
         CGSize(width: 375, height: 647), CGSize(width: 375, height: 728), CGSize(width: 393, height: 759),
+        CGSize(width: 744, height: 1_089), CGSize(width: 1_133, height: 700), CGSize(width: 1_376, height: 988), CGSize(width: 820, height: 640),
     ]
 
     @Test(arguments: sizes, ["en-GB", "da"])

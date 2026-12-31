@@ -164,7 +164,19 @@ data class Noted(
     val lastNotified: Long? = null,
     /** The suggestion it was about. */
     val lastTold: String? = null,
+    /** See [Darkroom.copies]. */
+    val copies: Map<String, Map<String, Copy>> = emptyMap(),
 )
+
+/** How far the copy of a photo that was kept is. Without one it hasn't been started. */
+@Serializable
+enum class Copy {
+    /** It may be in the album already, if the app was stopped at the wrong moment. */
+    STARTED,
+    SAVED,
+    /** It is tried again later. */
+    FAILED,
+}
 
 class Notes(private val file: File) {
     var current: Noted = runCatching { json.decodeFromString<Noted>(file.readText()) }.getOrNull()

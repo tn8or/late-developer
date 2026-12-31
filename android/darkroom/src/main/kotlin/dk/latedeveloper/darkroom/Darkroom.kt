@@ -40,6 +40,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -109,6 +112,10 @@ interface Album {
     /** Makes the full version from the original. Saving the same [name] twice gives one copy. A blurred background needs [depth]. */
     @Throws(IOException::class)
     suspend fun save(photo: LibraryPhoto, recipe: Recipe, name: String, depth: Depth?)
+
+    /** Deletes the copy that was saved as [name], and nothing else. Fine if there is none. */
+    @Throws(IOException::class)
+    suspend fun remove(name: String)
 }
 
 /** A suggestion, and the photo in it that the user asked for. */
@@ -146,6 +153,9 @@ class Darkroom(
     val tally = Tally(File(folder, "statistics.json"))
     private val looked = LookBook(File(folder, "looked.jsonl"))
     private val saving = Mutex()
+    private val copiesNow = MutableStateFlow(notes.current.copies)
+    /** How far the copies are, by suggestion and photo, until the whole suggestion is saved. */
+    val copies: StateFlow<Map<String, Map<String, Copy>>> = copiesNow.asStateFlow()
     private val running = Mutex()
 
     private val now get() = clock().seconds
@@ -344,6 +354,9 @@ class Darkroom(
 
     fun show(id: String): Suggestion? = shelf.change(id) { it.shown(now) }
 
+    /** Notes which photos of a series are kept so far. Follow it with [saveKept], which also removes the copy of one that no longer is. */
+    fun keep(id: String, keep: Set<String>): Suggestion? = shelf.change(id) { it.keeping(keep, now) }
+
     /** Keeps all, some or none of a suggestion's photos. Follow it with [saveKept]. */
     fun decide(id: String, keep: Set<String>): Suggestion? {
         val shown = shelf[id] ?: return null
@@ -415,18 +428,28 @@ class Darkroom(
         return Front.words(next, taken, clock(), language)
     }
 
-    /** Saves the full version of everything that was kept. What fails is tried again next time. */
+    /**
+     * Saves the full version of everything that is kept, also in a series that isn't gone through yet, and removes the copies
+     * of what no longer is. What fails is tried again next time.
+     */
     suspend fun saveKept() = saving.withLock {
-        for (suggestion in shelf.all.value.filter { it.state == State.KEPT }) {
-            var done = true
-            for (photo in suggestion.photos.filter { it.kept == true }) {
+        letCopiesGo()
+        for (suggestion in shelf.all.value.filter { it.state in OPEN }) {
+            for (photo in suggestion.photos.filter { it.kept == true }.sortedBy { copyOf(suggestion.id, it.photo) == Copy.FAILED }) {
                 currentCoroutineContext().ensureActive()
+                // The user may have answered more while the last one was saved.
+                if (copyOf(suggestion.id, photo.photo) == Copy.SAVED || isKept(suggestion.id, photo.photo) != true) continue
+                // Noted first, so that a copy can always be found again, also if the app is stopped halfway.
+                note(suggestion.id, photo.photo, Copy.STARTED)
                 val original = original(photo.photo)
                 val recipe = photo.recipe
                 // An original that is gone is dealt with by tidy, which knows if the library can be read at all.
-                if (original == null || recipe == null) { done = false; continue }
+                if (original == null || recipe == null) { note(suggestion.id, photo.photo, Copy.FAILED); continue }
                 // The very same copy is in the album from when it was shown on its own.
-                if (alone(suggestion, photo.photo)?.state == State.SAVED && keptBefore(suggestion, original, photo.photo) == recipe) continue
+                if (alone(suggestion, photo.photo)?.state == State.SAVED && keptBefore(suggestion, original, photo.photo) == recipe) {
+                    note(suggestion.id, photo.photo, Copy.SAVED)
+                    continue
+                }
                 val current = if (looked[original.mediaId]?.isCurrent(original) == true) recipe else {
                     looked.add(listOf(lookAt(original)))
                     recipe(suggestion, photo.photo, original, sharper(photo.photo, freedom())) ?: recipe
@@ -435,12 +458,48 @@ class Darkroom(
                     val depth = depth(current, original)
                     if (depth == null && current.touch?.kind == Touch.BOKEH) throw IOException("The copy would not look like the preview")
                     album.save(original, current, copyName(suggestion.id, photo.photo), depth)
+                    note(suggestion.id, photo.photo, Copy.SAVED)
                 } catch (_: IOException) {
-                    done = false
+                    note(suggestion.id, photo.photo, Copy.FAILED)
                 }
+                letCopiesGo()
             }
-            if (done) shelf.change(suggestion.id) { it.saved(now) }
+            // It may have been decided on in the meantime.
+            val kept = shelf[suggestion.id]?.photos.orEmpty().filter { it.kept == true }.map { it.photo }
+            if (kept.any { copyOf(suggestion.id, it) != Copy.SAVED }) continue
+            if (shelf.change(suggestion.id) { it.saved(now) } != null) kept.forEach { note(suggestion.id, it, null) }
         }
+    }
+
+    /**
+     * Removes the copies of photos that were kept and then binned. One whose photo or suggestion is gone from the buffer
+     * stays in the album: the user kept it, and may have deleted the original since.
+     */
+    private suspend fun letCopiesGo() {
+        for ((id, photos) in copies.value) for (photo in photos.keys) when (isKept(id, photo)) {
+            true -> {}
+            null -> note(id, photo, null)
+            false -> try {
+                album.remove(copyName(id, photo))
+                note(id, photo, null)
+            } catch (_: IOException) {
+                // Still noted, so it is tried again next time.
+            }
+        }
+    }
+
+    /** Null if the photo isn't in the buffer any more. */
+    private fun isKept(id: String, key: String): Boolean? = shelf[id]?.photos?.find { it.photo == key }?.let { it.kept == true }
+
+    private fun copyOf(id: String, key: String): Copy? = copies.value[id]?.get(key)
+
+    /** Only while [saving]. */
+    private fun note(id: String, key: String, copy: Copy?) {
+        val all = copies.value
+        val photos = all[id].orEmpty().let { if (copy == null) it - key else it + (key to copy) }
+        val next = if (photos.isEmpty()) all - id else all + (id to photos)
+        notes.change { it.copy(copies = next) }
+        copiesNow.value = next
     }
 
     // Before the work starts
@@ -457,7 +516,7 @@ class Darkroom(
             val known = looked.withKey(photo.photo)
             if (known == null) {
                 // What was kept gets time to come back, for instance when the user lets the app see fewer photos for a while.
-                val isWaitedFor = suggestion.state == State.KEPT && now - (suggestion.decidedAt ?: now) <= Proposals.UNDO_DAYS * DAY
+                val isWaitedFor = (suggestion.state == State.KEPT || photo.kept == true) && now - (suggestion.decidedAt ?: now) <= Proposals.UNDO_DAYS * DAY
                 if (isComplete && !isWaitedFor) drop(suggestion.id, photo.photo)
                 continue
             }
@@ -468,7 +527,7 @@ class Darkroom(
             val again = lookAt(current)
             looked.add(listOf(again))
             val isSamePicture = again.look == known.look && again.measured == known.measured
-            if (!isSamePicture && suggestion.state != State.KEPT) redevelop(suggestion.id, photo.photo)
+            if (!isSamePicture && suggestion.state != State.KEPT && photo.kept != true) redevelop(suggestion.id, photo.photo)
         }
         val wanted = shelf.all.value.filter { it.state == State.WAITING || it.state == State.SHOWN }
             .flatMap { it.photos }.filter { it.recipe != null }.mapTo(HashSet()) { it.photo }

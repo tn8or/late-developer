@@ -1,5 +1,6 @@
 package dk.latedeveloper.rules
 
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.log2
 import kotlin.math.pow
@@ -33,11 +34,6 @@ private fun likeSkin(red: Double, green: Double, blue: Double, strong: Double): 
     if (range <= 0 || red < maxOf(green, blue)) return 0.0
     // In degrees round the colour circle: 0 is red, 60 is yellow and -60 is magenta.
     val hue = 60 * (green - blue) / range
-    // Smooth at both ends, so [ColourTable] can read in between.
-    fun fade(value: Double): Double {
-        val way = value.coerceIn(0.0, 1.0)
-        return way * way * (3 - 2 * way)
-    }
     return minOf(fade((hue + 60) / 50), fade((60 - hue) / 30)) * fade(strong / 0.15) * fade((0.9 - strong) / 0.35)
 }
 
@@ -108,7 +104,9 @@ fun Balance.Companion.of(m: Measured, faces: List<Double>, style: Style): Balanc
     // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
     val mood = 0.65 * ((m.saturation - 0.4) / 0.1).coerceIn(0.0, 1.0) * ((0.85 - m.p95) / 0.15).coerceIn(0.0, 1.0)
     // A photo that is full of colour looks bright as it is. With more light and all the colour of the style, grass turns neon.
-    val vibrant = ((m.saturation - 0.4) / 0.2).coerceIn(0.0, 1.0)
+    // A large dark subject pulls the average down, so grass that fills the rest counts by itself: that is what glows first.
+    val grass = if (m.green >= m.red && m.green > 0) (((m.green - m.blue) / m.green - 0.24) / 0.12).coerceIn(0.0, 1.0) else 0.0
+    val vibrant = maxOf(((m.saturation - 0.4) / 0.2).coerceIn(0.0, 1.0), grass)
     val kept = 1 - maxOf(mood, 0.6 * vibrant)
     if (stops > 0) stops *= kept
     stops = stops.coerceIn(-0.25, 1.0)
@@ -117,7 +115,7 @@ fun Balance.Companion.of(m: Measured, faces: List<Double>, style: Style): Balanc
     val (given, shadows, clear) = fitted(stops, lift, haze, Curve(style.curve), faces)
     stops = given
     val ofStyle = if (style.saturation > 1) (1 + (style.saturation - 1) * (1 - 0.6 * vibrant)) / style.saturation else 1.0
-    val colour = ofStyle + 0.35 * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
+    val colour = ofStyle + 0.35 * (1 - grass) * flat.coerceAtLeast(0.5) * ((0.45 - m.saturation) / 0.3).coerceIn(0.0, 1.0)
 
     // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
     val clarity = if (faces.isNotEmpty()) 0.0 else (0.55 + 0.15 * flat) * (1 - 0.35 * stops.coerceIn(0.0, 1.0))
@@ -150,16 +148,18 @@ class Developer(private val balance: Balance, private val style: Style) {
 
     /**
      * The same from 0 to 1, into [out] so that drawing a picture doesn't make an object per pixel.
-     * Strong colours can land outside 0 to 1. [toByte] cuts them off, after [ColourTable] has read in between.
+     * A little can land outside 0 to 1. [toByte] cuts it off, after [ColourTable] has read in between.
      */
     internal fun develop(redIn: Double, greenIn: Double, blueIn: Double, extraStops: Double, out: DoubleArray) {
         val gain = 2.0.pow(balance.exposure + extraStops)
-        val red = toLight(redIn) * balance.red
+        // A cast is taken off what has it. White fur in the light of a window is blue already, and must not turn bluer.
+        val cast = cast(redIn, greenIn, blueIn)
+        val red = toLight(redIn) * (1 + (balance.red - 1) * cast)
         val green = toLight(greenIn) * balance.green
-        val blue = toLight(blueIn) * balance.blue
+        val blue = toLight(blueIn) * (1 + (balance.blue - 1) * cast)
 
         // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
-        val light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        val light = lightOf(red, green, blue)
         val after = curve.at(lifted(fromLight(light), balance.haze, gain, balance.shadows))
         val scale = if (light > 1e-6) toLight(after) / light else 0.0
 
@@ -170,12 +170,63 @@ class Developer(private val balance: Balance, private val style: Style) {
         // Pale colours gain the most, and what is already strong much less, so yellow wood and green grass don't glow.
         val most = maxOf(r, g, b)
         val strong = if (most > 0) (most - minOf(r, g, b)) / most else 0.0
-        val spared = if (saturation > 1 && balance.skin > 0) balance.skin * likeSkin(r, g, b, strong) else 0.0
+        val spared = if (saturation > 1) maxOf(balance.skin * likeSkin(r, g, b, strong), windowLight(redIn, greenIn, blueIn, strong)) else 0.0
         val more = if (saturation > 1) 1 + (saturation - 1) * (1 - 0.8 * strong) * (1 - spared) else saturation
         out[0] = (after + (r - after) * more) * (1 + style.warmth)
         out[1] = after + (g - after) * more
         out[2] = (after + (b - after) * more) * (1 - style.warmth)
+        soften(out, fullness(redIn, greenIn, blueIn))
     }
+
+    /** From 0 to 1: how much of the cast that the balance takes off this colour has. */
+    private fun cast(red: Double, green: Double, blue: Double): Double {
+        val most = maxOf(red, green, blue)
+        if (balance.red == balance.blue || most <= 0) return 1.0
+        val warm = (red - blue) / most
+        return fade((if (balance.red < balance.blue) warm else -warm) / 0.2)
+    }
+
+    /** From 0 to 1: how much a colour is pale and bluish in a photo that is warm as a whole, like white fur by a window. */
+    private fun windowLight(red: Double, green: Double, blue: Double, strong: Double): Double {
+        val most = maxOf(red, green, blue)
+        if (balance.red >= balance.blue || most <= 0) return 0.0
+        return fade((balance.blue / balance.red - 1) / 0.05) * fade((blue - red) / most / 0.18) * fade((0.5 - strong) / 0.2)
+    }
+
+    /**
+     * Strong colours give way gradually before the top, so light and dark parts of a coloured lamp don't end up the same.
+     * What was as strong in the original may stay so: [original] is its [fullness].
+     */
+    private fun soften(out: DoubleArray, original: Double) {
+        // Too bright to show: mostly darker and only a little paler, so a blue sky stays as blue as it was.
+        val most = maxOf(out[0], out[1], out[2])
+        if (most > 1) for (i in 0..2) out[i] *= 1 - 0.7 * (1 - 1 / most)
+        val light = lightOf(out[0], out[1], out[2])
+        if (light <= 0 || light >= 1) return
+        val full = fullness(out[0], out[1], out[2])
+        val start = original.coerceIn(0.8, 1.0)
+        if (full <= start) return
+        val room = 1 - start
+        val soft = (if (room < 1e-6) start else start + room * (1 - exp((start - full) / room))) / full
+        // Next to white hardly any colour fits, and there it is cut off as before.
+        val share = 1 - (1 - soft) * fade((1 - light) / 0.25)
+        for (i in 0..2) out[i] = light + (out[i] - light) * share
+    }
+}
+
+private fun lightOf(red: Double, green: Double, blue: Double) = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+/** How far a colour is from grey towards the brightest there is with the same light, which is 1. More can't be shown. */
+private fun fullness(red: Double, green: Double, blue: Double): Double {
+    val light = lightOf(red, green, blue)
+    if (light <= 0 || light >= 1) return 0.0
+    return (maxOf(red, green, blue) - light) / (1 - light)
+}
+
+/** From 0 to 1 and smooth at both ends, so [ColourTable] can read in between. */
+private fun fade(value: Double): Double {
+    val way = value.coerceIn(0.0, 1.0)
+    return way * way * (3 - 2 * way)
 }
 
 internal fun toByte(value: Double): Int = floor(value.coerceIn(0.0, 1.0) * 255 + 0.5).toInt()

@@ -52,11 +52,42 @@ extension View {
 }
 
 extension EnvironmentValues {
-    /// How tall the room is on this phone, for what must fit in without scrolling.
-    @Entry var stageHeight: Double = 760
+    /// The space on this screen or in this window, and what is done with it.
+    @Entry var stage = StagePlan(CGSize(width: 390, height: 760))
     /// Where the handle between before and after is when a photo opens: 0 shows all of the developed one.
     @Entry var lookStart = 0.0
-    @Entry var stageWidth: Double = 390
+}
+
+/// How a screen uses its space. Only the space counts, so an iPad and a Mac window of the same size look the same.
+struct StagePlan: Equatable {
+    /// As wide as words and buttons get where there is room for more.
+    static let column: CGFloat = 520
+    static let margin: CGFloat = 24
+
+    let size: CGSize
+    /// In a wide, low space the words and buttons stand beside the art, and not above and below it.
+    let isBeside: Bool
+    /// How much larger the art may be than on a phone.
+    let scale: CGFloat
+
+    init(_ size: CGSize, mayStandBeside: Bool = true) {
+        self.size = size
+        isBeside = mayStandBeside && size.width >= 800 && size.width >= size.height * 1.2
+        let words = Self.words(in: size.width)
+        let room = isBeside
+            ? min((size.width - words - 4 * Self.margin) / 472, size.height / 600)
+            : min((size.width - 2 * Self.margin) / 472, size.height / 820)
+        scale = min(max(room, 1), 2.4)
+    }
+
+    /// The column with the words when they stand beside the art.
+    var words: CGFloat { Self.words(in: size.width) }
+    /// The column when everything is above each other.
+    var width: CGFloat { Self.column * scale }
+    /// How far something in the middle has to go on to run off both sides.
+    func overhang(past content: CGFloat) -> CGFloat { max((size.width - content) / 2, 0) + 36 }
+
+    private static func words(in width: CGFloat) -> CGFloat { min(max(width * 0.3, 340), 420) }
 }
 
 /// A room with a headline at the top, something to look at in the middle and buttons at the bottom.
@@ -65,37 +96,46 @@ struct Stage<Art: View, Actions: View>: View {
     var room: Room
     var title: Text
     var line: Text?
-    /// Lets the middle use a wide window. The buttons stay as they are.
+    /// Lets the middle use all of a wide window. The buttons stay as they are.
     var isWide = false
+    /// False for what runs from side to side.
+    var mayStandBeside = true
     @ViewBuilder var art: Art
     @ViewBuilder var actions: Actions
 
-    private static var column: CGFloat { 520 }
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GeometryReader { space in
+            // Very large text needs the whole width.
+            let plan = StagePlan(space.size, mayStandBeside: mayStandBeside && !textSize.isAccessibilitySize)
+            let low = max(space.size.height, 560)
+            // The same views in both, so nothing is fetched again when a window is resized.
+            let layout = plan.isBeside
+                ? AnyLayout(BesideLayout(words: plan.words, gap: 2 * StagePlan.margin, top: isWide ? 32 : 0))
+                : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                layout {
                     title.asHeadline().fixedSize(horizontal: false, vertical: true)
                     if let line { line.font(.reading).fixedSize(horizontal: false, vertical: true) }
-                    art.frame(maxWidth: .infinity, minHeight: squeezes ? 150 : 220, maxHeight: .infinity)
-                    #if os(macOS)
-                    VStack(spacing: 12) { actions }.frame(maxWidth: Self.column).frame(maxWidth: .infinity)
-                    #else
-                    actions.fixedSize(horizontal: false, vertical: true)
-                    #endif
+                    art.frame(maxWidth: .infinity, minHeight: plan.isBeside ? nil : squeezes ? 150 : 220, maxHeight: .infinity)
+                        .layoutValue(key: IsArt.self, value: true)
+                    VStack(alignment: .leading, spacing: 12) { actions }
+                        .frame(maxWidth: StagePlan.column, alignment: .leading)
+                        .frame(maxWidth: .infinity)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 52)
-                .padding(.bottom, 12)
+                .padding(.horizontal, StagePlan.margin)
+                .padding(.top, plan.isBeside && isWide ? 28 : 52)
+                .padding(.bottom, plan.isBeside && isWide ? 28 : 12)
                 #if os(macOS)
                 // Windows come in all heights, so the middle gets what is left over.
-                .frame(height: max(space.size.height, 560))
-                .frame(maxWidth: isWide ? 1_100 : Self.column)
+                .frame(height: low)
+                .frame(maxWidth: isWide || plan.isBeside ? .infinity : plan.width)
                 #else
-                .frame(maxWidth: Self.column, minHeight: squeezes ? nil : space.size.height)
-                .modifier(Squeeze(height: squeezes ? space.size.height : nil))
+                .frame(height: plan.isBeside ? low : nil)
+                .frame(maxWidth: isWide || plan.isBeside ? .infinity : plan.width, minHeight: squeezes || plan.isBeside ? nil : space.size.height)
+                .modifier(Squeeze(height: !squeezes ? nil : plan.isBeside ? low : space.size.height))
                 #endif
                 .frame(maxWidth: .infinity)
                 .background(alignment: .bottom) {
@@ -105,8 +145,7 @@ struct Stage<Art: View, Actions: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
-            .environment(\.stageHeight, space.size.height)
-            .environment(\.stageWidth, space.size.width)
+            .environment(\.stage, plan)
             .overlay(alignment: .top) {
                 // What scrolls up goes behind this, and not in between the clock and the buttons in the corners.
                 if !isWide { room.wall.frame(height: 48).ignoresSafeArea(edges: .top).accessibilityHidden(true) }
@@ -121,6 +160,55 @@ struct Stage<Art: View, Actions: View>: View {
 
     /// A photo decides its own size, and very large text scrolls anyway.
     private var squeezes: Bool { !isWide && !textSize.isAccessibilitySize }
+}
+
+private struct IsArt: LayoutValueKey { static let defaultValue = false }
+
+/// The words and buttons in a column on the leading side, and the art in all the rest.
+struct BesideLayout: Layout {
+    var words: CGFloat
+    var gap: CGFloat
+    /// Kept free above the words, for the button in the corner.
+    var top: CGFloat
+    private let spacing: CGFloat = 12
+    /// Between the words and the buttons, which come last.
+    private let beforeButtons: CGFloat = 28
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 1_000, height: 560))
+        return CGSize(width: size.width, height: max(size.height, top + height(of: subviews.filter { !$0[IsArt.self] })))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let column = subviews.filter { !$0[IsArt.self] }
+        var y = bounds.minY + max((bounds.height - height(of: column)) / 2, top)
+        for (index, subview) in column.enumerated() {
+            if index > 0 { y += index == column.count - 1 ? beforeButtons : spacing }
+            let offer = ProposedViewSize(width: words, height: nil)
+            subview.place(at: CGPoint(x: bounds.minX, y: y), proposal: offer)
+            y += subview.sizeThatFits(offer).height
+        }
+        let x = bounds.minX + words + gap
+        for art in subviews where art[IsArt.self] {
+            art.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: max(bounds.maxX - x, 0), height: bounds.height))
+        }
+    }
+
+    private func height(of column: [LayoutSubview]) -> CGFloat {
+        let heights = column.map { $0.sizeThatFits(ProposedViewSize(width: words, height: nil)).height }
+        return heights.reduce(0, +) + spacing * CGFloat(max(column.count - 2, 0)) + (column.count > 1 ? beforeButtons : 0)
+    }
+}
+
+extension View {
+    /// Moves aside for the buttons that iPadOS puts in the corner of a window.
+    func besideWindowControls() -> some View {
+        #if os(iOS)
+        containerCornerOffset(.leading)
+        #else
+        self
+        #endif
+    }
 }
 
 /// Offers the content `height`, although it is in something that scrolls. It only gets taller if it can't do with that.

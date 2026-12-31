@@ -83,11 +83,13 @@ struct VisionEyes: PhotoEyes {
             salient: (salient?.salientObjects ?? []).sorted { $0.confidence > $1.confidence }.map { Self.box($0.boundingBox) }
         )
 
-        let upright = (try? Picture(image)).flatMap(Level.of)
+        let picture = try? Picture(image)
+        let upright = picture.flatMap(Level.of)
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright, hasFaces: !faces.isEmpty) },
-            subject: found.subject, people: people, faces: faces, upright: upright, things: animals, clutter: found.clutter + slivers,
+            subject: found.subject, people: people, faces: faces, upright: upright, things: animals,
+            clutter: found.clutter + slivers + (picture.map(Standouts.of) ?? []),
             metres: await Self.metres(of: found.subject, people: people, others: animals + standing, in: image),
             isExact: !standing.isEmpty
         )

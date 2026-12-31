@@ -14,7 +14,6 @@ struct LookScreen: View {
     @State private var dates: [String: Date] = [:]
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .largeTitle) private var dodgeHeight: CGFloat = 120
 
     private var position: Double { dragged ?? start }
     private var verdicts: Verdicts { model.verdicts }
@@ -36,19 +35,11 @@ struct LookScreen: View {
                     position: Binding { position } set: { dragged = $0 }
                 ) { closeUp = $0 }
                     .id(photo.photo)
-                    .overlay(alignment: .topTrailing) {
-                        ZStack {
-                            // With very large text the title needs the room.
-                            if !textSize.isAccessibilitySize {
-                                Dodge(mood: .idle, gaze: position * 2 - 1, hasFilm: !isSeries).frame(height: min(dodgeHeight, 150))
-                            }
-                        }
-                        .alignmentGuide(.top) { $0[.bottom] - 6 }
-                    }
+                    .modifier(DodgeOnTop(gaze: position * 2 - 1, hasFilm: !isSeries))
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
             }
         } actions: {
+            DodgeOnButtons(gaze: position * 2 - 1, hasFilm: !isSeries)
             if isSeries { film }
             // Side by side there is no room for very large text.
             let row = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
@@ -73,6 +64,7 @@ struct LookScreen: View {
             CornerButton(title: "Back", symbol: "chevron.left") { Task { await model.close() } }
                 .foregroundStyle(.white)
                 .padding(.leading, 8)
+                .besideWindowControls()
         }
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { Task { await model.close() } }
@@ -115,7 +107,7 @@ struct LookScreen: View {
                         LazyHStack(spacing: 7) { frames }
                     }
                     .scrollIndicators(.hidden)
-                    .scrollClipDisabled()
+                    .modifier(RunsOffTheEdge())
                     .onChange(of: verdicts.current, initial: true) { _, current in
                         withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(verdicts.photos[current], anchor: .center) }
                     }
@@ -124,7 +116,7 @@ struct LookScreen: View {
         }
         .frame(height: 58)
         .padding(.vertical, 20)
-        .background { FilmBase().padding(.horizontal, -60) }
+        .background { FilmBehind() }
     }
 
     private var frames: some View {
@@ -173,6 +165,62 @@ struct LookScreen: View {
     }
 }
 
+/// Dodge stands on the photo and looks at the handle.
+private struct DodgeOnTop: ViewModifier {
+    let gaze: Double
+    let hasFilm: Bool
+    @Environment(\.stage) private var stage
+    @Environment(\.dynamicTypeSize) private var textSize
+    @ScaledMetric(relativeTo: .largeTitle) private var height: CGFloat = 120
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topTrailing) {
+                ZStack {
+                    // With very large text the title needs the room. Beside the photo he stands on the buttons.
+                    if !textSize.isAccessibilitySize, !stage.isBeside {
+                        Dodge(mood: .idle, gaze: gaze, hasFilm: hasFilm).frame(height: min(height, 150))
+                    }
+                }
+                .alignmentGuide(.top) { $0[.bottom] - 6 }
+            }
+            .padding(.top, stage.isBeside ? 0 : 24)
+    }
+}
+
+/// Where the photo has all the height, he stands on what is first below the title.
+private struct DodgeOnButtons: View {
+    let gaze: Double
+    let hasFilm: Bool
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        if stage.isBeside {
+            Dodge(mood: .idle, gaze: gaze, hasFilm: hasFilm)
+                .frame(height: min(max(stage.size.height * 0.18, 100), 190))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.bottom, -18)
+        }
+    }
+}
+
+/// The film of a series runs off both sides, but never in over a photo beside it.
+private struct FilmBehind: View {
+    @Environment(\.stage) private var stage
+
+    var body: some View {
+        let overhang = stage.overhang(past: min(stage.size.width - 2 * StagePlan.margin, StagePlan.column))
+        FilmBase()
+            .padding(.leading, stage.isBeside ? -60 : -overhang)
+            .padding(.trailing, stage.isBeside ? -12 : -overhang)
+    }
+}
+
+private struct RunsOffTheEdge: ViewModifier {
+    @Environment(\.stage) private var stage
+    func body(content: Content) -> some View { content.scrollClipDisabled(!stage.isBeside) }
+}
+
 /// The original on the left of the handle and the developed photo on the right. It opens on the developed photo. A tap opens the photo on the whole screen.
 private struct Compare: View {
     let photo: String
@@ -184,23 +232,30 @@ private struct Compare: View {
     let name: String
     @Binding var position: Double
     let open: (CloseUp.Photo) -> Void
-    @Environment(\.stageHeight) private var stageHeight
+    @Environment(\.stage) private var stage
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.displayScale) private var displayScale
     @State private var before: CGImage?
     @State private var after: CGImage?
+    /// Drawn again from the original, where the space needs more than the previews have.
+    @State private var sharpBefore: CGImage?
+    @State private var sharpAfter: CGImage?
+    @State private var space = CGSize.zero
+    private var isShort: Bool { after?.isShort(of: space, scale: displayScale) ?? false }
 
     var body: some View {
         GeometryReader { space in
             let size = space.size
             ZStack(alignment: .topLeading) {
                 Color.ink
-                BeforeAndAfter(before: before, after: after, position: position)
+                BeforeAndAfter(before: sharpBefore ?? before, after: sharpAfter ?? after, position: position)
                 if before != nil { handle(in: size) }
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 6).onChanged { position = min(max($0.location.x / size.width, 0), 1) })
             .onTapGesture(perform: openCloseUp)
         }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { space = $0 }
         .aspectRatio(shape, contentMode: .fit)
         .frame(maxWidth: maxWidth)
         .overlay(alignment: .top) {
@@ -224,9 +279,21 @@ private struct Compare: View {
         }
         .accessibilityAction(named: Text("See it on the whole screen"), openCloseUp)
         .task(id: recipe.crop) {
-            after = await model.after(photo, in: suggestion, side: 2_048)
+            after = await model.after(photo, in: suggestion, side: Darkroom.previewSide)
             if before == nil { before = await model.before(photo) }
         }
+        .task(id: Sharpening(isWanted: isShort, crop: recipe.crop)) {
+            sharpAfter = nil
+            // One at a time, because each takes a lot of memory.
+            guard isShort, let sharper = await model.sharper(photo, in: suggestion), !Task.isCancelled else { return }
+            sharpAfter = sharper
+            if sharpBefore == nil { sharpBefore = await model.before(photo, side: Darkroom.closeUpSide) }
+        }
+    }
+
+    private struct Sharpening: Equatable {
+        var isWanted: Bool
+        var crop: Crop?
     }
 
     /// Which of the two is on screen, or how much there is of the original.
@@ -239,24 +306,24 @@ private struct Compare: View {
     }
 
     private func openCloseUp() {
-        guard let after else { return }
-        open(CloseUp.Photo(id: photo, suggestion: suggestion, before: before, after: after))
+        guard let after = sharpAfter ?? after else { return }
+        open(CloseUp.Photo(id: photo, suggestion: suggestion, before: sharpBefore ?? before, after: after))
     }
 
     /// An upright photo leaves room for the title, the buttons and the film of a series. With very large text the screen scrolls anyway,
-    /// and on a Mac the photo already gets no more than the height that is left.
+    /// and on a Mac, or beside the words, the photo already gets no more than the height that is left.
     private var maxWidth: CGFloat? {
         #if os(macOS)
         return nil
         #else
-        return textSize.isAccessibilitySize ? nil : CGFloat(max(stageHeight - (isSeries ? 424 : 260), 220) * shape)
+        return textSize.isAccessibilitySize || stage.isBeside ? nil : max(stage.size.height - (isSeries ? 424 : 260), 220) * shape
         #endif
     }
 
     /// The developed photo's, which a crop leaves as it was.
     private var shape: Double {
         guard let picture = after ?? before else { return 4 / 3 }
-        return Double(picture.width) / Double(picture.height)
+        return picture.shape
     }
 
     /// The button stays inside the photo at either end, so it can be seen that there is something to drag.
@@ -303,6 +370,16 @@ struct BeforeAndAfter: View {
     }
 
     private func filling(_ size: CGSize, with image: CGImage) -> some View {
-        Image(decorative: image, scale: 1).resizable().scaledToFill().frame(width: size.width, height: size.height).clipped()
+        Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill().frame(width: size.width, height: size.height).clipped()
+    }
+}
+
+extension CGImage {
+    /// Width divided by height.
+    var shape: CGFloat { CGFloat(width) / CGFloat(height) }
+
+    /// Whether it has too few pixels for the space it fills. A little less can't be seen, and drawing it again from the original takes a while.
+    func isShort(of space: CGSize, scale: CGFloat) -> Bool {
+        max(space.width, space.height) * scale > CGFloat(max(width, height)) * 1.15
     }
 }

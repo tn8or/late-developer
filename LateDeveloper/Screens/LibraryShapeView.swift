@@ -39,7 +39,7 @@ struct LibraryShapeView: View {
                     Facts(shape: shape)
                     ForEach(LibraryShape.Count.allCases, id: \.self) { Counted(count: $0, steps: shape[$0]) }
                     Section { button(shape) } footer: {
-                        Text("Sent along with it: \(Here.device), version \(shape.app).", tableName: "LibraryShape")
+                        Text("Sent along with it: \(shape.platform == .mac ? "Mac" : "iPhone"), version \(shape.app).", tableName: "LibraryShape")
                     }
                 } else if isEmpty {
                     Text("There are no photos to summarise. Has Dodge been let in?", tableName: "LibraryShape")
@@ -97,7 +97,7 @@ struct LibraryShapeView: View {
     #if os(macOS)
     let platform = Report.Platform.mac
     #else
-    let platform = Report.Platform.iphone
+    let platform = Report.Platform.iphone   // also for an iPad: the receiver knows no more, and is soon gone (LATE-84)
     #endif
     return LibraryShape(photos, platform: platform, app: name.flatMap(StatisticsMail.version) ?? "0.0") { ProcessInfo.processInfo.systemUptime }
 }

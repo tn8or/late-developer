@@ -76,6 +76,15 @@ internal class FakeAlbum : Album {
         if (!works) throw IOException("no room")
         saved += photo.mediaId to name
         depths += depth
+        whileSaving()
+    }
+
+    /** What the user does while a copy is made. */
+    var whileSaving: () -> Unit = {}
+    var letsGo = true
+    override suspend fun remove(name: String) {
+        if (!letsGo) throw IOException("not ours")
+        saved.removeAll { it.second == name }
     }
 }
 

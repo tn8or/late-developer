@@ -10,7 +10,7 @@ struct DoneScreen: View {
 
     var body: some View {
         Stage(room: kept > 0 ? .kept : .binned, title: title, line: line) {
-            Dodge(mood: kept == 0 ? .shrug : isSaving ? .idle : .pleased).frame(maxHeight: 360)
+            BigDodge(mood: kept == 0 ? .shrug : isSaving ? .idle : .pleased, height: 360)
         } actions: {
             if binned > 0, !model.isFinal {
                 Button { model.putOneBack() } label: { binned == 1 ? Text("Put it back") : Text("Put one back") }

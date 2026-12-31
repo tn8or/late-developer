@@ -373,7 +373,7 @@ private struct Portrait: View {
 
     var body: some View {
         Circle().fill(.white)
-            .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
+            .overlay { if let image { Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill() } }
             .clipShape(.circle)
             .overlay { Circle().strokeBorder(Color.ink, lineWidth: edge) }
             .frame(width: side, height: side)

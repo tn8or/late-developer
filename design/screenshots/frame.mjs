@@ -15,6 +15,7 @@ const DEVICES = {
   // The large iPhone. The App Store asks for the medium one too, and scales these for the rest.
   iphone: { width: 1320, height: 2868, corner: 0.14, hasIsland: true },
   "iphone-medium": { width: 1206, height: 2622, corner: 0.14, hasIsland: true, raw: "iphone" },
+  ipad: { width: 2064, height: 2752, corner: 0.03, isTablet: true },
   // The window beside the caption, as it isn't shaped like a screen.
   mac: { width: 2880, height: 1800, corner: 0.045, isWide: true },
 };
@@ -27,6 +28,7 @@ const SCREENS = {
   "03-trip": { en: "The trip you never<br>got back to", da: "Turen, du aldrig<br>fik kigget på", ground: "#9ADBD3" },
   "04-one-by-one": { en: "Keep it or bin it.<br>He won’t mind.", da: "Gem eller kassér.<br>Han tager det pænt.", ground: "#FFB3CB" },
   "05-working": { en: "On your own phone.<br>It’s only charging.", da: "Alt på telefonen.<br>Den lader jo alligevel.", ground: "#FFF6EA",
+    ipad: { en: "All on your iPad.<br>It’s only charging.", da: "Alt på din iPad.<br>Den lader jo alligevel." },
     mac: { en: "All on your Mac.<br>It’s plugged in.", da: "Alt på din Mac.<br>Den er jo på strøm." } },
   "06-saved": { en: "The original?<br>He leaves it alone.", da: "Originalen?<br>Den rører han ikke.", ground: "#2F5BEA", text: "#fff" },
 };
@@ -73,6 +75,10 @@ const page = (screen, device, language, picture) => {
     h1 { width: ${55 * u}px; height: auto; font-size: ${5 * u}px; padding: 0 0 ${10 * u}px ${4 * u}px; justify-content: center }
     .stage { height: 100%; padding: ${5 * u}px 0; display: flex; justify-content: center }
     .phone { border-width: ${0.35 * u}px; border-radius: ${(corner * 36 + 0.35) * u}px; box-shadow: ${0.6 * u}px ${0.8 * u}px 0 rgb(35 18 27 / .28) }`;
+  // Nearly as wide as the picture itself, so the caption gets less of the height.
+  const tablet = `
+    h1 { font-size: ${7 * u}px; height: ${23 * u}px; padding-top: ${4 * u}px }
+    .phone { border-width: ${1.1 * u}px; border-radius: ${(corner * 74 + 1.1) * u}px }`;
   return `<!doctype html><html lang="${language}"><style>
     @font-face { font-family: Loud; src: url(${font}) }
     * { margin: 0; box-sizing: border-box }
@@ -85,7 +91,7 @@ const page = (screen, device, language, picture) => {
     .phone { position: relative }
     /* The simulator's pictures only have it now and then. */
     .island { position: absolute; top: 1.46%; left: 50%; width: 28.4%; aspect-ratio: 375 / 110; translate: -50%; border-radius: 99px; background: #000 }
-    ${device.isWide ? wide : ""}
+    ${device.isWide ? wide : device.isTablet ? tablet : ""}
   </style>${film(at, W, H, device.isWide)}<h1><span>${caption}</span></h1>
   <div class="stage"><div class="phone"><img src="${picture}">${device.hasIsland ? '<div class="island"></div>' : ""}</div></div></html>`;
 };
