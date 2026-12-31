@@ -23,17 +23,27 @@ private func lifted(_ brightness: Double, haze: Double, gain: Double, shadows: D
     return before + shadows * before * before / (before + 0.03) * dark * dark * dark
 }
 
+/// From 0 to 1 and smooth at both ends, so `ColourTable` can read in between.
+private func fade(_ value: Double) -> Double {
+    let way = min(max(value, 0), 1)
+    return way * way * (3 - 2 * way)
+}
+
+private func lightOf(_ red: Double, _ green: Double, _ blue: Double) -> Double { 0.2126 * red + 0.7152 * green + 0.0722 * blue }
+
+/// How far a colour is from grey towards the brightest there is with the same light, which is 1. More can't be shown.
+private func fullness(_ red: Double, _ green: Double, _ blue: Double) -> Double {
+    let light = lightOf(red, green, blue)
+    guard light > 0, light < 1 else { return 0 }
+    return (max(red, green, blue) - light) / (1 - light)
+}
+
 /// How much a colour is like skin, from 0 to 1: a pale to middling red or orange, for light and dark skin alike.
 private func likeSkin(_ red: Double, _ green: Double, _ blue: Double, strong: Double) -> Double {
     let range = red - min(green, blue)
     guard range > 0, red >= max(green, blue) else { return 0 }
     // In degrees round the colour circle: 0 is red, 60 is yellow and -60 is magenta.
     let hue = 60 * (green - blue) / range
-    // Smooth at both ends, so `ColourTable` can read in between.
-    func fade(_ value: Double) -> Double {
-        let way = min(max(value, 0), 1)
-        return way * way * (3 - 2 * way)
-    }
     return min(fade((hue + 60) / 50), fade((60 - hue) / 30)) * fade(strong / 0.15) * fade((0.9 - strong) / 0.35)
 }
 
@@ -101,7 +111,9 @@ extension Balance {
         // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
         let mood = 0.65 * min(max((m.saturation - 0.4) / 0.1, 0), 1) * min(max((0.85 - m.p95) / 0.15, 0), 1)
         // A photo that is full of colour looks bright as it is. With more light and all the colour of the style, grass turns neon.
-        let vibrant = min(max((m.saturation - 0.4) / 0.2, 0), 1)
+        // A large dark subject pulls the average down, so grass that fills the rest counts by itself: that is what glows first.
+        let grass = m.green >= m.red && m.green > 0 ? min(max(((m.green - m.blue) / m.green - 0.24) / 0.12, 0), 1) : 0
+        let vibrant = max(min(max((m.saturation - 0.4) / 0.2, 0), 1), grass)
         let kept = 1 - max(mood, 0.6 * vibrant)
         if stops > 0 { stops *= kept }
         stops = min(max(stops, -0.25), 1)
@@ -113,7 +125,7 @@ extension Balance {
         shadows = fitted.shadows.toFourDecimals
         self.haze = fitted.haze.toFourDecimals
         let ofStyle = style.saturation > 1 ? (1 + (style.saturation - 1) * (1 - 0.6 * vibrant)) / style.saturation : 1
-        colour = (ofStyle + 0.35 * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
+        colour = (ofStyle + 0.35 * (1 - grass) * max(flat, 0.5) * min(max((0.45 - m.saturation) / 0.3, 0), 1)).toFourDecimals
 
         // Faces are never altered, and clarity would draw every line in them. Brightening brings out detail and noise by itself.
         clarity = !faces.isEmpty ? 0 : ((0.55 + 0.15 * flat) * (1 - 0.35 * min(max(stops, 0), 1))).toFourDecimals
@@ -155,15 +167,17 @@ public struct Developer: Sendable {
         return Colour(red: Int(toByte(red)), green: Int(toByte(green)), blue: Int(toByte(blue)))
     }
 
-    /// The same from 0 to 1. Strong colours can land outside. `toByte` cuts them off, after `ColourTable` has read in between.
+    /// The same from 0 to 1. A little can land outside. `toByte` cuts it off, after `ColourTable` has read in between.
     func develop(red redIn: Double, green greenIn: Double, blue blueIn: Double, extraStops: Double) -> (Double, Double, Double) {
         let gain = pow(2, balance.exposure + extraStops)
-        let red = toLight(redIn) * balance.red
+        // A cast is taken off what has it. White fur in the light of a window is blue already, and must not turn bluer.
+        let cast = cast(redIn, greenIn, blueIn)
+        let red = toLight(redIn) * (1 + (balance.red - 1) * cast)
         let green = toLight(greenIn) * balance.green
-        let blue = toLight(blueIn) * balance.blue
+        let blue = toLight(blueIn) * (1 + (balance.blue - 1) * cast)
 
         // Brightness loses its haze, gets its light, and goes through the shadows and the curve, and the colours follow in proportion.
-        let light = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        let light = lightOf(red, green, blue)
         let after = curve.at(lifted(fromLight(light), haze: balance.haze, gain: gain, shadows: balance.shadows))
         let scale = light > 1e-6 ? toLight(after) / light : 0
 
@@ -174,9 +188,46 @@ public struct Developer: Sendable {
         // Pale colours gain the most, and what is already strong much less, so yellow wood and green grass don't glow.
         let most = max(r, g, b)
         let strong = most > 0 ? (most - min(r, g, b)) / most : 0
-        let spared = saturation > 1 && balance.skin > 0 ? balance.skin * likeSkin(r, g, b, strong: strong) : 0
+        let spared = saturation > 1
+            ? max(balance.skin > 0 ? balance.skin * likeSkin(r, g, b, strong: strong) : 0, windowLight(redIn, greenIn, blueIn, strong: strong)) : 0
         let more = saturation > 1 ? 1 + (saturation - 1) * (1 - 0.8 * strong) * (1 - spared) : saturation
-        return ((after + (r - after) * more) * (1 + style.warmth), after + (g - after) * more, (after + (b - after) * more) * (1 - style.warmth))
+        return Self.softened(
+            (after + (r - after) * more) * (1 + style.warmth), after + (g - after) * more, (after + (b - after) * more) * (1 - style.warmth),
+            original: fullness(redIn, greenIn, blueIn)
+        )
+    }
+
+    /// From 0 to 1: how much of the cast that the balance takes off this colour has.
+    private func cast(_ red: Double, _ green: Double, _ blue: Double) -> Double {
+        let most = max(red, green, blue)
+        if balance.red == balance.blue || most <= 0 { return 1 }
+        let warm = (red - blue) / most
+        return fade((balance.red < balance.blue ? warm : -warm) / 0.2)
+    }
+
+    /// From 0 to 1: how much a colour is pale and bluish in a photo that is warm as a whole, like white fur by a window.
+    private func windowLight(_ red: Double, _ green: Double, _ blue: Double, strong: Double) -> Double {
+        let most = max(red, green, blue)
+        if balance.red >= balance.blue || most <= 0 { return 0 }
+        return fade((balance.blue / balance.red - 1) / 0.05) * fade((blue - red) / most / 0.18) * fade((0.5 - strong) / 0.2)
+    }
+
+    /// Strong colours give way gradually before the top, so light and dark parts of a coloured lamp don't end up the same.
+    /// What was as strong in the original may stay so: `original` is its `fullness`.
+    private static func softened(_ red: Double, _ green: Double, _ blue: Double, original: Double) -> (Double, Double, Double) {
+        // Too bright to show: mostly darker and only a little paler, so a blue sky stays as blue as it was.
+        let most = max(red, green, blue)
+        let down = most > 1 ? 1 - 0.7 * (1 - 1 / most) : 1
+        let (red, green, blue) = (red * down, green * down, blue * down)
+        let light = lightOf(red, green, blue)
+        guard light > 0, light < 1 else { return (red, green, blue) }
+        let full = fullness(red, green, blue), start = min(max(original, 0.8), 1)
+        if full <= start { return (red, green, blue) }
+        let room = 1 - start
+        let soft = (room < 1e-6 ? start : start + room * (1 - exp((start - full) / room))) / full
+        // Next to white hardly any colour fits, and there it is cut off as before.
+        let share = 1 - (1 - soft) * fade((1 - light) / 0.25)
+        return (light + (red - light) * share, light + (green - light) * share, light + (blue - light) * share)
     }
 }
 
