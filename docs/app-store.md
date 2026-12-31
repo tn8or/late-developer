@@ -177,7 +177,7 @@ Late Developer: photos developed while you're busy
 App Launch
 ```
 
-**Description** (987 of 1,000)
+**Description** (997 of 1,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
@@ -186,7 +186,7 @@ So Late Developer does it for you. While your iPhone, iPad or Mac is on power, i
 
 The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm. You decide how far he can go. If you let him, he'll swap a shaken Live Photo for a sharper moment from its own video. Say yes, and he'll learn who's who, pets included.
 
-The photos are developed on your own device, and the app never uploads them, or the names. The original is left alone. No account, no ads, no tracking.
+The photos are developed on your own device, and the app never uploads them, or the names. You can always get the original back. No account, no ads, no tracking.
 
 It's the first release, for iPhone, iPad and Mac on the same day. On the Mac, Dodge lives in the menu bar.
 ```
@@ -213,7 +213,7 @@ Text follows Dynamic Type, and before and after works with VoiceOver.
 
 For the test versions, while the button for one more round is there (LATE-72).
 
-**Beta App Description, English** (579 of 4,000)
+**Beta App Description, English** (589 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
@@ -222,10 +222,10 @@ So Late Developer does it for you. While your iPhone, iPad or Mac is on power, i
 
 The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm.
 
-The photos are developed on your own device, and the app never uploads them. The original is left alone.
+The photos are developed on your own device, and the app never uploads them. You can always get the original back.
 ```
 
-**Beta App Description, Danish** (637 of 4,000)
+**Beta App Description, Danish** (646 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
@@ -234,7 +234,7 @@ Så det gør Late Developer for dig. Mens din iPhone, iPad eller Mac er på str�
 
 Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde, og det gør han med behørigt afmålt begejstring.
 
-Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Originalen rører han ikke.
+Billederne bliver fremkaldt på din egen enhed, og appen lægger dem aldrig på nettet. Originalen kan du altid få tilbage.
 ```
 
 **Review Notes** (674 of 4,000)

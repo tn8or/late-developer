@@ -30,7 +30,7 @@ const SCREENS = {
   "05-working": { en: "On your own phone.<br>It’s only charging.", da: "Alt på telefonen.<br>Den lader jo alligevel.", ground: "#FFF6EA",
     ipad: { en: "All on your iPad.<br>It’s only charging.", da: "Alt på din iPad.<br>Den lader jo alligevel." },
     mac: { en: "All on your Mac.<br>It’s plugged in.", da: "Alt på din Mac.<br>Den er jo på strøm." } },
-  "06-saved": { en: "The original?<br>He leaves it alone.", da: "Originalen?<br>Den rører han ikke.", ground: "#2F5BEA", text: "#fff" },
+  "06-saved": { en: "The original?<br>Still there.", da: "Originalen?<br>Den har du stadig.", ground: "#2F5BEA", text: "#fff" },
 };
 const NAMES = Object.keys(SCREENS);
 
