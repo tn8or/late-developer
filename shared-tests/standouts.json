@@ -1,0 +1,13 @@
+{
+  "about": "A ground of one colour with rectangles on it, each [x, y, width, height, red, green, blue]. The boxes are from 0 to 1.",
+  "standouts": [
+    {"name": "an orange stick on a lawn", "size": [64, 48], "ground": [90, 105, 40], "rects": [[6, 30, 12, 4, 210, 140, 50]], "boxes": [[0.078125, 0.604167, 0.21875, 0.125]]},
+    {"name": "a shadow on the lawn is still lawn", "size": [64, 48], "ground": [120, 140, 53], "rects": [[6, 30, 12, 4, 69, 80, 30]], "boxes": []},
+    {"name": "what is too dark to have a colour doesn't count", "size": [64, 48], "ground": [90, 105, 40], "rects": [[20, 10, 14, 10, 20, 20, 22]], "boxes": []},
+    {"name": "a blue ball on sand, in a photo that must be made smaller first", "size": [256, 192], "ground": [200, 180, 150], "rects": [[160, 80, 24, 24, 40, 90, 200]], "boxes": [[0.609375, 0.395833, 0.125, 0.166667]]},
+    {"name": "what the edge cuts already doesn't count", "size": [64, 48], "ground": [90, 105, 40], "rects": [[0, 5, 64, 2, 230, 90, 50]], "boxes": []},
+    {"name": "crumbs don't count", "size": [64, 48], "ground": [90, 105, 40], "rects": [[10, 10, 3, 3, 210, 140, 50]], "boxes": []},
+    {"name": "two colours that share the photo aren't something on a ground", "size": [64, 48], "ground": [90, 105, 40], "rects": [[2, 2, 40, 40, 210, 140, 50]], "boxes": []},
+    {"name": "many things are a busy place", "size": [64, 48], "ground": [150, 150, 150], "rects": [[4, 4, 5, 5, 200, 40, 40], [14, 4, 5, 5, 40, 40, 200], [24, 4, 5, 5, 200, 40, 40], [34, 4, 5, 5, 40, 40, 200], [44, 4, 5, 5, 200, 40, 40]], "boxes": []}
+  ]
+}

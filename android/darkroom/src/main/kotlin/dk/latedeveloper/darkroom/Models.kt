@@ -10,6 +10,7 @@ import dk.latedeveloper.rules.Picture
 import dk.latedeveloper.rules.Recipe
 import dk.latedeveloper.rules.Renderer
 import dk.latedeveloper.rules.Scene
+import dk.latedeveloper.rules.Standouts
 import dk.latedeveloper.rules.Style
 import kotlin.math.exp
 import kotlin.math.max
@@ -271,7 +272,7 @@ object Seeing {
         return Scene(
             picture.width.toDouble(), picture.height.toDouble(), Horizon.of(picture), subject, people, faces,
             upright = Level.of(picture), things = besides(if (people.isEmpty() && faces.isEmpty()) group else emptyList(), things),
-            clutter = (things - group.toSet()).map { it.box }, metres = metres(group, subject, picture),
+            clutter = (things - group.toSet()).map { it.box } + Standouts.of(picture), metres = metres(group, subject, picture),
         )
     }
 

@@ -90,8 +90,8 @@ object Cropper {
         val subject = if (found != null) found.subject else scene.subject?.let { geometry.turned(it) }
         val level = angle == 0.0
         // A box around a box that is turned is larger than what's in it.
-        val things = if (level) scene.things + scene.clutter
-        else (found?.things ?: scene.things.map { geometry.turned(it) }).map { it.grown(-ROUGH) }
+        val things = if (level) scene.things else (found?.things ?: scene.things.map { geometry.turned(it) }).map { it.grown(-ROUGH) }
+        val clutter = if (level) scene.clutter else scene.clutter.map { geometry.turned(it).grown(-ROUGH) }
         // Some air around everyone, unless that is how the photo was taken.
         // With people around, one box around them all is too large once it is turned, so each of them is kept instead.
         val group = if (level || everyone.isEmpty()) listOfNotNull(subject) else emptyList()
@@ -133,6 +133,8 @@ object Cropper {
             for (row in 0..PLACES) for (column in 0..PLACES) {
                 val frame = Box((1 - scale) * column / PLACES, (1 - scale) * row / PLACES, scale, scale)
                 if (!allowed(frame, keep)) continue
+                // Turning the photo level may cost some clutter, but coming closer than that may not.
+                if (step > 0 && clutter.any { frame.overlaps(it) && !frame.contains(it) }) continue
                 val score = score(frame)
                 if (score > chosenScore + 1e-9) {
                     chosen = frame

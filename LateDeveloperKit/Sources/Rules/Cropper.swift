@@ -136,8 +136,8 @@ public enum Cropper {
         let subject = found.map(\.subject) ?? scene.subject.map(geometry.turned)
         let isLevel = angle == 0
         // A box around a box that is turned is larger than what's in it.
-        let things = isLevel ? scene.things + scene.clutter
-            : (found?.things ?? scene.things.map(geometry.turned)).map { $0.grown(-rough) }
+        let things = isLevel ? scene.things : (found?.things ?? scene.things.map(geometry.turned)).map { $0.grown(-rough) }
+        let clutter = isLevel ? scene.clutter : scene.clutter.map { geometry.turned($0).grown(-rough) }
         // Some air around everyone, unless that is how the photo was taken.
         // With people around, one box around them all is too large once it is turned, so each of them is kept instead.
         let group = isLevel || everyone.isEmpty ? [subject].compactMap { $0 } : []
@@ -184,6 +184,8 @@ public enum Cropper {
                         width: scale, height: scale
                     )
                     if !allowed(frame, keep) { continue }
+                    // Turning the photo level may cost some clutter, but coming closer than that may not.
+                    if step > 0, clutter.contains(where: { frame.overlaps($0) && !frame.contains($0) }) { continue }
                     let score = score(frame)
                     if score > chosenScore + 1e-9 {
                         chosen = frame
