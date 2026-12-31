@@ -32,6 +32,13 @@ enum MainWindow {
         NSApp.activate()
     }
 
+    /// The system opens the window by itself for a photo from Finder.
+    static func wasOpened() {
+        guard NSApp.activationPolicy() != .regular else { return }
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+    }
+
     static func wasClosed() { NSApp.setActivationPolicy(.accessory) }
 }
 
@@ -62,6 +69,9 @@ final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         #endif
         guard RootView.isRealThing else { return }
         BackgroundScheduler.shared.start()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-tellsOpened") { OpenedPhotoCheck.start() }
+        #endif
         if Self.wasOpenedAtLogin { NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() } }
     }
 

@@ -42,7 +42,10 @@ private struct Visit: ViewModifier {
     // A window that is behind another one is still there, so only closing it counts as leaving.
     func body(content: Content) -> some View {
         content
-            .onAppear { Task { await arrive() } }
+            .onAppear {
+                MainWindow.wasOpened()
+                Task { await arrive() }
+            }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 Task { await arrive() }
             }
