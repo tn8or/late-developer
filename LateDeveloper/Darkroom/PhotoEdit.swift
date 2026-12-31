@@ -90,17 +90,18 @@ extension ApplePhotos {
     /// The photo is developed already. The video gets the same recipe, one frame at a time.
     private static func develop(_ live: PHLivePhotoEditingContext, _ photo: DevelopedPhoto, to output: PHContentEditingOutput) async throws {
         guard let still = CIImage(contentsOf: photo.file) else { throw PhotoLibraryError.unreadable }
-        // Photos hands over the pictures the way the camera stored them, and wants them back like that.
-        let turn = live.orientation, recipe = photo.recipe, drawing = CIContext()
-        live.frameProcessor = { frame, _ in
-            let upright = frame.type == .photo ? still : LiveVideo.developed(frame.image.oriented(turn), recipe, drawing)
-            return upright.map { $0.oriented(turn.back) }.map { $0.transformed(by: CGAffineTransform(translationX: -$0.extent.minX, y: -$0.extent.minY)) }
-        }
+        let recipe = photo.recipe, drawing = CIContext()
+        // The pictures come upright, also when the camera stored them on their side.
+        live.frameProcessor = { frame, _ in frame.type == .photo ? still : LiveVideo.developed(frame.image, recipe, drawing) }
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
             live.saveLivePhoto(to: output, options: nil) { isSaved, error in
                 if isSaved { done.resume() } else { done.resume(throwing: error ?? PhotoLibraryError.notSaved) }
             }
         }
+        // Photos has written the still as a JPEG without HDR, so ours takes its place. It has to name the video that was made with it.
+        guard let video = livePhotoName(in: try Data(contentsOf: output.renderedContentURL)) else { throw PhotoLibraryError.notSaved }
+        let ours = try Data(contentsOf: photo.file), asItIs = Recipe(balance: .none, style: .none)
+        try Picture(file: ours).file(detailsFrom: ours, recipe: asItIs, video: video, quality: 0.95).write(to: output.renderedContentURL(for: .heic))
     }
 
     /// Brings a file to this device, where Photos keeps it.
@@ -111,17 +112,6 @@ extension ApplePhotos {
             PHAssetResourceManager.default().requestData(for: part, options: options) { _ in } completionHandler: { error in
                 if let error { done.resume(throwing: error) } else { done.resume() }
             }
-        }
-    }
-}
-
-private extension CGImagePropertyOrientation {
-    /// The turn that undoes this one.
-    var back: Self {
-        switch self {
-        case .left: .right
-        case .right: .left
-        default: self
         }
     }
 }

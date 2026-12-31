@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import ImageIO
 import Photos
 import Rules
 import Testing
@@ -52,7 +53,7 @@ extension ApplePhotosTests {
 
     /// Stored on its side, as from an iPhone held upright, and stored upright.
     @Test(arguments: [true, false]) func aLivePhotoEditedInPlaceStaysOne(isOnItsSide: Bool) async throws {
-        let library = ApplePhotos(), (id, photo, video) = try await addLivePhoto(isOnItsSide: isOnItsSide)
+        let library = ApplePhotos(), (id, photo, video) = try await addLivePhoto(isOnItsSide: isOnItsSide, hasHDR: true)
         #expect(try asset(id).pixelHeight == 640)
         let file = try developedFile(photo)
         #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
@@ -65,16 +66,21 @@ extension ApplePhotosTests {
         #expect(try await part(.pairedVideo, of: edited) == Data(contentsOf: video))
 
         // Dark at the top and lighter further down.
-        let still = try Picture(file: await part(.fullSizePhoto, of: edited))
+        let shown = try await part(.fullSizePhoto, of: edited), still = try Picture(file: shown)
+        #expect(try !HDRLayer.layers(of: #require(CGImageSourceCreateWithData(shown as CFData, nil))).isEmpty, "it is still bright")
         #expect(still.width == 480 && still.height == 480)
         #expect(colour(still, 0.1)[0] < 60 && colour(still, 0.9)[0] > 110, "\(colour(still, 0.1)) \(colour(still, 0.9))")
         // Red at the top and blue at the bottom.
         let movie = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
         try await part(.fullSizePairedVideo, of: edited).write(to: movie)
         let frame = try Picture(await videoFrame(in: movie, at: 0.5))
-        print("➜ on its side \(isOnItsSide): video \(frame.width)x\(frame.height), \(colour(frame, 0.1)) \(colour(frame, 0.95))")
         #expect(frame.width == frame.height)
-        #expect(colour(frame, 0.1)[0] > 150 && colour(frame, 0.95)[2] > 150)
+        // Two thirds down, now that the lowest quarter is gone.
+        #expect(colour(frame, 0.6)[0] > 150 && colour(frame, 0.75)[2] > 150, "\(colour(frame, 0.6)) \(colour(frame, 0.75))")
+        let names = AVMetadataItem.metadataItems(
+            from: try await AVURLAsset(url: movie).load(.metadata), filteredByIdentifier: .quickTimeMetadataContentIdentifier
+        )
+        #expect(try await names.first?.load(.stringValue) == livePhotoName(in: shown), "they name each other")
         #expect(try await AVURLAsset(url: movie).loadTracks(withMediaType: .audio).count == 1)
 
         // The app still sees the untouched video.
@@ -83,6 +89,21 @@ extension ApplePhotosTests {
         try await library.undoEdit(id)
         let reverted = try asset(id)
         #expect(reverted.mediaSubtypes.contains(.photoLive) && reverted.pixelHeight == 640)
+    }
+
+    /// "Hold the camera still" may use a frame of the video instead of the photo.
+    @Test func aLivePhotoEditedToAnotherMomentStaysOne() async throws {
+        let (id, photo, video) = try await addLivePhoto(isOnItsSide: true)
+        var recipe = upperPart
+        recipe.moment = 0.25
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        try Renderer(Picture(await videoFrame(in: video, at: 0.25)), recipe).picture()
+            .file(detailsFrom: Data(contentsOf: photo), quality: 0.9).write(to: file)
+        #expect(try await ApplePhotos().edit([DevelopedPhoto(id: id, file: file, recipe: recipe)], mayDownload: false) == [id])
+        let edited = try asset(id)
+        #expect(edited.mediaSubtypes.contains(.photoLive))
+        #expect(edited.pixelWidth == 240 && edited.pixelHeight == 240)
+        #expect(await livePhoto(edited) != nil, "Photos can play it")
     }
 
     private func colour(_ picture: Picture, _ down: Double) -> [UInt8] {

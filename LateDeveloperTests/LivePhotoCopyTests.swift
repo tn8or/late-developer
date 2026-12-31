@@ -92,7 +92,7 @@ extension ApplePhotosTests {
         return try Renderer(Picture(file: original), upperPart).picture().file(detailsFrom: original, recipe: upperPart, quality: 0.9)
     }
 
-    func addLivePhoto(isOff: Bool = false, isOnItsSide: Bool = false) async throws -> (id: String, photo: URL, video: URL) {
+    func addLivePhoto(isOff: Bool = false, isOnItsSide: Bool = false, hasHDR: Bool = false) async throws -> (id: String, photo: URL, video: URL) {
         let identifier = UUID().uuidString, video = try await makeLiveVideo(identifier: identifier)
         var pixels: [UInt8] = []
         // The left of a picture that is stored on its side is the top of the upright one.
@@ -104,6 +104,18 @@ extension ApplePhotosTests {
         CGImageDestinationAddImage(destination, try picture.image(), [
             kCGImagePropertyMakerAppleDictionary: ["17": identifier], kCGImagePropertyOrientation: isOnItsSide ? 6 : 1,
         ] as CFDictionary)
+        if hasHDR {
+            let reading = CGImageMetadataCreateMutable()
+            CGImageMetadataRegisterNamespaceForPrefix(reading, "http://ns.apple.com/HDRGainMap/1.0/" as CFString, "HDRGainMap" as CFString, nil)
+            CGImageMetadataSetValueWithPath(reading, nil, "HDRGainMap:HDRGainMapVersion" as CFString, 65_536 as CFNumber)
+            CGImageDestinationAddAuxiliaryDataInfo(destination, kCGImageAuxiliaryDataTypeHDRGainMap, [
+                kCGImageAuxiliaryDataInfoData: Data(repeating: 200, count: width * height / 4), kCGImageAuxiliaryDataInfoMetadata: reading,
+                kCGImageAuxiliaryDataInfoDataDescription: [
+                    kCGImagePropertyWidth: width / 2, kCGImagePropertyHeight: height / 2, kCGImagePropertyBytesPerRow: width / 2,
+                    kCGImagePropertyPixelFormat: Int(kCVPixelFormatType_OneComponent8),
+                ],
+            ] as CFDictionary)
+        }
         #expect(CGImageDestinationFinalize(destination))
         let photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
         try (data as Data).write(to: photo)

@@ -51,7 +51,8 @@ extension Picture {
 
     /// A HEIC file with the camera's details from the original: date, place, lens and so on.
     /// With the recipe that this picture was made by, the original's HDR comes along too.
-    func file(detailsFrom original: Data? = nil, recipe: Recipe? = nil, quality: Double) throws -> Data {
+    /// `video` is the name of the video it makes a Live Photo with, if that is another than the original's.
+    func file(detailsFrom original: Data? = nil, recipe: Recipe? = nil, video: String? = nil, quality: Double) throws -> Data {
         var details: [CFString: Any] = [:]
         var layers: [HDRLayer] = [], notes: [String: Any]?
         if let original, let source = CGImageSourceCreateWithData(original as CFData, nil),
@@ -73,6 +74,7 @@ extension Picture {
                 details[kCGImagePropertyTIFFDictionary] = tiff
             }
         }
+        if let video { notes = (notes ?? [:]).merging(["17": video]) { $1 } }
         details[kCGImageDestinationLossyCompressionQuality] = quality
 
         // Not every device can write the newer kind of HDR (the simulator can't), so do with the older or none rather than no copy.
@@ -95,6 +97,13 @@ extension Picture {
             Colour(red: Int(rgba[i * 4]), green: Int(rgba[i * 4 + 1]), blue: Int(rgba[i * 4 + 2]))
         })
     }
+}
+
+/// What a photo calls the video it makes a Live Photo with.
+func livePhotoName(in photo: Data) -> String? {
+    guard let source = CGImageSourceCreateWithData(photo as CFData, nil),
+          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return nil }
+    return (properties[kCGImagePropertyMakerAppleDictionary] as? [String: Any])?["17"] as? String
 }
 
 /// A 64-bit difference hash: is each spot in a tiny grey copy darker than the one to its right?
