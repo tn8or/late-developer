@@ -21,7 +21,7 @@ struct RootView: View {
             case .question: QuestionScreen(model: model)
             }
         }
-        .overlay(alignment: .topLeading) { OneMoreRoundButton(model: model) }
+        .overlay(alignment: .topLeading) { OneMoreRoundButton(model: model).besideWindowControls() }
         .overlay(alignment: .topTrailing) {
             if hasMore {
                 CornerButton(title: "More", symbol: "ellipsis") { showsMore = true }

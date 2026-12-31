@@ -1,7 +1,7 @@
 +++
 title = "Privacy policy"
 description = "What Late Developer does with your photos and data, and what it doesn’t."
-date = 2026-12-29
+date = 2026-12-31
 type = "policy"
 slug = "privacy"
 lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version and says so where something comes later."
@@ -65,7 +65,7 @@ If you say yes, the app counts from then on how many photos fit each combination
 - whether it was a single photo or part of a series
 - whether you kept it, binned it or undid the crop
 
-About once a week it sends the numbers, together with the app’s version and whether it is iPhone, Mac or Android. You can see in the app what is waiting to be sent.
+About once a week it sends the numbers, together with the app’s version and whether it is iPhone, iPad, Mac or Android. You can see in the app what is waiting to be sent.
 
 - It never includes photos, places, dates, names or faces, or a number that can follow you or your device.
 - We add the numbers to everyone else’s, week by week, and don’t keep what each person sent. We also note how many have sent something. The numbers are stored at Cloudflare in the EU.
@@ -74,7 +74,7 @@ About once a week it sends the numbers, together with the app’s version and wh
 
 ## Test versions
 
-Test versions of the app for iPhone and Mac have an extra measurement that helps us finish it: a summary in round numbers of how your photo library is grouped, such as how many trips there are and how long they are. It is only sent when you press the button yourself, and the page in the app shows exactly what. It is not in the finished app.
+Test versions of the app for iPhone, iPad and Mac have an extra measurement that helps us finish it: a summary in round numbers of how your photo library is grouped, such as how many trips there are and how long they are. It is only sent when you press the button yourself, and the page in the app shows exactly what. It is not in the finished app.
 
 - It never holds photos, places, dates or names. Only a few people are testing, so we might guess who a summary comes from.
 - The summaries are kept one by one at Cloudflare in the EU and deleted by 28 February 2027. Until then we can’t find and delete yours, because we don’t know which one it is.

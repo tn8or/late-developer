@@ -2083,6 +2083,56 @@
           }
         }
       }
+    },
+    "Faces and names stay on this iPad. They are never sent anywhere or backed up. Change your mind, and they are deleted at once." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansigter og navne bliver på din iPad. De bliver aldrig sendt nogen steder hen eller sikkerhedskopieret. Fortryder du, bliver de slettet med det samme."
+          }
+        }
+      }
+    },
+    "It all happens on this iPad. Your originals stay as they are." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det hele sker på din iPad. Originalerne bliver, som de er."
+          }
+        }
+      }
+    },
+    "Once a week the app can send us numbers about his edits: the style, how much he changed light, colours and crop, whether it was one photo or a series, and whether you kept it, binned it or undid the crop. Plus the app version and that this is an iPad." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En gang om ugen kan appen sende os tal om hans rettelser: stilen, hvor meget han ændrede lys, farver og beskæring, om det var et enkelt billede eller en serie, og om du gemte det, kasserede det eller fortrød beskæringen. Plus appens version, og at det er en iPad."
+          }
+        }
+      }
+    },
+    "The name and the face stay on this iPad." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navnet og ansigtet bliver på din iPad."
+          }
+        }
+      }
+    },
+    "You can leave him to it. He carries on when the iPad charges." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan godt gå. Han arbejder videre, når din iPad lader."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -6,7 +6,7 @@ The totals leave the device and are kept, so we declare them, even though nobody
 
 Written in December 2026 without access to the forms themselves. Check the wording when filling them in.
 
-## App Store (iPhone and Mac)
+## App Store (iPhone, iPad and Mac)
 
 [Apple's definitions](https://developer.apple.com/app-store/app-privacy-details/)
 

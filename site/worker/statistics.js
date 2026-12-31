@@ -12,7 +12,7 @@ const ONE_OF = {
   kept: [true, false],
 };
 const FIELDS = [...Object.keys(ONE_OF), "count"];
-const PLATFORMS = ["iphone", "mac", "android"];
+const PLATFORMS = ["iphone", "ipad", "mac", "android"];
 const APP_VERSION = /^\d{1,3}(\.\d{1,3}){1,2}$/;
 // One of each possible line is 960.
 const MOST_LINES = Object.values(ONE_OF).reduce((product, values) => product * values.length, 1);

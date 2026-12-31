@@ -17,7 +17,7 @@ The rabbit is the app maker's own photo. It is from July 2026. Its file has no d
 
 ## App Store
 
-Run the *App Store screenshots* workflow and download `raw-iphone` and `raw-mac`. Put them in one folder as `raw/iphone` and `raw/mac`, and run `node design/screenshots/frame.mjs raw framed` (needs Playwright with Chromium). `framed/` then holds the large iPhone (1320 by 2868), the medium one (1206 by 2622) and the Mac (2880 by 1800).
+Run the *App Store screenshots* workflow and download `raw-iphone`, `raw-ipad` and `raw-mac`. Put them in one folder as `raw/iphone`, `raw/ipad` and `raw/mac`, and run `node design/screenshots/frame.mjs raw framed` (needs Playwright with Chromium). `framed/` then holds the large iPhone (1320 by 2868), the medium one (1206 by 2622), the iPad (2064 by 2752) and the Mac (2880 by 1800).
 
 These differ from the ones for Google Play in two ways:
 
@@ -32,4 +32,4 @@ Take new ones when the screens have changed, and always from the version that go
 
 - **Captions, colours and order** are in `SCREENS` in `frame.mjs`. To see a change without an emulator, use the `raw` folder from the last run: `node design/screenshots/frame.mjs raw framed`.
 - **Another screen** is one more `take("07-name")` in `StoreScreenshots.kt`, and one more line in `SCREENS`. For the App Store it is one more page in `StoreSample.swift` and `take-apple.sh`.
-- **Another device** is a folder under `raw/` with the same file names, one folder per language inside it, and its size in `DEVICES`. A device can have its own caption, as the Mac has.
+- **Another device** is a folder under `raw/` with the same file names, one folder per language inside it, and its size in `DEVICES`. A device can have its own caption, as the iPad and the Mac have.

@@ -2,10 +2,10 @@
 
 The texts for App Store Connect (LATE-87), written in December 2026. For the App Store page of the first version, 2 March 2027. A draft until it is approved. They are written in the voice of the app's maker, so keep it that way: plain, a little dry, and no slogans. The plan with dates is in LATE-85.
 
-It only says what the iPhone and Mac app on main does now. Read it again when the launch version is settled:
+It only says what the iPhone, iPad and Mac app on main does now. Read it again when the launch version is settled:
 
 - **Naming people and animals** (LATE-112) is mentioned in the description, the notes for App Review and the nomination. If it is taken out of the launch version, take it out there too.
-- **iPad** is in the nomination, because it launches the same day, but it is not built yet. The rest of the texts get it when it is.
+- **iPad** is built and launches the same day (LATE-169). It shares its page with the iPhone, and once it is out it can most likely not be taken away again.
 - **AI Balalaika** is not mentioned, because it is not developed yet.
 - **The other phone platform** must not be mentioned. Apple's guideline 2.3.10 forbids it. The front page of the site does mention it, which is fine.
 
@@ -13,7 +13,7 @@ It only says what the iPhone and Mac app on main does now. Read it again when th
 
 | Field | Value |
 | --- | --- |
-| Countries | All, for both iPhone and Mac |
+| Countries | All, for iPhone, iPad and Mac |
 | Main language | English (U.K.), with Danish as the second. Shoppers elsewhere see the main one |
 | Category | Photo & Video |
 | Support URL | https://latedeveloper.dk/ (https://latedeveloper.dk/da/ in Danish). The contact address is at the bottom |
@@ -23,7 +23,7 @@ It only says what the iPhone and Mac app on main does now. Read it again when th
 | Copyright | 2027 Tommy Eriksen |
 | Release | Manually, on 2 March |
 
-iPhone and Mac have a page each, with the same texts.
+iPhone and iPad share a page, and the Mac has its own, with the same texts.
 
 ## English (U.K.)
 
@@ -51,12 +51,12 @@ Your phone is full of photos you never got back to. Dodge goes through them whil
 darkroom,camera roll,library,edit,enhance,straighten,crop,light,colour,memories,holiday,trip,private
 ```
 
-**Description** (1925 of 4,000)
+**Description** (1933 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
 
-So Late Developer does it for you. While your iPhone is charging, or your Mac is on power, it goes through your library and picks a photo (or a small series) worth another look. It develops a copy, and you get a before and after. Keep it or bin it. That's about it.
+So Late Developer does it for you. While your iPhone or iPad is charging, or your Mac is on power, it goes through your library and picks a photo (or a small series) worth another look. It develops a copy, and you get a before and after. Keep it or bin it. That's about it.
 
 The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm. He sorts out the light and colours, straightens the horizon if it needs it, and crops when that helps. Then he shows you.
 
@@ -107,12 +107,12 @@ Telefonen er fuld af billeder, du aldrig fik kigget på igen. Dodge går dem ige
 mørkekammer,foto,kamerarulle,redigering,ret op,beskær,lys,farver,minder,ferie,tur,bibliotek,privat
 ```
 
-**Description** (2119 of 4,000)
+**Description** (2130 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
 
-Så det gør Late Developer for dig. Mens din iPhone lader, eller din Mac er på strøm, går den dit bibliotek igennem og finder et billede (eller en lille serie), der er værd at kigge på en gang til. Den fremkalder en kopi, og så får du et før og efter. Gem det eller kassér det. Det er sådan set det.
+Så det gør Late Developer for dig. Mens din iPhone eller iPad lader, eller din Mac er på strøm, går den dit bibliotek igennem og finder et billede (eller en lille serie), der er værd at kigge på en gang til. Den fremkalder en kopi, og så får du et før og efter. Gem det eller kassér det. Det er sådan set det.
 
 Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde, og det gør han med behørigt afmålt begejstring. Han får styr på lys og farver, retter horisonten op, hvis den trænger til det, og beskærer, når det hjælper. Bagefter viser han dig det.
 
@@ -148,7 +148,7 @@ The quickest way to see it work: open any photo in the Photos app, tap Share and
 
 To see it find photos by itself, give it access to the photo library and keep the app open. It looks through the library first, and shows something when it has seen enough. With a large library that can take several minutes.
 
-After that it works in the background with BGProcessingTask while the iPhone is charging. On a Mac it works from the menu bar while the Mac is on power.
+After that it works in the background with BGProcessingTask while the iPhone or iPad is charging. On a Mac it works from the menu bar while the Mac is on power.
 
 Recognising people and animals is off until the user says yes under More > People and animals. Faces are compared with Apple's MediaIntelligence framework, and animals with two models in the app, all on the device. The face data and the names stay on that device, are left out of backups and are never sent to anyone. "Forget everyone" deletes them all at once.
 
@@ -157,7 +157,7 @@ All the photo work is done on the device, and the original is never changed. The
 
 ## Pictures
 
-Six per language, for iPhone and Mac. See [the pictures](../design/screenshots/README.md). The final ones must be taken from the version that goes to the App Store.
+Six per language, for iPhone, iPad and Mac. See [the pictures](../design/screenshots/README.md). The final ones must be taken from the version that goes to the App Store.
 
 From April 2027 Apple also asks for iPhone Duo pictures from apps built with the iOS 27.1 SDK or later, so the first update after launch may need them.
 
@@ -191,10 +191,10 @@ The photos are developed on your own device, and the app never uploads them, or 
 It's the first release, for iPhone, iPad and Mac on the same day. On the Mac, Dodge lives in the menu bar.
 ```
 
-**Helpful details** (386 of 500)
+**Helpful details** (388 of 500)
 
 ```
-Most photo apps wait for you to open them and do the work. This one does the work while the phone is charging anyway, and only needs a few seconds of yours.
+Most photo apps wait for you to open them and do the work. This one does the work while your device is charging anyway, and only needs a few seconds of yours.
 
 It uses Apple's Vision and MediaIntelligence frameworks and its own rules, on the device, so it doesn't need the newest iPhone. It learns from what you keep and bin.
 
@@ -213,24 +213,24 @@ Text follows Dynamic Type, and before and after works with VoiceOver.
 
 For the test versions, while the button for one more round is there (LATE-72).
 
-**Beta App Description, English** (573 of 4,000)
+**Beta App Description, English** (579 of 4,000)
 
 ```
 Your phone is full of photos you meant to look at again. You probably won't.
 
-So Late Developer does it for you. While your iPhone or Mac is on power, it picks a photo (or a small series) worth another look and develops a copy: light, colour and crop, and a straighter horizon if it needs one. You get a before and after, and you keep it or bin it.
+So Late Developer does it for you. While your iPhone, iPad or Mac is on power, it picks a photo (or a small series) worth another look and develops a copy: light, colour and crop, and a straighter horizon if it needs one. You get a before and after, and you keep it or bin it.
 
 The one doing the work is Dodge, a small film canister in an apron, and he does so with properly measured enthusiasm.
 
 The photos are developed on your own device, and the app never uploads them. The original is left alone.
 ```
 
-**Beta App Description, Danish** (631 of 4,000)
+**Beta App Description, Danish** (637 of 4,000)
 
 ```
 Telefonen er fuld af billeder, du havde tænkt dig at kigge på igen. Det får du nok ikke gjort.
 
-Så det gør Late Developer for dig. Mens din iPhone eller Mac er på strøm, finder den et billede (eller en lille serie), der er værd at kigge på en gang til, og fremkalder en kopi: lys, farver og beskæring, og en lige horisont, hvis den trænger til det. Du får et før og efter, og så gemmer eller kasserer du.
+Så det gør Late Developer for dig. Mens din iPhone, iPad eller Mac er på strøm, finder den et billede (eller en lille serie), der er værd at kigge på en gang til, og fremkalder en kopi: lys, farver og beskæring, og en lige horisont, hvis den trænger til det. Du får et før og efter, og så gemmer eller kasserer du.
 
 Det er Dodge, der laver arbejdet, en lille filmrulle i forklæde, og det gør han med behørigt afmålt begejstring.
 

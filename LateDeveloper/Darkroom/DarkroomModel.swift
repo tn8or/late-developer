@@ -377,7 +377,13 @@ final class DarkroomModel {
     func closeUp(_ photo: String, in suggestion: Suggestion) async -> CGImage? {
         try? await darkroom?.closeUp(of: photo, in: suggestion.id)
     }
-    func before(_ photo: String, side: Int = 2_048) async -> CGImage? { try? await darkroom?.before(photo, side: side) }
+    /// The same, for a photo that is larger on screen than its preview. It waits a moment first,
+    /// so that a window being resized or a series being flipped through doesn't start one after another.
+    func sharper(_ photo: String, in suggestion: Suggestion) async -> CGImage? {
+        guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return nil }
+        return await closeUp(photo, in: suggestion)
+    }
+    func before(_ photo: String, side: Int = Darkroom.previewSide) async -> CGImage? { try? await darkroom?.before(photo, side: side) }
 }
 
 /// Reads one picture at a time. A series would otherwise have all its pictures in memory at full size at once,

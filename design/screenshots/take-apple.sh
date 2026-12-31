@@ -2,7 +2,7 @@
 # Takes the plain screens for the App Store with a debug build, in English and Danish.
 # Each page writes a file when it is ready. On the Mac it holds the number of the window.
 #
-# Usage: take-apple.sh iphone LateDeveloper.app output-folder simulator
+# Usage: take-apple.sh iphone|ipad LateDeveloper.app output-folder simulator
 #        take-apple.sh mac LateDeveloper.app output-folder
 
 set -euo pipefail
@@ -13,7 +13,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PHOTOS=$(cd "$HERE/../photos/originals" && pwd)
 WORK=$(mktemp -d)
 
-if [ "$DEVICE" = iphone ]; then
+if [ "$DEVICE" != mac ]; then
   xcrun simctl bootstatus "$UDID" -b
   xcrun simctl install "$UDID" "$APP"
   xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 \
@@ -32,7 +32,7 @@ for language in en da; do
     done=$WORK/$language-$page
     # Every flag has a value: otherwise the Mac takes a later one for a file to open.
     arguments=(-AppleLanguages "($language)" -AppleLocale $locale -sampleStore $page -photos "$PHOTOS" -done "$done")
-    if [ "$DEVICE" = iphone ]; then
+    if [ "$DEVICE" != mac ]; then
       xcrun simctl launch --terminate-running-process "$UDID" $ID "${arguments[@]}"
     else
       open -n --stdout "$WORK/app.log" "$APP" --args "${arguments[@]}"
@@ -43,7 +43,7 @@ for language in en da; do
       cat "$WORK/app.log" 2>/dev/null || true
       exit 1
     fi
-    if [ "$DEVICE" = iphone ]; then
+    if [ "$DEVICE" != mac ]; then
       xcrun simctl io "$UDID" screenshot "$OUT/$language/$page.png"
     else
       screencapture -x -o -l "$(cat "$done")" "$OUT/$language/$page.png"
@@ -55,4 +55,4 @@ for language in en da; do
 done
 
 # A running simulator slows the Mac so much that the next step may never end.
-if [ "$DEVICE" = iphone ]; then xcrun simctl shutdown "$UDID"; fi
+if [ "$DEVICE" != mac ]; then xcrun simctl shutdown "$UDID"; fi

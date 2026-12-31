@@ -1,8 +1,8 @@
 name: App Store screenshots
 
-# The plain screens for the App Store: the real app on an iPhone simulator and a Mac, with the demo photos.
+# The plain screens for the App Store: the real app on an iPhone and an iPad simulator and a Mac, with the demo photos.
 # See design/screenshots/README.md. Started by hand, on any branch: Actions > App Store screenshots > Run workflow.
-# Not part of CI: it uses two Macs, and the simulator sometimes stands still in the middle and holds one
+# Not part of CI: it uses three Macs, and the simulator sometimes stands still in the middle and holds one
 # until the job is stopped (LATE-128). The Mac pictures are not affected.
 on:
   workflow_dispatch:
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iphone, mac]
+        device: [iphone, ipad, mac]
     env:
       DEVICE: ${{ matrix.device }}
     steps:
@@ -32,11 +32,12 @@ jobs:
       - name: Select newest stable Xcode
         uses: ./.github/actions/select-xcode
       - name: Build for the simulator
-        if: matrix.device == 'iphone'
+        if: matrix.device != 'mac'
         run: |
           # The largest screen, which the App Store scales down for the others.
-          UDID=$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | endswith("Pro Max"))][0].udid // empty')
+          [ "$DEVICE" = ipad ] && largest="iPad Pro 13-inch" || largest="Pro Max"
+          UDID=$(xcrun simctl list devices available -j | jq -r --arg name "$largest" '
+            [.devices | to_entries[] | select(.key | contains("iOS-27")) | .value[] | select(.name | contains($name))][0].udid // empty')
           [ -n "$UDID" ]
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \

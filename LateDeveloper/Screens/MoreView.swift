@@ -71,7 +71,7 @@ private struct BinnedRow: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
         row {
             Color.secondary.opacity(0.2)
-                .overlay { if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } }
+                .overlay { if let image { Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill() } }
                 .frame(width: 56, height: 56)
                 .clipShape(.rect(cornerRadius: 10))
                 .accessibilityHidden(true)

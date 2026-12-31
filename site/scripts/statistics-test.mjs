@@ -57,10 +57,11 @@ now.setUTCDate(now.getUTCDate() - ((now.getUTCDay() + 6) % 7));
 const week = now.toISOString().slice(0, 10);
 assert.deepEqual(rows("SELECT * FROM reports ORDER BY platform"), [
   { week, platform: "android", app: "0.1", count: 1 },
+  { week, platform: "ipad", app: "1.0", count: 1 },
   { week, platform: "iphone", app: "1.0", count: 1 },
   { week, platform: "mac", app: "1.2.3", count: 2 },
 ]);
-const times = { android: 1, iphone: 1, mac: 2 };
+const times = { android: 1, ipad: 1, iphone: 1, mac: 2 };
 const byKey = (a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b));
 assert.deepEqual(
   rows("SELECT platform, app, style, light, colour, crop, series, kept, count FROM edits").sort(byKey),

@@ -58,7 +58,11 @@ final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         if ProcessInfo.processInfo.arguments.contains("-reopen") { closeAndReopen() }
         #endif
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-smallest") { shrink() }
+        if ProcessInfo.processInfo.arguments.contains("-smallest") { resize(to: { $0.contentMinSize }) }
+        // -window and a size, such as 1400x900.
+        if let sides = UserDefaults.standard.string(forKey: "window")?.split(separator: "x").compactMap({ Double($0) }), sides.count == 2 {
+            resize(to: { _ in CGSize(width: sides[0], height: sides[1]) })
+        }
         #endif
         guard RootView.isRealThing else { return }
         BackgroundScheduler.shared.start()
@@ -78,11 +82,14 @@ final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     }
 
     #if DEBUG
-    /// The smallest window there can be, to see that everything fits.
-    private func shrink() {
+    /// Such as the smallest window there can be, to see that everything fits.
+    private func resize(to size: @escaping (NSWindow) -> CGSize) {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
-            for window in NSApp.windows where window.canBecomeMain { window.setContentSize(window.contentMinSize) }
+            for window in NSApp.windows where window.canBecomeMain {
+                window.setContentSize(size(window))
+                if let screen = window.screen { window.setFrameTopLeftPoint(CGPoint(x: screen.visibleFrame.minX, y: screen.visibleFrame.maxY)) }
+            }
         }
     }
 
