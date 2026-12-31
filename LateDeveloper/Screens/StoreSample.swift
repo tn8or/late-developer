@@ -24,7 +24,9 @@ extension RootView {
 
 #if DEBUG
 /// For pictures of an iPad on its side, because the simulator can't be turned from the command line, and iPadOS
-/// doesn't turn when the app asks. The picture has to be turned back afterwards. Sheets stay upright.
+/// doesn't turn when the app asks. The screen is laid out as on its side and drawn smaller, across the middle, and
+/// the picture is cut to it afterwards. Turning it a quarter instead makes iPadOS blur everything as it scrolls by
+/// the edge. Sheets stay upright.
 private struct OnItsSide<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -32,7 +34,8 @@ private struct OnItsSide<Content: View>: View {
         GeometryReader { space in
             content
                 .frame(width: space.size.height, height: space.size.width)
-                .rotationEffect(.degrees(90))
+                .clipped()
+                .scaleEffect(space.size.width / space.size.height)
                 .position(x: space.size.width / 2, y: space.size.height / 2)
         }
         .ignoresSafeArea()

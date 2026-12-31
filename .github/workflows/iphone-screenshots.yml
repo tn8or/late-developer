@@ -93,7 +93,11 @@ jobs:
               -AppleLanguages "($APP_LANGUAGE)" -AppleLocale "$APP_LOCALE" "$@" $([ "$LANDSCAPE" = true ] && echo -landscape)
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "screenshots/$name.png"
-            if [ "$LANDSCAPE" = true ]; then sips -r 270 "screenshots/$name.png" >/dev/null; fi
+            if [ "$LANDSCAPE" = true ]; then
+              # The app draws it across the middle of the upright screen.
+              read -r w h < <(sips -g pixelWidth -g pixelHeight "screenshots/$name.png" | awk '/pixel/ {printf "%s ", $2} END {print ""}')
+              sips -c $((w * w / h)) "$w" "screenshots/$name.png" >/dev/null
+            fi
             # A small copy in the log, for readers who can't reach the artifact.
             sips -s format jpeg -s formatOptions 45 -Z 900 "screenshots/$name.png" --out small.jpg >/dev/null
             echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
