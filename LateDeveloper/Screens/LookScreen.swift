@@ -72,15 +72,15 @@ struct LookScreen: View {
                 .besideWindowControls()
         }
         .accessibilityElement(children: .contain)
-        .accessibilityAction(.escape) { Task { await model.close() } }
-        .closeUp(of: $closeUp, model: model)
-        .onChange(of: photo?.photo) { dragged = nil }
         .task(id: photo?.photo) {
             here = nil
             guard let photo = photo?.photo, let found = await model.people?.here(photo), !Task.isCancelled else { return }
             here = found
         }
         .onDisappear { model.people?.leavePhoto() }
+        .accessibilityAction(.escape) { Task { await model.close() } }
+        .closeUp(of: $closeUp, model: model)
+        .onChange(of: photo?.photo) { dragged = nil }
         .task {
             words = await model.found(suggestion)
             if isSeries { dates = await model.dates(of: suggestion) }
