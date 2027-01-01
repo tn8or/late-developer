@@ -1017,6 +1017,7 @@ struct DarkroomTests {
         #expect(await Set(library.saved.map(\.id)) == Set(ids))
         #expect(await library.originals.isEmpty)
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+        #expect(await Set(darkroom.copiedInstead(of: trip.id).values) == [.notAllowed], "and it says why")
     }
 
     @Test func aPhotoTheUserHasEditedGetsACopy() async throws {
@@ -1028,6 +1029,9 @@ struct DarkroomTests {
         #expect(await library.asked == [Set(ids).subtracting([ids[1]])])
         #expect(await library.saved.map(\.id) == [ids[1]])
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+        #expect(await darkroom.copiedInstead(of: trip.id) == [trip.photos[1].photo: .alreadyEdited], "and it says why")
+        #expect(await !darkroom.mayEdit(trip.photos[1].photo), "also before the answer")
+        #expect(await darkroom.mayEdit(trip.photos[0].photo))
     }
 
     @Test func whatIsKeptHalfwayIsEditedOnTheWayOutAndCanBeUndone() async throws {

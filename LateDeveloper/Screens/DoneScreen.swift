@@ -36,8 +36,11 @@ struct DoneScreen: View {
                 ? Text("Binned. You’ve 30 days to change your mind.") : Text("All \(word(binned)) binned. You’ve 30 days to change your mind.")
         }
         if binned > 0 { return Text("Last chance to change your mind.") }
-        if isSaving, model.saving == .edit { return Text("Photos will ask you first. Say no, and he saves a copy instead.") }
+        if isSaving, model.saving == .edit, model.copiedInstead.isEmpty { return Text("Photos will ask you first. Say no, and he saves a copy instead.") }
         if isSaving { return Text("Won’t be long. You can leave, he’ll finish it.") }
+        let reasons = model.copiedInstead.values
+        if reasons.contains(.notAllowed) { return Text("Photos didn’t let him edit, so he saved a copy.") }
+        if reasons.contains(.alreadyEdited) { return Text("Photos that were edited already got a copy instead.") }
         return Text("This is him being thrilled.")
     }
 

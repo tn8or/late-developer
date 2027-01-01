@@ -81,7 +81,7 @@ actor Darkroom {
     /// The suggestion the user is looking at.
     private var openID: String?
     /// Photos that get a copy although the user wants the original edited: it can't be, or they said no when Photos asked.
-    private var copyInstead: Set<String> = []
+    private var copyInstead: [String: CopyReason] = [:]
     /// As it was when this round began.
     private var freedom = Freedom.classic
     private var store: DarkroomStore
@@ -893,6 +893,19 @@ actor Darkroom {
         return (saved, failed.intersection(kept).subtracting(saved))
     }
 
+    /// Those that got a copy although the user wants the originals edited, and why.
+    func copiedInstead(of id: String) -> [String: CopyReason] {
+        guard chosenSaving() == .edit else { return [:] }
+        let saved = copies(of: id).saved
+        return copyInstead.filter { saved.contains($0.key) && !store.isEdit($0.key, in: id) }
+    }
+
+    /// Whether the original of a suggested photo can be edited, so the user can be told before they answer.
+    func mayEdit(_ photo: String) async -> Bool {
+        guard let id = await localID(photo) else { return false }
+        return await library.mayEdit(id)
+    }
+
     private func isKept(_ photo: String, in id: String) -> Bool {
         store.suggestions[id]?.photos.contains { $0.photo == photo && $0.kept == true } ?? false
     }
@@ -1022,7 +1035,7 @@ actor Darkroom {
     func photosMayAsk(_ mayAsk: @escaping @Sendable () async -> Bool) { self.mayAsk = mayAsk }
 
     private func isToBeEdited(_ photo: SuggestedPhoto, in suggestion: Suggestion) -> Bool {
-        chosenSaving() == .edit && !copyInstead.contains(photo.photo) && !hasSameCopy(photo, in: suggestion)
+        chosenSaving() == .edit && copyInstead[photo.photo] == nil && !hasSameCopy(photo, in: suggestion)
     }
 
     /// The kept photos of a suggestion whose originals are to be edited. Photos asks about each change, so those in a series that is being
@@ -1047,7 +1060,7 @@ actor Darkroom {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 guard await library.mayEdit(id) else {
-                    copyInstead.insert(photo.photo)
+                    copyInstead[photo.photo] = .alreadyEdited
                     continue
                 }
                 let file = folder.appending(path: "\(ready.count).heic")
@@ -1065,7 +1078,7 @@ actor Darkroom {
             edited = try await library.edit(Array(ready.values), mayDownload: isFree)
         } catch {
             // Most likely a no. They did want to keep them, and a copy needs no permission.
-            copyInstead.formUnion(ready.keys)
+            for photo in ready.keys { copyInstead[photo] = .notAllowed }
             return
         }
         let done = Set(ready.filter { edited.contains($0.value.id) }.keys)

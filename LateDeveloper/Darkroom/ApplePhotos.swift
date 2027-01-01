@@ -14,6 +14,8 @@ struct LooseCopies {
 struct ApplePhotos: PhotoLibrary {
     static let albumName = "Late Developer"
     var looseCopies = LooseCopies()
+    /// Tests can't make one that Photos knows as a portrait.
+    var isPortrait: @Sendable (PHAsset) -> Bool = { $0.mediaSubtypes.contains(.photoDepthEffect) }
 
     var isAllowed: Bool { Self.isAllowed }
     static var isAllowed: Bool {
