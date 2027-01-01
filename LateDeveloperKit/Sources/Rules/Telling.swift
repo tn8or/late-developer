@@ -16,7 +16,7 @@ public enum Language: Sendable { case english, danish }
 /// The Danish is written to sound right in Danish, not to match word for word.
 public enum Caption {
     /// `people` are those the user has named, from `Acquaintances.company`. A missing fact is left out.
-    /// With `stays` the text is for somewhere it can be read on another day, such as a notification, so it doesn't say "yesterday".
+    /// With `stays` the text is for somewhere it can be read on another day, such as a notification, so it doesn't say "today".
     public static func found(
         _ kind: Suggestion.Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, people: [String] = [],
         in language: Language = .english, stays: Bool = false
@@ -78,6 +78,7 @@ public enum Caption {
         guard taken.day == Moment(seconds: taken.seconds, offset: now.offset).day else { return nil }
         let isDanish = language == .danish
         return switch now.day - taken.day {
+        case 0: isDanish ? "i dag" : "today"
         case 1: isDanish ? "i går" : "yesterday"
         case 2: isDanish ? "i forgårs" : "the day before yesterday"
         default: nil
