@@ -93,7 +93,22 @@ extension ApplePhotos {
                 for edit in edits { PHAssetChangeRequest(for: edit.asset).contentEditingOutput = edit.output }
             }
         }
-        return Set(edits.map(\.asset.localIdentifier))
+        var seen: [PHAsset] = []
+        for edit in edits {
+            if let asset = await Self.edited(edit.asset.localIdentifier) { seen.append(asset) } else { await onProblem("Photos said yes, but the edit isn't there") }
+        }
+        await Self.addOriginalsToOwnAlbum(seen)
+        return Set(seen.map(\.localIdentifier))
+    }
+
+    /// The photo as it is now, or nil if the app's edit isn't there although Photos said that all went well.
+    /// One that had an edit by the app before would pass either way.
+    private static func edited(_ id: String) async -> PHAsset? {
+        for _ in 0..<20 {
+            if let asset = try? asset(id), hasOwnEdit(asset) { return asset }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        return nil
     }
 
     /// Photos can't be told to stop asking, so if the task is cancelled, the change is left behind and nobody waits for it.
@@ -128,7 +143,10 @@ extension ApplePhotos {
         for part in PHAssetResource.assetResources(for: asset) where [.photo, .alternatePhoto, .pairedVideo].contains(part.type) {
             try await Self.fetch(part)
         }
-        try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).revertAssetContentToOriginal() }
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest(for: asset).revertAssetContentToOriginal()
+            Self.removeFromOwnAlbum(asset)
+        }
     }
 
     /// Handed over once and used in one place, which the compiler can't see.

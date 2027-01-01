@@ -22,7 +22,8 @@ extension ApplePhotosTests {
         #expect(edited.pixelWidth == 1_600 && edited.pixelHeight == 900, "Photos shows the developed picture")
         #expect(ApplePhotos.hasOwnEdit(edited))
         #expect(try await part(.photo, of: edited) == Data(contentsOf: photo), "the original is below, byte for byte")
-        #expect(await library.photos().contains { $0.id == id }, "it is still the user's own photo")
+        #expect(ApplePhotos.inOwnAlbum().contains { $0.localIdentifier == id })
+        #expect(await library.photos().contains { $0.id == id }, "it is still the user's own photo, also in the album")
         // The app goes on from the untouched photo, or it would develop what is developed.
         #expect(try Picture(file: await library.original(of: id, mayDownload: false)).height == 1_200)
         let seen = try await library.picture(of: id, longestSide: 800, mayDownload: false)
@@ -33,8 +34,10 @@ extension ApplePhotosTests {
         #expect(try await library.mayEdit(id, mayDownload: false) == .yes)
         #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
         #expect(try asset(id).pixelHeight == 900)
+        #expect(ApplePhotos.inOwnAlbum().count { $0.localIdentifier == id } == 1)
 
         try await library.undoEdit(id)
+        #expect(!ApplePhotos.inOwnAlbum().contains { $0.localIdentifier == id })
         #expect(try asset(id).pixelHeight == 1_200)
         #expect(try !asset(id).hasAdjustments)
         try await library.undoEdit(id)   // nothing left to undo is no error

@@ -1127,6 +1127,9 @@ actor Darkroom {
     /// Why some of the originals couldn't be edited in this round. Empty if all went well.
     var editAccount: String { editProblems.sorted().joined(separator: ", ") }
 
+    /// How many originals Photos showed as edited, of those it was given last. Nil if it was given none.
+    private(set) var editsSeen: String?
+
     /// Tells which find he is editing the originals of and how far he is, and nil when he is done with it.
     func tellAboutEdits(_ tell: @escaping @Sendable (String, Editing?) async -> Void) { tellAboutEdit = tell }
 
@@ -1173,6 +1176,7 @@ actor Darkroom {
     }
 
     private func makeAndEdit(_ photos: [SuggestedPhoto], in suggestion: Suggestion) async throws {
+        editsSeen = nil
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -1226,6 +1230,7 @@ actor Darkroom {
             return
         }
         let done = Set(ready.filter { edited.contains($0.value.id) }.keys)
+        editsSeen = "\(done.count)/\(ready.count)"
         failed.formUnion(Set(ready.keys).subtracting(done))
         try store.markEdited(done, in: suggestion.id)
         for photo in done where !isKept(photo, in: suggestion.id) { _ = try await removeCopy(of: photo, in: suggestion.id) }
