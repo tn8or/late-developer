@@ -70,7 +70,7 @@ struct LookScreen: View {
         .accessibilityAction(.escape) { Task { await model.close() } }
         .closeUp(of: $closeUp, model: model)
         .onChange(of: photo?.photo) { dragged = nil }
-        .task {
+        .task(id: model.today) {
             words = await model.found(suggestion)
             if isSeries { dates = await model.dates(of: suggestion) }
         }

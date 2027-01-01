@@ -14,9 +14,9 @@ struct Found: Equatable, Sendable {
     /// How many there are. Empty for a single photo.
     var line: String
 
-    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, people: [String] = [], in language: Language = .current) {
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, people: [String] = [], in language: Language = .current, stays: Bool = false) {
         // The line for a photo the user picked says nothing about when it was taken.
-        let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, people: people, in: language) }
+        let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, people: people, in: language, stays: stays) }
         let isDanish = language == .danish
         if !kind.isSeries {
             title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
@@ -233,21 +233,22 @@ actor Darkroom {
         try Renderer(Picture(image), recipe, depth: depth).picture().image()
     }
 
-    /// The words for a suggestion, from what is known about its photos. `names` are those of the people and animals in it.
-    func found(_ suggestion: Suggestion, names: Bool = true) async -> Found {
+    /// The words for a suggestion, from what is known about its photos.
+    /// Others can see a notification, and it can be read on another day, so it has no names and doesn't say "yesterday".
+    func found(_ suggestion: Suggestion, inNotification: Bool = false) async -> Found {
         if photos.isEmpty { photos = await library.photos() }
         let developed = suggestion.photos.count { $0.recipe != nil }
         var taken: Date?
         if let first = suggestion.photos.first, let id = await localID(first.photo) { taken = photos.first { $0.id == id }?.taken }
         var company: [String] = []
-        if names, let people {
+        if !inNotification, let people {
             var ids: [String] = []
             for photo in suggestion.photos { if let id = await localID(photo.photo) { ids.append(id) } }
             company = await people.people.company(in: ids).map(\.name)
         }
         return Found(
             kind: suggestion.kind, taken: taken.map(moment), now: moment(now()),
-            count: developed == 0 ? suggestion.photos.count : developed, people: company
+            count: developed == 0 ? suggestion.photos.count : developed, people: company, stays: inNotification
         )
     }
 

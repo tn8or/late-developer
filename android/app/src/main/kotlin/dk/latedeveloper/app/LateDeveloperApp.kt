@@ -2,8 +2,13 @@ package dk.latedeveloper.app
 
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Bundle
+import androidx.core.content.ContextCompat
 import dk.latedeveloper.darkroom.Darkroom
 import dk.latedeveloper.darkroom.Mail
 import dk.latedeveloper.log.WakeLog
@@ -26,6 +31,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 
 class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
     lateinit var log: WakeLog
@@ -40,11 +47,13 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
     val access = MutableStateFlow(Access.ALLOWED)
     /** Can change while the app runs. */
     private val language = MutableStateFlow(Language.ENGLISH)
+    /** What he says about yesterday has to be told again when it changes. */
+    private val today = MutableStateFlow(today())
 
     /** Reads everything that was ever looked at, so never ask for it on the main thread. */
     val darkroom by lazy { PhoneDarkroom(this) }
     /** Not loaded until something needs it. */
-    val photos: Deferred<PhotoModel> = scope.async(Dispatchers.IO, CoroutineStart.LAZY) { PhotoModel(darkroom, scope, isWorking, access, language, ::wakeDarkroom) }
+    val photos: Deferred<PhotoModel> = scope.async(Dispatchers.IO, CoroutineStart.LAZY) { PhotoModel(darkroom, scope, isWorking, access, language, today, ::wakeDarkroom) }
     private val moreToDo = Channel<Unit>(Channel.CONFLATED)
 
     /** Whether the app is on screen. A run that you watch says nothing about the background. */
@@ -59,6 +68,14 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
         val exits = ExitReasons(this)
         log = WakeLog(File(filesDir, "wake-log"), exits::explain)
         registerActivityLifecycleCallbacks(this)
+        // The app can stay open past midnight.
+        val newDay = IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { today.value = today() }
+        }, newDay, ContextCompat.RECEIVER_NOT_EXPORTED)
         Jobs.scheduleMissing(this)
     }
 
@@ -66,6 +83,8 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
         super.onConfigurationChanged(newConfig)
         language.value = language()
     }
+
+    private fun today(): Pair<LocalDate, ZoneId> = ZoneId.systemDefault().let { LocalDate.now(it) to it }
 
     /** Works in the darkroom until it is cancelled, which can happen at any moment. What it did goes in the log. */
     suspend fun develop(run: WakeRun) {
@@ -120,6 +139,7 @@ class LateDeveloperApp : Application(), Application.ActivityLifecycleCallbacks {
 
     private fun count(change: Int) {
         startedActivities += change
+        today.value = today()
         isVisible = startedActivities > 0
     }
 

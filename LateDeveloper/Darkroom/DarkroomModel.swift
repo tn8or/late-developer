@@ -40,6 +40,8 @@ final class DarkroomModel {
     private(set) var freedom: Freedom
     /// Whether what is kept becomes a copy or an edit of the original.
     private(set) var saving: Saving
+    /// When today began, where the user is. What he says about yesterday has to be told again when it changes.
+    private(set) var today = Calendar.current.startOfDay(for: .now)
     /// Nil if the darkroom doesn't look for anyone.
     let people: PeopleModel?
 
@@ -125,12 +127,19 @@ final class DarkroomModel {
     func start() async {
         if !isVisiting { frontID = nil }
         isVisiting = true
+        checkDay()
         checkAccess()
         Task { await darkroom?.sendStatistics() }
         // The answer can take a while, and until the work starts the screen says that there is nothing.
         Task { await checkNotifications() }
         askToNotifyOnce()
         await work()
+    }
+
+    /// The app can stay open past midnight, or come back another day or in another time zone.
+    func checkDay(_ now: Date = .now) {
+        let day = Calendar.current.startOfDay(for: now)
+        if day != today { today = day }
     }
 
     /// The user is done with the app for now. The next visit may begin with another find.

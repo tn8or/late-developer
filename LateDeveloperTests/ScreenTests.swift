@@ -101,6 +101,13 @@ struct FoundTests {
         #expect(danish.line == "Fem billeder.")
     }
 
+    @Test func onlyTheAppItselfSaysYesterday() {
+        let yesterday = Moment(seconds: now.seconds - 86_400, offset: 0)
+        #expect(Found(kind: .single, taken: yesterday, now: now, count: 1, in: .danish).title == "Fandt et billede fra i går.")
+        // It can still be there the day after.
+        #expect(Found(kind: .single, taken: yesterday, now: now, count: 1, in: .danish, stays: true).title == "Fandt et billede fra denne måned.")
+    }
+
     @Test func saysNothingAboutADateItDoesNotKnow() {
         #expect(Found(kind: .single, taken: nil, now: now, count: 1, in: .english).title == "Found one.")
     }
@@ -116,6 +123,14 @@ struct DarkroomModelTests {
         #expect(DarkroomModel(darkroom: nil, access: { .notDetermined }).screen == .welcome)
         #expect(DarkroomModel(darkroom: nil, access: { .denied }).screen == .refused)
         #expect(DarkroomModel(darkroom: nil, access: { .limited }).screen == .nothing)
+    }
+
+    @Test func noticesANewDay() {
+        let model = DarkroomModel(darkroom: nil, access: { .denied }), before = model.today
+        model.checkDay(before.addingTimeInterval(3_600))
+        #expect(model.today == before)
+        model.checkDay(before.addingTimeInterval(30 * 3_600))
+        #expect(model.today > before)
     }
 
     @Test(arguments: [PHAuthorizationStatus.authorized, .limited, .denied])

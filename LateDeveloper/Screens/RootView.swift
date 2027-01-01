@@ -38,6 +38,7 @@ struct RootView: View {
             if let people = model.people { PeopleView(people: people, model: model) }
         }
         .tellsWhatsNew(on: model.screen)
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in model.checkDay() }
         .onVisit {
             await model.start()
         } leave: {

@@ -17,10 +17,12 @@ object Front {
         all.filter { it.state == State.SHOWN }.minByOrNull { it.shownAt ?: 0 }
             ?: DarkroomTime.next(all, now, waits, taken)?.takeIf { it.opens <= now.seconds }?.suggestion
 
-    /** [people] are the names of those who are in it. */
-    fun words(item: Suggestion, taken: Moment, now: Moment, language: Language, people: List<String> = emptyList()): Words {
+    /** [people] are the names of those who are in it. With [stays] it can be read on another day, see [Caption.found]. */
+    fun words(
+        item: Suggestion, taken: Moment, now: Moment, language: Language, people: List<String> = emptyList(), stays: Boolean = false,
+    ): Words {
         val developed = item.photos.count { it.recipe != null }
-        val found = Caption.found(item.kind, taken, now, developed, people = people, language = language)
+        val found = Caption.found(item.kind, taken, now, developed, people = people, language = language, stays = stays)
         if (!item.kind.isSeries) return Words(found, "")
         // "Found that trip from last July. Five of them." The last one, because a name can have a full stop in it.
         return Words(found.substringBeforeLast(". ") + ".", found.substringAfterLast(". "))

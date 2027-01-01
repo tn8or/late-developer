@@ -36,6 +36,12 @@ class FrontTest {
         assertEquals(Words("Fandt den der tur fra sidste juli.", "Tre billeder."), Front.words(ready("a", 1, Kind.TRIP, listOf("a", "b", "c")), lastJuly, now, Language.DANISH))
     }
 
+    @Test fun `only the app itself says yesterday, because a notification can be read later`() {
+        val yesterday = Moment(now.seconds - 86_400, now.offset)
+        assertEquals("Found one from yesterday.", Front.words(ready("a", 1), yesterday, now, Language.ENGLISH).title)
+        assertEquals("Fandt et billede fra denne måned.", Front.words(ready("a", 1), yesterday, now, Language.DANISH, stays = true).title)
+    }
+
     @Test fun `a series is judged one photo at a time`() {
         var review = Review(listOf("a", "b", "c")).keep()
         assertEquals("b", review.current)

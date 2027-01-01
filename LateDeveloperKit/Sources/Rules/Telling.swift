@@ -16,10 +16,13 @@ public enum Language: Sendable { case english, danish }
 /// The Danish is written to sound right in Danish, not to match word for word.
 public enum Caption {
     /// `people` are those the user has named, from `Acquaintances.company`. A missing fact is left out.
+    /// With `stays` the text is for somewhere it can be read on another day, such as a notification, so it doesn't say "yesterday".
     public static func found(
-        _ kind: Suggestion.Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, people: [String] = [], in language: Language = .english
+        _ kind: Suggestion.Kind, taken: Moment, now: Moment, count: Int, place: String? = nil, people: [String] = [],
+        in language: Language = .english, stays: Bool = false
     ) -> String {
-        let time = time(taken, now: now, in: language)
+        // A series can last for days, so only a single photo is from one of them.
+        let time = (kind.isSeries || stays ? nil : day(taken, now: now, in: language)) ?? time(taken, now: now, in: language)
         let year = taken.date.year
         let number = number(count, in: language)
         switch language {
@@ -68,6 +71,17 @@ public enum Caption {
         case .danish: ["Ét", "To", "Tre", "Fire", "Fem", "Seks", "Syv", "Otte", "Ni", "Ti", "Elleve", "Tolv"]
         }
         return numbers.indices.contains(count - 1) ? numbers[count - 1] : "\(count)"
+    }
+
+    /// Nil if it is another day, or if it isn't the same day where the photo was taken as where the user is now.
+    private static func day(_ taken: Moment, now: Moment, in language: Language) -> String? {
+        guard taken.day == Moment(seconds: taken.seconds, offset: now.offset).day else { return nil }
+        let isDanish = language == .danish
+        return switch now.day - taken.day {
+        case 1: isDanish ? "i går" : "yesterday"
+        case 2: isDanish ? "i forgårs" : "the day before yesterday"
+        default: nil
+        }
     }
 
     private static func time(_ taken: Moment, now: Moment, in language: Language) -> String {
