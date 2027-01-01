@@ -62,6 +62,9 @@ public struct SceneFacts: Equatable, Sendable {
     public var faces: [Box]
     /// Degrees the photo leans clockwise by its posts and walls, if that can be told. See `Level`.
     public var upright: Double?
+    /// Degrees two animals side by side lean clockwise, if nothing else in the photo says what is level.
+    /// Only good for a photo taken from above, where there is no up. Then it can go in `upright`.
+    public var pair: Double?
     /// Animals and the like besides the subject. Never cut, but may be left out. With people around, also those in the subject.
     public var things: [Box]
     /// Whatever else stands out. A photo may cut it to be turned level, but not just to come closer.
@@ -73,7 +76,7 @@ public struct SceneFacts: Equatable, Sendable {
 
     public init(
         width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = [],
-        upright: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil,
+        upright: Double? = nil, pair: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil,
         isExact: Bool = false
     ) {
         self.width = width
@@ -83,6 +86,7 @@ public struct SceneFacts: Equatable, Sendable {
         self.people = people
         self.faces = faces
         self.upright = upright
+        self.pair = pair
         self.things = things
         self.clutter = clutter
         self.metres = metres
