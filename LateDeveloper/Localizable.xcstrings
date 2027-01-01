@@ -2304,6 +2304,36 @@
         }
       }
     },
+    "Photos is waiting for your answer" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos venter på dit svar"
+          }
+        }
+      }
+    },
+    "One photo isn’t saved yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ét billede er ikke gemt endnu"
+          }
+        }
+      }
+    },
+    "%lld photos aren’t saved yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld billeder er ikke gemt endnu"
+          }
+        }
+      }
+    },
     "Not quite." : {
       "localizations" : {
         "da" : {

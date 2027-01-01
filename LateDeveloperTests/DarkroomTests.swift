@@ -1379,6 +1379,35 @@ struct DarkroomTests {
         #expect(DarkroomModel(darkroom: nil, defaults: defaults, access: { .notDetermined }).saving == .edit)
     }
 
+    @Test func whatIsNotSavedYetIsInSightAfterARestart() async throws {
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite)), folder = tempFolder()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        Saving.edit.choose(in: defaults)
+        let library = FakeLibrary(library())
+        let first = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon }, saving: { .edit })
+        await first.work()
+        let trip = try #require(await first.suggestions.first { $0.kind == .trip })
+        try await first.show(trip.id)
+        try await first.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+
+        let second = try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { noon }, saving: { .edit })
+        await second.work()   // nobody is there to answer Photos
+        let model = DarkroomModel(darkroom: second, defaults: defaults, access: { .authorized })
+        await model.refresh()
+        #expect(model.waiting?.photos == trip.photos.map(\.photo))
+        await model.openWaiting()
+        guard case .done(let shown) = model.screen else { Issue.record("\(model.screen)"); return }
+        #expect(shown.id == trip.id && shown.state == .kept)
+
+        await second.photosMayAsk { true }
+        await second.work()
+        await model.refresh()
+        #expect(model.waiting == nil)
+        #expect(await library.asked.count == 1)
+        await model.close()
+        try await rest(model)
+    }
+
     @Test func whatWasBinnedCanBeTakenBack() async throws {
         let (model, darkroom, trip) = try await openTrip()
         for _ in trip.photos { await model.judge(keep: false) }

@@ -21,6 +21,9 @@ struct RootView: View {
             case .question(let setting): QuestionScreen(setting: setting, model: model).id(setting)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if hasMore, let waiting = model.waiting { WaitingBar(count: waiting.photos.count, model: model) }
+        }
         .overlay(alignment: .topLeading) { OneMoreRoundButton(model: model).besideWindowControls() }
         .overlay(alignment: .topTrailing) {
             if hasMore {
@@ -52,5 +55,23 @@ struct RootView: View {
         case .look, .done, .taking, .unreadable, .question: false
         default: true
         }
+    }
+}
+
+/// Photos that were kept but aren't saved yet are never out of sight.
+private struct WaitingBar: View {
+    let count: Int
+    let model: DarkroomModel
+
+    var body: some View {
+        Button { Task { await model.openWaiting() } } label: {
+            if model.isAskingAboutWaiting { Text("Photos is waiting for your answer") }
+            else if count == 1 { Text("One photo isn’t saved yet") }
+            else { Text("\(count) photos aren’t saved yet") }
+        }
+        .buttonStyle(BigButton(fill: .white, text: .ink))
+        .frame(maxWidth: StagePlan.column)
+        .padding(.horizontal, StagePlan.margin)
+        .padding(.vertical, 12)
     }
 }

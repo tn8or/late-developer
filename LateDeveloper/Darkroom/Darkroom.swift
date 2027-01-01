@@ -935,6 +935,23 @@ actor Darkroom {
         return (saved, failed.intersection(kept).subtracting(saved))
     }
 
+    /// A find that the user has answered, where photos they kept aren't saved yet.
+    struct Unsaved: Equatable, Sendable {
+        var find: String
+        var photos: [String]
+        var hasFailed: Bool
+    }
+
+    /// The one that has waited longest. Photos that are gone from the library are left out, because they will never be saved.
+    var unsaved: Unsaved? {
+        for suggestion in store.suggestions.values.filter({ $0.state == .kept }).sorted(by: { ($0.decidedAt ?? 0, $0.id) < ($1.decidedAt ?? 0, $1.id) }) {
+            let left = suggestion.photos.filter { $0.kept == true && !store.isCopySaved($0.photo, in: suggestion.id) }.map(\.photo)
+                .filter { localIDs[$0] != nil }
+            if !left.isEmpty { return Unsaved(find: suggestion.id, photos: left, hasFailed: !failed.isDisjoint(with: left)) }
+        }
+        return nil
+    }
+
     /// Those that got a copy although the user wants the originals edited, and why.
     func copiedInstead(of id: String) -> [String: CopyReason] {
         guard chosenSaving() == .edit else { return [:] }

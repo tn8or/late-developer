@@ -34,6 +34,7 @@ final class DarkroomModel {
     private(set) var failedCopies: Set<String> = []
     /// Those that got a copy although the originals are to be edited.
     private(set) var copiedInstead: [String: CopyReason] = [:]
+    private var unsaved: Darkroom.Unsaved?
     /// How far he is with editing the originals, and of which find.
     private var edit: (find: String, stage: Editing)?
     /// The same for the find on screen. Nil if he isn't at it.
@@ -206,6 +207,21 @@ final class DarkroomModel {
         isWorking = false   // with nothing to wait for since the last check, so no work is missed
     }
 
+    /// Kept photos that wait to be saved, also from an earlier visit. Copies are soon made, so they only count once one has failed.
+    var waiting: Darkroom.Unsaved? { unsaved.flatMap { saving == .edit || $0.hasFailed ? $0 : nil } }
+
+    /// Whether Photos is asking about those that wait.
+    var isAskingAboutWaiting: Bool { edit?.find == unsaved?.find && edit?.stage == .asking }
+
+    /// Shows how it goes with the photos that wait.
+    func openWaiting() async {
+        guard openID == nil, let waiting else { return }
+        verdicts = Verdicts(photos: waiting.photos, keep: Set(waiting.photos))
+        isFinal = true
+        openID = waiting.find
+        await refresh()
+    }
+
     private func note(_ stage: Editing?, of find: String) { edit = stage.map { (find, $0) } }
 
     /// Tries those on screen that couldn't be saved again, right away.
@@ -253,6 +269,7 @@ final class DarkroomModel {
         let suggestions = await darkroom.suggestions
         progress = await darkroom.progress
         statistics = await darkroom.statistics
+        unsaved = await darkroom.unsaved
         let copies = if let openID { await darkroom.copies(of: openID) } else { (saved: Set<String>(), failed: Set<String>()) }
         savedCopies = copies.saved
         failedCopies = copies.failed
