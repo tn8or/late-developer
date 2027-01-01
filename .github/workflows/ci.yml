@@ -144,3 +144,7 @@ jobs:
           cat app.log
           grep -qx "Closed: policy 1, windows 0" app.log
           grep -qx "Reopened: policy 0, windows 1" app.log
+          pkill -x LateDeveloper || true
+      - name: Check that a photo opens from Finder, also when the window was closed, and is left alone
+        timeout-minutes: 4
+        run: ci/check-opening.sh build/Build/Products/Debug/LateDeveloper.app

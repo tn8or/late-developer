@@ -42,7 +42,7 @@ jobs:
             [ -z "$ONLY" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
             local name=$1 wait=$2; shift 2
             rm -f app.log
-            open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args "$@"
+            open -n --stdout "$PWD/app.log" -a "$PWD/build/Build/Products/Debug/LateDeveloper.app" ${PHOTO:+"$PHOTO"} --args "$@"
             sleep "$wait"
             screencapture -x "screenshots/$name.png" || true
             grep -E "^(Closed|Reopened)" app.log || true
@@ -68,6 +68,8 @@ jobs:
             shoot "$screen-wide" $wait -sample "$screen" -window 1000x660
           done
           shoot reopened 11 -sample found -reopen
+          # A photo opened from Finder, with the real darkroom.
+          PHOTO=LateDeveloperTests/cat.jpg shoot opened 20
           # In Danish, in the smallest window there can be. A flag without a value goes last: otherwise the
           # Mac takes a later value for a file to open, and shows no window.
           danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
