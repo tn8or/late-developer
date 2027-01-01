@@ -181,7 +181,8 @@ public enum Cropper {
         let shown = isLevel || everyone.isEmpty ? nil : subject?.within(start)
 
         var chosen = start
-        var chosenScore = score(start) + Proposals.cropMinGain
+        // A photo that is turned to suit two animals is turned for the sake of the closer crop, so any gain will do.
+        var chosenScore = score(start) + (!isLevel && scene.pair != nil ? 0 : Proposals.cropMinGain)
         for step in 0...sizes {
             let scale = largest + (smallest - largest) * Double(step) / Double(sizes)
             for row in 0...places {
