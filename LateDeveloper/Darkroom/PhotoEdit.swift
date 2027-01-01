@@ -48,7 +48,7 @@ extension ApplePhotos {
         defer { try? FileManager.default.removeItem(at: file) }
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = mayDownload
-        let isWritten = await withCheckedContinuation { continuation in
+        let isWritten: Bool = await withCheckedContinuation { continuation in
             let once = Once(continuation)
             PHAssetResourceManager.default().writeData(for: part, toFile: file, options: options) { once.resume($0 == nil) }
             Task {
@@ -158,7 +158,7 @@ extension ApplePhotos {
             let picture = LiveVideo.developed(frame.image, recipe, drawing)
             return abs(scale - 1) < 0.01 ? picture : picture?.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         }
-        let isSaved = await withCheckedContinuation { continuation in
+        let isSaved: Bool = await withCheckedContinuation { continuation in
             let once = Once(continuation)
             live.saveLivePhoto(to: output, options: nil) { isSaved, _ in once.resume(isSaved) }
             Task {
