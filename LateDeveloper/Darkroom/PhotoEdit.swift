@@ -1,6 +1,7 @@
 import CoreImage
 import Photos
 import Rules
+import Synchronization
 
 /// Puts the developed photo on the user's own photo, as an edit. Photos keeps the untouched one, and "Revert to Original" brings it back.
 /// Only done when the user has asked for it, see `Saving`.
@@ -15,6 +16,11 @@ extension ApplePhotos {
     /// or it would develop what is developed already.
     static func hasOwnEdit(_ asset: PHAsset) -> Bool {
         asset.hasAdjustments && [format, formatOverUsersEdit].contains(asset.adjustmentFormatIdentifier)
+    }
+
+    func hasOwnEdit(_ id: String) async -> Bool {
+        guard isAllowed, let asset = try? Self.asset(id) else { return false }
+        return Self.hasOwnEdit(asset)
     }
 
     /// Then the photo below is the camera's, and not the one that was developed.
@@ -43,26 +49,74 @@ extension ApplePhotos {
         defer { try? FileManager.default.removeItem(at: file) }
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = mayDownload
-        try await PHAssetResourceManager.default().writeData(for: part, toFile: file, options: options)
+        let isWritten: Bool = await withCheckedContinuation { continuation in
+            let once = Once(continuation)
+            PHAssetResourceManager.default().writeData(for: part, toFile: file, options: options) { once.resume($0 == nil) }
+            Task {
+                try? await Task.sleep(for: .seconds(60))   // it is small
+                once.resume(false)
+            }
+        }
+        guard isWritten else { throw PhotoLibraryError.unreadable }
         let note = try? PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any]
         return note?["adjustmentEditorBundleID"] as? String
     }
 
     /// All in one change, because Photos asks the user about each change.
-    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> {
-        var ready: [Ready] = []
-        for photo in photos {
-            guard let asset = try? Self.asset(photo.id), let answer = try? await mayEdit(asset, mayDownload: mayDownload),
-                  [.yes, .overUsersEdit].contains(answer) else { continue }
-            let format = answer == .yes ? Self.format : Self.formatOverUsersEdit
-            if let edit = try? await Self.ready(photo, asset, format, mayDownload: mayDownload) { ready.append(edit) }
+    func edit(
+        _ photos: [DevelopedPhoto], mayDownload: Bool,
+        onStage: @Sendable (Editing) async -> Void = { _ in }, onProblem: @Sendable (String) async -> Void = { _ in }
+    ) async throws -> Set<String> {
+        var ready: [Ready] = [], failedInARow = 0
+        for (index, photo) in photos.enumerated() {
+            try Task.checkCancellation()
+            // Each may have been waited for, and the others would most likely go the same way.
+            if failedInARow == 2 { break }
+            await onStage(.preparing(index + 1, of: photos.count))
+            do {
+                let asset = try Self.asset(photo.id), answer = try await mayEdit(asset, mayDownload: mayDownload)
+                guard [.yes, .overUsersEdit].contains(answer) else { throw PhotoLibraryError.notSaved }
+                let format = answer == .yes ? Self.format : Self.formatOverUsersEdit
+                ready.append(try await Self.ready(photo, asset, format, mayDownload: mayDownload))
+                failedInARow = 0
+            } catch {
+                failedInARow += 1
+                await onProblem(EditProblem.name(of: error))
+            }
         }
+        try Task.checkCancellation()
         let edits = ready
         if edits.isEmpty { return [] }
-        try await PHPhotoLibrary.shared().performChanges {
-            for edit in edits { PHAssetChangeRequest(for: edit.asset).contentEditingOutput = edit.output }
+        await onStage(.asking)
+        try await Self.untilCancelled {
+            try await PHPhotoLibrary.shared().performChanges {
+                for edit in edits { PHAssetChangeRequest(for: edit.asset).contentEditingOutput = edit.output }
+            }
         }
         return Set(edits.map(\.asset.localIdentifier))
+    }
+
+    /// Photos can't be told to stop asking, so if the task is cancelled, the change is left behind and nobody waits for it.
+    private static func untilCancelled(_ change: @escaping @Sendable () async throws -> Void) async throws {
+        let giveUp = Mutex<(@Sendable () -> Void)?>(nil)
+        let problem: (any Error)? = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<(any Error)?, Never>) in
+                let once = Once(continuation)
+                giveUp.withLock { $0 = { once.resume(CancellationError()) } }
+                if Task.isCancelled { once.resume(CancellationError()) }
+                Task {
+                    do {
+                        try await change()
+                        once.resume(nil)
+                    } catch {
+                        once.resume(error)
+                    }
+                }
+            }
+        } onCancel: {
+            giveUp.withLock { $0 }?()
+        }
+        if let problem { throw problem }
     }
 
     func undoEdit(_ id: String) async throws {
@@ -83,15 +137,19 @@ extension ApplePhotos {
         var output: PHContentEditingOutput
     }
 
-    private struct Input: @unchecked Sendable { var input: PHContentEditingInput? }
+    private struct Input: @unchecked Sendable {
+        var input: PHContentEditingInput?
+        var problem: (any Error)?
+    }
 
     private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, _ format: String, mayDownload: Bool) async throws -> Ready {
-        guard let input = await input(for: asset, mayDownload: mayDownload).input else { throw PhotoLibraryError.unreadable }
+        let answer = await input(for: asset, mayDownload: mayDownload)
+        guard let input = answer.input else { throw EditProblem("Photos didn't hand over the original", answer.problem) }
         let output = PHContentEditingOutput(contentEditingInput: input)
         output.adjustmentData = PHAdjustmentData(formatIdentifier: format, formatVersion: "1", data: Data("developed".utf8))
         if asset.mediaSubtypes.contains(.photoLive) {
             // Better not at all than to make a still of a Live Photo.
-            guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw PhotoLibraryError.notSaved }
+            guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw EditProblem("not taken for a Live Photo") }
             try await develop(live, photo, to: output)
         } else {
             try FileManager.default.copyItem(at: photo.file, to: output.renderedContentURL(for: .heic))
@@ -104,13 +162,17 @@ extension ApplePhotos {
         options.isNetworkAccessAllowed = mayDownload
         // With a yes Photos hands over the untouched photo, and otherwise what it shows now, with the user's edit.
         options.canHandleAdjustmentData = { $0.formatIdentifier == format }
+        let movement = Movement()
+        options.progressHandler = { _, _ in movement.moved() }
         return await withCheckedContinuation { continuation in
             let once = Once(continuation)
-            let request = asset.requestContentEditingInput(with: options) { input, _ in once.resume(Input(input: input)) }
+            let request = asset.requestContentEditingInput(with: options) { input, info in
+                once.resume(Input(input: input, problem: info[PHContentEditingInputErrorKey] as? any Error))
+            }
             Task {
                 // As with pictures, there may never be an answer.
-                try? await Task.sleep(for: .seconds(120))
-                if once.resume(Input()) { asset.cancelContentEditingInputRequest(request) }
+                await movement.standsStill(for: .seconds(60))
+                if once.resume(Input(problem: EditProblem("no answer"))) { asset.cancelContentEditingInputRequest(request) }
             }
         }
     }
@@ -118,10 +180,11 @@ extension ApplePhotos {
     /// The photo is developed already. The video gets the same recipe, one frame at a time.
     private static func develop(_ live: PHLivePhotoEditingContext, _ photo: DevelopedPhoto, to output: PHContentEditingOutput) async throws {
         guard let still = CIImage(contentsOf: photo.file) else { throw PhotoLibraryError.unreadable }
-        let recipe = photo.recipe, drawing = CIContext()
+        let recipe = photo.recipe, drawing = CIContext(), movement = Movement()
         // The pictures come upright, also when the camera stored them on their side.
         let width = live.fullSizeImage.oriented(live.orientation).extent.width
         live.frameProcessor = { frame, _ in
+            movement.moved()
             if frame.type == .photo { return still }
             // If only one of the photo and the video is stored on its side, Photos makes the video smaller than the pictures it hands over,
             // and would cut off the rest.
@@ -129,13 +192,22 @@ extension ApplePhotos {
             let picture = LiveVideo.developed(frame.image, recipe, drawing)
             return abs(scale - 1) < 0.01 ? picture : picture?.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         }
-        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+        let problem: EditProblem? = await withCheckedContinuation { continuation in
+            let once = Once(continuation)
             live.saveLivePhoto(to: output, options: nil) { isSaved, error in
-                if isSaved { done.resume() } else { done.resume(throwing: error ?? PhotoLibraryError.notSaved) }
+                once.resume(isSaved ? nil : EditProblem("the Live Photo wasn't saved", error))
+            }
+            Task {
+                await movement.standsStill(for: .seconds(60))
+                once.resume(EditProblem("the Live Photo stood still"))
             }
         }
+        if let problem {
+            live.cancel()   // it may only stand still
+            throw problem
+        }
         // Photos has written the still as a JPEG without HDR, so ours takes its place. It has to name the video that was made with it.
-        guard let video = livePhotoName(in: try Data(contentsOf: output.renderedContentURL)) else { throw PhotoLibraryError.notSaved }
+        guard let video = livePhotoName(in: try Data(contentsOf: output.renderedContentURL)) else { throw EditProblem("the Live Photo has no name") }
         let ours = try Data(contentsOf: photo.file), asItIs = Recipe(balance: .none, style: .none)
         try Picture(file: ours).file(detailsFrom: ours, recipe: asItIs, video: video, quality: 0.95).write(to: output.renderedContentURL(for: .heic))
     }

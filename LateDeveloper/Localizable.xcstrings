@@ -2324,12 +2324,142 @@
         }
       }
     },
-    "Photos will ask you first. Say no, and he saves a copy instead." : {
+    "Photos is waiting for your answer" : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos spørger dig først. Siger du nej, gemmer han en kopi i stedet."
+            "value" : "Fotos venter på dit svar"
+          }
+        }
+      }
+    },
+    "One photo isn’t saved yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ét billede er ikke gemt endnu"
+          }
+        }
+      }
+    },
+    "%lld photos aren’t saved yet" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld billeder er ikke gemt endnu"
+          }
+        }
+      }
+    },
+    "Not quite." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke helt."
+          }
+        }
+      }
+    },
+    "Save copies instead" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gem kopier i stedet"
+          }
+        }
+      }
+    },
+    "He couldn’t get it ready, so it isn’t saved yet. You’ve still kept it." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han kunne ikke gøre det klar, så det er ikke gemt endnu. Du har stadig beholdt det."
+          }
+        }
+      }
+    },
+    "He couldn’t get all of them ready, so some aren’t saved yet. You’ve still kept them." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han kunne ikke gøre dem alle klar, så nogle er ikke gemt endnu. Du har stadig beholdt dem."
+          }
+        }
+      }
+    },
+    "He’s developing it at full size. Photos will ask you when he’s ready." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han fremkalder det i fuld størrelse. Fotos spørger dig, når han er klar."
+          }
+        }
+      }
+    },
+    "He’s developing photo %lld of %lld. Photos will ask you when they’re all ready." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han fremkalder billede %1$lld af %2$lld. Fotos spørger dig, når de alle er klar."
+          }
+        }
+      }
+    },
+    "He’s getting it ready for Photos, which will ask you in a moment." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han gør det klar til Fotos, som spørger dig om et øjeblik."
+          }
+        }
+      }
+    },
+    "He’s getting photo %lld of %lld ready for Photos, which will ask you once about all of them." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han gør billede %1$lld af %2$lld klar til Fotos, som spørger dig én gang om dem alle."
+          }
+        }
+      }
+    },
+    "Photos is waiting for your answer. If you can’t see its question, look behind the other windows, or quit the app and open it again. Nothing is lost." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos venter på dit svar. Kan du ikke se spørgsmålet, så kig bag de andre vinduer, eller luk appen og åbn den igen. Intet går tabt."
+          }
+        }
+      }
+    },
+    "Photos is asking you now. Say no, and he saves a copy instead." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos spørger dig nu. Siger du nej, gemmer han en kopi i stedet."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prøv igen"
           }
         }
       }

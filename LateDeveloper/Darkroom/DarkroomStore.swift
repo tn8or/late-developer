@@ -32,6 +32,8 @@ struct DarkroomStore {
         var edits: [String: Set<String>]?
         /// Those where the user knows that their own edit goes, by suggestion.
         var warned: [String: Set<String>]?
+        /// Those that Photos was asking about, by suggestion. If the app was stopped there, the answer isn't known.
+        var asking: [String: Set<String>]?
         var alike: Alike?
     }
 
@@ -157,11 +159,23 @@ struct DarkroomStore {
         try saveNotes()
     }
 
+    var asking: [String: Set<String>] { notes.asking ?? [:] }
+
+    /// An empty set once there is an answer.
+    mutating func markAsking(_ photos: Set<String>, in suggestion: String) throws {
+        if photos.isEmpty, notes.asking?[suggestion] == nil { return }
+        var asking = notes.asking ?? [:]
+        asking[suggestion] = photos.isEmpty ? nil : photos
+        notes.asking = asking
+        try saveNotes()
+    }
+
     mutating func markEdited(_ photos: Set<String>, in suggestion: String) throws {
         notes.savedCopies[suggestion, default: []] += photos.sorted()
         var edits = notes.edits ?? [:]
         edits[suggestion, default: []].formUnion(photos)
         notes.edits = edits
+        notes.asking?[suggestion] = nil
         try saveNotes()
     }
 

@@ -82,6 +82,10 @@ actor Darkroom {
     private var openID: String?
     /// Photos that get a copy although the user wants the original edited: it can't be, or they said no when Photos asked.
     private var copyInstead: [String: CopyReason] = [:]
+    /// Why photos couldn't be made into edits in this round, for the log.
+    private var editProblems: Set<String> = []
+    private var editing: Task<Set<String>, any Error>?
+    private var tellAboutEdit: @Sendable (String, Editing?) async -> Void = { _, _ in }
     /// As it was when this round began.
     private var freedom = Freedom.classic
     private var store: DarkroomStore
@@ -341,12 +345,14 @@ actor Darkroom {
             removed > 0 ? "removed \(removed) whose photos are gone" : nil,
             failed.count == unreadableSince.count ? nil : "\(failed.count - unreadableSince.count) photos failed",
             unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
+            editProblems.isEmpty ? nil : "not edited: " + editAccount,
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
         ].compactMap { $0 }.joined(separator: "; ")
     }
 
     private func begin() async throws {
         failed = []
+        editProblems = []
         removed = 0
         videoFailed = []
         styles = [:]
@@ -369,6 +375,7 @@ actor Darkroom {
         let found = await library.ids(forStable: Array(stable))
         // A photo may be shared to the app during the wait. It wasn't looked up, so it isn't gone.
         for photo in stable { localIDs[photo] = found[photo] }
+        try await settleInterrupted()
         let kept = Set(store.suggestions.values.flatMap(\.photos).filter { $0.kept == true }.compactMap { localIDs[$0.photo] })
         edited = await library.edited(Array(kept))
         for suggestion in store.suggestions.values {
@@ -943,11 +950,39 @@ actor Darkroom {
         return (saved, failed.intersection(kept).subtracting(saved))
     }
 
+    /// A find that the user has answered, where photos they kept aren't saved yet.
+    struct Unsaved: Equatable, Sendable {
+        var find: String
+        var photos: [String]
+        var hasFailed: Bool
+    }
+
+    /// The one that has waited longest. Photos that are gone from the library are left out, because they will never be saved.
+    var unsaved: Unsaved? {
+        for suggestion in store.suggestions.values.filter({ $0.state == .kept }).sorted(by: { ($0.decidedAt ?? 0, $0.id) < ($1.decidedAt ?? 0, $1.id) }) {
+            let left = suggestion.photos.filter { $0.kept == true && !store.isCopySaved($0.photo, in: suggestion.id) }.map(\.photo)
+                .filter { localIDs[$0] != nil }
+            if !left.isEmpty { return Unsaved(find: suggestion.id, photos: left, hasFailed: !failed.isDisjoint(with: left)) }
+        }
+        return nil
+    }
+
     /// Those that got a copy although the user wants the originals edited, and why.
     func copiedInstead(of id: String) -> [String: CopyReason] {
         guard chosenSaving() == .edit else { return [:] }
         let saved = copies(of: id).saved
         return copyInstead.filter { saved.contains($0.key) && !store.isEdit($0.key, in: id) }
+    }
+
+    /// Tries those that couldn't be saved again, from the next round or step.
+    func retry(_ id: String) { failed.subtract(copies(of: id).failed) }
+
+    /// The user would rather have copies of those that couldn't be made into edits, or than wait for Photos.
+    func giveCopies(of id: String) {
+        if store.suggestions[id]?.state == .kept { editing?.cancel() }
+        let left = copies(of: id).failed
+        for photo in left { copyInstead[photo] = .askedFor }
+        failed.subtract(left)
     }
 
     /// The user knows that their own edits of these can't be brought back. Without that they get copies.
@@ -1088,6 +1123,28 @@ actor Darkroom {
     /// Until this says that the user is there to answer Photos, no original is edited. It goes for a round that is going on too.
     func photosMayAsk(_ mayAsk: @escaping @Sendable () async -> Bool) { self.mayAsk = mayAsk }
 
+    /// Why some of the originals couldn't be edited in this round. Empty if all went well.
+    var editAccount: String { editProblems.sorted().joined(separator: ", ") }
+
+    /// Tells which find he is editing the originals of and how far he is, and nil when he is done with it.
+    func tellAboutEdits(_ tell: @escaping @Sendable (String, Editing?) async -> Void) { tellAboutEdit = tell }
+
+    /// If the app was stopped while Photos asked, the user may have said yes. Then the photos are not to be edited again.
+    private func settleInterrupted() async throws {
+        guard library.isAllowed else { return }
+        for (id, photos) in store.asking {
+            var done: Set<String> = []
+            for photo in photos where !store.isCopySaved(photo, in: id) {
+                if let local = await localID(photo), await library.hasOwnEdit(local) { done.insert(photo) }
+            }
+            if store.suggestions[id] != nil, !done.isEmpty {
+                try store.markEdited(done, in: id)
+                if store.suggestions[id]?.state == .kept { try noteIfAllSaved(id) }
+            }
+            try store.markAsking([], in: id)
+        }
+    }
+
     private func isToBeEdited(_ photo: SuggestedPhoto, in suggestion: Suggestion) -> Bool {
         chosenSaving() == .edit && copyInstead[photo.photo] == nil && !hasSameCopy(photo, in: suggestion)
     }
@@ -1105,12 +1162,23 @@ actor Darkroom {
     }
 
     private func edit(_ photos: [SuggestedPhoto], in suggestion: Suggestion) async throws {
+        do {
+            try await makeAndEdit(photos, in: suggestion)
+        } catch {
+            await tellAboutEdit(suggestion.id, nil)
+            throw error
+        }
+        await tellAboutEdit(suggestion.id, nil)
+    }
+
+    private func makeAndEdit(_ photos: [SuggestedPhoto], in suggestion: Suggestion) async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let isFree = await mayDownload()
         var ready: [String: DevelopedPhoto] = [:]
-        for photo in photos {
+        for (index, photo) in photos.enumerated() {
+            await tellAboutEdit(suggestion.id, .developing(index + 1, of: photos.count))
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 let answer = try await library.mayEdit(id, mayDownload: isFree)
@@ -1126,18 +1194,34 @@ actor Darkroom {
                 try await fullSize(id, recipe, mayDownload: isFree).write(to: file)
                 ready[photo.photo] = DevelopedPhoto(id: id, file: file, recipe: recipe)
             } catch {
+                note("not developed: " + EditProblem.name(of: error))
                 failed.insert(photo.photo)   // stays kept, and is tried again next time
             }
         }
         // The user may have changed their mind, or left, while they were made.
         ready = ready.filter { isKept($0.key, in: suggestion.id) }
         guard !ready.isEmpty, await mayAsk() else { return }
-        let edited: Set<String>
+        // One that has the app's edit already would look the same after a yes and after a no. To edit it again does no harm.
+        var fresh: Set<String> = []
+        for (photo, developed) in ready where await !library.hasOwnEdit(developed.id) { fresh.insert(photo) }
+        try store.markAsking(fresh, in: suggestion.id)
+        let edited: Set<String>, tell = tellAboutEdit, library = library, photos = Array(ready.values)
+        let work = Task {
+            try await library.edit(photos, mayDownload: isFree) { stage in
+                await tell(suggestion.id, stage)
+            } onProblem: { [weak self] problem in
+                await self?.note(problem)
+            }
+        }
+        editing = work
+        defer { editing = nil }
         do {
-            edited = try await library.edit(Array(ready.values), mayDownload: isFree)
+            edited = try await work.value
         } catch {
+            try store.markAsking([], in: suggestion.id)
+            note("no from Photos: " + EditProblem.name(of: error))
             // Most likely a no. They did want to keep them, and a copy needs no permission.
-            for photo in ready.keys { copyInstead[photo] = .notAllowed }
+            for photo in ready.keys { copyInstead[photo] = work.isCancelled ? .askedFor : .notAllowed }
             return
         }
         let done = Set(ready.filter { edited.contains($0.value.id) }.keys)
@@ -1146,6 +1230,8 @@ actor Darkroom {
         for photo in done where !isKept(photo, in: suggestion.id) { _ = try await removeCopy(of: photo, in: suggestion.id) }
         try noteIfAllSaved(suggestion.id)
     }
+
+    private func note(_ problem: String) { editProblems.insert(problem) }
 
     private func noteIfAllSaved(_ id: String) throws {
         // It may have been decided while the copy was made.
