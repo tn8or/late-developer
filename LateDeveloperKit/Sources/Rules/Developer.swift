@@ -117,7 +117,7 @@ extension Balance {
         var stops = 0.7 * log2(toLight(min(max(middle, 0.46), 0.7)) / toLight(middle))
         // The lightest parts should be nearly white, unless they are dark because they are full of colour, like a deep blue sky.
         let pale = min(max((0.55 - m.saturation) / 0.25, 0), 1)
-        if bright < 0.88 { stops = max(stops, 0.5 * pale * log2(toLight(0.88) / toLight(bright))) }
+        if bright < 0.9 { stops = max(stops, 0.5 * pale * log2(toLight(0.9) / toLight(bright))) }
         // Light parts slow down before white, see `brightened`, but too much would still wash them out.
         if stops > 0 { stops = min(stops, max(log2(1 / toLight(bright)), 0)) }
         // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
@@ -206,20 +206,6 @@ public struct Developer: Sendable {
             (after + (r - after) * more) * (1 + style.warmth), after + (g - after) * more, (after + (b - after) * more) * (1 - style.warmth),
             original: fullness(redIn, greenIn, blueIn)
         )
-    }
-
-    /// For each light from 0 to 255: how much larger a detail must be before developing, to come out as it was. Only for light parts.
-    func lostDetail() -> [Double] {
-        let after = (0..<256).map { grey in
-            let value = Double(grey) / 255
-            let (red, green, blue) = develop(red: value, green: value, blue: value, extraStops: 0)
-            return brightness(red, green, blue) * 255
-        }
-        return (0..<256).map { grey in
-            let from = max(grey - 12, 0), to = min(grey + 12, 255)
-            let steep = (after[to] - after[from]) / Double(to - from)
-            return max(1 / max(steep, 0.5) - 1, 0) * fade((Double(grey) / 255 - 0.5) / 0.2)
-        }
     }
 
     /// From 0 to 1: how much of the cast that the balance takes off this colour has.

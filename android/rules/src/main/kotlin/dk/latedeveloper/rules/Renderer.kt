@@ -22,8 +22,6 @@ class Renderer(private val original: Picture, recipe: Recipe, depth: Depth? = nu
     private val surroundings = if (clarity > 0) Surroundings(original) else null
     /** About how much the light of the recipe brightens a channel, with 255 taken to 1. */
     private val toWhite = 2.0.pow(recipe.balance.exposure / 2.2) / 255
-    /** How much of a detail the recipe takes where it is this light, as light fur is squeezed together towards white. */
-    private val lost = if (clarity > 0) developer.lostDetail() else DoubleArray(0)
     private val bokeh = Bokeh.of(original, recipe.touch, depth)
 
     fun picture() = Picture(width, height, rows(0, height))
@@ -65,15 +63,12 @@ class Renderer(private val original: Picture, recipe: Recipe, depth: Depth? = nu
 
             if (surroundings != null) {
                 val light = brightness(red, green, blue)
-                val around = surroundings.at(source, light)
-                val detail = light - around
+                val detail = light - surroundings.at(source, light)
                 // What stands out as lighter gets less and less towards white, so clouds and hazy skies aren't washed out.
                 val near = (light * toWhite).coerceAtMost(1.0)
                 val room = if (detail > 0) 1 - near * near * near * near else 1.0
                 // What stands out a lot already gets a smaller share, so wood grain and fur don't turn harsh.
-                // What the recipe is about to take is given back first, so pale fur isn't washed out.
-                val back = lost[around.toInt().coerceIn(0, 255)]
-                val clearer = light + detail * room * (clarity * SOFT / (SOFT + abs(detail)) + back)
+                val clearer = light + clarity * detail * room * SOFT / (SOFT + abs(detail))
                 // The same for all three, and never past the top of any, so the colour stays the same.
                 val scale = if (light < 1) 1.0 else (clearer / light).coerceIn(0.0, 255 / maxOf(red, green, blue))
                 red *= scale

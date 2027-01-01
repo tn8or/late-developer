@@ -6,11 +6,11 @@ public enum StyleName: String, CaseIterable, Sendable {
 
     public var style: Style {
         switch self {
-        case .muted: Style(name: rawValue, curve: [0, 0.225, 0.505, 0.768, 1], saturation: 0.95, warmth: 0)
-        case .vivid: Style(name: rawValue, curve: [0, 0.205, 0.515, 0.795, 1], saturation: 1.42, warmth: 0)
-        case .warm: Style(name: rawValue, curve: [0, 0.225, 0.515, 0.78, 1], saturation: 1.25, warmth: 0.02)
-        case .cool: Style(name: rawValue, curve: [0, 0.22, 0.505, 0.775, 1], saturation: 1.25, warmth: -0.02)
-        case .mono: Style(name: rawValue, curve: [0, 0.19, 0.5, 0.79, 1], saturation: 0, warmth: 0)
+        case .muted: Style(name: rawValue, curve: [0, 0.225, 0.515, 0.778, 1], saturation: 0.95, warmth: 0)
+        case .vivid: Style(name: rawValue, curve: [0, 0.205, 0.522, 0.805, 1], saturation: 1.42, warmth: 0)
+        case .warm: Style(name: rawValue, curve: [0, 0.225, 0.525, 0.79, 1], saturation: 1.25, warmth: 0.02)
+        case .cool: Style(name: rawValue, curve: [0, 0.22, 0.512, 0.785, 1], saturation: 1.25, warmth: -0.02)
+        case .mono: Style(name: rawValue, curve: [0, 0.19, 0.5, 0.795, 1], saturation: 0, warmth: 0)
         }
     }
 
