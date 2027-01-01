@@ -901,9 +901,10 @@ actor Darkroom {
     }
 
     /// Whether the original of a suggested photo can be edited, so the user can be told before they answer.
-    func mayEdit(_ photo: String) async -> Bool {
-        guard let id = await localID(photo) else { return false }
-        return await library.mayEdit(id)
+    /// Nil if it can't be told right now.
+    func mayEdit(_ photo: String) async -> Bool? {
+        guard let id = await localID(photo) else { return nil }
+        return try? await library.mayEdit(id, mayDownload: true)   // the user is looking at it
     }
 
     private func isKept(_ photo: String, in id: String) -> Bool {
@@ -1059,7 +1060,7 @@ actor Darkroom {
         for photo in photos {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
-                guard await library.mayEdit(id) else {
+                guard try await library.mayEdit(id, mayDownload: isFree) else {
                     copyInstead[photo.photo] = .alreadyEdited
                     continue
                 }

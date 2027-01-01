@@ -189,7 +189,12 @@ private actor FakeLibrary: PhotoLibrary {
     private var cannotEdit: Set<String> = []
     func refuseEdits() { saysNo = true }
     func set(cannotEdit: Set<String>) { self.cannotEdit = cannotEdit }
-    func mayEdit(_ id: String) -> Bool { !cannotEdit.contains(id) }
+    private var cannotTell: Set<String> = []
+    func set(cannotTell: Set<String>) { self.cannotTell = cannotTell }
+    func mayEdit(_ id: String, mayDownload: Bool) throws -> Bool {
+        if cannotTell.contains(id) { throw PhotoLibraryError.unreadable }
+        return !cannotEdit.contains(id)
+    }
     func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) throws -> Set<String> {
         asked.append(Set(photos.map(\.id)))
         if saysNo { throw PhotoLibraryError.notSaved }
@@ -1030,8 +1035,24 @@ struct DarkroomTests {
         #expect(await library.saved.map(\.id) == [ids[1]])
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
         #expect(await darkroom.copiedInstead(of: trip.id) == [trip.photos[1].photo: .alreadyEdited], "and it says why")
-        #expect(await !darkroom.mayEdit(trip.photos[1].photo), "also before the answer")
-        #expect(await darkroom.mayEdit(trip.photos[0].photo))
+        #expect(await darkroom.mayEdit(trip.photos[1].photo) == false, "also before the answer")
+        #expect(await darkroom.mayEdit(trip.photos[0].photo) == true)
+    }
+
+    /// What Photos knows about an edit may be in iCloud.
+    @Test func aPhotoItCantTellAboutYetWaitsInsteadOfGettingACopy() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        await library.set(cannotTell: [ids[1]])
+        #expect(await darkroom.mayEdit(trip.photos[1].photo) == nil)
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.photosMayAsk { true }
+        await darkroom.work()
+        #expect(await library.saved.isEmpty)
+        #expect(await darkroom.copies(of: trip.id).failed == [trip.photos[1].photo])
+        await library.set(cannotTell: [])
+        await darkroom.work()
+        #expect(await library.asked == [Set(ids).subtracting([ids[1]]), [ids[1]]])
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
     }
 
     @Test func whatIsKeptHalfwayIsEditedOnTheWayOutAndCanBeUndone() async throws {

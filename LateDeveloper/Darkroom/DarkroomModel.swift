@@ -287,7 +287,7 @@ final class DarkroomModel {
     }
 
     /// False if the photo gets a copy although the originals are to be edited.
-    func mayEdit(_ photo: String) async -> Bool { await darkroom?.mayEdit(photo) ?? true }
+    func mayEdit(_ photo: String) async -> Bool { (await darkroom?.mayEdit(photo) ?? nil) ?? true }
 
     func show(_ index: Int) { verdicts.show(index) }
     func putOneBack() { verdicts.putOneBack() }
