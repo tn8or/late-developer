@@ -58,8 +58,18 @@ enum Editing: Equatable, Sendable {
 }
 
 /// Why a photo couldn't be made into an edit, for the log.
-enum EditProblem: String, Error {
-    case notHandedOver, notLive, videoNotSaved, videoWithoutName
+struct EditProblem: Error {
+    var text: String
+
+    init(_ text: String, _ cause: (any Error)? = nil) { self.text = cause.map { "\(text) (\(Self.code($0)))" } ?? text }
+
+    /// Never the description, which may have a file name in it.
+    static func name(of error: any Error) -> String { (error as? EditProblem)?.text ?? code(error) }
+
+    private static func code(_ error: any Error) -> String {
+        let error = error as NSError
+        return "\(error.domain) \(error.code)"
+    }
 }
 
 protocol PhotoLibrary: Sendable {
