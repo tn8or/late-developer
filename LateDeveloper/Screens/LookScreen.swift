@@ -46,7 +46,7 @@ struct LookScreen: View {
             }
         } actions: {
             DodgeOnButtons(gaze: position * 2 - 1, hasFilm: !isSeries)
-            if isSeries { film }
+            if isSeries { film.disabled(isChecking) }
             // Side by side there is no room for very large text.
             let row = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
             row {
@@ -57,12 +57,14 @@ struct LookScreen: View {
                     .buttonStyle(BigButton(fill: .sunny, text: .ink))
                     .keyboardShortcut(.return, modifiers: [])
             }
+            .disabled(isChecking)
             if isSeries {
                 Button { keep(verdicts.photos.filter { verdicts.isKept($0) == nil }) { await model.keepTheRest() } } label: {
                     verdicts.undecided == verdicts.photos.count
                         ? Text("Keep all \(Caption.number(verdicts.photos.count, in: .current).lowercased())") : Text("Keep the rest")
                 }
                 .buttonStyle(TextButton())
+                .disabled(isChecking)
             }
             if let people = model.people, !named.isEmpty {
                 NamesInPhoto(named: named, people: people) { words = await model.found(suggestion) }
@@ -152,7 +154,7 @@ struct LookScreen: View {
             Task { await goOn() }
             return
         }
-        // A second tap in the meantime would be about the next photo.
+        // No other answer can be given in the meantime, or this one would end up on another photo.
         guard !isChecking else { return }
         isChecking = true
         Task {
