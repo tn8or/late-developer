@@ -40,7 +40,8 @@ struct DoneScreen: View {
         if isSaving { return Text("Won’t be long. You can leave, he’ll finish it.") }
         let reasons = model.copiedInstead.values
         if reasons.contains(.notAllowed) { return Text("Photos didn’t let him edit, so he saved a copy.") }
-        if reasons.contains(.cannotEdit) { return Text("Photos edited already, or not his to change, got a copy.") }
+        if reasons.contains(.notWarned) { return Text("He hadn’t warned you that your own edit would go, so he saved a copy.") }
+        if reasons.contains(.cannotEdit) { return Text("He may not change all of them, so he saved a copy.") }
         return Text("This is him being thrilled.")
     }
 

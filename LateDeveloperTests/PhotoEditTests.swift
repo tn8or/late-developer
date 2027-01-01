@@ -13,7 +13,7 @@ extension ApplePhotosTests {
         let picture = Picture(width: 1_600, height: 1_200, rgba: (0..<1_600 * 1_200).flatMap { [UInt8($0 % 1_600 / 8), 90, 120, 255] })
         try picture.file(quality: 0.9).write(to: photo)
         let id = try await add(photo)
-        #expect(try await library.mayEdit(id, mayDownload: false))
+        #expect(try await library.mayEdit(id, mayDownload: false) == .yes)
         let file = try developedFile(photo)
         #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
 
@@ -29,7 +29,7 @@ extension ApplePhotosTests {
         #expect(await library.edited([id]).isEmpty, "the user hasn't edited it")
 
         // Once more, which replaces the first.
-        #expect(try await library.mayEdit(id, mayDownload: false))
+        #expect(try await library.mayEdit(id, mayDownload: false) == .yes)
         #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
         #expect(try asset(id).pixelHeight == 900)
 
@@ -39,34 +39,62 @@ extension ApplePhotosTests {
         try await library.undoEdit(id)   // nothing left to undo is no error
     }
 
-    @Test func whatTheUserHasEditedIsLeftAlone() async throws {
+    @Test func whatTheUserHasEditedIsEditedOnTop() async throws {
         let library = ApplePhotos(), photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
         try Picture(width: 800, height: 600, rgba: (0..<800 * 600).flatMap { [UInt8($0 % 800 / 4), 90, 120, 255] }).file(quality: 0.9).write(to: photo)
-        let id = try await add(photo), file = try developedFile(photo)
-        try await editElsewhere(id, with: file)
-        #expect(try await !library.mayEdit(id, mayDownload: false))
-        #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false).isEmpty)
-        await #expect(throws: PhotoLibraryError.self) { try await library.undoEdit(id) }
-        #expect(try asset(id).pixelHeight == 450, "as the user left it")
+        let id = try await add(photo)
+        try await editElsewhere(id, with: developedFile(photo))
+        #expect(try await library.mayEdit(id, mayDownload: false) == .overUsersEdit)
         #expect(await library.edited([id]).count == 1)
+        await #expect(throws: PhotoLibraryError.self, "the user's own edit isn't the app's to undo") { try await library.undoEdit(id) }
+
+        // He sees it as the user left it.
+        let seen = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        try await library.original(of: id, mayDownload: false).write(to: seen)
+        #expect(try Picture(file: Data(contentsOf: seen)).height == 450)
+        #expect(try await library.edit([DevelopedPhoto(id: id, file: developedFile(seen), recipe: upperPart)], mayDownload: false) == [id])
+        #expect(try abs(asset(id).pixelHeight - 338) <= 1)
+        #expect(try ApplePhotos.hasOwnEdit(asset(id)))
+        #expect(try await library.mayEdit(id, mayDownload: false) == .isOverUsersEdit)
+        #expect(await !library.photos().contains { $0.id == id }, "never suggested again")
+
+        try await library.undoEdit(id)
+        #expect(try asset(id).pixelHeight == 600, "the camera's photo")
+    }
+
+    /// A copy is a Live Photo that carries an edit, as one that the user has edited.
+    @Test func aLivePhotoTheUserHasEditedStaysOne() async throws {
+        let library = ApplePhotos(), (first, photo, _) = try await addLivePhoto()
+        let id = try #require(try await library.save(developed(photo), nextTo: first, recipe: upperPart, mayDownload: false))
+        #expect(try asset(id).pixelHeight == 480)
+        #expect(try await library.mayEdit(id, mayDownload: false) == .overUsersEdit)
+        let seen = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        try await library.original(of: id, mayDownload: false).write(to: seen)
+        #expect(try await library.edit([DevelopedPhoto(id: id, file: developedFile(seen), recipe: upperPart)], mayDownload: false) == [id])
+        let edited = try asset(id)
+        #expect(edited.mediaSubtypes.contains(.photoLive) && edited.pixelHeight == 360)
+        #expect(await livePhoto(edited) != nil, "Photos can play it")
+        let movie = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+        try await part(.fullSizePairedVideo, of: edited).write(to: movie)
+        let frame = try Picture(await videoFrame(in: movie, at: 0.5))
+        #expect(abs(Double(frame.width) / Double(frame.height) - 4.0 / 3) < 0.03, "the video is made from the edited one too")
     }
 
     /// The camera stores the blurred background of a portrait as an edit. Here the "blur" is a lower picture.
-    @Test(arguments: ["com.apple.camera", "com.apple.mobileslideshow"]) func aPortraitIsEditedUnlessTheUserHasDoneSo(editor: String) async throws {
+    @Test(arguments: ["com.apple.camera", "com.apple.mobileslideshow"]) func aPortraitIsOnlyTheUsersEditIfTheyMadeIt(editor: String) async throws {
         var library = ApplePhotos()
         let photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
         try Picture(width: 800, height: 600, rgba: (0..<800 * 600).flatMap { [UInt8($0 % 800 / 4), 90, 120, 255] }).file(quality: 0.9).write(to: photo)
         let file = try developedFile(photo), id = try await add(photo, editedBy: editor, as: file)
         #expect(try asset(id).hasAdjustments && asset(id).pixelHeight == 450)
         #expect(try await ApplePhotos.editor(of: asset(id), mayDownload: false) == editor)
-        #expect(try await !library.mayEdit(id, mayDownload: false), "it isn't a portrait")
+        #expect(try await library.mayEdit(id, mayDownload: false) == .overUsersEdit, "it isn't a portrait")
 
         library.isPortrait = { _ in true }
         let isByCamera = editor == "com.apple.camera"
-        #expect(try await library.mayEdit(id, mayDownload: false) == isByCamera)
-        let edited = try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false)
-        #expect(edited == (isByCamera ? [id] : []))
-        guard isByCamera else { return }
+        #expect(try await library.mayEdit(id, mayDownload: false) == (isByCamera ? .yes : .overUsersEdit))
+        #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
+        #expect(try ApplePhotos.isOverUsersEdit(asset(id)) != isByCamera)
         #expect(try ApplePhotos.hasOwnEdit(asset(id)))
         #expect(try await part(.photo, of: asset(id)) == Data(contentsOf: photo), "the untouched photo is still below")
         try await library.undoEdit(id)

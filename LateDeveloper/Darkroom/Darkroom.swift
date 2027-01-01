@@ -900,9 +900,12 @@ actor Darkroom {
         return copyInstead.filter { saved.contains($0.key) && !store.isEdit($0.key, in: id) }
     }
 
+    /// The user knows that their own edits of these can't be brought back. Without that they get copies.
+    func markWarned(_ photos: Set<String>, in id: String) throws { try store.markWarned(photos, in: id) }
+
     /// Whether the original of a suggested photo can be edited, so the user can be told before they answer.
     /// Nil if it can't be told right now.
-    func mayEdit(_ photo: String) async -> Bool? {
+    func mayEdit(_ photo: String) async -> MayEdit? {
         guard let id = await localID(photo) else { return nil }
         return try? await library.mayEdit(id, mayDownload: true)   // the user is looking at it
     }
@@ -1060,7 +1063,12 @@ actor Darkroom {
         for photo in photos {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
-                guard try await library.mayEdit(id, mayDownload: isFree) else {
+                let answer = try await library.mayEdit(id, mayDownload: isFree)
+                if answer == .overUsersEdit, !store.isWarned(photo.photo, in: suggestion.id) {
+                    copyInstead[photo.photo] = .notWarned
+                    continue
+                }
+                guard [.yes, .overUsersEdit].contains(answer) else {
                     copyInstead[photo.photo] = .cannotEdit
                     continue
                 }

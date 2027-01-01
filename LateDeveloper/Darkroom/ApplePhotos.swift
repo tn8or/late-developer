@@ -28,7 +28,8 @@ struct ApplePhotos: PhotoLibrary {
         let inAlbum = Self.album().map { Self.list(PHAsset.fetchAssets(in: $0, options: nil)).map(\.localIdentifier) } ?? []
         let ownCopies = looseCopies.ids.union(inAlbum)
         return Self.list(PHAsset.fetchAssets(with: .image, options: nil)).compactMap { asset in
-            guard let taken = asset.creationDate, !ownCopies.contains(asset.localIdentifier) else { return nil }
+            // What was developed can no longer be seen without the app's own edit, so he has no more to do there than with a copy.
+            guard let taken = asset.creationDate, !ownCopies.contains(asset.localIdentifier), !Self.isOverUsersEdit(asset) else { return nil }
             return LibraryPhoto(
                 id: asset.localIdentifier, taken: taken,
                 latitude: asset.location?.coordinate.latitude, longitude: asset.location?.coordinate.longitude,

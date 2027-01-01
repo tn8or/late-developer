@@ -33,7 +33,7 @@ Appen har det her liggende i sit eget lager på din enhed:
 
 Når du gemmer et billede, lægges en kopi i dit fotobibliotek med originalens dato og sted. Derefter bliver den behandlet som dine andre billeder. Bruger du iCloud-billeder eller Google Fotos, kommer den også med der.
 
-På iPhone, iPad og Mac kan du vælge at få originalen rettet i stedet. Det er slået fra, til du selv slår det til, og Apple spørger dig før hver ændring. Fotos beholder originalen, så du kan få den tilbage. Bruger du iCloud-billeder, kommer rettelsen også med på dine andre enheder.
+På iPhone, iPad og Mac kan du vælge at få originalen rettet i stedet. Det er slået fra, til du selv slår det til, og Apple spørger dig før hver ændring. Fotos beholder originalen, så du kan få den tilbage. Har du selv redigeret billedet, kan din egen redigering ikke hentes frem igen, og det advarer appen om først. Bruger du iCloud-billeder, kommer rettelsen også med på dine andre enheder.
 
 Ligger et billede kun i iCloud, henter din telefon det hos Apple, når det skal bruges. Det foregår mellem din telefon og Apple.
 
