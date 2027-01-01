@@ -47,6 +47,8 @@ class PhotoModel(
     isWorking: StateFlow<Boolean>,
     access: StateFlow<Access>,
     language: StateFlow<Language>,
+    /** The page is told again when this changes, because it can say "yesterday". */
+    today: StateFlow<Any>,
     /** Has the darkroom look for more to do. */
     private val wake: () -> Unit,
 ) : Actions {
@@ -66,7 +68,7 @@ class PhotoModel(
     }
 
     /** Null until the first page is ready. */
-    val page: StateFlow<Page?> = combine(visit.place, combine(room.shelf.all, room.copies) { _, copies -> copies }, isWorking, access, language) { place, copies, working, access, language ->
+    val page: StateFlow<Page?> = combine(visit.place, combine(room.shelf.all, room.copies) { _, copies -> copies }, isWorking, access, combine(language, today) { language, _ -> language }) { place, copies, working, access, language ->
         visit.check()
         Now(place, copies, working, access, language)
     }.transformLatest { page(it) }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)

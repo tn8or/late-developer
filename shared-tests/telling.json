@@ -22,7 +22,23 @@
     {"kind": "event", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 3, "place": "Skagen", "text": "Found that day in Skagen from last July. Three of them.", "danish": "Fandt den der dag i Skagen fra sidste juli. Tre billeder."},
     {"kind": "earlierYear", "now": "2026-12-26T12:00:00+01:00", "taken": "2024-12-25T12:00:00+01:00", "count": 7, "text": "Found this week in 2024. Seven of them.", "danish": "Fandt den her uge i 2024. Syv billeder."},
     {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "people": ["Anna"], "text": "Found one with Anna from last July.", "danish": "Fandt et billede med Anna fra sidste juli."},
-    {"kind": "asked", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "place": "Skagen", "text": "This one was your idea.", "danish": "Det her var din idé."}
+    {"kind": "asked", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-07-14T12:00:00+02:00", "count": 1, "place": "Skagen", "text": "This one was your idea.", "danish": "Det her var din idé."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-25T12:00:00+01:00", "count": 1, "text": "Found one from yesterday.", "danish": "Fandt et billede fra i går."},
+    {"kind": "single", "now": "2026-12-26T00:05:00+01:00", "taken": "2026-12-25T23:55:00+01:00", "count": 1, "text": "Found one from yesterday.", "danish": "Fandt et billede fra i går."},
+    {"kind": "single", "now": "2026-12-26T23:55:00+01:00", "taken": "2026-12-25T00:05:00+01:00", "count": 1, "text": "Found one from yesterday.", "danish": "Fandt et billede fra i går."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-24T12:00:00+01:00", "count": 1, "text": "Found one from the day before yesterday.", "danish": "Fandt et billede fra i forgårs."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-25T12:00:00+01:00", "count": 1, "people": ["Anna"], "text": "Found one with Anna from yesterday.", "danish": "Fandt et billede med Anna fra i går."},
+    {"kind": "single", "now": "2027-01-01T12:00:00+01:00", "taken": "2026-12-31T22:00:00+01:00", "count": 1, "text": "Found one from yesterday.", "danish": "Fandt et billede fra i går."},
+    {"kind": "single", "now": "2027-01-01T12:00:00+01:00", "taken": "2026-12-30T22:00:00+01:00", "count": 1, "text": "Found one from the day before yesterday.", "danish": "Fandt et billede fra i forgårs."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-23T23:55:00+01:00", "count": 1, "text": "Found one from this month.", "danish": "Fandt et billede fra denne måned."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-26T08:00:00+01:00", "count": 1, "text": "Found one from this month.", "danish": "Fandt et billede fra denne måned."},
+    {"kind": "single", "now": "2026-10-26T12:00:00+01:00", "taken": "2026-10-25T00:30:00+02:00", "count": 1, "text": "Found one from this month.", "danish": "Fandt et billede fra denne måned."},
+    {"kind": "single", "now": "2026-10-26T12:00:00+01:00", "taken": "2026-10-25T01:30:00+02:00", "count": 1, "text": "Found one from yesterday.", "danish": "Fandt et billede fra i går."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-24T22:00:00-05:00", "count": 1, "text": "Found one from this month.", "danish": "Fandt et billede fra denne måned."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-25T12:00:00-05:00", "count": 1, "text": "Found one from yesterday.", "danish": "Fandt et billede fra i går."},
+    {"kind": "single", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-25T12:00:00+01:00", "count": 1, "stays": true, "text": "Found one from this month.", "danish": "Fandt et billede fra denne måned."},
+    {"kind": "event", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-25T12:00:00+01:00", "count": 4, "text": "Found that day from this month. Four of them.", "danish": "Fandt den der dag fra denne måned. Fire billeder."},
+    {"kind": "trip", "now": "2026-12-26T12:00:00+01:00", "taken": "2026-12-24T12:00:00+01:00", "count": 4, "text": "Found that trip from this month. Four of them.", "danish": "Fandt den der tur fra denne måned. Fire billeder."}
   ],
   "ready": [[1, "One photo ready.", "Ét billede klar."], [2, "Two photos ready.", "To billeder klar."], [12, "Twelve photos ready.", "Tolv billeder klar."], [13, "13 photos ready.", "13 billeder klar."]]
 }

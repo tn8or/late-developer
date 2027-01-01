@@ -425,7 +425,7 @@ class Darkroom(
         if (time == null || time > now) return null
         val taken = taken(next.photos.first().photo) ?: return null
         notes.change { it.copy(lastNotified = now, lastTold = next.id) }
-        return Front.words(next, taken, clock(), language)
+        return Front.words(next, taken, clock(), language, stays = true)
     }
 
     /**

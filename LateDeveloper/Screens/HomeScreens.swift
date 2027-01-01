@@ -243,8 +243,8 @@ struct FoundScreen: View {
         } actions: {
             Button("Have a look", action: look).buttonStyle(BigButton(text: .sunny))
         }
-        .task {
-            guard let found = await model.found(suggestion) else { return }
+        .task(id: model.today) {
+            guard let found = await model.found(suggestion), found != words else { return }
             words = found
             // Only now is there a headline for VoiceOver to read.
             AccessibilityNotification.ScreenChanged().post()

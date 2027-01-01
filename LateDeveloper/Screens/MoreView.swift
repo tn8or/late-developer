@@ -94,8 +94,8 @@ private struct BinnedRow: View {
                 .accessibilityLabel(Text(verbatim: [String(localized: "Put back"), words?.title].compactMap { $0 }.joined(separator: ": ")))
                 .accessibilityInputLabels([Text("Put back")])
         }
+        .task(id: model.today) { words = await model.found(suggestion) }
         .task {
-            words = await model.found(suggestion)
             if let first = suggestion.photos.first { image = await model.before(first.photo, side: 200) }
         }
     }

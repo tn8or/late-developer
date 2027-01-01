@@ -1584,7 +1584,10 @@ struct VisionTests {
         #expect(VisionEyes.trusted(horizon: 6.6, upright: 6, hasFaces: false) == 6.6)
     }
 
-    @Test func aHorizonAloneDoesNotTurnPeople() {
+    @Test func aHorizonAloneTurnsPeopleOnlyALittle() {
+        #expect(VisionEyes.trusted(horizon: 3.3, upright: nil, hasFaces: true) == 3.3)
+        #expect(VisionEyes.trusted(horizon: -1.3, upright: nil, hasFaces: true) == -1.3)
+        #expect(VisionEyes.trusted(horizon: -4, upright: nil, hasFaces: true) == nil)
         #expect(VisionEyes.trusted(horizon: 4, upright: nil, hasFaces: true) == nil)
         #expect(VisionEyes.trusted(horizon: 4, upright: 4, hasFaces: true) == 4)
     }
@@ -1857,7 +1860,7 @@ struct PeopleTests {
         await people.name("Bo")
         let found = try #require(await darkroom.suggestions.first { $0.kind == .trip })
         #expect(await darkroom.found(found).title.contains("Bo"))
-        #expect(await !darkroom.found(found, names: false).title.contains("Bo"))
+        #expect(await !darkroom.found(found, inNotification: true).title.contains("Bo"))
         #expect(await Set(darkroom.dates(of: found).keys) == Set(found.photos.map(\.photo)))
         let face = try #require(trip.faces.first)
         #expect(await darkroom.portrait(of: face).map { $0.width == $0.height } == true)

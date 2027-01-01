@@ -550,7 +550,7 @@ struct SharedRulesTests {
             for (language, expected) in languages {
                 let text = Caption.found(
                     try #require(item["kind"].text.flatMap(Suggestion.Kind.init)), taken: try #require(item["taken"].moment), now: try #require(item["now"].moment),
-                    count: Int(item["count"].number!), place: item["place"].text, people: item["people"].isNull ? [] : item["people"].texts, in: language
+                    count: Int(item["count"].number!), place: item["place"].text, people: item["people"].isNull ? [] : item["people"].texts, in: language, stays: item["stays"].flag
                 )
                 #expect(text == item[expected].text)
             }
