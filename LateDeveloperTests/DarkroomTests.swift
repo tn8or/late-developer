@@ -2034,7 +2034,8 @@ struct PeopleTests {
         await people.turnOn()
         await darkroom.work()
         let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip }), photo = trip.photos[0].photo
-        #expect(await people.here(photo) == nil, "nobody has a name")
+        let nobody = try #require(await people.here(photo))
+        #expect(people.named(in: nobody).isEmpty, "nobody has a name")
         await people.refresh()
         people.ask()
         while case .who(let who) = people.page, who.group != "trip" { await people.notNow() }
