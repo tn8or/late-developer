@@ -98,7 +98,7 @@ public enum Cropper {
     private static let exact = 0.01
     private static let air = 0.08
     /// Of the frame, when the subject takes up as much as it needs.
-    private static let filled = 0.35
+    private static let filled = 0.5
     /// Degrees.
     private static let clearly = 5.0
     private static let sizes = 12
@@ -173,6 +173,9 @@ public enum Cropper {
         let core = everyone.isEmpty && abs(angle) >= clearly ? subject?.grown(found?.isExact == true ? -exact : -rough) : nil
         if !allowed(start, core.map { [$0] } ?? keep) { return nil }
 
+        // A face or a body may be found without the feet, so coming closer may not take more of the subject than turning does.
+        let shown = isLevel || everyone.isEmpty ? nil : subject?.within(start)
+
         var chosen = start
         var chosenScore = score(start) + Proposals.cropMinGain
         for step in 0...sizes {
@@ -184,6 +187,7 @@ public enum Cropper {
                         width: scale, height: scale
                     )
                     if !allowed(frame, keep) { continue }
+                    if step > 0, let shown, !frame.contains(shown) { continue }
                     // Turning the photo level may cost some clutter, but coming closer than that may not.
                     if step > 0, clutter.contains(where: { frame.overlaps($0) && !frame.contains($0) }) { continue }
                     let score = score(frame)

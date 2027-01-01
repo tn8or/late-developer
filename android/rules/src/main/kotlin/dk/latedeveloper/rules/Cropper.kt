@@ -126,6 +126,9 @@ object Cropper {
         val isRough = subject != null && everyone.isEmpty() && abs(angle) >= CLEARLY
         if (!allowed(start, if (isRough) listOf(subject.grown(-slack)) else keep)) return null
 
+        // A face or a body may be found without the feet, so coming closer may not take more of the subject than turning does.
+        val shown = if (level || everyone.isEmpty()) null else subject?.within(start)
+
         var chosen = start
         var chosenScore = score(start) + Proposals.CROP_MIN_GAIN
         for (step in 0..SIZES) {
@@ -133,6 +136,7 @@ object Cropper {
             for (row in 0..PLACES) for (column in 0..PLACES) {
                 val frame = Box((1 - scale) * column / PLACES, (1 - scale) * row / PLACES, scale, scale)
                 if (!allowed(frame, keep)) continue
+                if (step > 0 && shown != null && !frame.contains(shown)) continue
                 // Turning the photo level may cost some clutter, but coming closer than that may not.
                 if (step > 0 && clutter.any { frame.overlaps(it) && !frame.contains(it) }) continue
                 val score = score(frame)
@@ -174,7 +178,7 @@ object Cropper {
     private const val EXACT = 0.01
     private const val CLEARLY = 5.0     // degrees
     private const val AIR = 0.08        // of the box, on each side
-    private const val FILLED = 0.35     // of the frame, when the subject takes up as much as it needs
+    private const val FILLED = 0.5      // of the frame, when the subject takes up as much as it needs
     private const val SIZES = 12
     private const val PLACES = 16
 }
