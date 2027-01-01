@@ -487,8 +487,8 @@ extension Freedom {
 /// What happens to a photo that is kept. Only on iPhone, iPad and Mac, because Android has no way back to the original.
 /// Why a photo got a copy although the user wants the originals edited.
 enum CopyReason: Sendable {
-    /// By the user, which an edit on top would lose.
-    case alreadyEdited
+    /// The user has edited it, which an edit on top would lose, or it isn't in their library.
+    case cannotEdit
     /// The user said no to Photos, or Photos wouldn't.
     case notAllowed
 }

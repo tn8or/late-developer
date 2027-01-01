@@ -2164,22 +2164,22 @@
         }
       }
     },
-    "Photos that were edited already got a copy instead." : {
+    "Photos edited already, or not his to change, got a copy." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Billeder, der allerede var redigeret, fik en kopi i stedet."
+            "value" : "Billeder, der allerede er redigeret, eller ikke er hans at ændre, fik en kopi."
           }
         }
       }
     },
-    "This one is edited already, so he saves a copy." : {
+    "It’s edited already, or not his to change, so he saves a copy." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det her er allerede redigeret, så han gemmer en kopi."
+            "value" : "Det er allerede redigeret, eller ikke hans at ændre, så han gemmer en kopi."
           }
         }
       }

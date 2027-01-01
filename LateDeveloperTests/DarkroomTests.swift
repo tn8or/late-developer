@@ -1034,7 +1034,7 @@ struct DarkroomTests {
         #expect(await library.asked == [Set(ids).subtracting([ids[1]])])
         #expect(await library.saved.map(\.id) == [ids[1]])
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
-        #expect(await darkroom.copiedInstead(of: trip.id) == [trip.photos[1].photo: .alreadyEdited], "and it says why")
+        #expect(await darkroom.copiedInstead(of: trip.id) == [trip.photos[1].photo: .cannotEdit], "and it says why")
         #expect(await darkroom.mayEdit(trip.photos[1].photo) == false, "also before the answer")
         #expect(await darkroom.mayEdit(trip.photos[0].photo) == true)
     }

@@ -71,8 +71,10 @@ struct SharedPhotos: PhotoLibrary {
 
     /// A private copy isn't the user's own photo.
     func mayEdit(_ id: String, mayDownload: Bool) async throws -> Bool {
-        try await !isShared(id) && library.mayEdit(id, mayDownload: mayDownload)
+        if isShared(id) { return false }
+        return try await library.mayEdit(id, mayDownload: mayDownload)
     }
+
     func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> {
         try await library.edit(photos.filter { !isShared($0.id) }, mayDownload: mayDownload)
     }

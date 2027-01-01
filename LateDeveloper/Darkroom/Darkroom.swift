@@ -1061,7 +1061,7 @@ actor Darkroom {
             do {
                 guard let id = await localID(photo.photo), let recipe = photo.recipe else { throw PhotoLibraryError.missing }
                 guard try await library.mayEdit(id, mayDownload: isFree) else {
-                    copyInstead[photo.photo] = .alreadyEdited
+                    copyInstead[photo.photo] = .cannotEdit
                     continue
                 }
                 let file = folder.appending(path: "\(ready.count).heic")

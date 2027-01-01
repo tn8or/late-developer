@@ -99,7 +99,7 @@ struct LookScreen: View {
     private var note: Text {
         if !model.failedCopies.isEmpty { return Text("Not all are saved yet. He’ll try again.") }
         if model.saving == .copy { return Text("Your original stays as it was.") }
-        if let getsCopy, getsCopy == photo?.photo { return Text("This one is edited already, so he saves a copy.") }
+        if let getsCopy, getsCopy == photo?.photo { return Text("It’s edited already, or not his to change, so he saves a copy.") }
         return isSeries ? Text("He edits the originals when you’re done here.") : Text("He edits the original. You can always get it back.")
     }
 
