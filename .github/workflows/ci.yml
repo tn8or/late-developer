@@ -140,8 +140,9 @@ jobs:
         timeout-minutes: 3
         run: |
           open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args -sample found -reopen
-          for try in $(seq 60); do grep -q "^Reopened" app.log && break; sleep 1; done
+          for try in $(seq 90); do grep -q "^Reopened" app.log && break; sleep 1; done
           cat app.log
+          grep -qx "Opened: policy 0, windows 1" app.log
           grep -qx "Closed: policy 1, windows 0" app.log
           grep -qx "Reopened: policy 0, windows 1" app.log
           pkill -x LateDeveloper || true
