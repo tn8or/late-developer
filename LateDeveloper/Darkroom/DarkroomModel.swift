@@ -34,6 +34,11 @@ final class DarkroomModel {
     private(set) var failedCopies: Set<String> = []
     /// Those that got a copy although the originals are to be edited.
     private(set) var copiedInstead: [String: CopyReason] = [:]
+    private var unsaved: Darkroom.Unsaved?
+    /// How far he is with editing the originals, and of which find.
+    private var edit: (find: String, stage: Editing)?
+    /// The same for the find on screen. Nil if he isn't at it.
+    var editing: Editing? { edit?.find == openID ? edit?.stage : nil }
     /// Whether the answers on screen are final. Until then a binned photo can simply be put back.
     private(set) var isFinal = false
     private(set) var mayAskToNotify = false
@@ -58,6 +63,8 @@ final class DarkroomModel {
     /// The find on the first screen. It stays for the whole visit, also if one with newer photos gets ready.
     private var frontID: String?
     private var isVisiting = false
+    private var editEntry: WakeEntry?
+    private var editStages: [String] = []
     /// Taken back from the bin or made by one more round, so it doesn't have to wait for its time.
     private var wantedID: String?
     private var isTaking = false
@@ -189,6 +196,7 @@ final class DarkroomModel {
         guard let darkroom else { return }
         if !isAllowed, await darkroom.suggestions.isEmpty { return }   // nothing was shared either
         await darkroom.photosMayAsk { [weak self] in await self?.isVisiting ?? false }
+        await darkroom.tellAboutEdits { [weak self] find, stage in await self?.note(stage, of: find) }
         hasMoreWork = true
         if isWorking { return }   // the round that is going on sees that there is more
         isWorking = true
@@ -199,6 +207,66 @@ final class DarkroomModel {
             await refresh()
         }
         isWorking = false   // with nothing to wait for since the last check, so no work is missed
+    }
+
+    /// Kept photos that wait to be saved, also from an earlier visit. Copies are soon made, so they only count once one has failed.
+    var waiting: Darkroom.Unsaved? { unsaved.flatMap { saving == .edit || $0.hasFailed ? $0 : nil } }
+
+    /// Whether Photos is asking about those that wait.
+    var isAskingAboutWaiting: Bool { edit?.find == unsaved?.find && edit?.stage == .asking }
+
+    /// Shows how it goes with the photos that wait.
+    func openWaiting() async {
+        guard openID == nil, let waiting else { return }
+        verdicts = Verdicts(photos: waiting.photos, keep: Set(waiting.photos))
+        isFinal = true
+        openID = waiting.find
+        await refresh()
+    }
+
+    private func note(_ stage: Editing?, of find: String) async {
+        edit = stage.map { (find, $0) }
+        await logEdit(stage)
+    }
+
+    /// Written at every stage, so the log tells how far he got also if the app is quit.
+    private func logEdit(_ stage: Editing?) async {
+        guard let log else { return }
+        let now = Date.now
+        var entry = editEntry ?? WakeEntry(source: .open, start: now, state: .current())
+        if editEntry == nil { editStages = [] }
+        let seconds = Int(now.timeIntervalSince(entry.start))
+        switch stage {
+        case .developing(let number, let all): editStages = ["developing \(number)/\(all) after \(seconds) s"]
+        case .preparing(let number, let all): editStages = Array(editStages.prefix(1)) + ["preparing \(number)/\(all) after \(seconds) s"]
+        case .asking: editStages.append("asking after \(seconds) s")
+        case nil: editStages.append("over after \(seconds) s")
+        }
+        entry.beat(at: now, state: .current(), interval: max(now.timeIntervalSince(entry.lastBeat), 1))
+        entry.detail = "editing originals: " + editStages.joined(separator: ", ")
+        if stage == nil {
+            entry.outcome = .finished
+            let account = await darkroom?.editAccount ?? ""
+            if !account.isEmpty { entry.detail? += "; " + account }
+        }
+        editEntry = stage == nil ? nil : entry
+        log.save(entry)
+    }
+
+    /// Tries those on screen that couldn't be saved again, right away.
+    func tryAgain() async {
+        guard let openID else { return }
+        await darkroom?.retry(openID)
+        await refresh()
+        Task { await work() }
+    }
+
+    /// Copies of those on screen whose originals couldn't be edited.
+    func takeCopies() async {
+        guard let openID else { return }
+        await darkroom?.giveCopies(of: openID)
+        await refresh()
+        Task { await work() }
     }
 
     /// The scheduler logs its own runs, so without this the log would miss what is made while the app is open.
@@ -230,6 +298,7 @@ final class DarkroomModel {
         let suggestions = await darkroom.suggestions
         progress = await darkroom.progress
         statistics = await darkroom.statistics
+        unsaved = await darkroom.unsaved
         let copies = if let openID { await darkroom.copies(of: openID) } else { (saved: Set<String>(), failed: Set<String>()) }
         savedCopies = copies.saved
         failedCopies = copies.failed
@@ -509,6 +578,8 @@ enum CopyReason: Sendable {
     case notWarned
     /// The user said no to Photos, or Photos wouldn't.
     case notAllowed
+    /// The user asked for it, because the edit couldn't be made.
+    case askedFor
 }
 
 enum Saving: String, Sendable {

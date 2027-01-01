@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import Photos
 import Rules
+import Synchronization
 import Testing
 @testable import LateDeveloper
 
@@ -139,6 +140,26 @@ extension ApplePhotosTests {
         try await library.undoEdit(id)
         let reverted = try asset(id)
         #expect(reverted.mediaSubtypes.contains(.photoLive) && reverted.pixelHeight == 640)
+    }
+
+    /// As many as in a series that stood still.
+    @Test func aSeriesOfLivePhotosIsEditedInOneGo() async throws {
+        var photos: [DevelopedPhoto] = []
+        for number in 0..<8 {
+            let (id, photo, _) = try await addLivePhoto(isOnItsSide: number % 2 == 0, hasHDR: true)
+            photos.append(DevelopedPhoto(id: id, file: try developedFile(photo), recipe: upperPart))
+        }
+        let problems = Mutex<[String]>([]), last = Mutex<Editing?>(nil), start = ContinuousClock.now
+        let edited = try await ApplePhotos().edit(photos, mayDownload: true) { stage in
+            last.withLock { $0 = stage }
+        } onProblem: { problem in
+            problems.withLock { $0.append(problem) }
+        }
+        print("Edited \(edited.count) Live Photos in \(start.duration(to: .now))")
+        #expect(problems.withLock { $0 }.isEmpty)
+        #expect(edited == Set(photos.map(\.id)))
+        #expect(last.withLock { $0 } == .asking)
+        for photo in photos { #expect(try ApplePhotos.hasOwnEdit(asset(photo.id))) }
     }
 
     /// "Hold the camera still" may use a frame of the video instead of the photo.

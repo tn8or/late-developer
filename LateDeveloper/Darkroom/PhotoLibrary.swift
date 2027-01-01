@@ -47,6 +47,31 @@ enum MayEdit: Sendable {
     case no
 }
 
+/// How far he is with editing the originals of a find. Everything is made ready first, so Photos only asks once.
+enum Editing: Equatable, Sendable {
+    /// The photo is made at full size. Counted from one.
+    case developing(Int, of: Int)
+    /// It is made into an edit, and so is its video.
+    case preparing(Int, of: Int)
+    /// Photos has the edits, and waits for the user's answer. Nothing is changed before that.
+    case asking
+}
+
+/// Why a photo couldn't be made into an edit, for the log.
+struct EditProblem: Error {
+    var text: String
+
+    init(_ text: String, _ cause: (any Error)? = nil) { self.text = cause.map { "\(text) (\(Self.code($0)))" } ?? text }
+
+    /// Never the description, which may have a file name in it.
+    static func name(of error: any Error) -> String { (error as? EditProblem)?.text ?? code(error) }
+
+    private static func code(_ error: any Error) -> String {
+        let error = error as NSError
+        return "\(error.domain) \(error.code)"
+    }
+}
+
 protocol PhotoLibrary: Sendable {
     /// Whether the user lets the app see any photos. If not, there are none.
     var isAllowed: Bool { get }
@@ -70,7 +95,12 @@ protocol PhotoLibrary: Sendable {
     func mayEdit(_ id: String, mayDownload: Bool) async throws -> MayEdit
     /// Puts the developed photos on the originals. Photos asks the user once for all of them, and a no is an error.
     /// Gives the ids of those that were edited. The others couldn't be made ready.
-    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String>
+    /// If the task is cancelled while Photos asks, it stops waiting for the answer. `onProblem` is told why, in words that say nothing about the photo.
+    func edit(
+        _ photos: [DevelopedPhoto], mayDownload: Bool, onStage: @Sendable (Editing) async -> Void, onProblem: @Sendable (String) async -> Void
+    ) async throws -> Set<String>
+    /// Whether what Photos shows now is an edit that `edit` made.
+    func hasOwnEdit(_ id: String) async -> Bool
     /// Brings the original back, if `edit` was the last to change it. Photos asks the user first, and a no is an error.
     func undoEdit(_ id: String) async throws
     /// Adds a new photo that has no original in the library. Works without access to the user's photos.
@@ -87,7 +117,10 @@ extension PhotoLibrary {
     func edited(_ ids: [String]) async -> [String: Date] { [:] }
     // Made-up libraries only take copies.
     func mayEdit(_ id: String, mayDownload: Bool) async throws -> MayEdit { .no }
-    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> { throw PhotoLibraryError.notSaved }
+    func edit(
+        _ photos: [DevelopedPhoto], mayDownload: Bool, onStage: @Sendable (Editing) async -> Void, onProblem: @Sendable (String) async -> Void
+    ) async throws -> Set<String> { throw PhotoLibraryError.notSaved }
+    func hasOwnEdit(_ id: String) async -> Bool { false }
     func undoEdit(_ id: String) async throws { throw PhotoLibraryError.notSaved }
     // Nor have they videos.
     func frames(of id: String, longestSide: Int, mayDownload: Bool) async throws -> [VideoFrame] { [] }
