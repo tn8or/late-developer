@@ -1669,7 +1669,7 @@ struct VisionTests {
 
     /// The crop may leave out someone the edge already cuts, but only a person is a reason to crop.
     @Test func aSliverAtTheEdgeIsNoReasonToCrop() {
-        let sliver = Box(x: 0.94, y: 0.4, width: 0.06, height: 0.2), subject = Box(x: 0.2, y: 0.2, width: 0.55, height: 0.6)
+        let sliver = Box(x: 0.94, y: 0.4, width: 0.06, height: 0.2), subject = Box(x: 0.2, y: 0.125, width: 0.55, height: 0.75)
         let asPerson = SceneFacts(width: 4000, height: 3000, subject: subject, people: [subject, sliver])
         let asClutter = SceneFacts(width: 4000, height: 3000, subject: subject, people: [subject], clutter: [sliver])
         #expect(Cropper.choose(asPerson) != nil)
@@ -1703,6 +1703,35 @@ struct VisionTests {
         #expect(VisionEyes.trusted(horizon: -4, upright: nil, hasFaces: true) == nil)
         #expect(VisionEyes.trusted(horizon: 4, upright: nil, hasFaces: true) == nil)
         #expect(VisionEyes.trusted(horizon: 4, upright: 4, hasFaces: true) == 4)
+    }
+
+    @Test func twoAnimalsSideBySideAreMeantToBeLevel() throws {
+        let left = Box(x: 0.1, y: 0.2, width: 0.3, height: 0.5), right = Box(x: 0.5, y: 0.24, width: 0.3, height: 0.5)
+        let lean = try #require(VisionEyes.pair([right, left], animals: [left, right], shape: 4.0 / 3))
+        #expect(abs(lean - 4.29) < 0.01)
+        #expect(VisionEyes.pair([left, right], animals: [left], shape: 4.0 / 3) == nil, "the other is a car")
+        #expect(VisionEyes.pair([left], animals: [left, right], shape: 4.0 / 3) == nil)
+        let small = Box(x: 0.5, y: 0.45, width: 0.2, height: 0.25)
+        #expect(VisionEyes.pair([left, small], animals: [left, small], shape: 4.0 / 3) == nil)
+        let sitting = Box(x: 0.5, y: 0.14, width: 0.3, height: 0.56)
+        #expect(VisionEyes.pair([left, sitting], animals: [left, sitting], shape: 4.0 / 3) == nil, "level, but one is taller")
+        let far = Box(x: 0.5, y: 0.34, width: 0.3, height: 0.5)
+        #expect(VisionEyes.pair([left, far], animals: [left, far], shape: 4.0 / 3) == nil)
+    }
+
+    @Test func theFileTellsHowFarDownTheCameraPointed() throws {
+        func file(_ pull: [Double]?) throws -> Data {
+            let data = NSMutableData()
+            let destination = try #require(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
+            let notes = pull.map { [kCGImagePropertyMakerAppleDictionary: ["8": $0]] as CFDictionary }
+            CGImageDestinationAddImage(destination, try testPicture(width: 80, height: 60).image(), notes)
+            #expect(CGImageDestinationFinalize(destination))
+            return data as Data
+        }
+        #expect(abs(try #require(Picture.degreesDown(in: file([0.5, 0, -0.866]))) - 60) < 0.1)
+        #expect(abs(try #require(Picture.degreesDown(in: file([0, -1, 0])))) < 0.1)
+        #expect(try Picture.degreesDown(in: file([0, -0.2, -0.3])) == nil)
+        #expect(try Picture.degreesDown(in: file(nil)) == nil)
     }
 
     /// Light and dark posts with soft edges that lean clockwise by 6 degrees.

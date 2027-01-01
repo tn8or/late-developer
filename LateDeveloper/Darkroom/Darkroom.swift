@@ -741,7 +741,10 @@ actor Darkroom {
                 try store.save(developed)
                 return
             }
-            let scene = try await eyes.scene(in: image)
+            var scene = try await eyes.scene(in: image)
+            // From above there is no up, so the photo may be turned to suit the animals in it.
+            if let pair = scene.pair, let file = try? await library.original(of: id, mayDownload: mayDownload),
+               let down = Picture.degreesDown(in: file), down >= 60 { scene.upright = pair }
 
             let style = try await self.style(for: photo, measured: measured, hasFaces: !scene.faces.isEmpty, in: suggestion, mayDownload: mayDownload)
             var recipe = Recipe(

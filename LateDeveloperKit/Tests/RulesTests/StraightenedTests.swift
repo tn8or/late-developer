@@ -28,4 +28,20 @@ struct StraightenedTests {
         let left = try #require(horizon(5)), right = try #require(horizon(result.width - 6))
         #expect(abs(left - right) <= 2)
     }
+
+    @Test func aPhotoTurnedForTwoAnimalsComesCloserToo() throws {
+        var scene = SceneFacts(
+            width: 4000, height: 3000, subject: Box(x: 0.06, y: 0.2, width: 0.72, height: 0.56), upright: 4.2, isExact: true
+        )
+        let level = SceneFacts(width: 4000, height: 3000, subject: Box(x: 0.055, y: 0.215, width: 0.72, height: 0.55), isExact: true)
+        let turned = try #require(Cropper.choose(scene, turned: level))
+        scene.pair = 4.2
+        let closer = try #require(Cropper.choose(scene, turned: level))
+        #expect(turned.angle == -4.2 && closer.angle == -4.2)
+        #expect(turned.width > 0.9 && closer.width < 0.8, "\(turned.width) \(closer.width)")
+        let frame = Box(x: closer.x, y: closer.y, width: closer.width, height: closer.height)
+        #expect(frame.contains(try #require(level.subject)))
+        scene.upright = nil
+        #expect(Cropper.choose(scene)?.angle == 0, "only when it is seen from above")
+    }
 }

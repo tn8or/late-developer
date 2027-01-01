@@ -88,7 +88,10 @@ struct VisionEyes: PhotoEyes {
         return SceneFacts(
             width: Double(image.width), height: Double(image.height),
             horizon: horizon.flatMap { Self.trusted(horizon: Self.lean($0), upright: upright, hasFaces: !faces.isEmpty) },
-            subject: found.subject, people: people, faces: faces, upright: upright, things: animals,
+            subject: found.subject, people: people, faces: faces, upright: upright,
+            pair: people.isEmpty && faces.isEmpty && horizon == nil && upright == nil
+                ? Self.pair(standing, animals: animals, shape: Double(image.width) / Double(image.height)) : nil,
+            things: animals,
             clutter: found.clutter + slivers + (picture.map(Standouts.of) ?? []),
             metres: await Self.metres(of: found.subject, people: people, others: animals + standing, in: image),
             isExact: !standing.isEmpty
@@ -164,6 +167,18 @@ struct VisionEyes: PhotoEyes {
         }
         // What is salient is often the subject itself once more, with a slightly different box.
         return isPart(all) ? (all, others.filter { box in !([all] + standing).contains { sharedPart($0, box) > 0.5 } }) : (nil, foreground + others)
+    }
+
+    /// Degrees clockwise by the line under two animals and the one over them. Nil unless there are just the two, about as tall,
+    /// and the lines nearly agree. Otherwise one is small, lies down or is further away, and they aren't meant to be level.
+    static func pair(_ foreground: [Box], animals: [Box], shape: Double) -> Double? {
+        guard foreground.count == 2, foreground.allSatisfy({ thing in animals.contains { sharedPart(thing, $0) > 0.3 } }) else { return nil }
+        let (left, right) = foreground[0].x < foreground[1].x ? (foreground[0], foreground[1]) : (foreground[1], foreground[0])
+        guard min(left.height, right.height) >= 0.8 * max(left.height, right.height) else { return nil }
+        let across = (right.x + right.width / 2 - left.x - left.width / 2) * shape
+        func lean(_ down: Double) -> Double { atan2(down, across) * 180 / .pi }
+        let over = lean(right.y - left.y), under = lean(right.y + right.height - left.y - left.height)
+        return abs(over - under) <= 2 && abs(over + under) / 2 <= 8 ? (over + under) / 2 : nil
     }
 
     /// The box around each thing in the foreground.

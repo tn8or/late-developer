@@ -62,6 +62,9 @@ public struct SceneFacts: Equatable, Sendable {
     public var faces: [Box]
     /// Degrees the photo leans clockwise by its posts and walls, if that can be told. See `Level`.
     public var upright: Double?
+    /// Degrees two animals side by side lean clockwise, if nothing else in the photo says what is level.
+    /// Only good for a photo taken from above, where there is no up. Then it can go in `upright`.
+    public var pair: Double?
     /// Animals and the like besides the subject. Never cut, but may be left out. With people around, also those in the subject.
     public var things: [Box]
     /// Whatever else stands out. A photo may cut it to be turned level, but not just to come closer.
@@ -73,7 +76,7 @@ public struct SceneFacts: Equatable, Sendable {
 
     public init(
         width: Double, height: Double, horizon: Double? = nil, subject: Box? = nil, people: [Box] = [], faces: [Box] = [],
-        upright: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil,
+        upright: Double? = nil, pair: Double? = nil, things: [Box] = [], clutter: [Box] = [], metres: Double? = nil,
         isExact: Bool = false
     ) {
         self.width = width
@@ -83,6 +86,7 @@ public struct SceneFacts: Equatable, Sendable {
         self.people = people
         self.faces = faces
         self.upright = upright
+        self.pair = pair
         self.things = things
         self.clutter = clutter
         self.metres = metres
@@ -98,7 +102,7 @@ public enum Cropper {
     private static let exact = 0.01
     private static let air = 0.08
     /// Of the frame, when the subject takes up as much as it needs.
-    private static let filled = 0.35
+    private static let filled = 0.5
     /// Degrees.
     private static let clearly = 5.0
     private static let sizes = 12
@@ -173,8 +177,12 @@ public enum Cropper {
         let core = everyone.isEmpty && abs(angle) >= clearly ? subject?.grown(found?.isExact == true ? -exact : -rough) : nil
         if !allowed(start, core.map { [$0] } ?? keep) { return nil }
 
+        // A face or a body may be found without the feet, so coming closer may not take more of the subject than turning does.
+        let shown = isLevel || everyone.isEmpty ? nil : subject?.within(start)
+
         var chosen = start
-        var chosenScore = score(start) + Proposals.cropMinGain
+        // A photo that is turned to suit two animals is turned for the sake of the closer crop, so any gain will do.
+        var chosenScore = score(start) + (!isLevel && scene.pair != nil ? 0 : Proposals.cropMinGain)
         for step in 0...sizes {
             let scale = largest + (smallest - largest) * Double(step) / Double(sizes)
             for row in 0...places {
@@ -184,6 +192,7 @@ public enum Cropper {
                         width: scale, height: scale
                     )
                     if !allowed(frame, keep) { continue }
+                    if step > 0, let shown, !frame.contains(shown) { continue }
                     // Turning the photo level may cost some clutter, but coming closer than that may not.
                     if step > 0, clutter.contains(where: { frame.overlaps($0) && !frame.contains($0) }) { continue }
                     let score = score(frame)

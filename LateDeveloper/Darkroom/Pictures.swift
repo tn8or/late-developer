@@ -38,6 +38,18 @@ extension Picture {
         try self.init(image)
     }
 
+    /// How far down the camera on the back of an iPhone pointed. Nil for other cameras.
+    static func degreesDown(in file: Data) -> Double? {
+        guard let source = CGImageSourceCreateWithData(file as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let notes = properties[kCGImagePropertyMakerAppleDictionary] as? [String: Any],
+              // Which way the phone was pulled: to the right, up and out of the screen.
+              let pull = notes["8"] as? [Double], pull.count == 3 else { return nil }
+        let length = (pull[0] * pull[0] + pull[1] * pull[1] + pull[2] * pull[2]).squareRoot()
+        // Further from 1 than this, the phone was being swung.
+        return (0.8...1.2).contains(length) ? asin(-pull[2] / length) * 180 / .pi : nil
+    }
+
     func image() throws -> CGImage {
         guard let provider = CGDataProvider(data: Data(rgba) as CFData),
               let image = CGImage(
