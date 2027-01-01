@@ -13,7 +13,8 @@ import java.util.UUID
 /** Where the user is in the app. */
 sealed interface Place {
     data object Front : Place
-    data class Look(val id: String, val review: Review) : Place
+    /** [corrected] are those the user has just said no to in these photos, and who they were. */
+    data class Look(val id: String, val review: Review, val corrected: Map<String, String> = emptyMap()) : Place
     /** The end of a series, which isn't decided on until the user moves on. */
     data class Done(val id: String, val review: Review) : Place
     data object Saving : Place
@@ -305,6 +306,15 @@ class Visit(
 
     fun rename(id: String, name: String) { if (name.isNotBlank()) people.change { it.rename(id, name.trim()) } }
     fun notThem(sighting: String, id: String) = people.change { it.notThem(sighting, id) }
+
+    /** "That isn't Ida" on the photo being looked at, or it is after all. It can be undone until the user moves on. */
+    fun correct(sighting: String, id: String) {
+        val at = now.value as? Place.Look ?: return
+        val isUndone = at.corrected[sighting] == id
+        people.change { if (isUndone) it.isThem(sighting, id) else it.notThem(sighting, id) }
+        now.compareAndSet(at, at.copy(corrected = if (isUndone) at.corrected - sighting else at.corrected + (sighting to id)))
+    }
+
     fun hide(id: String, hidden: Boolean) = room.hide(id, hidden)
 
     /** Deletes one name, or everything and stops looking. He doesn't ask again right away about the one the user just let go of. */

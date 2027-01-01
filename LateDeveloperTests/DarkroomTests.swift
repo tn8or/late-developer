@@ -1932,6 +1932,31 @@ struct PeopleTests {
         #expect(rest == rest.sorted(by: >))
     }
 
+    @Test func aWrongNameIsCorrectedOnThePhotoAndCanBeUndone() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip }), photo = trip.photos[0].photo
+        #expect(await people.here(photo) == nil, "nobody has a name")
+        await people.refresh()
+        people.ask()
+        while case .who(let who) = people.page, who.group != "trip" { await people.notNow() }
+        await people.name("Ida")
+        people.close()
+
+        let here = try #require(await people.here(photo)), one = try #require(people.named(in: here).first)
+        #expect(one.someone.name == "Ida" && !one.isCorrected)
+        await people.correct(one)
+        let corrected = try #require(people.named(in: here).first)
+        #expect(corrected.isCorrected && people.all.who(one.sighting) == nil)
+        await people.correct(corrected)
+        #expect(people.named(in: here).first == one)
+        await people.correct(one)
+        people.leavePhoto()
+        #expect(people.named(in: here).isEmpty)
+        #expect(await darkroom.people?.people.who(one.sighting) == nil, "it is remembered")
+    }
+
     @Test func twoGroupsCanBeTheSameOne() async throws {
         let darkroom = try darkroom(library()), people = try model(darkroom)
         await people.turnOn()

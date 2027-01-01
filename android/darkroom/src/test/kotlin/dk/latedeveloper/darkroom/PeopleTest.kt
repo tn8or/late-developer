@@ -273,6 +273,25 @@ class PeopleTest {
         assertEquals(5, room.people.faces(nougat.id).size)
     }
 
+    @Test fun `that's not them, right on the photo`() = runBlocking {
+        met()
+        visit.ask(); visit.name("Nougat"); visit.back(); visit.back(); visit.back()
+        visit.look()
+        val at = assertIs<Place.Look>(visit.place.value)
+        val photo = at.review.current
+        fun named() = people.named(photo, assertIs<Place.Look>(visit.place.value).corrected)
+        val one = named().single()
+        visit.correct(one.sighting, one.someone.id)
+        assertTrue(named().single().isCorrected)
+        assertNull(people.who(one.sighting))
+        visit.correct(one.sighting, one.someone.id)
+        assertEquals(listOf(one), named())
+        visit.correct(one.sighting, one.someone.id)
+        visit.back()
+        assertTrue(people.named(photo).isEmpty())
+        assertEquals(5, room.people.faces(one.someone.id).size)
+    }
+
     @Test fun `forgetting one name, and everyone`() = runBlocking {
         met()
         visit.ask(); visit.name("Nougat")

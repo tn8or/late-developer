@@ -202,6 +202,12 @@ actor Darkroom {
         return ids
     }
 
+    /// A photo in a find by the name it has on this device, as in the address book. Nil before anyone has a name.
+    func named(_ photo: String) async -> String? {
+        guard let people, await !people.people.known.isEmpty else { return nil }
+        return await localID(photo)
+    }
+
     /// Nil if the photo isn't found in the library.
     private func whenTaken(_ suggestion: Suggestion) -> Int64? {
         suggestion.photos.first.flatMap { localIDs[$0.photo] }.flatMap { taken[$0] }.map { Int64($0.timeIntervalSince1970) }

@@ -246,7 +246,7 @@ private fun Everyone(known: List<Known>, modifier: Modifier, onChoose: (String) 
     }
 
 @Composable
-private fun Portrait(picture: ImageBitmap?, size: Dp, modifier: Modifier = Modifier, edge: Dp = 3.dp) =
+internal fun Portrait(picture: ImageBitmap?, size: Dp, modifier: Modifier = Modifier, edge: Dp = 3.dp) =
     Box(modifier.size(size).clip(CircleShape).background(Color.White).border(edge, Ink, CircleShape)) {
         picture?.let { Image(it, null, Modifier.fillMaxSize().padding(edge).clip(CircleShape), contentScale = ContentScale.Crop) }
     }

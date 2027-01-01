@@ -309,10 +309,31 @@ private fun SideBySide(page: Page.Look, at: MutableFloatState, actions: Actions,
             Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = actions::keepRest), Alignment.Center) {
                 Text(if (page.review.verdicts.isEmpty()) stringResource(R.string.keep_all, inWords(page.review.photos.size)) else stringResource(R.string.keep_rest), color = Color.White, style = body(17.sp, FontWeight.Bold))
             }
+            NamesInPhoto(page, actions)
             if (page.review.kept.any { page.copies[it] == Copy.FAILED }) Note(stringResource(R.string.not_all_saved), Color.White)
         } else {
+            NamesInPhoto(page, actions)
             Note(stringResource(R.string.original_stays), Color.White)
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** Everyone he knows in the photo, each with a button to say that it isn't them. It can be undone for as long as the photo is there. */
+@Composable
+private fun NamesInPhoto(page: Page.Look, actions: Actions) {
+    if (page.named.isEmpty()) return
+    LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(page.named, key = { it.face }) { one ->
+            Row(
+                Modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (one.isCorrected) Yellow else Color.White)
+                    .clickable(role = Role.Button) { actions.correct(one.face, one.id) }.padding(start = 6.dp, end = 14.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                // Two in a photo can have been given the same name.
+                Portrait(one.picture, 36.dp, edge = 2.dp)
+                Text(stringResource(if (one.isCorrected) R.string.look_not_undo else R.string.someone_not, one.name), color = Ink, style = body(16.sp), maxLines = 1)
+            }
         }
     }
 }

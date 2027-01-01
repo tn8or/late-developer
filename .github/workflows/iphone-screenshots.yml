@@ -106,7 +106,7 @@ jobs:
           case $DEVICE in *iPad) slow=2 ;; *) slow=1 ;; esac
           # The first launch after an install is slow.
           shoot log 10 -sampleLog
-          for screen in welcome refused working nothing drying found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries doneSeries more howFar question statistics libraryShape peopleAsk people peopleWho peopleMet peopleWhich peopleSomeone; do
+          for screen in welcome refused working nothing drying found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries lookNamesSeries doneSeries more howFar question statistics libraryShape peopleAsk people peopleWho peopleMet peopleWhich peopleSomeone; do
             # Several photos take longer to develop than one.
             case $screen in *LongSeries) wait=$((45 * slow)) ;; *Series|drying|people*) wait=$((15 * slow)) ;; *) wait=$((6 * slow)) ;; esac
             shoot "$screen" $wait -sample "$screen"

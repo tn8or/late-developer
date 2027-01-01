@@ -70,6 +70,10 @@ private struct SampleView: View {
 
             if screen.hasPrefix("people") { return await model.people?.showSample(screen, darkroom) ?? () }
             if screen == "statistics" { await model.allowStatistics(true) }
+            if screen == "lookNamesSeries", let people = model.people {
+                await people.showSample("people", darkroom)
+                people.close()
+            }
             await model.start()
             guard case .found(let suggestion) = model.screen else { return }
             await model.open(suggestion)

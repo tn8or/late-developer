@@ -364,7 +364,7 @@ private struct Everyone: View {
 }
 
 /// A round picture of a face or an animal.
-private struct Portrait: View {
+struct Portrait: View {
     let face: String?
     let side: CGFloat
     var edge: CGFloat = 3

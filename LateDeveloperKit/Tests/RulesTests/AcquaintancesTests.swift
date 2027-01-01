@@ -41,6 +41,7 @@ struct AcquaintancesTests {
                 case "join": all.join(group: what, to: step[2].text!, only: only)
                 case "leave": all.leave(group: what, only: only)
                 case "wrong": all.notThem(sighting: what, step[2].text!)
+                case "right": all.isThem(sighting: what, step[2].text!)
                 case "notNow": all.notNow(group: what, today: 100)
                 case "never": all.neverAsk(group: what)
                 case "regroup": all.regroup(step[2].object.compactMapValues(\.text), kind: Sighting.Kind(rawValue: what)!)
@@ -67,6 +68,10 @@ struct AcquaintancesTests {
             for (sighting, who) in item["who"].object { #expect(all.who(sighting)?.name == who.text, "\(name): \(sighting)") }
             for (group, names) in item["choices"].object { #expect(all.choices(for: group).map(\.name) == names.texts, "\(name)") }
             for (group, names) in item["likely"].object { #expect(all.likely(for: group).map(\.name) == names.texts, "\(name)") }
+            for (photo, names) in item["named"].object {
+                let corrected = item["corrected"].object.compactMapValues(\.text)
+                #expect(all.named(in: photo, corrected: corrected).map { ($0.isCorrected ? "not " : "") + $0.someone.name } == names.texts, "\(name)")
+            }
             for (group, ids) in item["unnamed"].object { #expect(all.unnamed(in: group).map(\.id) == ids.texts, "\(name)") }
             if !item["with"].isNull { #expect(all.company(in: item["with"]["photos"].texts).map(\.name) == item["with"]["names"].texts, "\(name)") }
             if !item["hidden"].isNull { #expect(all.hiddenPhotos == Set(item["hidden"].texts), "\(name)") }

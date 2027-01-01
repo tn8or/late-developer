@@ -984,6 +984,16 @@
         }
       }
     },
+    "Not %@. Undo" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke %@. Fortryd"
+          }
+        }
+      }
+    },
     "Not all are saved yet. He’ll try again." : {
       "localizations" : {
         "da" : {

@@ -31,7 +31,12 @@ sealed interface Page {
         val strip: Map<String, ImageBitmap> = emptyMap(),
         /** How far the copies of those that are kept are. */
         val copies: Map<String, Copy> = emptyMap(),
-    ) : Page
+        /** Everyone he knows in the photo. */
+        val named: List<Named> = emptyList(),
+    ) : Page {
+        /** [isCorrected] when the user has just said that it isn't them. */
+        data class Named(val face: String, val id: String, val name: String, val picture: ImageBitmap?, val isCorrected: Boolean = false)
+    }
     /** The end of a series. The answers aren't final until the user moves on. */
     data class Done(val id: String, val review: Review) : Page
     data class Saving(val failed: Boolean = false) : Page
@@ -102,6 +107,8 @@ interface Actions {
     fun neverAsk() = Unit
     fun rename(id: String, name: String) = Unit
     fun notThem(face: String, id: String) = Unit
+    /** "That isn't Ida" on the photo being looked at, or it is after all. */
+    fun correct(face: String, id: String) = Unit
     fun hide(id: String, hidden: Boolean) = Unit
     fun openBin() = Unit
     fun look() = Unit
