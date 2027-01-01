@@ -48,10 +48,12 @@ sealed interface Place {
      * goes for the [faces] that are shown, without those that the user has [leftOut]. For a person it goes for the whole group.
      * After it he asks about the groups in [rest]. [number] is which one of them all this is.
      * [before] is the find that comes right after the questions, and [inIt] the groups in it.
+     * [from] is the photo the user tapped someone in, and comes back to.
      */
     data class Who(
         val group: String, val isOnTheWay: Boolean, val faces: List<String>, val leftOut: Set<String> = emptySet(),
         val rest: List<String> = emptyList(), val number: Int = 1, val before: String? = null, val inIt: Set<String> = emptySet(),
+        val from: Look? = null,
     ) : Place {
         /** What he says about the photo they are in: that there is one, that there are several in it, or that it comes now. */
         enum class Hint { ONE, SEVERAL, LAST }
@@ -338,7 +340,7 @@ class Visit(
     }
 
     private fun leave(who: Place.Who) {
-        now.value = if (who.isOnTheWay) Place.Front else Place.People
+        now.value = who.from ?: if (who.isOnTheWay) Place.Front else Place.People
         if (who.before == null) return
         // Closing the questions goes for them all, and then the photo comes anyway.
         people.change { all -> who.rest.fold(all) { rest, group -> rest.notNow(group, room.today) } }
@@ -354,6 +356,16 @@ class Visit(
         val isUndone = at.corrected[sighting] == id
         people.change { if (isUndone) it.isThem(sighting, id) else it.notThem(sighting, id) }
         now.compareAndSet(at, at.copy(corrected = if (isUndone) at.corrected - sighting else at.corrected + (sighting to id)))
+    }
+
+    /** The user wants to say who someone in the photo being looked at is. Afterwards they are back at the photo. */
+    fun askAbout(sighting: String) {
+        val at = now.value as? Place.Look ?: return
+        val one = people.all.value.strangers(at.review.current, at.corrected).find { it.sighting == sighting } ?: return
+        val who = question(listOf(one.group), isOnTheWay = true) ?: return
+        // Others that look like an animal with a name may not be the same one, so then it is only about this one.
+        val others = if (one.likely.isEmpty()) who.faces - sighting else emptyList()
+        now.compareAndSet(at, who.copy(faces = (listOf(sighting) + others).take(MOST_ASKED), from = at))
     }
 
     fun hide(id: String, hidden: Boolean) = room.hide(id, hidden)
@@ -386,11 +398,12 @@ class Visit(
     }
 
     /** The app is in sight. */
-    fun arrive() { isAway = false }
+    fun arrive() { isAway = false; room.isVisited = true }
 
     /** The app is out of sight. A series that was gone through counts. The next visit may begin with another find. */
     suspend fun leave() {
         isAway = true
+        room.isVisited = false
         onFront = null
         if (now.value is Place.Done) finish()
     }

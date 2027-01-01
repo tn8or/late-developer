@@ -6,6 +6,7 @@ import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.darkroom.Words
+import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Freedom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -18,7 +19,7 @@ sealed interface Page {
     /** [hasStarted] when at least one photo in the library has been looked at. */
     data class Nothing(val inBin: Int = 0, val hasStarted: Boolean = true) : Page
     /** The next find is ready, but has to wait for its time. */
-    data class Drying(val inBin: Int = 0, val line: List<Hanging> = emptyList()) : Page {
+    data class Drying(val inBin: Int = 0, val line: List<Hanging> = emptyList(), val mood: DarkroomTime.Mood = DarkroomTime.Mood.ORDINARY) : Page {
         /** [clarity] goes from 0, too dark to make out, to 1, developed. */
         data class Hanging(val picture: ImageBitmap, val clarity: Double)
     }
@@ -34,9 +35,13 @@ sealed interface Page {
         val copies: Map<String, Copy> = emptyMap(),
         /** Everyone he knows in the photo. */
         val named: List<Named> = emptyList(),
+        /** Those he would like to know. */
+        val strangers: List<Stranger> = emptyList(),
     ) : Page {
         /** [isCorrected] when the user has just said that it isn't them. */
         data class Named(val face: String, val id: String, val name: String, val picture: ImageBitmap?, val isCorrected: Boolean = false)
+        /** [likely] when there is only one name it can be. */
+        data class Stranger(val face: String, val likely: String?, val picture: ImageBitmap?)
     }
     /** The end of a series. The answers aren't final until the user moves on. */
     data class Done(val id: String, val review: Review) : Page
@@ -112,6 +117,7 @@ interface Actions {
     fun notThem(face: String, id: String) = Unit
     /** "That isn't Ida" on the photo being looked at, or it is after all. */
     fun correct(face: String, id: String) = Unit
+    fun askAbout(face: String) = Unit
     fun hide(id: String, hidden: Boolean) = Unit
     fun openBin() = Unit
     fun look() = Unit

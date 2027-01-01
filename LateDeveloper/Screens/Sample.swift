@@ -173,7 +173,7 @@ private struct SampleLibrary: PhotoLibrary {
             }
         }
         for number in 0..<decided { if let old = Suggestion.binned("old-\(number)", now: .now - 2 * 86_400) { try store.save(old) } }
-        if hasJustShown, let shown = Suggestion.binned("today", now: .now - 5 * 3_600) { try store.save(shown) }
+        if hasJustShown, let shown = Suggestion.binned("earlier", now: .now - 5 * 3_600) { try store.save(shown) }
         return try Darkroom(
             folder: folder, library: self, eyes: VisionEyes(), seed: 1,
             people: AddressBook(folder: folder.appending(path: "people"), recogniser: SampleRecogniser())

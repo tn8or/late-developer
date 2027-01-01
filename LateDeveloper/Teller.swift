@@ -24,20 +24,21 @@ struct TellingPlan: Codable, Equatable {
             planned = nil
         }
         let next = onlyOnce && next == toldAbout ? nil : next
-        // It is on its way already, and moving it could put it off for ever. Only what it says may change.
-        if let time = planned, let next, time >= opens {
+        let earliest = Moment(seconds: max(now.seconds, opens), offset: now.offset)
+        let time = Notifier.time(now: earliest, lastNotified: lastTold, hasSomethingReady: next != nil).map { max($0, now.seconds + 2) }
+        // It is on its way already, and putting it off could go on for ever. What it says may change, and it may come sooner.
+        if let planned, let next, planned >= opens, planned <= time ?? .max {
             if next == plannedAbout { return .keep }
             plannedAbout = next
-            return .tell(at: time)
+            return .tell(at: planned)
         }
-        let earliest = Moment(seconds: max(now.seconds, opens), offset: now.offset)
-        guard let time = Notifier.time(now: earliest, lastNotified: lastTold, hasSomethingReady: next != nil) else {
+        guard let time else {
             defer { planned = nil }
             return planned == nil ? .keep : .cancel
         }
-        planned = max(time, now.seconds + 2)
+        planned = time
         plannedAbout = next
-        return .tell(at: planned!)
+        return .tell(at: time)
     }
 }
 

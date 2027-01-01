@@ -74,6 +74,12 @@ class AcquaintancesTest {
             val corrected = case.obj("corrected")?.mapValues { it.value.text }.orEmpty()
             named.keys.forEach { photo -> assertEquals(name, named.list(photo).map { it.text }, all.named(photo, corrected).map { (if (it.isCorrected) "not " else "") + it.someone.name }) }
         }
+        case.obj("strangers")?.let { strangers ->
+            val corrected = case.obj("corrected")?.mapValues { it.value.text }.orEmpty()
+            strangers.keys.forEach { photo ->
+                assertEquals(name, strangers.list(photo).map { one -> (one as JsonArray).map { it.text } }, all.strangers(photo, corrected).map { one -> listOf(one.sighting) + one.likely.map { it.name } })
+            }
+        }
         case.obj("unnamed")?.let { unnamed -> unnamed.keys.forEach { group -> assertEquals(name, unnamed.list(group).map { it.text }, all.unnamed(group).map { it.id }) } }
         case.obj("with")?.let { with -> assertEquals(name, with.list("names").map { it.text }, all.company(with.list("photos").map { it.text }).map { it.name }) }
         if ("hidden" in case) assertEquals(name, case.list("hidden").map { it.text }.toSet(), all.hiddenPhotos)

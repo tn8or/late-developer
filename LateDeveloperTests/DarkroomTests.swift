@@ -414,7 +414,7 @@ struct DarkroomTests {
         #expect(trip.allSatisfy { seen[$0.id] != nil })
     }
 
-    @Test func theNextFindWaitsUntilTomorrowAndNewPhotosGoFirst() async throws {
+    @Test func theNextFindWaitsAndNewPhotosGoFirst() async throws {
         let clock = TestClock(noon), library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { clock.time })
         await darkroom.work()
@@ -429,12 +429,31 @@ struct DarkroomTests {
 
         // Enough is waiting, but these were taken since last time.
         await library.take((1...3).map { LibraryPhoto(id: "new-\($0)", taken: noon + Double($0) * 3_600) })
-        clock.time = noon + 86_400
+        clock.time = noon + 2 * 86_400   // he may skip a day
         await darkroom.work()
-        let tomorrow = try #require(await darkroom.upcoming())
-        #expect(tomorrow.isOpen)
-        #expect(tomorrow.suggestion.photos.first?.photo.contains("new-") == true)
+        let later = try #require(await darkroom.upcoming())
+        #expect(later.isOpen)
+        #expect(later.suggestion.photos.first?.photo.contains("new-") == true)
         #expect(await darkroom.suggestions.count { $0.photos.contains { $0.photo.contains("new-") } } == 1, "one is enough")
+    }
+
+    @Test func aFullRollOfFilmBringsTheNextFindTheSameDay() async throws {
+        let clock = TestClock(noon), library = FakeLibrary(library())
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { clock.time })
+        await darkroom.work()
+        let first = try #require(await darkroom.upcoming()).suggestion
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+        await library.take((1...24).map { LibraryPhoto(id: "shot-\($0)", taken: noon + Double($0) * 60, isScreenshot: $0 == 24) })
+        clock.time = noon + 3_600
+        await darkroom.work()
+        #expect(await darkroom.upcoming()?.mood != .film, "a screenshot isn't on the roll")
+        await library.take([LibraryPhoto(id: "last", taken: noon + 1_800)])
+        await darkroom.work()
+        let drying = try #require(await darkroom.upcoming())
+        #expect(drying.mood == .film && !drying.isOpen)
+        clock.time = noon + 4 * 3_600
+        #expect(await darkroom.upcoming()?.isOpen == true)
     }
 
     @Test @MainActor func theFindOnTheFirstScreenStaysWhenOneWithNewerPhotosGetsReady() async throws {
@@ -1318,6 +1337,15 @@ extension DarkroomTests {
         try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
     }
 
+    @Test(arguments: [(0, "Found one from today."), (1, "Found one from yesterday."), (2, "Found one from the day before yesterday."), (3, "Found one from this month.")])
+    func aPhotoFromTheLibraryIsToldByItsDay(days: Int, title: String) async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 1_800, latitude: nil, longitude: nil)])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon + Double(days) * 86_400 })
+        let find = Suggestion(id: "find", kind: .single, photos: ["cloud:a"], now: Int64(noon.timeIntervalSince1970), device: "test")
+        #expect(await darkroom.found(find).title == title)
+        #expect(await darkroom.found(find, inNotification: true).title == "Found one from this month.")
+    }
+
     @Test func readsWhenAPhotoWasTaken() throws {
         #expect(dateTaken(of: try file(of: "a", taken: "2026:12:26 12:00:00")) == noon)
         #expect(dateTaken(of: try file(of: "a", taken: nil)) == nil)
@@ -2025,7 +2053,8 @@ struct PeopleTests {
         await people.turnOn()
         await darkroom.work()
         let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip }), photo = trip.photos[0].photo
-        #expect(await people.here(photo) == nil, "nobody has a name")
+        let nobody = try #require(await people.here(photo))
+        #expect(people.named(in: nobody).isEmpty, "nobody has a name")
         await people.refresh()
         people.ask()
         while case .who(let who) = people.page, who.group != "trip" { await people.notNow() }
@@ -2043,6 +2072,37 @@ struct PeopleTests {
         people.leavePhoto()
         #expect(people.named(in: here).isEmpty)
         #expect(await darkroom.people?.people.who(one.sighting) == nil, "it is remembered")
+    }
+
+    @Test func oneMoreRoundKnowsWhoIsInThePhotoBeforeItIsShown() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        guard case .found(let id) = await darkroom.oneMoreRound() else { Issue.record("found nothing"); return }
+        let find = try #require(await darkroom.suggestions.first { $0.id == id })
+        await people.refresh()
+        for photo in find.photos {
+            let here = try #require(await people.here(photo.photo))
+            #expect(people.all.sightings.first { $0.photo == here }?.group != nil)
+        }
+        #expect(people.all.sightings.count == find.photos.count, "the others can wait")
+    }
+
+    @Test func someoneNewIsNamedRightOnThePhoto() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        let here = try #require(await people.here(trip.photos[0].photo)), one = try #require(people.strangers(in: here).first)
+        people.ask(about: one)
+        guard case .who(let who) = people.page else { Issue.record("\(people.page)"); return }
+        #expect(people.isAsking && who.faces.first == one.sighting)
+        await people.notNow()
+        #expect(!people.isAsking && people.strangers(in: here) == [one], "it can still be tapped")
+        people.close()
+        people.ask(about: one)
+        await people.name("Ida")
+        #expect(await !people.goOn() && !people.isAsking)
+        #expect(people.strangers(in: here).isEmpty && people.named(in: here).map(\.someone.name) == ["Ida"])
     }
 
     @Test func twoGroupsCanBeTheSameOne() async throws {

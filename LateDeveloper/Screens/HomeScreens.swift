@@ -99,7 +99,7 @@ struct DryingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .quiet, title: Text("The next one is hanging up to dry."), line: Text("He won’t be rushed."), mayStandBeside: false) {
+        Stage(room: .quiet, title: Text("The next one is hanging up to dry."), line: mood, mayStandBeside: false) {
             VStack(spacing: 8) {
                 DryingLine(model: model).padding(.horizontal, -24)
                 BigDodge(mood: .asleep, height: 300)
@@ -113,6 +113,17 @@ struct DryingScreen: View {
                 try? await Task.sleep(for: .seconds(60))
                 await model.refresh()
             }
+        }
+    }
+}
+
+private extension DryingScreen {
+    var mood: Text {
+        switch model.mood {
+        case .ordinary: Text("He won’t be rushed.")
+        case .lazy: Text("He can’t be bothered today. New photos would cheer him up.")
+        case .good: Text("He’s in a good mood. It won’t be long.")
+        case .film: Text("You’ve filled a roll of film. It won’t be long.")
         }
     }
 }

@@ -11,6 +11,9 @@
     <string name="nothing_line">Han prøver igen, næste gang du lader.</string>
     <string name="drying_title">Det næste hænger til tørre.</string>
     <string name="drying_line">Han lader sig ikke skynde på.</string>
+    <string name="drying_lazy">Han gider ikke i dag. Nye billeder hjælper på humøret.</string>
+    <string name="drying_good">Han er i godt humør. Det varer ikke længe.</string>
+    <string name="drying_film">Du har fyldt en hel film. Det varer ikke længe.</string>
     <!-- Before the first time on the charger -->
     <string name="not_started_title">Han er ikke gået i gang endnu.</string>
     <string name="not_started_line">Sæt laderen til, så kigger han dine billeder igennem.</string>

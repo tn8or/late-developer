@@ -401,6 +401,16 @@
         }
       }
     },
+    "He can’t be bothered today. New photos would cheer him up." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han gider ikke i dag. Nye billeder hjælper på humøret."
+          }
+        }
+      }
+    },
     "He can’t make that out." : {
       "localizations" : {
         "da" : {
@@ -587,6 +597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Han har kigget %1$@ af %2$@ billeder igennem."
+          }
+        }
+      }
+    },
+    "He’s in a good mood. It won’t be long." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han er i godt humør. Det varer ikke længe."
           }
         }
       }
@@ -2420,6 +2440,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ja, åbn den"
+          }
+        }
+      }
+    },
+    "You’ve filled a roll of film. It won’t be long." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har fyldt en hel film. Det varer ikke længe."
           }
         }
       }

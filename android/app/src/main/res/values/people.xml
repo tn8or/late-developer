@@ -41,6 +41,7 @@
     <string name="someone_faces">Tap one that isn’t %1$s.</string>
     <string name="someone_not">That isn’t %1$s</string>
     <string name="look_not_undo">Not %1$s. Undo</string>
+    <string name="look_is_it">Is it %1$s?</string>
     <string name="someone_face">Picture %1$d</string>
     <string name="someone_hide">Don’t show photos with %1$s</string>
     <string name="someone_show">Show photos with %1$s again</string>

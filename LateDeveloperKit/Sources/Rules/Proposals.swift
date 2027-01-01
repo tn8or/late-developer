@@ -40,6 +40,18 @@ public enum Proposals {
     public static let maxWaiting = 14
     /// At least this long from one find to the next, also when a new day begins.
     public static let darkroomHours = 8
+    /// The same when he brings another on the same day.
+    public static let soonHours = 4
+    /// Shown in one day, at most.
+    public static let findsADay = 2
+    /// How often he brings another the same day, and how often he skips one. Out of 1.
+    public static let moodGood = 0.15
+    public static let moodLazy = 0.25
+    /// Photos on a roll of film. A full one brings the next find the same day, and this many get him up on a lazy day.
+    public static let filmPhotos = 24
+    public static let filmWakes = 12
+    /// Photos no further apart than this are one burst, and count as one.
+    public static let burstSeconds = 2
     public static let expireDays = 30
     public static let undoDays = 30
     public static let returnDays = 365
@@ -63,7 +75,9 @@ public enum Proposals {
         "cropMinAreaLost": cropMinAreaLost, "cropMinGain": cropMinGain,
         "straightenMin": straightenMin, "straightenMax": straightenMax,
         "uprightMin": uprightMin, "uprightMax": uprightMax, "maxWaiting": Double(maxWaiting),
-        "darkroomHours": Double(darkroomHours), "expireDays": Double(expireDays), "undoDays": Double(undoDays), "returnDays": Double(returnDays),
+        "darkroomHours": Double(darkroomHours), "soonHours": Double(soonHours), "findsADay": Double(findsADay),
+        "moodGood": moodGood, "moodLazy": moodLazy, "filmPhotos": Double(filmPhotos), "filmWakes": Double(filmWakes),
+        "burstSeconds": Double(burstSeconds), "expireDays": Double(expireDays), "undoDays": Double(undoDays), "returnDays": Double(returnDays),
         "quietFromHour": Double(quietFromHour), "quietToHour": Double(quietToHour),
         "statisticsAskAfter": Double(statisticsAskAfter), "settingsAtOnce": Double(settingsAtOnce), "statisticsDays": Double(statisticsDays),
     ]

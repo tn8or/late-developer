@@ -36,7 +36,7 @@ struct LookScreen: View {
         Stage(room: .looking, title: title, isWide: true) {
             if let photo, let recipe = photo.recipe {
                 Compare(
-                    photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, isSeries: isSeries, hasNames: !named.isEmpty,
+                    photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, isSeries: isSeries, hasNames: hasNames,
                     name: name,
                     position: Binding { position } set: { dragged = $0 }
                 ) { closeUp = $0 }
@@ -66,8 +66,8 @@ struct LookScreen: View {
                 .buttonStyle(TextButton())
                 .disabled(isChecking)
             }
-            if let people = model.people, !named.isEmpty {
-                NamesInPhoto(named: named, people: people) { words = await model.found(suggestion) }
+            if let people = model.people, hasNames {
+                NamesInPhoto(named: named, strangers: strangers, people: people) { words = await model.found(suggestion) }
             }
             note.font(.small).frame(maxWidth: .infinity)
         }
@@ -103,6 +103,7 @@ struct LookScreen: View {
         } message: { _ in
             Text("He works on top of your edit, but you can’t get that edit back afterwards. “Revert to Original” in Photos goes all the way back to the camera’s photo.")
         }
+        .onChange(of: model.people?.isAsking) { Task { words = await model.found(suggestion) } }   // someone may have a name now
         .onDisappear { model.people?.leavePhoto() }
         .accessibilityAction(.escape) { Task { await model.close() } }
         .closeUp(of: $closeUp, model: model)
@@ -114,6 +115,8 @@ struct LookScreen: View {
     }
 
     private var named: [Acquaintances.Named] { here.flatMap { model.people?.named(in: $0) } ?? [] }
+    private var strangers: [Acquaintances.Stranger] { here.flatMap { model.people?.strangers(in: $0) } ?? [] }
+    private var hasNames: Bool { !named.isEmpty || !strangers.isEmpty }
 
     private var note: Text {
         if !model.failedCopies.isEmpty { return Text("Not all are saved yet. He’ll try again.") }
@@ -240,8 +243,10 @@ struct LookScreen: View {
 }
 
 /// Everyone he knows in the photo, each with a button to say that it isn't them. It can be undone for as long as the photo is there.
+/// Then those he would like to know.
 private struct NamesInPhoto: View {
     let named: [Acquaintances.Named]
+    let strangers: [Acquaintances.Stranger]
     let people: PeopleModel
     let hasChanged: () async -> Void
 
@@ -255,26 +260,38 @@ private struct NamesInPhoto: View {
                             await hasChanged()
                         }
                     } label: {
-                        HStack(spacing: 8) {
-                            // Two in a photo can have been given the same name.
-                            Portrait(face: one.sighting, side: 36, edge: 2, people: people)
-                            one.isCorrected ? Text("Not \(one.someone.name). Undo") : Text("That isn’t \(one.someone.name)")
-                        }
-                        .font(.small)
-                        .lineLimit(1)
-                        .foregroundStyle(Color.ink)
-                        .padding(.leading, 6)
-                        .padding(.trailing, 14)
-                        .frame(minHeight: 48)
-                        .background(one.isCorrected ? Color.sunny : .white, in: .capsule)
-                        .contentShape(.capsule)
+                        label(
+                            one.sighting, one.isCorrected ? Text("Not \(one.someone.name). Undo") : Text("That isn’t \(one.someone.name)"),
+                            fill: one.isCorrected ? .sunny : .white
+                        )
                     }
-                    .buttonStyle(.plain)
+                }
+                ForEach(strangers, id: \.sighting) { one in
+                    Button { people.ask(about: one) } label: {
+                        label(one.sighting, one.likely.count == 1 ? Text("Is it \(one.likely[0].name)?") : Text("Who is this?"), fill: .sunny)
+                    }
                 }
             }
+            .buttonStyle(.plain)
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+
+    /// With the face, because two in a photo can have been given the same name.
+    private func label(_ face: String, _ text: Text, fill: Color) -> some View {
+        HStack(spacing: 8) {
+            Portrait(face: face, side: 36, edge: 2, people: people)
+            text
+        }
+        .font(.small)
+        .lineLimit(1)
+        .foregroundStyle(Color.ink)
+        .padding(.leading, 6)
+        .padding(.trailing, 14)
+        .frame(minHeight: 48)
+        .background(fill, in: .capsule)
+        .contentShape(.capsule)
     }
 }
 

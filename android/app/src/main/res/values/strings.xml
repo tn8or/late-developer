@@ -11,6 +11,9 @@
     <string name="nothing_line">He’ll have another go next time you charge.</string>
     <string name="drying_title">The next one is hanging up to dry.</string>
     <string name="drying_line">He won’t be rushed.</string>
+    <string name="drying_lazy">He can’t be bothered today. New photos would cheer him up.</string>
+    <string name="drying_good">He’s in a good mood. It won’t be long.</string>
+    <string name="drying_film">You’ve filled a roll of film. It won’t be long.</string>
     <!-- Before the first time on the charger -->
     <string name="not_started_title">He hasn’t started yet.</string>
     <string name="not_started_line">Put the phone on its charger, and he’ll go through your photos.</string>

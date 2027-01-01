@@ -274,6 +274,24 @@
       "corrected": {"g1-1": "Ida"}, "named": {"p1": ["not Ida"], "p2": ["Ida"]}
     },
     {
+      "name": "on a photo, those seen often enough can get a name, and an animal that looks like one with a name",
+      "seen": {"g1": ["animal", "p1", "p2"], "g2": ["animal", "p1", "p3", "p4", "p5", "p6"], "g3": ["person", "p1", "p2", "p3", "p4", "p5"], "g4": ["person", "p1"], "g5": ["animal", "p1"]},
+      "steps": [["name", "g1", "Nougat", ["g1-2"]], ["notNow", "g2"]],
+      "strangers": {"p1": [["g3-1"], ["g1-1", "Nougat"], ["g2-1"]], "p2": [["g3-2"]], "p7": []}
+    },
+    {
+      "name": "on a photo, nobody is asked about whom the user doesn't want to remember, or who was just corrected",
+      "seen": {"g1": ["animal", "p1", "p2"], "g2": ["animal", "p1", "p3", "p4", "p5", "p6"], "g3": ["person", "p1", "p2", "p3", "p4", "p5"]},
+      "steps": [["name", "g1", "Nougat"], ["wrong", "g1-1", "Nougat"], ["never", "g2"], ["name", "g3", "Ida"]],
+      "corrected": {"g1-1": "Nougat"}, "strangers": {"p1": [], "p3": []}
+    },
+    {
+      "name": "on a photo, a name the user said no to isn't suggested again",
+      "seen": {"g1": ["animal", "p1", "p2", "p3"]},
+      "steps": [["name", "g1", "Nougat", ["g1-1", "g1-2"]], ["wrong", "g1-1", "Nougat"]],
+      "strangers": {"p1": [], "p2": [], "p3": [["g1-3", "Nougat"]]}
+    },
+    {
       "name": "an animal keeps its name when the groups are made again, and gives it to nobody else",
       "seen": {"g1": ["animal", "p1", "p2"], "g2": ["animal", "p3"]},
       "steps": [["name", "g1", "Nougat"], ["regroup", "animal", {"g1-1": "x", "g1-2": "x", "g2-1": "x"}]],

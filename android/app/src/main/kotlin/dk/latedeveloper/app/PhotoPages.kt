@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.sp
 import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.rules.Caption
+import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Freedom
 import kotlinx.coroutines.delay
 
@@ -237,7 +238,13 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
 /** The next few finds hang on a line and slowly clear up. The next one comes first and is the clearest. */
 @Composable
 private fun DryingPage(page: Page.Drying, actions: Actions) = Ground(Mint, Color(0xFF6FC4BA), { Corner(page.inBin, Ink, actions) }) {
-    Heading(stringResource(R.string.drying_title), stringResource(R.string.drying_line), Ink)
+    val line = when (page.mood) {
+        DarkroomTime.Mood.ORDINARY -> R.string.drying_line
+        DarkroomTime.Mood.LAZY -> R.string.drying_lazy
+        DarkroomTime.Mood.GOOD -> R.string.drying_good
+        DarkroomTime.Mood.FILM -> R.string.drying_film
+    }
+    Heading(stringResource(R.string.drying_title), stringResource(line), Ink)
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp, bottom = 12.dp)) {
         val print = minOf(124.dp, (maxWidth - 80.dp) / 3, maxHeight * 0.4f)
         if (page.line.isNotEmpty()) {
@@ -322,23 +329,30 @@ private fun SideBySide(page: Page.Look, at: MutableFloatState, actions: Actions,
     }
 }
 
-/** Everyone he knows in the photo, each with a button to say that it isn't them. It can be undone for as long as the photo is there. */
+/** Everyone he knows in the photo, each with a button to say that it isn't them. It can be undone for as long as the photo is there. Then those he would like to know. */
 @Composable
 private fun NamesInPhoto(page: Page.Look, actions: Actions) {
-    if (page.named.isEmpty()) return
+    if (page.named.isEmpty() && page.strangers.isEmpty()) return
     LazyRow(Modifier.fillMaxWidth().padding(top = 10.dp), contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(page.named, key = { it.face }) { one ->
-            Row(
-                Modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (one.isCorrected) Yellow else Color.White)
-                    .clickable(role = Role.Button) { actions.correct(one.face, one.id) }.padding(start = 6.dp, end = 14.dp),
-                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-            ) {
-                // Two in a photo can have been given the same name.
-                Portrait(one.picture, 36.dp, edge = 2.dp)
-                Text(stringResource(if (one.isCorrected) R.string.look_not_undo else R.string.someone_not, one.name), color = Ink, style = body(16.sp), maxLines = 1)
-            }
+            val text = stringResource(if (one.isCorrected) R.string.look_not_undo else R.string.someone_not, one.name)
+            FaceButton(one.picture, text, if (one.isCorrected) Yellow else Color.White) { actions.correct(one.face, one.id) }
+        }
+        items(page.strangers, key = { it.face }) { one ->
+            val text = one.likely?.let { stringResource(R.string.look_is_it, it) } ?: stringResource(R.string.who_title)
+            FaceButton(one.picture, text, Yellow) { actions.askAbout(one.face) }
         }
     }
+}
+
+/** With the face, because two in a photo can have been given the same name. */
+@Composable
+private fun FaceButton(picture: ImageBitmap?, text: String, fill: Color, onClick: () -> Unit) = Row(
+    Modifier.heightIn(min = 48.dp).clip(CircleShape).background(fill).clickable(role = Role.Button, onClick = onClick).padding(start = 6.dp, end = 14.dp),
+    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+) {
+    Portrait(picture, 36.dp, edge = 2.dp)
+    Text(text, color = Ink, style = body(16.sp), maxLines = 1)
 }
 
 @Composable

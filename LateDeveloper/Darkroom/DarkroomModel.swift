@@ -120,6 +120,9 @@ final class DarkroomModel {
     /// What hangs up to dry until the next find's time comes.
     var line: [DarkroomTime.Hanging] { upcoming?.line ?? [] }
 
+    /// Why the next find comes when it does.
+    var mood: DarkroomTime.Mood { upcoming?.mood ?? .ordinary }
+
     /// Turned down lately enough to take back, newest first.
     var binned: [Suggestion] {
         let now = Int64(Date.now.timeIntervalSince1970)
@@ -206,6 +209,8 @@ final class DarkroomModel {
         entry.detail = await darkroom.work { step in
             await tally.add(step)
             await self.refresh()
+            // The photo on the screen may be one of them.
+            if step == .met, await self.openID != nil { await self.people?.refresh() }
         }
         let end = Date.now
         entry.beat(at: end, state: .current(), interval: end.timeIntervalSince(entry.start))

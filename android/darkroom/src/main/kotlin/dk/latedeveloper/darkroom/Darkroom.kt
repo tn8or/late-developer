@@ -159,6 +159,10 @@ class Darkroom(
     val copies: StateFlow<Map<String, Map<String, Copy>>> = copiesNow.asStateFlow()
     private val running = Mutex()
 
+    /** Whether the user is in the app and may be shown a find at any moment. */
+    @Volatile var isVisited = false
+        internal set
+
     private val now get() = clock().seconds
     private val taste get() = Taste(notes.current.taste)
 
@@ -198,6 +202,7 @@ class Darkroom(
                 return hasSeenAll
             }
             shelf.add(next)
+            meetInFinds()
             for (photo in next.photos) if (develop(shelf[next.id] ?: break, photo.photo)) onStep(Step.DEVELOPED)
             // Without any photo that could be developed it is gone, and there may be another.
             if (shelf[next.id]?.isReady(now) == true) { round.complete(Round.Found(next.id)); return true }
@@ -211,6 +216,7 @@ class Darkroom(
         shelf.all.value.forEach { suggestion -> shelf.change(suggestion.id) { it.expired(now) } }
         letGo()
         if (photos == null) return
+        count(photos)
         // An empty library is more likely one that can't be seen right now. Nothing is thrown away because of it.
         if (photos.isEmpty()) { askedRound?.complete(Round.Nothing); return }
         tidy(photos)
@@ -229,6 +235,8 @@ class Darkroom(
             currentCoroutineContext().ensureActive()
             if (workOnRound(random, hasSeenAll = unseen.isEmpty(), onStep) && onlyRound) return
             if (onlyRound) continue
+            // In the background the photos matter most.
+            if (isVisited) meetInFinds()
             val developed = developNext(random, hasSeenAll = unseen.isEmpty(), hasSeenNew = unseen.none { it.addedAt > since }, onStep)
             if (!developed && unseen.isEmpty()) break
         }
@@ -237,10 +245,20 @@ class Darkroom(
 
     // The people and animals
 
+    /** Those in the finds first, so he can ask or say who it is when they are shown. */
+    private suspend fun meetInFinds() {
+        if (!people.isOn) return
+        meetThose(shelf.all.value.filter { it.state == State.WAITING && it.kind != Kind.ASKED }.flatMap { it.photos }.mapNotNull { original(it.photo) })
+    }
+
     /** Finds out who is in the photos, if the user has said yes. */
     private suspend fun meet(photos: List<LibraryPhoto>) {
         if (!people.isOn) return
         people.keepOnly(looked.all.mapTo(HashSet()) { it.key })
+        meetThose(photos)
+    }
+
+    private suspend fun meetThose(photos: List<LibraryPhoto>) {
         val unmet = photos.mapNotNull { photo ->
             val seen = looked[photo.mediaId]?.takeIf { !it.isBroken && !it.isScreenshot && !it.isOfScreen } ?: return@mapNotNull null
             if (people.hasSeen(seen.key, photo.modified)) null else seen.key to photo
@@ -297,16 +315,36 @@ class Darkroom(
     val hasStarted: Boolean get() = looked.all.any { it.mediaId >= 0 }
 
     /** What the user meets first, if anything is ready. */
-    fun next(): Suggestion? = Front.next(shelf.all.value, clock(), ::waits, ::takenAt)
+    fun next(): Suggestion? = Front.next(shelf.all.value, clock(), film, ::waits, ::takenAt)
 
     /** This one, if it can still be on the front page. */
     fun still(id: String): Suggestion? = shelf[id]?.takeIf { it.state == State.SHOWN || it.isReady(now) }
 
     /** Whether the next find is ready, but has to wait for its time. */
-    val isDrying: Boolean get() = DarkroomTime.next(shelf.all.value, clock(), ::waits, ::takenAt)?.let { it.opens > now } == true
+    val isDrying: Boolean get() = upcoming?.let { it.opens > now } == true
+
+    /** Why the next find comes when it does. */
+    val mood: DarkroomTime.Mood get() = upcoming?.mood ?: DarkroomTime.Mood.ORDINARY
+
+    private val upcoming get() = DarkroomTime.next(shelf.all.value, clock(), film, ::waits, ::takenAt)
+
+    /** When each photo in the library was taken, without screenshots. As it was at [countedAt]. */
+    @Volatile private var exposures: List<Long> = emptyList()
+    @Volatile private var countedAt = 0L
+    private val film get() = DarkroomTime.film(shelf.all.value, clock(), exposures)
+
+    private fun count(photos: List<LibraryPhoto>) {
+        exposures = photos.filter { !it.isScreenshot }.map { it.addedAt }
+        countedAt = now
+    }
+
+    /** Looks for new photos, which bring the next find sooner. At most once a minute. */
+    suspend fun countFilm() {
+        if (now - countedAt !in 0 until 60) library.photos()?.let(::count)
+    }
 
     /** What hangs up to dry meanwhile, the next one first. */
-    fun line(): List<DarkroomTime.Hanging> = DarkroomTime.line(shelf.all.value, clock(), ::waits, ::takenAt)
+    fun line(): List<DarkroomTime.Hanging> = DarkroomTime.line(shelf.all.value, clock(), film, ::waits, ::takenAt)
 
     /** Whether there are more new faces in it than he may still ask about today. */
     private fun waits(item: Suggestion): Boolean = item.kind != Kind.ASKED && people.all.value.mustWait(photos(item), today)
@@ -425,7 +463,7 @@ class Darkroom(
     /** What to notify the user of now, or null. Asking counts as telling. Never with names, because others can see the screen. */
     fun tell(language: Language): Words? {
         // Whoever asked for a photo knows about it.
-        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, clock(), ::waits, ::takenAt) ?: return null
+        val next = Front.next(shelf.all.value.filter { it.kind != Kind.ASKED }, clock(), film, ::waits, ::takenAt) ?: return null
         val isNews = next.state == State.WAITING && next.id != notes.current.lastTold
         val time = Notifier.time(clock(), notes.current.lastNotified, isNews)
         if (time == null || time > now) return null

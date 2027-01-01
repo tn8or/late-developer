@@ -40,7 +40,7 @@ To look at it, run the *iPhone screenshots* workflow with an iPad chosen, uprigh
 
 The Mac app is built from the same target as the iPhone app, so a new screen or rule is in both. You need macOS 27. In Xcode, choose *My Mac* and run it.
 
-Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power, and takes it easy: at most one new suggestion a day, never more than three waiting (four if one has a photo taken since last time), and five minutes at a time with a big library (`Darkroom/Pace.swift`). When a find is shown is the same on all devices: one a day, and what was photographed since last time first (`DarkroomTime` in the shared rules). Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
+Dodge sits in the menu bar and carries on when the window is closed. He looks in about every half hour, only when the Mac is on power, and takes it easy: at most one new suggestion a day, never more than three waiting (four if one has a photo taken since last time), and five minutes at a time with a big library (`Darkroom/Pace.swift`). When a find is shown is the same on all devices (`DarkroomTime` in the shared rules): most often the next day, but his mood may skip a day or bring a second one, and a full roll of 24 photos brings the next one the same day. What was photographed since last time goes first. Turn on *Open at login* in his menu if he should start by himself. The log is under *More*, and its CSV shows whether the Mac was locked during a run.
 
 To have a photo developed right away, open it in Finder with *Open With* and Late Developer. The app may only read that one file, works on a private copy, and never changes or deletes the file. What you keep is added to Photos. If the app recognises the photo, it works from the one in your library instead.
 
@@ -107,6 +107,7 @@ The app can learn who is in the photos, under *People and animals*. That is unde
 - **When he asks:** at most five a day by himself, those in most photos first, and the rest the next day. No answer counts as *not now*, and then he waits a month. All of them can always be named from the page.
 - **Names before the photo:** once someone has a name, he asks about the new faces in a find right before he shows it. With more of them than he may ask about that day, another find comes first. Asked is enough, whatever the answer was, and a find is never held back when there is no other.
 - **That isn't Ida:** under before and after there is a button for everyone he knows in the photo. He remembers the answer, and it can be undone until you move on.
+- **Who is this?** is there too, for those he has seen in at least five photos. For an animal that looks like one with a name it says *Is it Nougat?*
 - **You know them already** joins a new look to someone who has a name.
 - Photos with someone you don't want to see are not suggested.
 - **The line about a photo or a trip** names up to three who are in at least half of the photos: "Found that trip with Ida, Tom and Nougat from last July." Notifications never have names in them.
