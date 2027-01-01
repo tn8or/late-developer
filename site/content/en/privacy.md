@@ -1,15 +1,14 @@
 +++
 title = "Privacy policy"
 description = "What Late Developer does with your photos and data, and what it doesn’t."
-date = 2026-12-31
+date = 2027-01-01
 type = "policy"
 slug = "privacy"
-lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version and says so where something comes later."
+lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version."
 short = [
   "Your photos are developed on your own device. The app never uploads them.",
   "We receive nothing from the finished app unless you agree to send anonymous statistics. They are about the edits, never the photos, and we can’t see who they come from.",
   "The app can learn who the people and animals in your photos are, but only if you say yes. What it learns stays on your device.",
-  "Sharing between your devices is not in the first version. When it comes, it is off until you turn it on.",
 ]
 +++
 
@@ -86,20 +85,9 @@ The test versions come through Apple’s TestFlight. Apple automatically tells u
 
 If you send feedback through TestFlight, we get what you write and the screenshots you attach. Consider whether they show photos you’d rather not share. We only use it to finish the app. The legal basis is our legitimate interest in finding and fixing faults. Apple explains [what TestFlight collects](https://www.apple.com/legal/privacy/data/en/test-flight/).
 
-## Later: sharing between your devices
-
-Not in the first version. When it comes, it is off until you turn it on. It then uses your own iCloud on Apple devices, or a folder only the app can open in your own Google Drive on Android.
-
-- It carries recipes, choices, what the app has learned and when you were last notified. Not photos, previews, face data or names.
-- On Android it also carries what is needed to find the same photo on your other device: when it was taken, the camera model and a short number calculated from the photo. The photo can’t be recreated from that number.
-- We can’t see it. Apple or Google stores it for you under your agreement with them.
-- On Google Drive it isn’t end-to-end encrypted, so Google is technically able to read it.
-
 ## Who else gets data from the app
 
 No one gets any from us, except that Cloudflare stores the anonymous statistics and the summaries from test versions for us. The app has no ads, no tracking and no analytics tools from others, and no parts that report back to others.
-
-If you turn on sharing on Android once it exists, you sign in with Google. Google then handles your sign-in and may log that it was used.
 
 Apple and Google can send developers crash reports and general statistics from people who have agreed to that in their phone’s settings. These don’t contain your photos. You can turn it off in the same settings. For test versions, what is said above applies.
 
@@ -107,7 +95,6 @@ Apple and Google can send developers crash reports and general statistics from p
 
 - **Access to photos:** take it back at any time in your phone’s settings. The app then stops looking.
 - **Everything the app has stored:** delete the app. The photos you kept stay in your library, because they are yours.
-- **Shared data, once that exists:** delete it in your iCloud or Google Drive settings. Deleting the app doesn’t remove it from there.
 
 What is on your device stays until you delete it, except previews, which go when you decide or the suggestion expires. We have no copy, so there is nothing for us to delete or send you. That goes for the anonymous statistics too, where we can’t tell what is yours.
 
