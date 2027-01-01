@@ -110,7 +110,7 @@ fun Balance.Companion.of(m: Measured, faces: List<Double>, style: Style): Balanc
     var stops = 0.7 * log2(toLight(middle.coerceIn(0.46, 0.7)) / toLight(middle))
     // The lightest parts should be nearly white, unless they are dark because they are full of colour, like a deep blue sky.
     val pale = ((0.55 - m.saturation) / 0.25).coerceIn(0.0, 1.0)
-    if (bright < 0.92) stops = maxOf(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright)))
+    if (bright < 0.88) stops = maxOf(stops, 0.5 * pale * log2(toLight(0.88) / toLight(bright)))
     // Light parts slow down before white, see [brightened], but too much would still wash them out.
     if (stops > 0) stops = minOf(stops, log2(1 / toLight(bright)).coerceAtLeast(0.0))
     // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
@@ -187,6 +187,18 @@ class Developer(private val balance: Balance, private val style: Style) {
         out[1] = after + (g - after) * more
         out[2] = (after + (b - after) * more) * (1 - style.warmth)
         soften(out, fullness(redIn, greenIn, blueIn))
+    }
+
+    /** For each light from 0 to 255: how much larger a detail must be before developing, to come out as it was. Only for light parts. */
+    internal fun lostDetail(): DoubleArray {
+        val out = DoubleArray(3)
+        val after = DoubleArray(256) { grey -> (grey / 255.0).let { develop(it, it, it, 0.0, out) }; brightness(out[0], out[1], out[2]) * 255 }
+        return DoubleArray(256) { grey ->
+            val from = maxOf(grey - 12, 0)
+            val to = minOf(grey + 12, 255)
+            val steep = (after[to] - after[from]) / (to - from)
+            (1 / maxOf(steep, 0.5) - 1).coerceAtLeast(0.0) * fade((grey / 255.0 - 0.5) / 0.2)
+        }
     }
 
     /** From 0 to 1: how much of the cast that the balance takes off this colour has. */
