@@ -15,6 +15,8 @@
 
 {{ $p.compare.more }}
 
+{{ $p.compare.mac }}
+
 ## {{ $p.series.heading }}
 
 {{ $p.series.text }}

@@ -1,15 +1,14 @@
 +++
 title = "Privatlivspolitik"
 description = "Hvad Late Developer gør med dine billeder og data, og hvad den ikke gør."
-date = 2026-12-31
+date = 2027-01-01
 type = "policy"
 slug = "privatliv"
-lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version, og det står der, hvis noget først kommer senere."
+lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version."
 short = [
   "Dine billeder bliver fremkaldt på din egen enhed. Appen uploader dem aldrig.",
   "Vi modtager intet fra den færdige app, medmindre du siger ja til at sende anonym statistik. Den handler om rettelserne, aldrig om billederne, og vi kan ikke se, hvem den kommer fra.",
   "Appen kan lære, hvem menneskerne og dyrene på dine billeder er, men kun hvis du siger ja. Det, den lærer, bliver på din enhed.",
-  "Deling mellem dine enheder er ikke med i den første version. Når det kommer, er det slået fra, til du selv slår det til.",
 ]
 +++
 
@@ -86,20 +85,9 @@ Testudgaverne kommer gennem Apples TestFlight. Apple giver os automatisk besked 
 
 Sender du feedback gennem TestFlight, får vi det, du skriver, og de skærmbilleder, du vedhæfter. Tænk over, om der er billeder på dem, som du ikke vil dele. Vi bruger det kun til at gøre appen færdig. Retsgrundlaget er vores legitime interesse i at finde og rette fejl. Apple beskriver selv, [hvad TestFlight indsamler](https://www.apple.com/legal/privacy/data/en/test-flight/).
 
-## Senere: deling mellem dine enheder
-
-Ikke med i den første version. Når det kommer, er det slået fra, til du selv slår det til. Så bruger det din egen iCloud på Apple-enheder eller en mappe i dit eget Google Drev på Android, som kun appen kan åbne.
-
-- Det omfatter opskrifter, valg, det appen har lært, og hvornår du sidst fik en notifikation. Ikke billeder, eksempelbilleder, ansigtsdata eller navne.
-- På Android omfatter det også det, der skal til for at finde det samme billede på din anden enhed: hvornår det er taget, kameramodellen og et kort tal, der er regnet ud fra billedet. Billedet kan ikke genskabes ud fra tallet.
-- Vi kan ikke se det. Apple eller Google opbevarer det for dig efter din aftale med dem.
-- På Google Drev er det ikke end-to-end-krypteret, så Google har teknisk mulighed for at læse det.
-
 ## Hvem får ellers data fra appen
 
 Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statistik og oversigterne fra testudgaver for os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer fra andre, og ingen dele, der melder tilbage til andre.
-
-Hvis du slår deling til på Android, når det kommer, logger du ind med Google. Så håndterer Google dit login og kan registrere, at det er brugt.
 
 Apple og Google kan sende udviklere fejlrapporter og generel statistik fra folk, der har sagt ja til det i telefonens indstillinger. De indeholder ikke dine billeder. Du kan slå det fra samme sted. For testudgaver gælder det, der står ovenfor.
 
@@ -107,7 +95,6 @@ Apple og Google kan sende udviklere fejlrapporter og generel statistik fra folk,
 
 - **Adgang til billeder:** tag den tilbage når som helst i telefonens indstillinger. Så holder appen op med at kigge.
 - **Alt, appen har gemt:** slet appen. De billeder, du har gemt, bliver i dit bibliotek, for de er dine.
-- **Delte data, når det kommer:** slet dem i indstillingerne for iCloud eller Google Drev. De forsvinder ikke derfra, fordi du sletter appen.
 
 Det, der ligger på din enhed, bliver der, til du sletter det. Undtagelsen er eksempelbilleder, som ryger, når du vælger, eller forslaget udløber. Vi har ingen kopi, så der er ikke noget, vi kan slette eller sende til dig. Det gælder også den anonyme statistik, hvor vi ikke kan se, hvad der er dit.
 
