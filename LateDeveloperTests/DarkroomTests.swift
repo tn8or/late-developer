@@ -1318,6 +1318,15 @@ extension DarkroomTests {
         try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
     }
 
+    @Test(arguments: [(0, "Found one from today."), (1, "Found one from yesterday."), (2, "Found one from the day before yesterday."), (3, "Found one from this month.")])
+    func aPhotoFromTheLibraryIsToldByItsDay(days: Int, title: String) async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 1_800, latitude: nil, longitude: nil)])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon + Double(days) * 86_400 })
+        let find = Suggestion(id: "find", kind: .single, photos: ["cloud:a"], now: Int64(noon.timeIntervalSince1970), device: "test")
+        #expect(await darkroom.found(find).title == title)
+        #expect(await darkroom.found(find, inNotification: true).title == "Found one from this month.")
+    }
+
     @Test func readsWhenAPhotoWasTaken() throws {
         #expect(dateTaken(of: try file(of: "a", taken: "2026:12:26 12:00:00")) == noon)
         #expect(dateTaken(of: try file(of: "a", taken: nil)) == nil)

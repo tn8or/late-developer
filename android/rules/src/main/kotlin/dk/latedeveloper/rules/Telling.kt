@@ -24,7 +24,7 @@ enum class Language { ENGLISH, DANISH }
 object Caption {
     /**
      * [people] are those the user has named, from [Acquaintances.company]. A missing fact is left out.
-     * With [stays] the text is for somewhere it can be read on another day, such as a notification, so it doesn't say "yesterday".
+     * With [stays] the text is for somewhere it can be read on another day, such as a notification, so it doesn't say "today".
      */
     fun found(
         kind: Kind, taken: Moment, now: Moment, count: Int, place: String? = null, people: List<String> = emptyList(),
@@ -82,6 +82,7 @@ object Caption {
         if (taken.day != Moment(taken.seconds, now.offset).day) return null
         val isDanish = language == Language.DANISH
         return when (now.day - taken.day) {
+            0L -> if (isDanish) "i dag" else "today"
             1L -> if (isDanish) "i går" else "yesterday"
             2L -> if (isDanish) "i forgårs" else "the day before yesterday"
             else -> null
