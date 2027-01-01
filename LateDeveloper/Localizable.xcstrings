@@ -1384,6 +1384,26 @@
         }
       }
     },
+    "Copied" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieret"
+          }
+        }
+      }
+    },
+    "Copy the log" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiér loggen"
+          }
+        }
+      }
+    },
     "Saved." : {
       "localizations" : {
         "da" : {
