@@ -70,6 +70,7 @@ import androidx.test.runner.lifecycle.Stage
 import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Figure
 import dk.latedeveloper.darkroom.Review
+import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.photos.DrawnPhotos
 import dk.latedeveloper.photos.DrawnPhotos.Companion.landscape
@@ -558,7 +559,7 @@ class ScreensTest {
         val opened = mutableListOf<String>()
         val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            val screens = listOf<@Composable () -> Unit>({ PhotoPage(Page.Question, Actions) }, { StatisticsScreen(Statistics(), Actions) })
+            val screens = listOf<@Composable () -> Unit>({ PhotoPage(Page.Question(Setting.STATISTICS), Actions) }, { StatisticsScreen(Statistics(), Actions) })
             for (screen in screens) {
                 scenario.onActivity { it.setContent { CompositionLocalProvider(LocalUriHandler provides browser) { screen() } } }
                 compose.waitForIdle()
@@ -603,7 +604,8 @@ class ScreensTest {
             "look-series-names" to Page.Look(some, true, photos[2], photos[3], strip = strip, named = known.mapIndexed { i, who -> Page.Look.Named("$i", who.id, who.name, photos[i], isCorrected = i == 0) }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
-            "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question,
+            "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question(Setting.STATISTICS),
+            "question-people" to Page.Question(Setting.PEOPLE, 1, 3), "question-moment" to Page.Question(Setting.MOMENT, 2, 3),
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", say("Found one from September 2024."), it) }),
             "how-far" to Page.HowFar(Freedom.STEADY),
             "may-he-know" to Page.MayHeKnow, "people-none" to Page.People(emptyList(), canAsk = false), "people" to Page.People(known, canAsk = true),

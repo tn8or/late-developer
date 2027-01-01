@@ -27,7 +27,7 @@ class TallyTest {
     private val eyes = FakeEyes()
     private fun room() = Darkroom(library, eyes, FakeAlbum(), FakePreviews(), folder, clock = { Moment(now, 0) }, seed = { 7uL })
     private val room = room()
-    private val visit = Visit(room)
+    private val visit = Visit(room, Choice(File(folder, "freedom")))
     @AfterTest fun clean() { folder.deleteRecursively() }
 
     private val waiting get() = room.tally.current.edits
@@ -78,14 +78,17 @@ class TallyTest {
 
     // Asking
 
+    private fun decideOnTheOthers() = (Setting.entries - Setting.STATISTICS).forEach(room.decisions::settle)
+
     @Test fun `it asks once, after ten decisions, on the way back to the front`() = runBlocking {
+        decideOnTheOthers()
         fill(13)
         repeat(9) { decide(it % 2 == 0); visit.moveOn(); assertEquals(Place.Front, visit.place.value) }
         decide(true)
         assertEquals(Place.Kept, visit.place.value, "never instead of the answer")
         visit.moveOn()
-        assertEquals(Place.Question, visit.place.value)
-        visit.allowStatistics(true)
+        assertEquals(Place.Question(Setting.STATISTICS), visit.place.value)
+        visit.answer(Setting.STATISTICS, true)
         assertEquals(Place.Front, visit.place.value)
         assertEquals(true, room.tally.current.choice)
         decide(true)
@@ -94,9 +97,10 @@ class TallyTest {
     }
 
     @Test fun `closing the question is a no`() = runBlocking {
+        decideOnTheOthers()
         fill(12)
         repeat(10) { decide(true); visit.moveOn() }
-        assertEquals(Place.Question, visit.place.value)
+        assertEquals(Place.Question(Setting.STATISTICS), visit.place.value)
         assertTrue(visit.back())
         assertEquals(Place.Front, visit.place.value)
         assertEquals(false, room.tally.current.choice)

@@ -15,8 +15,8 @@ final class DarkroomModel {
         case found(Suggestion)
         case look(Suggestion)
         case done(Suggestion)
-        /// Whether the app may send anonymous statistics.
-        case question
+        /// A setting that the user hasn't decided on.
+        case question(Setting)
         case working, nothing
         /// The next find is ready, but its time hasn't come.
         case drying
@@ -45,7 +45,10 @@ final class DarkroomModel {
     /// Nil if the darkroom doesn't look for anyone.
     let people: PeopleModel?
 
-    private var asksAboutStatistics = false
+    /// The settings he asks about now, and how many they were when he began.
+    private(set) var questions: [Setting] = []
+    private(set) var questionCount = 0
+
     private var isAllowed: Bool
     private var wasAsked: Bool
     private var openID: String?
@@ -91,7 +94,7 @@ final class DarkroomModel {
         if couldNotRead { return .unreadable }
         if let open = suggestions.first(where: { $0.id == openID }) { return verdicts.isDone ? .done(open) : .look(open) }
         guard isAllowed else { return wasAsked ? .refused : .welcome }
-        if asksAboutStatistics { return .question }
+        if let setting = questions.first { return .question(setting) }
         if let wanted = suggestions.first(where: { $0.id == wantedID }), wanted.isReady(now: Int64(Date.now.timeIntervalSince1970)) {
             return .found(wanted)
         }
@@ -316,25 +319,75 @@ final class DarkroomModel {
     func close() async {
         await settle()
         // A quiet moment: the answer is given, and there is no photo on screen.
-        asksAboutStatistics = await darkroom?.shouldAskAboutStatistics ?? false
+        if questions.isEmpty { await findQuestions() }
         openID = nil
         await darkroom?.close()
         // Those that are kept halfway through a series were waiting for this.
         if saving == .edit, !isFinal, !verdicts.keep.isEmpty { Task { await work() } }
-        // One question at a time.
-        if !asksAboutStatistics { await people?.askOnTheWay() }
+        // Not on top of each other.
+        if questions.isEmpty { await people?.askOnTheWay() }
     }
 
     func allowStatistics(_ yes: Bool) async {
         try? await darkroom?.allowStatistics(yes)
         await refresh()
-        asksAboutStatistics = false
     }
+
+    // MARK: The settings he asks about
+
+    private func findQuestions() async {
+        guard let darkroom, await darkroom.mayAskAboutSettings, !Setting.hasAsked(today, in: defaults) else { return }
+        await people?.refresh()
+        let asksAboutStatistics = await darkroom.shouldAskAboutStatistics
+        let undecided = Setting.allCases.filter { setting in
+            if setting.isSettled(in: defaults) { return false }
+            return switch setting {
+            case .original: !Saving.isChosen(in: defaults)
+            case .people: people?.all.isOn == false
+            case .moment: Freedom.isChoice && !Freedom.isChosen(in: defaults)
+            case .login: Self.canOpenAtLogin
+            case .statistics: asksAboutStatistics
+            }
+        }
+        guard !undecided.isEmpty else { return }
+        Setting.setAsked(today, in: defaults)
+        questions = Array(undecided.prefix(Proposals.settingsAtOnce))
+        questionCount = questions.count
+    }
+
+    private static var canOpenAtLogin: Bool {
+        #if os(macOS)
+        !LoginItem.shared.isOn
+        #else
+        false
+        #endif
+    }
+
+    /// Does nothing if he is no longer asking about `setting`.
+    func answer(_ setting: Setting, _ yes: Bool) async {
+        guard questions.first == setting else { return }
+        settle(setting)
+        questions.removeFirst()
+        switch setting {
+        case .original: choose(yes ? .edit : .copy)
+        case .people: if yes { await meetPeople() }
+        case .moment: choose(yes ? Freedom.steady : .classic)
+        case .login:
+            #if os(macOS)
+            if yes { LoginItem.shared.set(true) }
+            #endif
+        case .statistics: await allowStatistics(yes)
+        }
+    }
+
+    /// The user has decided, so he doesn't ask.
+    func settle(_ setting: Setting) { setting.settle(in: defaults) }
 
     /// Counts from the next round, which starts now. Photos that would look clearly different may come back.
     func choose(_ freedom: Freedom) {
-        guard freedom.isReady, freedom != self.freedom else { return }
-        freedom.choose(in: defaults)
+        guard freedom.isReady else { return }
+        freedom.choose(in: defaults)   // also when it is what it was, because then the user has decided
+        guard freedom != self.freedom else { return }
         self.freedom = freedom
         Task { await work() }
     }
@@ -422,6 +475,7 @@ extension Freedom {
 
     static func chosen(in defaults: UserDefaults) -> Freedom { chosen(defaults.string(forKey: key)) }
     func choose(in defaults: UserDefaults) { defaults.set(rawValue, forKey: Self.key) }
+    static func isChosen(in defaults: UserDefaults) -> Bool { defaults.string(forKey: key) != nil }
 }
 
 /// What happens to a photo that is kept. Only on iPhone, iPad and Mac, because Android has no way back to the original.
@@ -434,6 +488,7 @@ enum Saving: String, Sendable {
     private static let key = "saving"
 
     static func chosen(in defaults: UserDefaults) -> Saving { defaults.string(forKey: key).flatMap(Saving.init) ?? .copy }
+    static func isChosen(in defaults: UserDefaults) -> Bool { defaults.string(forKey: key) != nil }
     /// Kept on this device.
     func choose(in defaults: UserDefaults) { defaults.set(rawValue, forKey: Self.key) }
 }

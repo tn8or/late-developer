@@ -18,7 +18,7 @@ struct RootView: View {
             case .found(let suggestion): FoundScreen(suggestion: suggestion, model: model).id(suggestion.id)
             case .look(let suggestion): LookScreen(suggestion: suggestion, model: model)
             case .done(let suggestion): DoneScreen(suggestion: suggestion, model: model)
-            case .question: QuestionScreen(model: model)
+            case .question(let setting): QuestionScreen(setting: setting, model: model).id(setting)
             }
         }
         .overlay(alignment: .topLeading) { OneMoreRoundButton(model: model).besideWindowControls() }

@@ -56,7 +56,7 @@ class OneMoreRoundTest {
         scattered(40)
         val room = darkroom().apply { run() }
         val found = assertIs<Round.Found>(room.oneMoreRound())
-        val visit = Visit(room).apply { look(found.id) }
+        val visit = Visit(room, Choice(File(folder, "freedom"))).apply { look(found.id) }
         assertEquals(found.id, (visit.place.value as Place.Look).id)
 
         visit.back()

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import dk.latedeveloper.darkroom.Place
 import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Review
+import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.rules.Freedom
 import kotlinx.coroutines.flow.Flow
@@ -53,8 +54,8 @@ sealed interface Page {
     }
     data object Log : Page
     data object Licences : Page
-    /** Whether the app may send anonymous statistics. */
-    data object Question : Page
+    /** A setting the user hasn't decided on. [number] of the [count] he asks about now. */
+    data class Question(val setting: Setting, val number: Int = 1, val count: Int = 1) : Page
     data class Statistics(val statistics: dk.latedeveloper.rules.Statistics) : Page
     /** How far the app may go with a photo. */
     data class HowFar(val chosen: Freedom) : Page
@@ -89,10 +90,12 @@ interface Actions {
     fun openLicences() = Unit
     fun openStatistics() = Unit
     fun allowStatistics(yes: Boolean) = Unit
+    fun answer(setting: Setting, yes: Boolean) = Unit
     fun openHowFar() = Unit
     fun choose(freedom: Freedom) = Unit
     fun openPeople() = Unit
     fun meetPeople() = Unit
+    fun declinePeople() = Unit
     fun openSomeone(id: String) = Unit
     fun openForget(id: String?) = Unit
     fun forget() = Unit

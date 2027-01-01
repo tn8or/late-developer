@@ -6,6 +6,7 @@ import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -25,7 +26,7 @@ class AskTest {
     private val previews = FakePreviews()
     private var now = NOW
     private val room = Darkroom(library, FakeEyes(), album, previews, folder, clock = { Moment(now, 0) }, seed = { 7uL })
-    private val visit = Visit(room)
+    private val visit = Visit(room, Choice(File(folder, "freedom")))
     @AfterTest fun clean() { folder.deleteRecursively() }
 
     private val taken = NOW - 400 * DAY

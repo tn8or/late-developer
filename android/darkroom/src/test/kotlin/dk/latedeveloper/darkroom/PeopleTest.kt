@@ -42,7 +42,7 @@ class PeopleTest {
         library, FakeEyes(), FakeAlbum(), FakePreviews(), folder, clock = { Moment(now, 0) }, seed = { 7uL },
         people = AddressBook(File(folder, "people")), recogniser = { Fake() },
     )
-    private val visit = Visit(room)
+    private val visit = Visit(room, Choice(File(folder, "freedom")))
     private val people get() = room.people.all.value
 
     @AfterTest fun clean() { folder.deleteRecursively() }

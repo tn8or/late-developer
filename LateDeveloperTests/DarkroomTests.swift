@@ -1443,7 +1443,10 @@ extension DarkroomTests {
 
     @MainActor @Test func theQuestionComesWhenThePhotoIsGone() async throws {
         let darkroom = try Darkroom(folder: prepared(decided: Proposals.statisticsAskAfter - 1), library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
-        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for other in Setting.allCases where other != .statistics { other.settle(in: defaults) }
+        let model = DarkroomModel(darkroom: darkroom, defaults: defaults, access: { .authorized })
         await model.refresh()
         let new = try #require(model.suggestions.first { $0.id == "new" })
         await model.open(new)
@@ -1451,10 +1454,52 @@ extension DarkroomTests {
         let opened = try #require(model.suggestions.first { $0.id == "new" })
         #expect(model.screen == .done(opened))
         await model.close()
-        #expect(model.screen == .question)
-        await model.allowStatistics(true)
-        #expect(model.screen != .question)
+        #expect(model.screen == .question(.statistics) && model.questionCount == 1)
+        await model.answer(.statistics, true)
+        #expect(model.questions.isEmpty)
         #expect(model.statistics.choice == true)
+    }
+
+    /// A darkroom with ten answers behind it, seen by someone who has closed the last find.
+    @MainActor private func asked(in defaults: UserDefaults, people: Bool = true) async throws -> DarkroomModel {
+        let folder = try prepared(decided: Proposals.statisticsAskAfter)
+        let darkroom = try Darkroom(
+            folder: folder, library: FakeLibrary([]), eyes: FakeEyes(), now: { noon },
+            people: people ? AddressBook(folder: folder.appending(path: "people"), recogniser: FakeRecogniser()) : nil
+        )
+        let model = DarkroomModel(darkroom: darkroom, defaults: defaults, access: { .authorized })
+        await model.close()
+        return model
+    }
+
+    @MainActor @Test func heAsksOnceAboutEachSettingWithoutAnAnswer() async throws {
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        Setting.login.settle(in: defaults)   // or a Mac asks about one more
+        let model = try await asked(in: defaults)
+        #expect(model.questions == [.original, .people, .moment])
+        await model.answer(.original, false)
+        #expect(model.screen == .question(.people) && model.questionCount == 3)
+        await model.answer(.original, true)
+        #expect(model.questions == [.people, .moment] && model.saving == .copy, "a second tap on the one before doesn't count")
+        await model.answer(.people, false)
+        #expect(model.people?.all.isOn == false)
+        await model.answer(.moment, true)
+        #expect(model.questions.isEmpty && model.freedom == .steady && model.statistics.choice == nil)
+
+        #expect(try await asked(in: defaults).questions.isEmpty, "the rest wait for another day")
+        Setting.setAsked(.distantPast, in: defaults)
+        #expect(try await asked(in: defaults).questions == [.statistics])
+    }
+
+    @MainActor @Test func whatWasChosenUnderMoreIsNotAskedAbout() async throws {
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        Setting.login.settle(in: defaults)
+        let model = DarkroomModel(darkroom: nil, defaults: defaults, access: { .authorized })
+        model.choose(Saving.copy)
+        model.choose(Freedom.classic)
+        #expect(try await asked(in: defaults, people: false).questions == [.statistics])
     }
 }
 

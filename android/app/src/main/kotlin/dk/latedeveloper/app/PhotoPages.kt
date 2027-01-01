@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,11 +79,11 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -103,8 +104,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dk.latedeveloper.darkroom.Copy
+import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.rules.Caption
 import dk.latedeveloper.rules.Freedom
+import kotlinx.coroutines.delay
 
 private val Loud = FontFamily(Font(R.font.bagel_fat_one))
 private val Plain = FontFamily(Font(R.font.figtree_medium, FontWeight.Medium), Font(R.font.figtree_bold, FontWeight.Bold))
@@ -144,7 +147,7 @@ fun PhotoPage(page: Page, actions: Actions) {
             Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn)
         }
         is Page.Bin -> BinPage(page, actions)
-        Page.Question -> QuestionPage(actions)
+        is Page.Question -> QuestionPage(page, actions)
         is Page.HowFar -> HowFarPage(page, actions)
         Page.MayHeKnow, is Page.People, is Page.Who, is Page.WhichOne, is Page.Met, is Page.Someone, is Page.Forget -> PeoplePages(page, actions)
         Page.Log, Page.Licences, is Page.Statistics -> Unit   // drawn by their own screens
@@ -376,18 +379,37 @@ private fun BinPage(page: Page.Bin, actions: Actions) = Column(Modifier.fillMaxS
     }
 }
 
-/** Everything that is sent is in the text, so it scrolls if it has to. The policy and the answers are always in view. They look the same on purpose. */
+/**
+ * What a yes means is all in the text, so it scrolls if it has to. The policy and the answers are always in view.
+ * They look the same on purpose.
+ */
 @Composable
-private fun QuestionPage(actions: Actions) = Ground(Mint, Color(0xFF6FC4BA)) {
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        Heading(stringResource(R.string.statistics_title), stringResource(R.string.statistics_what), Ink)
-        Text(stringResource(R.string.statistics_never), Modifier.padding(horizontal = 24.dp, vertical = 16.dp), Ink, style = body(18.sp))
+private fun QuestionPage(page: Page.Question, actions: Actions) = Ground(Mint, Color(0xFF6FC4BA)) {
+    val (title, line, more) = when (page.setting) {
+        Setting.PEOPLE -> Triple(R.string.people_ask, R.string.people_ask_line, R.string.people_never)
+        Setting.MOMENT -> Triple(R.string.moment_ask, R.string.moment_ask_line, R.string.ask_change)
+        Setting.STATISTICS -> Triple(R.string.statistics_title, R.string.statistics_what, R.string.statistics_never)
+    }
+    val (no, yes) = when (page.setting) {
+        Setting.PEOPLE -> R.string.people_no to R.string.people_yes
+        Setting.MOMENT -> R.string.moment_no to R.string.moment_yes
+        Setting.STATISTICS -> R.string.statistics_no to R.string.statistics_yes
+    }
+    // A second tap on the question before must not answer this one.
+    var isReady by remember(page.setting) { mutableStateOf(false) }
+    LaunchedEffect(page.setting) { delay(500); isReady = true }
+    fun answer(yes: Boolean) { if (isReady) actions.answer(page.setting, yes) }
+
+    Column(Modifier.weight(1f).verticalScroll(remember(page.setting) { ScrollState(0) })) {
+        if (page.count > 1) Text(stringResource(R.string.who_count, page.number, page.count), Modifier.padding(horizontal = 24.dp), Ink, style = body(16.sp))
+        Heading(stringResource(title), stringResource(line), Ink)
+        Text(stringResource(more), Modifier.padding(horizontal = 24.dp, vertical = 16.dp), Ink, style = body(18.sp))
         Dodge(Mood.IDLE, Modifier.width(120.dp).align(Alignment.CenterHorizontally))
     }
-    Box(Modifier.padding(horizontal = 10.dp)) { Quiet(stringResource(R.string.policy), Ink, policy()) }
+    if (page.setting == Setting.STATISTICS) Box(Modifier.padding(horizontal = 10.dp)) { Quiet(stringResource(R.string.policy), Ink, policy()) }
     Buttons {
-        Secondary(stringResource(R.string.statistics_no)) { actions.allowStatistics(false) }
-        Secondary(stringResource(R.string.statistics_yes)) { actions.allowStatistics(true) }
+        Secondary(stringResource(no)) { answer(false) }
+        Secondary(stringResource(yes)) { answer(true) }
     }
 }
 

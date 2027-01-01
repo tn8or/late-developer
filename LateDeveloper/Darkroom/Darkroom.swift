@@ -923,9 +923,12 @@ actor Darkroom {
 
     var statistics: Statistics { store.tally.statistics }
 
-    var shouldAskAboutStatistics: Bool {
-        statistics.shouldAsk(decisions: store.suggestions.values.count { [.kept, .saved, .rejected].contains($0.state) })
-    }
+    private var answers: Int { store.suggestions.values.count { [.kept, .saved, .rejected].contains($0.state) } }
+
+    var shouldAskAboutStatistics: Bool { statistics.shouldAsk(decisions: answers) }
+
+    /// Whether the user knows the app well enough to be asked about the other settings.
+    var mayAskAboutSettings: Bool { answers >= Proposals.statisticsAskAfter }
 
     /// A no deletes what hasn't been sent.
     func allowStatistics(_ yes: Bool) throws {

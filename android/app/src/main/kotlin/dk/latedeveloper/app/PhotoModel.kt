@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Darkroom
 import dk.latedeveloper.darkroom.Place
+import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
 import dk.latedeveloper.photos.draw
@@ -53,7 +54,7 @@ class PhotoModel(
     private val wake: () -> Unit,
 ) : Actions {
     private val room = darkroom.room
-    private val visit = Visit(room) { scope.launch(Dispatchers.Default) { it() } }
+    private val visit = Visit(room, darkroom.choice) { scope.launch(Dispatchers.Default) { it() } }
 
     /** Taps are dealt with one at a time and away from the screen's own thread, because some of them draw a photo. */
     private val taps = Dispatchers.Default.limitedParallelism(1)
@@ -96,7 +97,7 @@ class PhotoModel(
             Place.Bin -> emit(binned(now.language))
             Place.Log -> emit(Page.Log)
             Place.Licences -> emit(Page.Licences)
-            Place.Question -> emit(Page.Question)
+            is Place.Question -> emit(Page.Question(place.setting, place.number, place.count))
             Place.Statistics -> room.tally.all.collect { emit(Page.Statistics(it)) }
             Place.HowFar -> darkroom.choice.all.collect { emit(Page.HowFar(it)) }
             Place.People -> room.people.all.collect { all ->
@@ -232,10 +233,12 @@ class PhotoModel(
     override fun openLicences() = tap { it.openLicences() }
     override fun openStatistics() = tap { it.openStatistics() }
     override fun allowStatistics(yes: Boolean) = tap { it.allowStatistics(yes) }
+    override fun answer(setting: Setting, yes: Boolean) = tap { it.answer(setting, yes); wake() }
     override fun openHowFar() = tap { it.openHowFar() }
-    override fun choose(freedom: Freedom) = tap { darkroom.choice.choose(freedom); wake() }
+    override fun choose(freedom: Freedom) = tap { it.choose(freedom); wake() }
     override fun openPeople() = tap { it.openPeople() }
     override fun meetPeople() = tap { it.meetPeople(); wake() }
+    override fun declinePeople() = tap { it.declinePeople() }
     override fun openSomeone(id: String) = tap { it.openSomeone(id) }
     override fun openForget(id: String?) = tap { it.openForget(id) }
     override fun forget() = tap { it.forget(); synchronized(small) { small.clear() } }

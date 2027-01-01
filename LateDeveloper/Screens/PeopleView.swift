@@ -15,7 +15,7 @@ struct PeopleView: View {
             case .whichOne(let who): WhichOnePage(who: who, people: people)
             case .met(let who, let id, let isNew): MetPage(who: who, id: id, isNew: isNew, people: people) { Task { if await !people.goOn() { dismiss() } } }
             case .someone(let id): SomeonePage(id: id, people: people).id(id)
-            case .forget(let id): ForgetPage(id: id, people: people)
+            case .forget(let id): ForgetPage(id: id, people: people, model: model)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -57,7 +57,11 @@ private struct MayHeKnowPage: View {
             Text(Here.facesStay)
             Dodge(mood: .idle).frame(height: 125).frame(maxWidth: .infinity)
         } actions: {
-            Button("No thanks", action: close).buttonStyle(.white)
+            Button("No thanks") {
+                model.settle(.people)
+                close()
+            }
+            .buttonStyle(.white)
             Button("Yes, let him learn") { Task { await model.meetPeople() } }.buttonStyle(.white)
         }
     }
@@ -272,6 +276,7 @@ private struct SomeonePage: View {
 private struct ForgetPage: View {
     let id: String?
     let people: PeopleModel
+    let model: DarkroomModel
 
     var body: some View {
         PeoplePage(room: .binned) {
@@ -285,7 +290,11 @@ private struct ForgetPage: View {
             Dodge(mood: .shrug).frame(height: 220).frame(maxWidth: .infinity)
         } actions: {
             Button("No, don’t") { _ = people.back() }.buttonStyle(.white)
-            Button("Forget") { Task { await people.forget() } }.buttonStyle(BigButton())
+            Button("Forget") {
+                if id == nil { model.settle(.people) }   // or he would ask to begin again
+                Task { await people.forget() }
+            }
+            .buttonStyle(BigButton())
         }
     }
 }

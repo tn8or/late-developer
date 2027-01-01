@@ -93,7 +93,7 @@ private fun MayHeKnowPage(actions: Actions) = Ground(Mint, Color(0xFF6FC4BA), { 
         Dodge(Mood.IDLE, Modifier.width(120.dp).align(Alignment.CenterHorizontally))
     }
     Buttons {
-        Secondary(stringResource(R.string.people_no), actions::back)
+        Secondary(stringResource(R.string.people_no), actions::declinePeople)
         Secondary(stringResource(R.string.people_yes), actions::meetPeople)
     }
 }

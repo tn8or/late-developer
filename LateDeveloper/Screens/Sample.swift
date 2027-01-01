@@ -57,14 +57,19 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasPrefix("people") ? 12 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : screen == "drying" ? 3 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen == "question" ? 9 : 0, hasJustShown: screen == "drying")
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasPrefix("people") ? 12 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : screen == "drying" ? 3 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen.hasPrefix("question") ? 9 : 0, hasJustShown: screen == "drying")
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
             default: .authorized
             }
             guard let darkroom = try? await library.darkroom() else { return }
-            let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, requestNotifications: {}, access: { access })
+            let defaults = UserDefaults(suiteName: "sample") ?? .standard
+            defaults.removePersistentDomain(forName: "sample")   // what was answered the last time
+            // "question" is about the statistics, and the others are named like "questionPeople".
+            let wanted = screen == "question" ? .statistics : Setting.allCases.first { screen == "question\($0.rawValue.capitalized)" }
+            if let wanted { for before in Setting.allCases.prefix(while: { $0 != wanted }) { before.settle(in: defaults) } }
+            let model = DarkroomModel(darkroom: darkroom, defaults: defaults, requestNotifications: {}, access: { access })
             self.model = model
             if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
 
@@ -85,7 +90,7 @@ private struct SampleView: View {
                 if screen == "doneSeries" { await model.judge(keep: false) }
                 await model.keepTheRest()
             case "binned": await model.judge(keep: false)
-            case "more", "question", "statistics":
+            case "more", "statistics", _ where screen.hasPrefix("question"):
                 await model.judge(keep: false)
                 await model.close()
             default: break
