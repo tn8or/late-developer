@@ -246,6 +246,7 @@ final class DarkroomModel {
         entry.detail = "editing originals: " + editStages.joined(separator: ", ")
         if stage == nil {
             entry.outcome = .finished
+            if let seen = await darkroom?.editsSeen { entry.detail? += ", seen edited \(seen)" }
             let account = await darkroom?.editAccount ?? ""
             if !account.isEmpty { entry.detail? += "; " + account }
         }

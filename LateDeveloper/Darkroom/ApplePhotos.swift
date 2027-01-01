@@ -25,7 +25,8 @@ struct ApplePhotos: PhotoLibrary {
     func photos() async -> [LibraryPhoto] {
         guard isAllowed else { return [] }   // asking for them would ask the user
         await collectLooseCopies()
-        let inAlbum = Self.album().map { Self.list(PHAsset.fetchAssets(in: $0, options: nil)).map(\.localIdentifier) } ?? []
+        // Originals that the app has edited are there too, but they are still the user's own.
+        let inAlbum = Self.inOwnAlbum().filter { !Self.hasOwnEdit($0) }.map(\.localIdentifier)
         let ownCopies = looseCopies.ids.union(inAlbum)
         return Self.list(PHAsset.fetchAssets(with: .image, options: nil)).compactMap { asset in
             // What was developed can no longer be seen without the app's own edit, so he has no more to do there than with a copy.
@@ -158,6 +159,19 @@ struct ApplePhotos: PhotoLibrary {
         let album = album().flatMap { PHAssetCollectionChangeRequest(for: $0) }
             ?? PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: albumName)
         album.addAssets(photos as NSArray)
+    }
+
+    static func inOwnAlbum() -> [PHAsset] { album().map { list(PHAsset.fetchAssets(in: $0, options: nil)) } ?? [] }
+
+    /// So that the user can find them again. They are edited all the same if this fails.
+    static func addOriginalsToOwnAlbum(_ photos: [PHAsset]) async {
+        let there = Set(inOwnAlbum().map(\.localIdentifier)), new = photos.filter { !there.contains($0.localIdentifier) }
+        if !new.isEmpty { try? await PHPhotoLibrary.shared().performChanges { addToOwnAlbum(new) } }
+    }
+
+    /// Only inside a change to the library.
+    static func removeFromOwnAlbum(_ photo: PHAsset) {
+        if let album = album() { PHAssetCollectionChangeRequest(for: album)?.removeAssets([photo] as NSArray) }
     }
 
     func stableIDs(for ids: [String]) async -> [String: String] {

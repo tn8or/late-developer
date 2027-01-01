@@ -1141,6 +1141,7 @@ struct DarkroomTests {
         #expect(await darkroom.copies(of: trip.id).failed.isEmpty)
         await darkroom.work()
         #expect(await library.asked == [Set(ids.dropFirst())])
+        #expect(await darkroom.editsSeen == "\(ids.count - 1)/\(ids.count)")
         #expect(await darkroom.copies(of: trip.id).failed == [trip.photos[0].photo])
 
         await darkroom.giveCopies(of: trip.id)
