@@ -202,6 +202,26 @@ public struct Acquaintances: Codable, Equatable, Sendable {
         }
     }
 
+    /// One of those without a name in a photo. `likely` are the names an animal probably has.
+    public struct Stranger: Equatable, Sendable {
+        public let sighting: String
+        public let group: String
+        public let likely: [Someone]
+    }
+
+    /// Those in a photo the user can say who are, right there: seen in enough photos, or like an animal with a name.
+    /// Not those that should never be asked about, and not the ones that were `corrected` just now.
+    public func strangers(in photo: String, corrected: [String: String] = [:]) -> [Stranger] {
+        let here = sightings.filter { $0.photo == photo && corrected[$0.id] == nil && who($0) == nil }
+        if here.isEmpty { return [] }
+        let often = Set(mayAskAbout(today: 0))
+        return here.sorted { ($0.kind == .person ? 0 : 1, $0.id) < ($1.kind == .person ? 0 : 1, $1.id) }.compactMap { sighting in
+            guard let group = sighting.group, askFrom[group] != Self.never else { return nil }
+            let likely = likely(for: group).filter { !isWrong(sighting.id, $0.id) }
+            return often.contains(group) || !likely.isEmpty ? Stranger(sighting: sighting.id, group: group, likely: likely) : nil
+        }
+    }
+
     /// The names an animal probably has: those of others in its group, the most used first. Not one the user has said no to for all that are left.
     public func likely(for group: String) -> [Someone] {
         let left = unnamed(in: group)

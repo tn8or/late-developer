@@ -292,6 +292,38 @@ class PeopleTest {
         assertEquals(5, room.people.faces(one.someone.id).size)
     }
 
+    @Test fun `one more round knows who is in the photo before it is shown`() = runBlocking {
+        photos(6)
+        visit.meetPeople()
+        val id = assertIs<Round.Found>(room.oneMoreRound()).id
+        assertEquals(room.shelf[id]!!.photos.map { it.photo }.toSet(), people.sightings.map { it.photo }.toSet())
+        assertEquals(1 to 1, made to closed)
+    }
+
+    @Test fun `who is this, right on the photo, and back to it`() = runBlocking {
+        met()
+        visit.look()
+        val at = assertIs<Place.Look>(visit.place.value)
+        val photo = at.review.current
+        val one = people.strangers(photo).single()
+        visit.askAbout(one.sighting)
+        val who = assertIs<Place.Who>(visit.place.value)
+        assertEquals(one.sighting, who.faces.first())
+        assertEquals(6, who.faces.size)
+        visit.back()
+        assertEquals(at, visit.place.value)
+
+        visit.askAbout(one.sighting)
+        who.faces.drop(1).forEach { visit.leaveOut(it) }
+        visit.name("Nougat")
+        visit.goOn()
+        assertEquals(at, visit.place.value)
+        assertEquals("Nougat", people.named(photo).single().someone.name)
+
+        val other = people.sightings.first { it.photo != photo }
+        assertEquals(listOf("Nougat"), people.strangers(other.photo).single().likely.map { it.name })
+    }
+
     @Test fun `forgetting one name, and everyone`() = runBlocking {
         met()
         visit.ask(); visit.name("Nougat")
@@ -307,8 +339,9 @@ class PeopleTest {
         visit.forget()
         assertFalse(people.isOn)
         assertFalse(File(folder, "people").exists())
+        val before = made
         room.run()
-        assertEquals(1, made)
+        assertEquals(before, made)
     }
 
     @Test fun `a portrait is square, also at the edge`() = runBlocking {

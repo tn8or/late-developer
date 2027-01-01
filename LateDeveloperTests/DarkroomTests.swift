@@ -2045,6 +2045,37 @@ struct PeopleTests {
         #expect(await darkroom.people?.people.who(one.sighting) == nil, "it is remembered")
     }
 
+    @Test func oneMoreRoundKnowsWhoIsInThePhotoBeforeItIsShown() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        guard case .found(let id) = await darkroom.oneMoreRound() else { Issue.record("found nothing"); return }
+        let find = try #require(await darkroom.suggestions.first { $0.id == id })
+        await people.refresh()
+        for photo in find.photos {
+            let here = try #require(await people.here(photo.photo))
+            #expect(people.all.sightings.first { $0.photo == here }?.group != nil)
+        }
+        #expect(people.all.sightings.count == find.photos.count, "the others can wait")
+    }
+
+    @Test func someoneNewIsNamedRightOnThePhoto() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        let here = try #require(await people.here(trip.photos[0].photo)), one = try #require(people.strangers(in: here).first)
+        people.ask(about: one)
+        guard case .who(let who) = people.page else { Issue.record("\(people.page)"); return }
+        #expect(people.isAsking && who.faces.first == one.sighting)
+        await people.notNow()
+        #expect(!people.isAsking && people.strangers(in: here) == [one], "it can still be tapped")
+        people.close()
+        people.ask(about: one)
+        await people.name("Ida")
+        #expect(await !people.goOn() && !people.isAsking)
+        #expect(people.strangers(in: here).isEmpty && people.named(in: here).map(\.someone.name) == ["Ida"])
+    }
+
     @Test func twoGroupsCanBeTheSameOne() async throws {
         let darkroom = try darkroom(library()), people = try model(darkroom)
         await people.turnOn()

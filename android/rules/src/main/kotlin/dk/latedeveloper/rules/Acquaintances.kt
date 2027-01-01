@@ -176,6 +176,24 @@ data class Acquaintances(
         (before ?: who(sighting))?.let { Named(sighting.id, it, isCorrected = before != null) }
     }.sortedWith(compareBy({ it.someone.kind }, { it.someone.name }, { it.sighting }))
 
+    /** One of those without a name in a photo. [likely] are the names an animal probably has. */
+    data class Stranger(val sighting: String, val group: String, val likely: List<Someone>)
+
+    /**
+     * Those in a photo the user can say who are, right there: seen in enough photos, or like an animal with a name.
+     * Not those that should never be asked about, and not the ones that were [corrected] just now.
+     */
+    fun strangers(photo: String, corrected: Map<String, String> = emptyMap()): List<Stranger> {
+        val here = sightings.filter { it.photo == photo && it.id !in corrected && who(it) == null }
+        if (here.isEmpty()) return emptyList()
+        val often = mayAskAbout(0).toSet()
+        return here.sortedWith(compareBy({ it.kind }, { it.id })).mapNotNull { sighting ->
+            val group = sighting.group?.takeIf { askFrom[it] != NEVER } ?: return@mapNotNull null
+            val likely = likely(group).filterNot { isWrong(sighting.id, it.id) }
+            if (group in often || likely.isNotEmpty()) Stranger(sighting.id, group, likely) else null
+        }
+    }
+
     /** The names an animal probably has: those of others in its group, the most used first. Not one the user has said no to for all that are left. */
     fun likely(group: String): List<Someone> {
         val left = unnamed(group)

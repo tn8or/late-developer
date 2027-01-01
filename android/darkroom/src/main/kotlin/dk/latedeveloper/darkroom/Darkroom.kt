@@ -198,6 +198,7 @@ class Darkroom(
                 return hasSeenAll
             }
             shelf.add(next)
+            meetInFinds()
             for (photo in next.photos) if (develop(shelf[next.id] ?: break, photo.photo)) onStep(Step.DEVELOPED)
             // Without any photo that could be developed it is gone, and there may be another.
             if (shelf[next.id]?.isReady(now) == true) { round.complete(Round.Found(next.id)); return true }
@@ -229,6 +230,7 @@ class Darkroom(
             currentCoroutineContext().ensureActive()
             if (workOnRound(random, hasSeenAll = unseen.isEmpty(), onStep) && onlyRound) return
             if (onlyRound) continue
+            meetInFinds()
             val developed = developNext(random, hasSeenAll = unseen.isEmpty(), hasSeenNew = unseen.none { it.addedAt > since }, onStep)
             if (!developed && unseen.isEmpty()) break
         }
@@ -237,10 +239,20 @@ class Darkroom(
 
     // The people and animals
 
+    /** Those in the finds first, so he can ask or say who it is when they are shown. */
+    private suspend fun meetInFinds() {
+        if (!people.isOn) return
+        meetThose(shelf.all.value.filter { it.state == State.WAITING && it.kind != Kind.ASKED }.flatMap { it.photos }.mapNotNull { original(it.photo) })
+    }
+
     /** Finds out who is in the photos, if the user has said yes. */
     private suspend fun meet(photos: List<LibraryPhoto>) {
         if (!people.isOn) return
         people.keepOnly(looked.all.mapTo(HashSet()) { it.key })
+        meetThose(photos)
+    }
+
+    private suspend fun meetThose(photos: List<LibraryPhoto>) {
         val unmet = photos.mapNotNull { photo ->
             val seen = looked[photo.mediaId]?.takeIf { !it.isBroken && !it.isScreenshot && !it.isOfScreen } ?: return@mapNotNull null
             if (people.hasSeen(seen.key, photo.modified)) null else seen.key to photo

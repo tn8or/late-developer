@@ -271,7 +271,7 @@ final class PeopleModel {
 
     // MARK: On a photo he found
 
-    /// The photo by the name it has in the address book. Nil if nobody has a name.
+    /// The photo by the name it has in the address book. Nil if he may not know who is in it.
     func here(_ photo: String) async -> String? {
         let here = await darkroom.named(photo)
         if here != nil { await refresh() }
@@ -280,6 +280,19 @@ final class PeopleModel {
 
     /// Those with a name in it, also the ones that were just corrected.
     func named(in here: String) -> [Acquaintances.Named] { all.named(in: here, corrected: corrected) }
+
+    /// Those without a name in it that the user can say who are.
+    func strangers(in here: String) -> [Acquaintances.Stranger] { all.strangers(in: here, corrected: corrected) }
+
+    /// The user wants to say who someone in the photo is. Afterwards they are back at the photo.
+    func ask(about one: Acquaintances.Stranger) {
+        guard !isOpen, !isAsking, var who = question(about: [one.group], isOnTheWay: true) else { return }
+        // Others that look like an animal with a name may not be the same one, so then it is only about this one.
+        let others = one.likely.isEmpty ? who.faces.filter { $0 != one.sighting } : []
+        who.faces = Array(([one.sighting] + others).prefix(Self.mostAsked))
+        page = .who(who)
+        isAsking = true
+    }
 
     /// "That isn't Ida", or it is after all.
     func correct(_ one: Acquaintances.Named) async {

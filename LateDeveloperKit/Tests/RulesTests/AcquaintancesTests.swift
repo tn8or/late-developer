@@ -72,6 +72,10 @@ struct AcquaintancesTests {
                 let corrected = item["corrected"].object.compactMapValues(\.text)
                 #expect(all.named(in: photo, corrected: corrected).map { ($0.isCorrected ? "not " : "") + $0.someone.name } == names.texts, "\(name)")
             }
+            for (photo, strangers) in item["strangers"].object {
+                let corrected = item["corrected"].object.compactMapValues(\.text)
+                #expect(all.strangers(in: photo, corrected: corrected).map { [$0.sighting] + $0.likely.map(\.name) } == strangers.array.map(\.texts), "\(name)")
+            }
             for (group, ids) in item["unnamed"].object { #expect(all.unnamed(in: group).map(\.id) == ids.texts, "\(name)") }
             if !item["with"].isNull { #expect(all.company(in: item["with"]["photos"].texts).map(\.name) == item["with"]["names"].texts, "\(name)") }
             if !item["hidden"].isNull { #expect(all.hiddenPhotos == Set(item["hidden"].texts), "\(name)") }

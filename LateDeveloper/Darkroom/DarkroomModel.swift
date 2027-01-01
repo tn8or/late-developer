@@ -206,6 +206,8 @@ final class DarkroomModel {
         entry.detail = await darkroom.work { step in
             await tally.add(step)
             await self.refresh()
+            // The photo on the screen may be one of them.
+            if step == .met, await self.openID != nil { await self.people?.refresh() }
         }
         let end = Date.now
         entry.beat(at: end, state: .current(), interval: end.timeIntervalSince(entry.start))
