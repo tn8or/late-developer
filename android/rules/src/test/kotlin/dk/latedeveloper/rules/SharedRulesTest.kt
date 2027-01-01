@@ -112,17 +112,47 @@ class SharedRulesTest {
 
     @Test fun givesEachFindItsTime() = Shared.cases("darkroom-time.json", "next").forEach { case ->
         val (finds, taken) = finds(case)
-        val next = DarkroomTime.next(finds, moment(case.text("now")!!), waits = { find -> case.list("waits").any { it.text == find.id } }) { taken[it.id] }
+        val next = DarkroomTime.next(finds, moment(case.text("now")!!), film(case), waits = { find -> case.list("waits").any { it.text == find.id } }) { taken[it.id] }
         assertEquals(case.text("name"), case.text("next"), next?.suggestion?.id)
         assertEquals(case.text("name"), case.text("opens")?.let { moment(it).seconds }, next?.opens)
+        case.text("mood")?.let { assertEquals(case.text("name"), it, next?.mood?.name?.lowercase()) }
     }
 
     @Test fun hangsTheNextOnesUpToDry() = Shared.cases("darkroom-time.json", "line").forEach { case ->
         val (finds, taken) = finds(case)
-        val line = DarkroomTime.line(finds, moment(case.text("now")!!), waits = { find -> case.list("waits").any { it.text == find.id } }) { taken[it.id] }
+        val line = DarkroomTime.line(finds, moment(case.text("now")!!), film(case), waits = { find -> case.list("waits").any { it.text == find.id } }) { taken[it.id] }
         val expected = case.list("line").map { it as JsonObject }
         assertEquals(case.text("name"), expected.map { it.text("id") }, line.map { it.suggestion.id })
         expected.zip(line).forEach { (one, hanging) -> assertEquals(case.text("name"), one.number("clarity")!!, hanging.clarity, 1e-5) }
+    }
+
+    private fun film(case: JsonObject) = case.number("film")?.toInt() ?: 0
+
+    @Test fun countsThePhotosOnTheRoll() = Shared.cases("darkroom-time.json", "film").forEach { case ->
+        assertEquals(case.text("name"), film(case), DarkroomTime.film(finds(case).first, moment(case.text("now")!!), case.list("photos").map { moment(it.text).seconds }))
+    }
+
+    /** A few months with someone who looks in four times a day. */
+    @Test fun neitherRushesNorForgetsTheUser() {
+        fun finds(photosADay: Int): List<Long> {
+            val shown = mutableListOf<Suggestion>()
+            fun find(id: Int, now: Long) = Suggestion.new("find-$id", Kind.SINGLE, listOf("$id"), now, "phone")
+                .developed("$id", Recipe(balance = Balance.none, style = StyleName.MUTED.style), now)!!
+            for (day in 0L until 200) for (hour in listOf(8, 12, 17, 21)) {
+                val now = Moment(day * DAY + hour * HOUR)
+                val since = shown.lastOrNull()?.shownAt ?: now.seconds
+                val film = ((now.seconds - since) * photosADay / DAY).toInt()
+                val next = DarkroomTime.next(shown + find(shown.size, now.seconds), now, film) { null }!!
+                if (next.opens <= now.seconds) shown += next.suggestion.shown(now.seconds)!!
+            }
+            return shown.map { it.shownAt!! / DAY }
+        }
+        for ((photosADay, aWeek) in listOf(0 to 5.5..7.0, 15 to 7.0..9.0, 150 to 13.0..14.0)) {
+            val days = finds(photosADay)
+            assertTrue("$photosADay: ${days.size * 7 / 200.0}", days.size * 7 / 200.0 in aWeek)
+            assertTrue("$photosADay", days.groupingBy { it }.eachCount().values.all { it <= 2 })
+            assertTrue("$photosADay", days.zipWithNext { a, b -> b - a }.all { it <= 2 })
+        }
     }
 
     @Test fun knowsWhichPhotosAreNew() = Shared.cases("darkroom-time.json", "newSince").forEach { case ->

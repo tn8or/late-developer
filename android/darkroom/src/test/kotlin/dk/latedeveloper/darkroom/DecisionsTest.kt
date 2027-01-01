@@ -29,7 +29,7 @@ class DecisionsTest {
 
     private fun decide(times: Int = 1) = runBlocking {
         repeat(times) {
-            now += DAY
+            now += 2 * DAY   // he may skip one
             visit.look()
             visit.bin()
             visit.moveOn()

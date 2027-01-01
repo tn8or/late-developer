@@ -79,6 +79,7 @@ class PhotoModel(
     private suspend fun FlowCollector<Page>.page(now: Now) {
         when (val place = now.place) {
             Place.Front -> while (true) {
+                if (room.isDrying) room.countFilm()
                 val page = front(now)
                 emit(page)
                 // They clear up while someone looks, and the first one is taken down when its time comes.
@@ -151,7 +152,7 @@ class PhotoModel(
             next != null && words != null ->
                 Page.Ready(words, some(next.photos.filter { it.recipe != null }).mapNotNull { developed(it.photo, it.recipe!!, 900) }, inBin)
             !hasAccess -> Page.Access(wasRefused = now.access == Access.REFUSED)
-            room.isDrying -> Page.Drying(inBin, hanging())
+            room.isDrying -> Page.Drying(inBin, hanging(), room.mood)
             now.isWorking -> Page.Working(inBin)
             else -> Page.Nothing(inBin, room.hasStarted)
         }

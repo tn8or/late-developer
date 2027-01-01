@@ -12,10 +12,10 @@ data class Words(val title: String, val line: String)
 
 /** What the user meets first. */
 object Front {
-    /** The one to show: opened and not decided on, or else the next find, if its time has come. */
-    fun next(all: List<Suggestion>, now: Moment, waits: (Suggestion) -> Boolean = { false }, taken: (Suggestion) -> Long?): Suggestion? =
+    /** The one to show: opened and not decided on, or else the next find, if its time has come. [film] is from [DarkroomTime.film]. */
+    fun next(all: List<Suggestion>, now: Moment, film: Int = 0, waits: (Suggestion) -> Boolean = { false }, taken: (Suggestion) -> Long?): Suggestion? =
         all.filter { it.state == State.SHOWN }.minByOrNull { it.shownAt ?: 0 }
-            ?: DarkroomTime.next(all, now, waits, taken)?.takeIf { it.opens <= now.seconds }?.suggestion
+            ?: DarkroomTime.next(all, now, film, waits, taken)?.takeIf { it.opens <= now.seconds }?.suggestion
 
     /** [people] are the names of those who are in it. With [stays] it can be read on another day, see [Caption.found]. */
     fun words(

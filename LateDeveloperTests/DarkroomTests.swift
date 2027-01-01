@@ -414,7 +414,7 @@ struct DarkroomTests {
         #expect(trip.allSatisfy { seen[$0.id] != nil })
     }
 
-    @Test func theNextFindWaitsUntilTomorrowAndNewPhotosGoFirst() async throws {
+    @Test func theNextFindWaitsAndNewPhotosGoFirst() async throws {
         let clock = TestClock(noon), library = FakeLibrary(library())
         let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { clock.time })
         await darkroom.work()
@@ -429,12 +429,31 @@ struct DarkroomTests {
 
         // Enough is waiting, but these were taken since last time.
         await library.take((1...3).map { LibraryPhoto(id: "new-\($0)", taken: noon + Double($0) * 3_600) })
-        clock.time = noon + 86_400
+        clock.time = noon + 2 * 86_400   // he may skip a day
         await darkroom.work()
-        let tomorrow = try #require(await darkroom.upcoming())
-        #expect(tomorrow.isOpen)
-        #expect(tomorrow.suggestion.photos.first?.photo.contains("new-") == true)
+        let later = try #require(await darkroom.upcoming())
+        #expect(later.isOpen)
+        #expect(later.suggestion.photos.first?.photo.contains("new-") == true)
         #expect(await darkroom.suggestions.count { $0.photos.contains { $0.photo.contains("new-") } } == 1, "one is enough")
+    }
+
+    @Test func aFullRollOfFilmBringsTheNextFindTheSameDay() async throws {
+        let clock = TestClock(noon), library = FakeLibrary(library())
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { clock.time })
+        await darkroom.work()
+        let first = try #require(await darkroom.upcoming()).suggestion
+        try await darkroom.show(first.id)
+        try await darkroom.decide(first.id, keep: [])
+        await library.take((1...24).map { LibraryPhoto(id: "shot-\($0)", taken: noon + Double($0) * 60, isScreenshot: $0 == 24) })
+        clock.time = noon + 3_600
+        await darkroom.work()
+        #expect(await darkroom.upcoming()?.mood != .film, "a screenshot isn't on the roll")
+        await library.take([LibraryPhoto(id: "last", taken: noon + 1_800)])
+        await darkroom.work()
+        let drying = try #require(await darkroom.upcoming())
+        #expect(drying.mood == .film && !drying.isOpen)
+        clock.time = noon + 4 * 3_600
+        #expect(await darkroom.upcoming()?.isOpen == true)
     }
 
     @Test @MainActor func theFindOnTheFirstScreenStaysWhenOneWithNewerPhotosGetsReady() async throws {

@@ -25,6 +25,7 @@ class CheckJob : JobService() {
         // Photos are often ready in the night. This is what tells of them in the morning.
         scope.launch {
             try {
+                app.darkroom.room.countFilm()
                 app.tell()
                 app.sendStatisticsNow()
             } finally {

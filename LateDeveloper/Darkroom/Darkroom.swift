@@ -152,6 +152,8 @@ actor Darkroom {
         var opens: Int64
         /// Whether its time has come.
         var isOpen: Bool
+        /// Why it is then.
+        var mood = DarkroomTime.Mood.ordinary
         /// What hangs up to dry until then, the next one first.
         var line: [DarkroomTime.Hanging] = []
     }
@@ -165,9 +167,11 @@ actor Darkroom {
         let all = store.suggestions.values.filter { asked || $0.kind != .asked }
         let time = moment(now())
         let held = Set(await waitingForNames().map(\.id)), waits = { (find: Suggestion) in held.contains(find.id) }
-        return DarkroomTime.next(all, now: time, waits: waits, taken: whenTaken).map {
-            Upcoming(suggestion: $0.suggestion, opens: $0.opens, isOpen: $0.opens <= time.seconds,
-                     line: DarkroomTime.line(all, now: time, waits: waits, taken: whenTaken))
+        let exposures = photos.filter { !$0.isScreenshot }.map { Int64($0.taken.timeIntervalSince1970) }
+        let film = DarkroomTime.film(all, now: time, photos: exposures)
+        return DarkroomTime.next(all, now: time, film: film, waits: waits, taken: whenTaken).map {
+            Upcoming(suggestion: $0.suggestion, opens: $0.opens, isOpen: $0.opens <= time.seconds, mood: $0.mood,
+                     line: DarkroomTime.line(all, now: time, film: film, waits: waits, taken: whenTaken))
         }
     }
 

@@ -2,6 +2,7 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DAY
+import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
@@ -11,6 +12,7 @@ import dk.latedeveloper.rules.RecipeJson
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Suggestion
 import dk.latedeveloper.rules.Touch
+import kotlin.test.assertFalse
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -356,13 +358,32 @@ class DarkroomTest {
         assertNull(room.next())
         assertTrue(room.line().isNotEmpty())
         assertTrue(room.line().none { it.suggestion.id == opened.id || it.clarity >= 1 })
-        now += DAY
+        now += 2 * DAY   // he may skip one
         assertNotNull(room.tell(Language.ENGLISH))
         now += DAY + 11 * 3_600
         val next = room.next()!!
         room.show(next.id)
         room.decide(next.id, emptySet())
         assertNull(room.tell(Language.ENGLISH), "it is eleven at night")
+    }
+
+    @Test fun `a full roll of film brings the next find the same day`() = runBlocking {
+        scattered(20)
+        val room = darkroom().apply { run() }
+        now = NOW - NOW % DAY + 12 * 3_600
+        room.next()!!.let { room.show(it.id); room.decide(it.id, emptySet()) }
+        for (i in 1L..24) library.add(200 + i, now + i * 60, screenshot = i == 24L)
+        now += 3_600
+        room.countFilm()
+        assertNotEquals(DarkroomTime.Mood.FILM, room.mood, "a screenshot isn't on the roll")
+        library.add(300, now)
+        now += 60
+        room.countFilm()
+        assertEquals(DarkroomTime.Mood.FILM, room.mood)
+        assertTrue(room.isDrying)
+        now += 3 * 3_600
+        assertFalse(room.isDrying)
+        assertNotNull(room.next())
     }
 
     @Test fun `a photo taken since last time goes first, also when enough is waiting`() = runBlocking {
@@ -376,14 +397,14 @@ class DarkroomTest {
         assertEquals(14, room.shelf.all.value.count { it.state == State.WAITING })
 
         for (i in 1L..3) library.add(200 + i, now + i * 3_600, shade = 40)
-        now += DAY
+        now += 2 * DAY   // he may skip one
         room.run()
         assertEquals(15, room.shelf.all.value.count { it.state == State.WAITING }, "one of the new ones is enough")
         fun id() = runBlocking { room.original(room.next()!!.photos.single().photo) }!!.mediaId
         assertTrue(id() in 201..203)
         room.next()!!.let { room.show(it.id); room.decide(it.id, emptySet()) }
         room.run()
-        now += DAY
+        now += 2 * DAY
         assertTrue(id() < 200, "nothing new since then, so back to the older ones")
     }
 

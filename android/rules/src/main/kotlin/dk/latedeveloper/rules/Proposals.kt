@@ -42,6 +42,18 @@ object Proposals {
     const val MAX_WAITING = 14
     /** At least this long from one find to the next, also when a new day begins. */
     const val DARKROOM_HOURS = 8
+    /** The same when he brings another on the same day. */
+    const val SOON_HOURS = 4
+    /** Shown in one day, at most. */
+    const val FINDS_A_DAY = 2
+    /** How often he brings another the same day, and how often he skips one. Out of 1. */
+    const val MOOD_GOOD = 0.15
+    const val MOOD_LAZY = 0.25
+    /** Photos on a roll of film. A full one brings the next find the same day, and this many get him up on a lazy day. */
+    const val FILM_PHOTOS = 24
+    const val FILM_WAKES = 12
+    /** Photos no further apart than this are one burst, and count as one. */
+    const val BURST_SECONDS = 2
     const val EXPIRE_DAYS = 30
     const val UNDO_DAYS = 30
     const val RETURN_DAYS = 365
@@ -64,7 +76,9 @@ object Proposals {
         "cropMinArea" to CROP_MIN_AREA, "cropMinAreaLost" to CROP_MIN_AREA_LOST, "cropMinGain" to CROP_MIN_GAIN,
         "straightenMin" to STRAIGHTEN_MIN, "straightenMax" to STRAIGHTEN_MAX,
         "uprightMin" to UPRIGHT_MIN, "uprightMax" to UPRIGHT_MAX, "maxWaiting" to MAX_WAITING,
-        "darkroomHours" to DARKROOM_HOURS, "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,
+        "darkroomHours" to DARKROOM_HOURS, "soonHours" to SOON_HOURS, "findsADay" to FINDS_A_DAY,
+        "moodGood" to MOOD_GOOD, "moodLazy" to MOOD_LAZY, "filmPhotos" to FILM_PHOTOS, "filmWakes" to FILM_WAKES,
+        "burstSeconds" to BURST_SECONDS, "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,
         "quietFromHour" to QUIET_FROM_HOUR, "quietToHour" to QUIET_TO_HOUR,
         "statisticsAskAfter" to STATISTICS_ASK_AFTER, "settingsAtOnce" to SETTINGS_AT_ONCE, "statisticsDays" to STATISTICS_DAYS,
     ).mapValues { it.value.toDouble() }

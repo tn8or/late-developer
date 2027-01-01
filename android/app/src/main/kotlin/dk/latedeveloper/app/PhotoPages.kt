@@ -106,6 +106,7 @@ import androidx.compose.ui.unit.sp
 import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.rules.Caption
+import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Freedom
 import kotlinx.coroutines.delay
 
@@ -237,7 +238,13 @@ private fun ReadyPage(page: Page.Ready, actions: Actions) = Ground(Yellow, Color
 /** The next few finds hang on a line and slowly clear up. The next one comes first and is the clearest. */
 @Composable
 private fun DryingPage(page: Page.Drying, actions: Actions) = Ground(Mint, Color(0xFF6FC4BA), { Corner(page.inBin, Ink, actions) }) {
-    Heading(stringResource(R.string.drying_title), stringResource(R.string.drying_line), Ink)
+    val line = when (page.mood) {
+        DarkroomTime.Mood.ORDINARY -> R.string.drying_line
+        DarkroomTime.Mood.LAZY -> R.string.drying_lazy
+        DarkroomTime.Mood.GOOD -> R.string.drying_good
+        DarkroomTime.Mood.FILM -> R.string.drying_film
+    }
+    Heading(stringResource(R.string.drying_title), stringResource(line), Ink)
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp, bottom = 12.dp)) {
         val print = minOf(124.dp, (maxWidth - 80.dp) / 3, maxHeight * 0.4f)
         if (page.line.isNotEmpty()) {

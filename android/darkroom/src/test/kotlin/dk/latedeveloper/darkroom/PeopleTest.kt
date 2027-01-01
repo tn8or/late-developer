@@ -143,7 +143,7 @@ class PeopleTest {
         assertEquals(Place.Front, visit.place.value)
         decide()
         assertEquals(Place.Front, visit.place.value)
-        now += DAY
+        now += 2 * DAY
         decide()
         assertEquals(Place.Front, visit.place.value, "no answer is a not now")
         now += Proposals.ASK_AGAIN_DAYS * DAY
@@ -164,14 +164,14 @@ class PeopleTest {
             when (number) { 1 -> { visit.name("Ida"); visit.goOn() }; 2 -> visit.neverAsk(); else -> visit.notNow() }
         }
         assertEquals(Place.Front, visit.place.value)
-        now += DAY
+        now += 2 * DAY
         visit.look()
         val who = assertIs<Place.Who>(visit.place.value, "now he knows somebody, so he asks before he shows it")
         assertEquals(1 to 2, who.number to who.count)
         assertEquals(Place.Who.Hint.SEVERAL, who.hint)
         visit.back()
         assertEquals(who.before, assertIs<Place.Look>(visit.place.value).id)
-        now += DAY
+        now += 2 * DAY
         visit.bin(); visit.moveOn()
         assertEquals(Place.Front, visit.place.value, "everyone has been asked about")
         visit.look()
@@ -225,7 +225,7 @@ class PeopleTest {
         val kiks = people.known.single()
         assertEquals(asked.faces.take(2).toSet(), room.people.faces(kiks.id).map { it.id }.toSet())
         visit.back()
-        now += DAY   // for the next find
+        now += 2 * DAY   // for the next find, also if he skips a day
         visit.look()
         // If it is one of the two with a name, there is nobody to ask about before it, and he asks after it.
         if (visit.place.value is Place.Look) { visit.bin(); visit.moveOn() }

@@ -73,6 +73,13 @@ struct TellingPlanTests {
         #expect(plan.update(now: at(3, day: 1), next: "new", opens: at(0, day: 2).seconds) == .keep)
     }
 
+    @Test func aFullRollOfFilmBringsTheNewsForward() {
+        var plan = TellingPlan()
+        #expect(plan.update(now: at(9), next: "a", opens: at(0, day: 2).seconds) == .tell(at: at(8, day: 2).seconds))
+        #expect(plan.update(now: at(12), next: "a", opens: at(13).seconds) == .tell(at: at(13).seconds))
+        #expect(plan.update(now: at(12), next: "a", opens: at(13).seconds) == .keep)
+    }
+
     @Test func waitsForTheMorning() {
         var plan = TellingPlan()
         #expect(plan.update(now: at(23), next: "a") == .tell(at: at(8, day: 1).seconds))

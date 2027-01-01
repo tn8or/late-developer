@@ -78,6 +78,7 @@ import dk.latedeveloper.photos.PhoneAlbum
 import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Sighting
@@ -590,7 +591,7 @@ class ScreensTest {
         val known = listOf("Kiks", "Pelle", "Nougat", "Ida").mapIndexed { i, name -> Known("$i", name, 1 + i * 11, photos[i], isHidden = i == 1) }
         val pages = mapOf(
             "access" to Page.Access(false), "working" to Page.Working(2), "nothing" to Page.Nothing(2), "drying" to Page.Drying(2, listOf(0.85, 0.5, 0.17).mapIndexed { i, clarity -> Page.Drying.Hanging(photos[i], clarity) }),
-            "drying-one" to Page.Drying(line = listOf(Page.Drying.Hanging(photos[1], 0.7))), "not-started" to Page.Nothing(hasStarted = false),
+            "drying-one" to Page.Drying(line = listOf(Page.Drying.Hanging(photos[1], 0.7))), "drying-lazy" to Page.Drying(line = listOf(Page.Drying.Hanging(photos[1], 0.7)), mood = DarkroomTime.Mood.LAZY), "not-started" to Page.Nothing(hasStarted = false),
             "ready" to Page.Ready(Words(say("Found one from last July."), ""), photos.take(1), 1),
             "ready-tall" to Page.Ready(Words(say("Found one from September 2024."), ""), photos.slice(1..1)),
             "ready-series" to Page.Ready(Words(say("Found that trip from last July."), say("Five of them.")), photos),
