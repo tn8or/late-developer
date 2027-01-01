@@ -1,48 +1,7 @@
 import Rules
 import SwiftUI
 
-private let neverSent: LocalizedStringResource = "Never photos, places, dates, names or anything that can be traced to you. You can turn it off again, but we can’t find and delete what has been sent."
-
-/// Asked once. Everything that is sent is in the text, so it scrolls if it has to, and the answers stay where they are.
-/// They look the same on purpose.
-struct QuestionScreen: View {
-    let model: DarkroomModel
-    private let room = Room.quiet
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Help Dodge get better?").asHeadline()
-                    Text(Here.whatIsSent)
-                    Text(neverSent)
-                    PolicyLink().underline()
-                    Dodge(mood: .idle).frame(height: 125).frame(maxWidth: .infinity)
-                }
-                .font(.reading)
-                .padding(.horizontal, 24)
-                .padding(.top, 52)
-                .padding(.bottom, 12)
-                .frame(maxWidth: 520)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: 12) {
-                Button("No thanks") { Task { await model.allowStatistics(false) } }
-                Button("Yes, send them") { Task { await model.allowStatistics(true) } }
-            }
-            .buttonStyle(BigButton(fill: .white, text: .ink))
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
-            .background { room.floor.ignoresSafeArea() }
-        }
-        .foregroundStyle(room.text)
-        .background(room.wall.ignoresSafeArea())
-        .preferredColorScheme(.light)
-    }
-}
+let neverSent: LocalizedStringResource = "Never photos, places, dates, names or anything that can be traced to you. You can turn it off again, but we can’t find and delete what has been sent."
 
 /// Turns the anonymous statistics on and off, and shows everything that is waiting to be sent.
 struct StatisticsView: View {
@@ -121,7 +80,7 @@ private struct SendNowSection: View {
     }
 }
 
-private struct PolicyLink: View {
+struct PolicyLink: View {
     var body: some View {
         if let policy = URL(string: String(localized: "https://latedeveloper.dk/privacy/")) { Link("Privacy policy", destination: policy) }
     }

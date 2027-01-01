@@ -45,8 +45,10 @@ public enum Proposals {
     public static let returnDays = 365
     public static let quietFromHour = 22
     public static let quietToHour = 8
-    /// Decisions before the app asks about anonymous statistics.
+    /// Decisions before the app asks about anonymous statistics, and about the other settings.
     public static let statisticsAskAfter = 10
+    /// Settings he asks about in one day.
+    public static let settingsAtOnce = 3
     public static let statisticsDays = 7
 
     static let all: [String: Double] = [
@@ -63,6 +65,6 @@ public enum Proposals {
         "uprightMin": uprightMin, "uprightMax": uprightMax, "maxWaiting": Double(maxWaiting),
         "darkroomHours": Double(darkroomHours), "expireDays": Double(expireDays), "undoDays": Double(undoDays), "returnDays": Double(returnDays),
         "quietFromHour": Double(quietFromHour), "quietToHour": Double(quietToHour),
-        "statisticsAskAfter": Double(statisticsAskAfter), "statisticsDays": Double(statisticsDays),
+        "statisticsAskAfter": Double(statisticsAskAfter), "settingsAtOnce": Double(settingsAtOnce), "statisticsDays": Double(statisticsDays),
     ]
 }

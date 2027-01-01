@@ -28,7 +28,10 @@ struct DodgeMenu: View {
 
 struct OpenAtLoginToggle: View {
     var body: some View {
-        Toggle("Open at login", isOn: Binding { LoginItem.shared.isOn } set: { LoginItem.shared.set($0) })
+        Toggle("Open at login", isOn: Binding { LoginItem.shared.isOn } set: {
+            LoginItem.shared.set($0)
+            DarkroomModel.shared.settle(.login)
+        })
     }
 }
 

@@ -232,6 +232,48 @@
       "who": {"g1-1": "Nougat", "g1-2": null}, "unnamed": {"g1": ["g1-2"]}
     },
     {
+      "name": "what was corrected isn't named the same again with the others that look like it",
+      "seen": {"g1": ["animal", "p1", "p2", "p3"]},
+      "steps": [["name", "g1", "Nougat", ["g1-1", "g1-2"]], ["wrong", "g1-2", "Nougat"], ["join", "g1", "Nougat"]],
+      "who": {"g1-1": "Nougat", "g1-2": null, "g1-3": "Nougat"}, "likely": {"g1": []}
+    },
+    {
+      "name": "but the user can change their mind about it",
+      "seen": {"g1": ["animal", "p1", "p2"]},
+      "steps": [["name", "g1", "Nougat"], ["wrong", "g1-2", "Nougat"], ["join", "g1", "Nougat", ["g1-2"]]],
+      "who": {"g1-1": "Nougat", "g1-2": "Nougat"}
+    },
+    {
+      "name": "he doesn't ask by himself when the only name he has is one the user said no to",
+      "seen": {"g1": ["animal", "p1", "p2", "p3", "p4", "p5", "p6"]},
+      "steps": [["name", "g1", "Nougat"], ["wrong", "g1-2", "Nougat"], ["wrong", "g1-3", "Nougat"], ["wrong", "g1-4", "Nougat"], ["wrong", "g1-5", "Nougat"], ["wrong", "g1-6", "Nougat"]],
+      "ask": "g1", "askByItself": null
+    },
+    {
+      "name": "a correction can be undone, for a person and for an animal",
+      "seen": {"g1": ["person", "p1", "p2"], "g2": ["animal", "p1", "p2"]},
+      "steps": [["name", "g1", "Ida"], ["name", "g2", "Nougat"], ["wrong", "g1-1", "Ida"], ["wrong", "g2-1", "Nougat"], ["right", "g1-1", "Ida"], ["right", "g2-1", "Nougat"]],
+      "who": {"g1-1": "Ida", "g2-1": "Nougat"}
+    },
+    {
+      "name": "undoing what was never said changes nothing",
+      "seen": {"g1": ["person", "p1"], "g2": ["animal", "p1", "p2"]},
+      "steps": [["name", "g1", "Ida"], ["name", "g2", "Nougat", ["g2-1"]], ["right", "g2-2", "Nougat"]],
+      "who": {"g1-1": "Ida", "g2-1": "Nougat", "g2-2": null}
+    },
+    {
+      "name": "everyone with a name in a photo, people first",
+      "seen": {"g1": ["animal", "p1"], "g2": ["person", "p1", "p2"], "g3": ["person", "p1"], "g4": ["person", "p1"]},
+      "steps": [["name", "g1", "Bo"], ["name", "g2", "Tom"], ["name", "g3", "Ida"]],
+      "named": {"p1": ["Ida", "Tom", "Bo"], "p2": ["Tom"], "p3": []}
+    },
+    {
+      "name": "one that was just corrected is still there, so it can be undone",
+      "seen": {"g1": ["person", "p1", "p2"], "g2": ["animal", "p1"]},
+      "steps": [["name", "g1", "Ida"], ["name", "g2", "Nougat"], ["wrong", "g1-1", "Ida"], ["wrong", "g2-1", "Nougat"]],
+      "corrected": {"g1-1": "Ida"}, "named": {"p1": ["not Ida"], "p2": ["Ida"]}
+    },
+    {
       "name": "an animal keeps its name when the groups are made again, and gives it to nobody else",
       "seen": {"g1": ["animal", "p1", "p2"], "g2": ["animal", "p3"]},
       "steps": [["name", "g1", "Nougat"], ["regroup", "animal", {"g1-1": "x", "g1-2": "x", "g2-1": "x"}]],

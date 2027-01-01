@@ -101,7 +101,10 @@ data class Acquaintances(
         val someone = known.firstOrNull { it.id == id } ?: return this
         if (sightings.none { it.group == group && it.kind == someone.kind }) return this
         if (someone.kind == Sighting.Kind.PERSON) return leave(group).change(id) { it.copy(groups = it.groups + group) }
-        return copy(told = told + unnamed(group).filter { only == null || it.id in only }.associate { it.id to id })
+        val agreed = unnamed(group).map { it.id }.filter { only == null || it in only }
+        // What the user corrected stays corrected, unless it is all that is left to agree to.
+        val named = agreed.filterNot { isWrong(it, id) }.ifEmpty { agreed }
+        return copy(told = told + named.associateWith { id }, wrong = named.fold(wrong) { rest, sighting -> rest.without(sighting, id) })
     }
 
     /** Undoes [join], with the same [only]. */
@@ -115,9 +118,23 @@ data class Acquaintances(
 
     private fun change(id: String, change: (Someone) -> Someone) = copy(known = known.map { if (it.id == id) change(it) else it })
 
-    /** "That's not them." An animal can be asked about again. */
-    fun notThem(sighting: String, id: String) =
-        if (told[sighting] == id) copy(told = told - sighting) else copy(wrong = wrong + (sighting to wrong[sighting].orEmpty() + id))
+    /** "That's not them." An animal can be asked about again, but not with that name. */
+    fun notThem(sighting: String, id: String) = copy(
+        told = if (told[sighting] == id) told - sighting else told,
+        wrong = wrong + (sighting to wrong[sighting].orEmpty() + id),
+    )
+
+    /** Undoes [notThem]. */
+    fun isThem(sighting: String, id: String): Acquaintances {
+        val one = sightings.firstOrNull { it.id == sighting }
+        if (one == null || !isWrong(sighting, id)) return this
+        val isNamed = one.kind == Sighting.Kind.ANIMAL && known.any { it.id == id }
+        return copy(told = if (isNamed) told + (sighting to id) else told, wrong = wrong.without(sighting, id))
+    }
+
+    private fun isWrong(sighting: String, id: String) = id in wrong[sighting].orEmpty()
+    private fun Map<String, Set<String>>.without(sighting: String, id: String) =
+        if (sighting in this) this + (sighting to getValue(sighting) - id) else this
 
     /** Drops the name. The group can be asked about again, unless [never]. */
     fun forget(id: String, never: Boolean = false): Acquaintances {
@@ -144,16 +161,27 @@ data class Acquaintances(
     fun who(sighting: Sighting): Someone? {
         if (sighting.kind == Sighting.Kind.ANIMAL) return told[sighting.id]?.let { id -> known.firstOrNull { it.id == id } }
         val group = sighting.group ?: return null
-        return known.firstOrNull { group in it.groups && it.id !in wrong[sighting.id].orEmpty() }
+        return known.firstOrNull { group in it.groups && !isWrong(sighting.id, it.id) }
     }
 
     /** The ones in a group that the question "who is this?" is about. */
     fun unnamed(group: String): List<Sighting> = sightings.filter { it.group == group && it.id !in told }
 
-    /** The names an animal probably has: those of others in its group, the most used first. */
+    /** One of those with a name in a photo. [isCorrected] when the user has just said that it isn't them, and can still undo it. */
+    data class Named(val sighting: String, val someone: Someone, val isCorrected: Boolean)
+
+    /** Everyone with a name in a photo, people before animals. [corrected] has the one each sighting was just said not to be. */
+    fun named(photo: String, corrected: Map<String, String> = emptyMap()): List<Named> = sightings.filter { it.photo == photo }.mapNotNull { sighting ->
+        val before = corrected[sighting.id]?.takeIf { isWrong(sighting.id, it) }?.let { id -> known.firstOrNull { it.id == id } }
+        (before ?: who(sighting))?.let { Named(sighting.id, it, isCorrected = before != null) }
+    }.sortedWith(compareBy({ it.someone.kind }, { it.someone.name }, { it.sighting }))
+
+    /** The names an animal probably has: those of others in its group, the most used first. Not one the user has said no to for all that are left. */
     fun likely(group: String): List<Someone> {
+        val left = unnamed(group)
         val counts = sightings.filter { it.group == group }.mapNotNull { told[it.id] }.groupingBy { it }.eachCount()
-        return known.filter { it.id in counts }.sortedWith(compareBy({ -counts.getValue(it.id) }, { it.name }, { it.id })).take(MOST_LIKELY)
+        return known.filter { someone -> someone.id in counts && !(left.isNotEmpty() && left.all { isWrong(it.id, someone.id) }) }
+            .sortedWith(compareBy({ -counts.getValue(it.id) }, { it.name }, { it.id })).take(MOST_LIKELY)
     }
 
     /**
@@ -168,7 +196,7 @@ data class Acquaintances(
         val named = known.flatMap { it.groups }.toSet()
         return sightings.filter { it.group != null && it.id !in told }.groupBy({ it.group!! }, { it.photo }).mapValues { it.value.toSet().size }
             .filter { (group, photos) -> group !in named && photos >= Proposals.ASK_AFTER_PHOTOS && (askFrom[group] ?: 0) <= (if (byItself) today else NEVER - 1) }
-            .filter { (group, _) -> !byItself || sightings.any { it.group == group && (it.kind == Sighting.Kind.PERSON || it.id in told) } }
+            .filter { (group, _) -> !byItself || sightings.any { it.group == group && it.kind == Sighting.Kind.PERSON } || likely(group).isNotEmpty() }
             .entries.sortedWith(compareBy({ -it.value }, { it.key })).map { it.key }
     }
 

@@ -49,6 +49,8 @@ object Proposals {
     const val QUIET_TO_HOUR = 8
     /** Decisions before the app asks about anonymous statistics. */
     const val STATISTICS_ASK_AFTER = 10
+    /** Settings he asks about in one day. */
+    const val SETTINGS_AT_ONCE = 3
     const val STATISTICS_DAYS = 7
 
     val all: Map<String, Double> = mapOf(
@@ -64,6 +66,6 @@ object Proposals {
         "uprightMin" to UPRIGHT_MIN, "uprightMax" to UPRIGHT_MAX, "maxWaiting" to MAX_WAITING,
         "darkroomHours" to DARKROOM_HOURS, "expireDays" to EXPIRE_DAYS, "undoDays" to UNDO_DAYS, "returnDays" to RETURN_DAYS,
         "quietFromHour" to QUIET_FROM_HOUR, "quietToHour" to QUIET_TO_HOUR,
-        "statisticsAskAfter" to STATISTICS_ASK_AFTER, "statisticsDays" to STATISTICS_DAYS,
+        "statisticsAskAfter" to STATISTICS_ASK_AFTER, "settingsAtOnce" to SETTINGS_AT_ONCE, "statisticsDays" to STATISTICS_DAYS,
     ).mapValues { it.value.toDouble() }
 }

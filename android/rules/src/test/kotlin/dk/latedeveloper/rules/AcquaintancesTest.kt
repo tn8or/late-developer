@@ -42,6 +42,7 @@ class AcquaintancesTest {
                 "join" -> all.join(what, parts[2].text, only)
                 "leave" -> all.leave(what, only)
                 "wrong" -> all.notThem(what, parts[2].text)
+                "right" -> all.isThem(what, parts[2].text)
                 "notNow" -> all.notNow(what, today = 100)
                 "never" -> all.neverAsk(what)
                 "regroup" -> all.regroup((parts[2] as JsonObject).mapValues { it.value.text }, kind(what))
@@ -69,6 +70,10 @@ class AcquaintancesTest {
         case.obj("who")?.let { who -> who.keys.forEach { assertEquals("$name: $it", who.text(it), all.who(it)?.name) } }
         case.obj("choices")?.let { choices -> choices.keys.forEach { group -> assertEquals(name, choices.list(group).map { it.text }, all.choices(group).map { it.name }) } }
         case.obj("likely")?.let { likely -> likely.keys.forEach { group -> assertEquals(name, likely.list(group).map { it.text }, all.likely(group).map { it.name }) } }
+        case.obj("named")?.let { named ->
+            val corrected = case.obj("corrected")?.mapValues { it.value.text }.orEmpty()
+            named.keys.forEach { photo -> assertEquals(name, named.list(photo).map { it.text }, all.named(photo, corrected).map { (if (it.isCorrected) "not " else "") + it.someone.name }) }
+        }
         case.obj("unnamed")?.let { unnamed -> unnamed.keys.forEach { group -> assertEquals(name, unnamed.list(group).map { it.text }, all.unnamed(group).map { it.id }) } }
         case.obj("with")?.let { with -> assertEquals(name, with.list("names").map { it.text }, all.company(with.list("photos").map { it.text }).map { it.name }) }
         if ("hidden" in case) assertEquals(name, case.list("hidden").map { it.text }.toSet(), all.hiddenPhotos)

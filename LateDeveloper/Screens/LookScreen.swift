@@ -12,6 +12,8 @@ struct LookScreen: View {
     @State private var words: Found?
     /// When the photos of a series were taken, for VoiceOver.
     @State private var dates: [String: Date] = [:]
+    /// The photo on screen, as the address book knows it.
+    @State private var here: String?
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -30,7 +32,7 @@ struct LookScreen: View {
         Stage(room: .looking, title: title, isWide: true) {
             if let photo, let recipe = photo.recipe {
                 Compare(
-                    photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, isSeries: isSeries,
+                    photo: photo.photo, recipe: recipe, suggestion: suggestion, model: model, isSeries: isSeries, hasNames: !named.isEmpty,
                     name: name,
                     position: Binding { position } set: { dragged = $0 }
                 ) { closeUp = $0 }
@@ -58,6 +60,9 @@ struct LookScreen: View {
                 }
                 .buttonStyle(TextButton())
             }
+            if let people = model.people, !named.isEmpty {
+                NamesInPhoto(named: named, people: people) { words = await model.found(suggestion) }
+            }
             note.font(.small).frame(maxWidth: .infinity)
         }
         .overlay(alignment: .topLeading) {
@@ -67,14 +72,22 @@ struct LookScreen: View {
                 .besideWindowControls()
         }
         .accessibilityElement(children: .contain)
+        .task(id: photo?.photo) {
+            here = nil
+            guard let photo = photo?.photo, let found = await model.people?.here(photo), !Task.isCancelled else { return }
+            here = found
+        }
+        .onDisappear { model.people?.leavePhoto() }
         .accessibilityAction(.escape) { Task { await model.close() } }
         .closeUp(of: $closeUp, model: model)
         .onChange(of: photo?.photo) { dragged = nil }
-        .task {
+        .task(id: model.today) {
             words = await model.found(suggestion)
             if isSeries { dates = await model.dates(of: suggestion) }
         }
     }
+
+    private var named: [Acquaintances.Named] { here.flatMap { model.people?.named(in: $0) } ?? [] }
 
     private var note: Text {
         if !model.failedCopies.isEmpty { return Text("Not all are saved yet. He’ll try again.") }
@@ -172,6 +185,45 @@ struct LookScreen: View {
     }
 }
 
+/// Everyone he knows in the photo, each with a button to say that it isn't them. It can be undone for as long as the photo is there.
+private struct NamesInPhoto: View {
+    let named: [Acquaintances.Named]
+    let people: PeopleModel
+    let hasChanged: () async -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(named, id: \.sighting) { one in
+                    Button {
+                        Task {
+                            await people.correct(one)
+                            await hasChanged()
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            // Two in a photo can have been given the same name.
+                            Portrait(face: one.sighting, side: 36, edge: 2, people: people)
+                            one.isCorrected ? Text("Not \(one.someone.name). Undo") : Text("That isn’t \(one.someone.name)")
+                        }
+                        .font(.small)
+                        .lineLimit(1)
+                        .foregroundStyle(Color.ink)
+                        .padding(.leading, 6)
+                        .padding(.trailing, 14)
+                        .frame(minHeight: 48)
+                        .background(one.isCorrected ? Color.sunny : .white, in: .capsule)
+                        .contentShape(.capsule)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+}
+
 /// Dodge stands on the photo and looks at the handle.
 private struct DodgeOnTop: ViewModifier {
     let gaze: Double
@@ -235,6 +287,7 @@ private struct Compare: View {
     let suggestion: Suggestion
     let model: DarkroomModel
     let isSeries: Bool
+    let hasNames: Bool
     /// For VoiceOver.
     let name: String
     @Binding var position: Double
@@ -323,7 +376,7 @@ private struct Compare: View {
         #if os(macOS)
         return nil
         #else
-        return textSize.isAccessibilitySize || stage.isBeside ? nil : max(stage.size.height - (isSeries ? 424 : 260), 220) * shape
+        return textSize.isAccessibilitySize || stage.isBeside ? nil : max(stage.size.height - (isSeries ? 424 : 260) - (hasNames ? 60 : 0), 220) * shape
         #endif
     }
 

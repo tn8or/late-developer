@@ -114,7 +114,13 @@ public struct Acquaintances: Codable, Equatable, Sendable {
             leave(group: group)
             known[i].groups.insert(group)
         } else {
-            for sighting in unnamed(in: group) where only?.contains(sighting.id) ?? true { told[sighting.id] = id }
+            let agreed = unnamed(in: group).filter { only?.contains($0.id) ?? true }.map(\.id)
+            // What the user corrected stays corrected, unless it is all that is left to agree to.
+            let others = agreed.filter { !isWrong($0, id) }
+            for sighting in others.isEmpty ? agreed : others {
+                told[sighting] = id
+                wrong[sighting]?.remove(id)
+            }
         }
     }
 
@@ -131,10 +137,20 @@ public struct Acquaintances: Codable, Equatable, Sendable {
         if let i = known.firstIndex(where: { $0.id == id }) { change(&known[i]) }
     }
 
-    /// "That's not them." An animal can be asked about again.
+    /// "That's not them." An animal can be asked about again, but not with that name.
     public mutating func notThem(sighting: String, _ id: String) {
-        if told[sighting] == id { told[sighting] = nil } else { wrong[sighting, default: []].insert(id) }
+        if told[sighting] == id { told[sighting] = nil }
+        wrong[sighting, default: []].insert(id)
     }
+
+    /// Undoes `notThem`.
+    public mutating func isThem(sighting: String, _ id: String) {
+        guard isWrong(sighting, id), let one = sightings.first(where: { $0.id == sighting }) else { return }
+        wrong[sighting]?.remove(id)
+        if one.kind == .animal, known.contains(where: { $0.id == id }) { told[sighting] = id }
+    }
+
+    private func isWrong(_ sighting: String, _ id: String) -> Bool { wrong[sighting]?.contains(id) ?? false }
 
     /// Drops the name. The group can be asked about again, unless `never`.
     public mutating func forget(_ id: String, never: Bool = false) {
@@ -160,16 +176,37 @@ public struct Acquaintances: Codable, Equatable, Sendable {
     public func who(_ sighting: Sighting) -> Someone? {
         if sighting.kind == .animal { return told[sighting.id].flatMap { id in known.first { $0.id == id } } }
         guard let group = sighting.group else { return nil }
-        return known.first { $0.groups.contains(group) && !(wrong[sighting.id]?.contains($0.id) ?? false) }
+        return known.first { $0.groups.contains(group) && !isWrong(sighting.id, $0.id) }
     }
 
     /// The ones in a group that the question "who is this?" is about.
     public func unnamed(in group: String) -> [Sighting] { sightings.filter { $0.group == group && told[$0.id] == nil } }
 
-    /// The names an animal probably has: those of others in its group, the most used first.
+    /// One of those with a name in a photo. `isCorrected` when the user has just said that it isn't them, and can still undo it.
+    public struct Named: Equatable, Sendable {
+        public let sighting: String
+        public let someone: Someone
+        public let isCorrected: Bool
+    }
+
+    /// Everyone with a name in a photo, people before animals. `corrected` has the one each sighting was just said not to be.
+    public func named(in photo: String, corrected: [String: String] = [:]) -> [Named] {
+        sightings.filter { $0.photo == photo }.compactMap { sighting in
+            if let id = corrected[sighting.id], isWrong(sighting.id, id), let someone = known.first(where: { $0.id == id }) {
+                return Named(sighting: sighting.id, someone: someone, isCorrected: true)
+            }
+            return who(sighting).map { Named(sighting: sighting.id, someone: $0, isCorrected: false) }
+        }
+        .sorted { a, b in
+            (a.someone.kind == .person ? 0 : 1, a.someone.name, a.sighting) < (b.someone.kind == .person ? 0 : 1, b.someone.name, b.sighting)
+        }
+    }
+
+    /// The names an animal probably has: those of others in its group, the most used first. Not one the user has said no to for all that are left.
     public func likely(for group: String) -> [Someone] {
+        let left = unnamed(in: group)
         let counts = Dictionary(sightings.filter { $0.group == group }.compactMap { told[$0.id] }.map { ($0, 1) }, uniquingKeysWith: +)
-        return Array(known.filter { counts[$0.id] != nil }
+        return Array(known.filter { someone in counts[someone.id] != nil && !(!left.isEmpty && left.allSatisfy { isWrong($0.id, someone.id) }) }
             .sorted { (-counts[$0.id]!, $0.name, $0.id) < (-counts[$1.id]!, $1.name, $1.id) }.prefix(Self.mostLikely))
     }
 
@@ -187,7 +224,7 @@ public struct Acquaintances: Codable, Equatable, Sendable {
         for sighting in sightings where told[sighting.id] == nil { if let group = sighting.group { photos[group, default: []].insert(sighting.photo) } }
         return photos
             .filter { !named.contains($0.key) && $0.value.count >= Proposals.askAfterPhotos && (askFrom[$0.key] ?? 0) <= (byItself ? today : Self.never - 1) }
-            .filter { group, _ in !byItself || sightings.contains { $0.group == group && ($0.kind == .person || told[$0.id] != nil) } }
+            .filter { group, _ in !byItself || sightings.contains { $0.group == group && $0.kind == .person } || !likely(for: group).isEmpty }
             .sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map(\.key)
     }
 

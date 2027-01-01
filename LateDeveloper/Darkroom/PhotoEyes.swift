@@ -204,10 +204,11 @@ struct VisionEyes: PhotoEyes {
 
     /// Vision sees a horizon in a bed or a drawing too, and is just as sure of it. The ones that leaned more than 5 degrees
     /// were wrong in every photo we tried, so those need posts or walls to back them up. `Cropper` checks that they agree.
-    /// With faces it always needs them. It may just be a table or a painting that runs away from the camera, and people who
-    /// sit up straight would end up crooked. Their heads can't settle it, because people tilt them about as much.
+    /// With faces it takes less. It may just be a painting that runs away from the camera, and people who sit up straight would
+    /// end up crooked. Of the photos we judged, those up to 3.25 degrees were better turned and those from 4.1 were worse.
+    /// Heads can't settle it, because people tilt them about as much.
     static func trusted(horizon: Double, upright: Double?, hasFaces: Bool) -> Double? {
-        upright != nil || (!hasFaces && abs(horizon) <= 5) ? horizon : nil
+        upright != nil || abs(horizon) <= (hasFaces ? 3.5 : 5) ? horizon : nil
     }
 
     func depth(in image: CGImage) async -> Depth? { seenDepth(in: image) }

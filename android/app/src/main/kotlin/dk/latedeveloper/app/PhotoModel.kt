@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Darkroom
 import dk.latedeveloper.darkroom.Place
+import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
 import dk.latedeveloper.photos.draw
@@ -47,11 +48,13 @@ class PhotoModel(
     isWorking: StateFlow<Boolean>,
     access: StateFlow<Access>,
     language: StateFlow<Language>,
+    /** The page is told again when this changes, because it can say "yesterday". */
+    today: StateFlow<Any>,
     /** Has the darkroom look for more to do. */
     private val wake: () -> Unit,
 ) : Actions {
     private val room = darkroom.room
-    private val visit = Visit(room) { scope.launch(Dispatchers.Default) { it() } }
+    private val visit = Visit(room, darkroom.choice) { scope.launch(Dispatchers.Default) { it() } }
 
     /** Taps are dealt with one at a time and away from the screen's own thread, because some of them draw a photo. */
     private val taps = Dispatchers.Default.limitedParallelism(1)
@@ -66,7 +69,7 @@ class PhotoModel(
     }
 
     /** Null until the first page is ready. */
-    val page: StateFlow<Page?> = combine(visit.place, combine(room.shelf.all, room.copies) { _, copies -> copies }, isWorking, access, language) { place, copies, working, access, language ->
+    val page: StateFlow<Page?> = combine(visit.place, combine(room.shelf.all, room.copies) { _, copies -> copies }, isWorking, access, combine(language, today) { language, _ -> language }) { place, copies, working, access, language ->
         visit.check()
         Now(place, copies, working, access, language)
     }.transformLatest { page(it) }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
@@ -94,7 +97,7 @@ class PhotoModel(
             Place.Bin -> emit(binned(now.language))
             Place.Log -> emit(Page.Log)
             Place.Licences -> emit(Page.Licences)
-            Place.Question -> emit(Page.Question)
+            is Place.Question -> emit(Page.Question(place.setting, place.number, place.count))
             Place.Statistics -> room.tally.all.collect { emit(Page.Statistics(it)) }
             Place.HowFar -> darkroom.choice.all.collect { emit(Page.HowFar(it)) }
             Place.People -> room.people.all.collect { all ->
@@ -134,9 +137,9 @@ class PhotoModel(
     private suspend fun portraits(faces: List<Sighting>) = faces.mapNotNull { face -> portrait(listOf(face))?.let { face.id to it } }.toMap()
 
     /** The first one is the best one. */
-    private suspend fun portrait(faces: List<Sighting>): ImageBitmap? = faces.firstOrNull()?.let { face ->
-        picture("face ${face.id}", small) { room.portrait(face.id)?.toBitmap()?.asImageBitmap() }
-    }
+    private suspend fun portrait(faces: List<Sighting>): ImageBitmap? = faces.firstOrNull()?.let { portrait(it.id) }
+
+    private suspend fun portrait(face: String): ImageBitmap? = picture("face $face", small) { room.portrait(face)?.toBitmap()?.asImageBitmap() }
 
     private fun front(now: Now): Page {
         val hasAccess = now.access == Access.ALLOWED
@@ -170,6 +173,7 @@ class PhotoModel(
                 photo.recipe?.let { developed(photo.photo, it, STRIP_AT) }?.let { photo.photo to it }
             }.toMap(),
             copies = copies,
+            named = named(key, place.corrected) { face -> synchronized(small) { small["face $face"] } },
         )
         // The old pictures stay until the new ones are there. Another photo starts empty.
         val shown = page.value as? Page.Look
@@ -177,8 +181,13 @@ class PhotoModel(
         else emit(look.copy(before = shown.before, after = shown.after))
 
         val before = picture("before $key") { room.before(place.id, key)?.toBitmap()?.asImageBitmap() }
-        emit(look.copy(before = before, after = developed(key, recipe, 1600)))
+        val whole = look.copy(before = before, after = developed(key, recipe, 1600))
+        emit(whole)
+        if (look.named.any { it.picture == null }) emit(whole.copy(named = named(key, place.corrected) { portrait(it) }))
     }
+
+    private inline fun named(photo: String, corrected: Map<String, String>, picture: (String) -> ImageBitmap?) =
+        room.people.all.value.named(photo, corrected).map { Page.Look.Named(it.sighting, it.someone.id, it.someone.name, picture(it.sighting), it.isCorrected) }
 
     private suspend fun binned(language: Language) = Page.Bin(room.binned().mapNotNull { item ->
         val key = item.photos.first().photo
@@ -224,10 +233,12 @@ class PhotoModel(
     override fun openLicences() = tap { it.openLicences() }
     override fun openStatistics() = tap { it.openStatistics() }
     override fun allowStatistics(yes: Boolean) = tap { it.allowStatistics(yes) }
+    override fun answer(setting: Setting, yes: Boolean) = tap { it.answer(setting, yes); wake() }
     override fun openHowFar() = tap { it.openHowFar() }
-    override fun choose(freedom: Freedom) = tap { darkroom.choice.choose(freedom); wake() }
+    override fun choose(freedom: Freedom) = tap { it.choose(freedom); wake() }
     override fun openPeople() = tap { it.openPeople() }
     override fun meetPeople() = tap { it.meetPeople(); wake() }
+    override fun declinePeople() = tap { it.declinePeople() }
     override fun openSomeone(id: String) = tap { it.openSomeone(id) }
     override fun openForget(id: String?) = tap { it.openForget(id) }
     override fun forget() = tap { it.forget(); synchronized(small) { small.clear() } }
@@ -242,6 +253,7 @@ class PhotoModel(
     override fun neverAsk() = tap { it.neverAsk() }
     override fun rename(id: String, name: String) = tap { it.rename(id, name) }
     override fun notThem(face: String, id: String) = tap { it.notThem(face, id) }
+    override fun correct(face: String, id: String) = tap { it.correct(face, id) }
     /** Photos can be suggested again, so there may be more to do. */
     override fun hide(id: String, hidden: Boolean) = tap { it.hide(id, hidden); wake() }
     override fun openBin() = tap { it.openBin() }

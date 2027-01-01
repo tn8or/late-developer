@@ -7,6 +7,7 @@ import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.State
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -26,7 +27,7 @@ class VisitTest {
     private var now = NOW
     private val previews = FakePreviews()
     private val room = Darkroom(library, eyes, album, previews, folder, clock = { Moment(now, 0) }, seed = { 7uL })
-    private val visit = Visit(room)
+    private val visit = Visit(room, Choice(File(folder, "freedom")))
     @AfterTest fun clean() { folder.deleteRecursively() }
 
     private fun single() = runBlocking {
@@ -201,7 +202,7 @@ class VisitTest {
         visit.back()
         assertEquals(Place.Front, visit.place.value)
         val later = Darkroom(library, eyes, album, previews, folder, clock = { Moment(now, 0) }, seed = { 7uL })
-        val again = Visit(later).apply { look() }
+        val again = Visit(later, Choice(File(folder, "freedom"))).apply { look() }
         val review = assertIs<Place.Look>(again.place.value).review
         assertEquals(setOf(start.review.current), review.kept)
         assertEquals(start.review.photos[1], review.current)

@@ -151,6 +151,7 @@ class Darkroom(
     val shelf = Shelf(File(folder, "buffer"))
     val notes = Notes(File(folder, "notes.json"))
     val tally = Tally(File(folder, "statistics.json"))
+    val decisions = Decisions(File(folder, "decisions.json"))
     private val looked = LookBook(File(folder, "looked.jsonl"))
     private val saving = Mutex()
     private val copiesNow = MutableStateFlow(notes.current.copies)
@@ -346,8 +347,13 @@ class Darkroom(
         return Renderer(picture(original, CLOSE_UP_AT, recipe.moment) ?: return null, recipe, depth(recipe, original))
     }
 
+    private val answers get() = shelf.all.value.count { it.state in DECIDED }
+
     /** Whether it is time to ask about the anonymous statistics. */
-    fun shouldAskAboutStatistics(): Boolean = tally.current.shouldAsk(shelf.all.value.count { it.state in DECIDED })
+    fun shouldAskAboutStatistics(): Boolean = tally.current.shouldAsk(answers)
+
+    /** Whether the user knows the app well enough to be asked about the other settings. */
+    fun mayAskAboutSettings(): Boolean = answers >= Proposals.STATISTICS_ASK_AFTER
 
     /** Sends the anonymous statistics if the user said yes and a week has passed. [app] is the app's version. */
     suspend fun sendStatistics(app: String, post: suspend (Report) -> Boolean) = tally.send(app, { now }, post)
@@ -425,7 +431,7 @@ class Darkroom(
         if (time == null || time > now) return null
         val taken = taken(next.photos.first().photo) ?: return null
         notes.change { it.copy(lastNotified = now, lastTold = next.id) }
-        return Front.words(next, taken, clock(), language)
+        return Front.words(next, taken, clock(), language, stays = true)
     }
 
     /**

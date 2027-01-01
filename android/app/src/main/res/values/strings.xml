@@ -84,6 +84,11 @@
     <string name="far_classic_line">Cropping scissors, lively colours and focus on your subject.</string>
     <string name="far_steady">Hold the camera still</string>
     <string name="far_steady_line">Also finds a sharper moment in shaken Motion Photos.</string>
+    <string name="moment_ask">May he save a shaken photo?</string>
+    <string name="moment_ask_line">If a Motion Photo is shaken, he looks for a sharper moment in its own video. He makes nothing up.</string>
+    <string name="moment_no">No thanks</string>
+    <string name="moment_yes">Yes, let him look</string>
+    <string name="ask_change">You can always change it again.</string>
     <string name="far_wild">AI Balalaika</string>
     <string name="far_wild_line">Santa hats and sunshine on a grey day.</string>
     <string name="far_not_yet">Not developed yet.</string>

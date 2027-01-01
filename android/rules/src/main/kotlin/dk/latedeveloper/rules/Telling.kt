@@ -22,12 +22,16 @@ enum class Language { ENGLISH, DANISH }
  * The Danish is written to sound right in Danish, not to match word for word.
  */
 object Caption {
-    /** [people] are those the user has named, from [Acquaintances.company]. A missing fact is left out. */
+    /**
+     * [people] are those the user has named, from [Acquaintances.company]. A missing fact is left out.
+     * With [stays] the text is for somewhere it can be read on another day, such as a notification, so it doesn't say "yesterday".
+     */
     fun found(
         kind: Kind, taken: Moment, now: Moment, count: Int, place: String? = null, people: List<String> = emptyList(),
-        language: Language = Language.ENGLISH,
+        language: Language = Language.ENGLISH, stays: Boolean = false,
     ): String {
-        val time = time(taken, now, language)
+        // A series can last for days, so only a single photo is from one of them.
+        val time = (if (kind.isSeries || stays) null else day(taken, now, language)) ?: time(taken, now, language)
         val year = taken.date.year
         val number = number(count, language)
         return when (language) {
@@ -72,6 +76,17 @@ object Caption {
     /** In words up to twelve, with a capital letter. */
     fun number(count: Int, language: Language = Language.ENGLISH): String =
         NUMBERS.getValue(language).getOrNull(count - 1) ?: "$count"
+
+    /** Null if it is another day, or if it isn't the same day where the photo was taken as where the user is now. */
+    private fun day(taken: Moment, now: Moment, language: Language): String? {
+        if (taken.day != Moment(taken.seconds, now.offset).day) return null
+        val isDanish = language == Language.DANISH
+        return when (now.day - taken.day) {
+            1L -> if (isDanish) "i går" else "yesterday"
+            2L -> if (isDanish) "i forgårs" else "the day before yesterday"
+            else -> null
+        }
+    }
 
     private fun time(taken: Moment, now: Moment, language: Language): String {
         val then = taken.date

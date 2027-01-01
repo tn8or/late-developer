@@ -53,6 +53,9 @@ final class PeopleModel {
     /// The user went to the pages and is still there.
     private var isOpen = false
 
+    /// Those the user has just said no to on the photo being looked at, and who they were.
+    private var corrected: [String: String] = [:]
+
     private var sizes: [String: Double] = [:]
     /// The day he last asked by himself.
     private var askedOn: Int64?
@@ -265,6 +268,36 @@ final class PeopleModel {
     }
 
     func notThem(_ face: String, _ id: String) async { await change { $0.notThem(sighting: face, id) } }
+
+    // MARK: On a photo he found
+
+    /// The photo by the name it has in the address book. Nil if nobody has a name.
+    func here(_ photo: String) async -> String? {
+        let here = await darkroom.named(photo)
+        if here != nil { await refresh() }
+        return here
+    }
+
+    /// Those with a name in it, also the ones that were just corrected.
+    func named(in here: String) -> [Acquaintances.Named] { all.named(in: here, corrected: corrected) }
+
+    /// "That isn't Ida", or it is after all.
+    func correct(_ one: Acquaintances.Named) async {
+        let face = one.sighting, id = one.someone.id
+        if one.isCorrected {
+            corrected[face] = nil
+            await change { $0.isThem(sighting: face, id) }
+        } else {
+            corrected[face] = id
+            await change { $0.notThem(sighting: face, id) }
+        }
+    }
+
+    /// The photo is gone from the screen, and what was corrected is final.
+    func leavePhoto() {
+        corrected = [:]
+        if !isOpen, !isAsking { portraits = [:] }
+    }
 
     func hide(_ id: String, _ isHidden: Bool) async {
         try? await darkroom.hide(id, isHidden)

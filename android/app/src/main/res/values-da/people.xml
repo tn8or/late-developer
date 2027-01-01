@@ -40,6 +40,7 @@
     <string name="met_done">Færdig</string>
     <string name="someone_faces">Tryk på et, der ikke er %1$s.</string>
     <string name="someone_not">Det er ikke %1$s</string>
+    <string name="look_not_undo">Ikke %1$s. Fortryd</string>
     <string name="someone_face">Udsnit %1$d</string>
     <string name="someone_hide">Vis ikke billeder med %1$s</string>
     <string name="someone_show">Vis billeder med %1$s igen</string>

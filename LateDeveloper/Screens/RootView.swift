@@ -18,7 +18,7 @@ struct RootView: View {
             case .found(let suggestion): FoundScreen(suggestion: suggestion, model: model).id(suggestion.id)
             case .look(let suggestion): LookScreen(suggestion: suggestion, model: model)
             case .done(let suggestion): DoneScreen(suggestion: suggestion, model: model)
-            case .question: QuestionScreen(model: model)
+            case .question(let setting): QuestionScreen(setting: setting, model: model).id(setting)
             }
         }
         .overlay(alignment: .topLeading) { OneMoreRoundButton(model: model).besideWindowControls() }
@@ -38,6 +38,7 @@ struct RootView: View {
             if let people = model.people { PeopleView(people: people, model: model) }
         }
         .tellsWhatsNew(on: model.screen)
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in model.checkDay() }
         .onVisit {
             await model.start()
         } leave: {

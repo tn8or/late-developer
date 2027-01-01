@@ -1443,7 +1443,10 @@ extension DarkroomTests {
 
     @MainActor @Test func theQuestionComesWhenThePhotoIsGone() async throws {
         let darkroom = try Darkroom(folder: prepared(decided: Proposals.statisticsAskAfter - 1), library: FakeLibrary([]), eyes: FakeEyes(), now: { noon })
-        let model = DarkroomModel(darkroom: darkroom, access: { .authorized })
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for other in Setting.allCases where other != .statistics { other.settle(in: defaults) }
+        let model = DarkroomModel(darkroom: darkroom, defaults: defaults, access: { .authorized })
         await model.refresh()
         let new = try #require(model.suggestions.first { $0.id == "new" })
         await model.open(new)
@@ -1451,10 +1454,52 @@ extension DarkroomTests {
         let opened = try #require(model.suggestions.first { $0.id == "new" })
         #expect(model.screen == .done(opened))
         await model.close()
-        #expect(model.screen == .question)
-        await model.allowStatistics(true)
-        #expect(model.screen != .question)
+        #expect(model.screen == .question(.statistics) && model.questionCount == 1)
+        await model.answer(.statistics, true)
+        #expect(model.questions.isEmpty)
         #expect(model.statistics.choice == true)
+    }
+
+    /// A darkroom with ten answers behind it, seen by someone who has closed the last find.
+    @MainActor private func asked(in defaults: UserDefaults, people: Bool = true) async throws -> DarkroomModel {
+        let folder = try prepared(decided: Proposals.statisticsAskAfter)
+        let darkroom = try Darkroom(
+            folder: folder, library: FakeLibrary([]), eyes: FakeEyes(), now: { noon },
+            people: people ? AddressBook(folder: folder.appending(path: "people"), recogniser: FakeRecogniser()) : nil
+        )
+        let model = DarkroomModel(darkroom: darkroom, defaults: defaults, access: { .authorized })
+        await model.close()
+        return model
+    }
+
+    @MainActor @Test func heAsksOnceAboutEachSettingWithoutAnAnswer() async throws {
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        Setting.login.settle(in: defaults)   // or a Mac asks about one more
+        let model = try await asked(in: defaults)
+        #expect(model.questions == [.original, .people, .moment])
+        await model.answer(.original, false)
+        #expect(model.screen == .question(.people) && model.questionCount == 3)
+        await model.answer(.original, true)
+        #expect(model.questions == [.people, .moment] && model.saving == .copy, "a second tap on the one before doesn't count")
+        await model.answer(.people, false)
+        #expect(model.people?.all.isOn == false)
+        await model.answer(.moment, true)
+        #expect(model.questions.isEmpty && model.freedom == .steady && model.statistics.choice == nil)
+
+        #expect(try await asked(in: defaults).questions.isEmpty, "the rest wait for another day")
+        Setting.setAsked(.distantPast, in: defaults)
+        #expect(try await asked(in: defaults).questions == [.statistics])
+    }
+
+    @MainActor @Test func whatWasChosenUnderMoreIsNotAskedAbout() async throws {
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        Setting.login.settle(in: defaults)
+        let model = DarkroomModel(darkroom: nil, defaults: defaults, access: { .authorized })
+        model.choose(Saving.copy)
+        model.choose(Freedom.classic)
+        #expect(try await asked(in: defaults, people: false).questions == [.statistics])
     }
 }
 
@@ -1584,7 +1629,10 @@ struct VisionTests {
         #expect(VisionEyes.trusted(horizon: 6.6, upright: 6, hasFaces: false) == 6.6)
     }
 
-    @Test func aHorizonAloneDoesNotTurnPeople() {
+    @Test func aHorizonAloneTurnsPeopleOnlyALittle() {
+        #expect(VisionEyes.trusted(horizon: 3.3, upright: nil, hasFaces: true) == 3.3)
+        #expect(VisionEyes.trusted(horizon: -1.3, upright: nil, hasFaces: true) == -1.3)
+        #expect(VisionEyes.trusted(horizon: -4, upright: nil, hasFaces: true) == nil)
         #expect(VisionEyes.trusted(horizon: 4, upright: nil, hasFaces: true) == nil)
         #expect(VisionEyes.trusted(horizon: 4, upright: 4, hasFaces: true) == 4)
     }
@@ -1857,7 +1905,7 @@ struct PeopleTests {
         await people.name("Bo")
         let found = try #require(await darkroom.suggestions.first { $0.kind == .trip })
         #expect(await darkroom.found(found).title.contains("Bo"))
-        #expect(await !darkroom.found(found, names: false).title.contains("Bo"))
+        #expect(await !darkroom.found(found, inNotification: true).title.contains("Bo"))
         #expect(await Set(darkroom.dates(of: found).keys) == Set(found.photos.map(\.photo)))
         let face = try #require(trip.faces.first)
         #expect(await darkroom.portrait(of: face).map { $0.width == $0.height } == true)
@@ -1930,6 +1978,31 @@ struct PeopleTests {
         let taken = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, $0.taken) })
         let rest = order.dropFirst(waiting.count).compactMap { taken[$0] }
         #expect(rest == rest.sorted(by: >))
+    }
+
+    @Test func aWrongNameIsCorrectedOnThePhotoAndCanBeUndone() async throws {
+        let darkroom = try darkroom(library()), people = try model(darkroom)
+        await people.turnOn()
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip }), photo = trip.photos[0].photo
+        #expect(await people.here(photo) == nil, "nobody has a name")
+        await people.refresh()
+        people.ask()
+        while case .who(let who) = people.page, who.group != "trip" { await people.notNow() }
+        await people.name("Ida")
+        people.close()
+
+        let here = try #require(await people.here(photo)), one = try #require(people.named(in: here).first)
+        #expect(one.someone.name == "Ida" && !one.isCorrected)
+        await people.correct(one)
+        let corrected = try #require(people.named(in: here).first)
+        #expect(corrected.isCorrected && people.all.who(one.sighting) == nil)
+        await people.correct(corrected)
+        #expect(people.named(in: here).first == one)
+        await people.correct(one)
+        people.leavePhoto()
+        #expect(people.named(in: here).isEmpty)
+        #expect(await darkroom.people?.people.who(one.sighting) == nil, "it is remembered")
     }
 
     @Test func twoGroupsCanBeTheSameOne() async throws {

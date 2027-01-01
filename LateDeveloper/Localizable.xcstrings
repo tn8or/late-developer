@@ -984,6 +984,16 @@
         }
       }
     },
+    "Not %@. Undo" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke %@. Fortryd"
+          }
+        }
+      }
+    },
     "Not all are saved yet. He’ll try again." : {
       "localizations" : {
         "da" : {
@@ -2210,6 +2220,106 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Billede %lld, bliver gemt, når du er færdig"
+          }
+        }
+      }
+    },
+    "May he edit the original?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Må han rette originalen?"
+          }
+        }
+      }
+    },
+    "Then the photo itself gets better, instead of a copy next to it." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Så er det selve billedet, der bliver bedre, og ikke en kopi ved siden af."
+          }
+        }
+      }
+    },
+    "May he save a shaken photo?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Må han redde et rystet billede?"
+          }
+        }
+      }
+    },
+    "If a Live Photo is shaken, he looks for a sharper moment in its own video. He makes nothing up." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er et Live Photo rystet, leder han efter et skarpere øjeblik i dets egen video. Han digter ikke noget til."
+          }
+        }
+      }
+    },
+    "Open when you log in?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skal appen åbne, når du logger ind?"
+          }
+        }
+      }
+    },
+    "Then he can get to work without you opening the app first." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Så kan han gå i gang, uden at du selv skal åbne appen først."
+          }
+        }
+      }
+    },
+    "You can always change it under More." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kan altid ændre det under Mere."
+          }
+        }
+      }
+    },
+    "Yes, edit the original" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, ret originalen"
+          }
+        }
+      }
+    },
+    "Yes, let him look" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, lad ham lede"
+          }
+        }
+      }
+    },
+    "Yes, open it" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, åbn den"
           }
         }
       }

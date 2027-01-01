@@ -35,5 +35,6 @@
   "quietFromHour": 22,
   "quietToHour": 8,
   "statisticsAskAfter": 10,
+  "settingsAtOnce": 3,
   "statisticsDays": 7
 }

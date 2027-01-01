@@ -14,9 +14,9 @@ struct Found: Equatable, Sendable {
     /// How many there are. Empty for a single photo.
     var line: String
 
-    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, people: [String] = [], in language: Language = .current) {
+    init(kind: Suggestion.Kind, taken: Moment?, now: Moment, count: Int, people: [String] = [], in language: Language = .current, stays: Bool = false) {
         // The line for a photo the user picked says nothing about when it was taken.
-        let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, people: people, in: language) }
+        let text = (taken ?? (kind == .asked ? now : nil)).map { Caption.found(kind, taken: $0, now: now, count: count, people: people, in: language, stays: stays) }
         let isDanish = language == .danish
         if !kind.isSeries {
             title = text ?? (isDanish ? "Fandt et billede." : "Found one.")
@@ -202,6 +202,12 @@ actor Darkroom {
         return ids
     }
 
+    /// A photo in a find by the name it has on this device, as in the address book. Nil before anyone has a name.
+    func named(_ photo: String) async -> String? {
+        guard let people, await !people.people.known.isEmpty else { return nil }
+        return await localID(photo)
+    }
+
     /// Nil if the photo isn't found in the library.
     private func whenTaken(_ suggestion: Suggestion) -> Int64? {
         suggestion.photos.first.flatMap { localIDs[$0.photo] }.flatMap { taken[$0] }.map { Int64($0.timeIntervalSince1970) }
@@ -233,21 +239,22 @@ actor Darkroom {
         try Renderer(Picture(image), recipe, depth: depth).picture().image()
     }
 
-    /// The words for a suggestion, from what is known about its photos. `names` are those of the people and animals in it.
-    func found(_ suggestion: Suggestion, names: Bool = true) async -> Found {
+    /// The words for a suggestion, from what is known about its photos.
+    /// Others can see a notification, and it can be read on another day, so it has no names and doesn't say "yesterday".
+    func found(_ suggestion: Suggestion, inNotification: Bool = false) async -> Found {
         if photos.isEmpty { photos = await library.photos() }
         let developed = suggestion.photos.count { $0.recipe != nil }
         var taken: Date?
         if let first = suggestion.photos.first, let id = await localID(first.photo) { taken = photos.first { $0.id == id }?.taken }
         var company: [String] = []
-        if names, let people {
+        if !inNotification, let people {
             var ids: [String] = []
             for photo in suggestion.photos { if let id = await localID(photo.photo) { ids.append(id) } }
             company = await people.people.company(in: ids).map(\.name)
         }
         return Found(
             kind: suggestion.kind, taken: taken.map(moment), now: moment(now()),
-            count: developed == 0 ? suggestion.photos.count : developed, people: company
+            count: developed == 0 ? suggestion.photos.count : developed, people: company, stays: inNotification
         )
     }
 
@@ -916,9 +923,12 @@ actor Darkroom {
 
     var statistics: Statistics { store.tally.statistics }
 
-    var shouldAskAboutStatistics: Bool {
-        statistics.shouldAsk(decisions: store.suggestions.values.count { [.kept, .saved, .rejected].contains($0.state) })
-    }
+    private var answers: Int { store.suggestions.values.count { [.kept, .saved, .rejected].contains($0.state) } }
+
+    var shouldAskAboutStatistics: Bool { statistics.shouldAsk(decisions: answers) }
+
+    /// Whether the user knows the app well enough to be asked about the other settings.
+    var mayAskAboutSettings: Bool { answers >= Proposals.statisticsAskAfter }
 
     /// A no deletes what hasn't been sent.
     func allowStatistics(_ yes: Bool) throws {

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import dk.latedeveloper.darkroom.Place
 import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Review
+import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.rules.Freedom
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +32,12 @@ sealed interface Page {
         val strip: Map<String, ImageBitmap> = emptyMap(),
         /** How far the copies of those that are kept are. */
         val copies: Map<String, Copy> = emptyMap(),
-    ) : Page
+        /** Everyone he knows in the photo. */
+        val named: List<Named> = emptyList(),
+    ) : Page {
+        /** [isCorrected] when the user has just said that it isn't them. */
+        data class Named(val face: String, val id: String, val name: String, val picture: ImageBitmap?, val isCorrected: Boolean = false)
+    }
     /** The end of a series. The answers aren't final until the user moves on. */
     data class Done(val id: String, val review: Review) : Page
     data class Saving(val failed: Boolean = false) : Page
@@ -48,8 +54,8 @@ sealed interface Page {
     }
     data object Log : Page
     data object Licences : Page
-    /** Whether the app may send anonymous statistics. */
-    data object Question : Page
+    /** A setting the user hasn't decided on. [number] of the [count] he asks about now. */
+    data class Question(val setting: Setting, val number: Int = 1, val count: Int = 1) : Page
     data class Statistics(val statistics: dk.latedeveloper.rules.Statistics) : Page
     /** How far the app may go with a photo. */
     data class HowFar(val chosen: Freedom) : Page
@@ -84,10 +90,12 @@ interface Actions {
     fun openLicences() = Unit
     fun openStatistics() = Unit
     fun allowStatistics(yes: Boolean) = Unit
+    fun answer(setting: Setting, yes: Boolean) = Unit
     fun openHowFar() = Unit
     fun choose(freedom: Freedom) = Unit
     fun openPeople() = Unit
     fun meetPeople() = Unit
+    fun declinePeople() = Unit
     fun openSomeone(id: String) = Unit
     fun openForget(id: String?) = Unit
     fun forget() = Unit
@@ -102,6 +110,8 @@ interface Actions {
     fun neverAsk() = Unit
     fun rename(id: String, name: String) = Unit
     fun notThem(face: String, id: String) = Unit
+    /** "That isn't Ida" on the photo being looked at, or it is after all. */
+    fun correct(face: String, id: String) = Unit
     fun hide(id: String, hidden: Boolean) = Unit
     fun openBin() = Unit
     fun look() = Unit

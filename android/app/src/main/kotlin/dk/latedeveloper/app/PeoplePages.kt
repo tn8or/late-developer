@@ -93,7 +93,7 @@ private fun MayHeKnowPage(actions: Actions) = Ground(Mint, Color(0xFF6FC4BA), { 
         Dodge(Mood.IDLE, Modifier.width(120.dp).align(Alignment.CenterHorizontally))
     }
     Buttons {
-        Secondary(stringResource(R.string.people_no), actions::back)
+        Secondary(stringResource(R.string.people_no), actions::declinePeople)
         Secondary(stringResource(R.string.people_yes), actions::meetPeople)
     }
 }
@@ -246,7 +246,7 @@ private fun Everyone(known: List<Known>, modifier: Modifier, onChoose: (String) 
     }
 
 @Composable
-private fun Portrait(picture: ImageBitmap?, size: Dp, modifier: Modifier = Modifier, edge: Dp = 3.dp) =
+internal fun Portrait(picture: ImageBitmap?, size: Dp, modifier: Modifier = Modifier, edge: Dp = 3.dp) =
     Box(modifier.size(size).clip(CircleShape).background(Color.White).border(edge, Ink, CircleShape)) {
         picture?.let { Image(it, null, Modifier.fillMaxSize().padding(edge).clip(CircleShape), contentScale = ContentScale.Crop) }
     }

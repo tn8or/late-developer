@@ -84,6 +84,11 @@
     <string name="far_classic_line">Beskærersaks, friske farver og fokus på dit motiv.</string>
     <string name="far_steady">Hold kameraet stille</string>
     <string name="far_steady_line">Finder også et skarpere øjeblik i rystede Motion Photos.</string>
+    <string name="moment_ask">Må han redde et rystet billede?</string>
+    <string name="moment_ask_line">Er et Motion Photo rystet, leder han efter et skarpere øjeblik i dets egen video. Han digter ikke noget til.</string>
+    <string name="moment_no">Nej tak</string>
+    <string name="moment_yes">Ja, lad ham lede</string>
+    <string name="ask_change">Du kan altid ændre det igen.</string>
     <string name="far_wild">AI-Balalejka</string>
     <string name="far_wild_line">Nissehuer og solskin på en gråvejrsdag.</string>
     <string name="far_not_yet">Ikke fremkaldt endnu.</string>

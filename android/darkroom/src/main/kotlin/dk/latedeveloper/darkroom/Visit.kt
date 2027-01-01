@@ -1,6 +1,7 @@
 package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Acquaintances
+import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Proposals
 import dk.latedeveloper.rules.State
@@ -13,7 +14,8 @@ import java.util.UUID
 /** Where the user is in the app. */
 sealed interface Place {
     data object Front : Place
-    data class Look(val id: String, val review: Review) : Place
+    /** [corrected] are those the user has just said no to in these photos, and who they were. */
+    data class Look(val id: String, val review: Review, val corrected: Map<String, String> = emptyMap()) : Place
     /** The end of a series, which isn't decided on until the user moves on. */
     data class Done(val id: String, val review: Review) : Place
     data object Saving : Place
@@ -30,8 +32,10 @@ sealed interface Place {
     data object Bin : Place
     data object Log : Place
     data object Licences : Place
-    /** Whether the app may send anonymous statistics. Asked once, never on top of a photo. */
-    data object Question : Place
+    /** A setting the user hasn't decided on. Asked once, never on top of a photo. After it he asks about the [rest]. */
+    data class Question(val setting: Setting, val rest: List<Setting> = emptyList(), val number: Int = 1) : Place {
+        val count get() = number + rest.size
+    }
     /** Where the statistics are turned on and off. */
     data object Statistics : Place
     /** Where the user chooses how far the app may go with a photo. */
@@ -72,6 +76,7 @@ sealed interface Place {
 /** What each tap does, one at a time. [check] can be called from anywhere. */
 class Visit(
     private val room: Darkroom,
+    private val choice: Choice,
     /** Saves what was kept in a series without holding up the next tap. */
     private val meanwhile: suspend (suspend () -> Unit) -> Unit = { it() },
 ) {
@@ -133,9 +138,36 @@ class Visit(
     fun openHowFar() { now.value = Place.HowFar }
 
     /** Whether the app may send anonymous statistics. Can be changed at any time. */
-    fun allowStatistics(yes: Boolean) {
-        room.tally.choose(yes)
-        now.compareAndSet(Place.Question, Place.Front)
+    fun allowStatistics(yes: Boolean) = room.tally.choose(yes)
+
+    /** How far he may go. Also counts as a decision when it is what it was. */
+    fun choose(freedom: Freedom) {
+        choice.choose(freedom)
+        room.decisions.settle(Setting.MOMENT)
+    }
+
+    // The settings he asks about
+
+    private fun isDecided(setting: Setting) = room.decisions.isSettled(setting) || when (setting) {
+        Setting.PEOPLE -> people.isOn
+        Setting.MOMENT -> choice.current != Freedom.CLASSIC
+        Setting.STATISTICS -> !room.shouldAskAboutStatistics()
+    }
+
+    private fun settingsToAsk(): List<Setting> =
+        if (room.decisions.askedOn == room.today || !room.mayAskAboutSettings()) emptyList()
+        else Setting.entries.filterNot(::isDecided).take(Proposals.SETTINGS_AT_ONCE)
+
+    /** Does nothing if he is no longer asking about [setting]. */
+    fun answer(setting: Setting, yes: Boolean) {
+        val at = now.value as? Place.Question ?: return
+        if (at.setting != setting) return
+        when (setting) {
+            Setting.PEOPLE -> if (yes) meetPeople() else room.decisions.settle(setting)
+            Setting.MOMENT -> choose(if (yes) Freedom.STEADY else Freedom.CLASSIC)
+            Setting.STATISTICS -> allowStatistics(yes)
+        }
+        now.compareAndSet(at, at.rest.firstOrNull()?.let { Place.Question(it, at.rest.drop(1), at.number + 1) } ?: Place.Front)
     }
 
     /** To the front, or to the log from the pages that are opened there. False if already at the front, so the phone's own back leaves the app. */
@@ -155,7 +187,7 @@ class Visit(
 
     private suspend fun backToTheFront(): Boolean {
         // Closing the question is a no.
-        if (now.value == Place.Question) { allowStatistics(false); return true }
+        (now.value as? Place.Question)?.let { answer(it.setting, false); return true }
         moveOn()
         return true
     }
@@ -208,7 +240,11 @@ class Visit(
         finish()
         val hasDecided = from is Place.Done || from is Place.Binned || from == Place.Kept || from == Place.NotSaved
         if (!hasDecided) return
-        if (room.shouldAskAboutStatistics()) { now.compareAndSet(Place.Front, Place.Question); return }
+        val settings = settingsToAsk()
+        if (settings.isNotEmpty()) {
+            if (now.compareAndSet(Place.Front, Place.Question(settings.first(), settings.drop(1)))) room.decisions.hasAsked(room.today)
+            return
+        }
         // Never more than a few in one day, and only about those he hasn't asked about before.
         if (askedOn == room.today || people.all.value.hasAsked(room.today)) return
         val groups = room.toAskBefore(null) + people.all.value.toAskAbout(room.today, byItself = true)
@@ -231,6 +267,12 @@ class Visit(
 
     /** The yes that everything about people and animals waits for. */
     fun meetPeople() = people.turnOn()
+
+    /** A no on the page about it, so he doesn't ask later. */
+    fun declinePeople() {
+        room.decisions.settle(Setting.PEOPLE)
+        openLog()
+    }
 
     /** From the list. A few at a time, those in most photos first. */
     fun ask() { question(people.all.value.toAskAbout(room.today), isOnTheWay = false)?.let { now.value = it } }
@@ -305,12 +347,24 @@ class Visit(
 
     fun rename(id: String, name: String) { if (name.isNotBlank()) people.change { it.rename(id, name.trim()) } }
     fun notThem(sighting: String, id: String) = people.change { it.notThem(sighting, id) }
+
+    /** "That isn't Ida" on the photo being looked at, or it is after all. It can be undone until the user moves on. */
+    fun correct(sighting: String, id: String) {
+        val at = now.value as? Place.Look ?: return
+        val isUndone = at.corrected[sighting] == id
+        people.change { if (isUndone) it.isThem(sighting, id) else it.notThem(sighting, id) }
+        now.compareAndSet(at, at.copy(corrected = if (isUndone) at.corrected - sighting else at.corrected + (sighting to id)))
+    }
+
     fun hide(id: String, hidden: Boolean) = room.hide(id, hidden)
 
     /** Deletes one name, or everything and stops looking. He doesn't ask again right away about the one the user just let go of. */
     fun forget() {
         val at = now.value as? Place.Forget ?: return
-        if (at.id == null) people.turnOff() else people.change { all ->
+        if (at.id == null) {
+            people.turnOff()
+            room.decisions.settle(Setting.PEOPLE)
+        } else people.change { all ->
             val groups = people.faces(at.id).mapNotNull { it.group }.toSet()
             groups.fold(all.forget(at.id)) { rest, group -> rest.notNow(group, room.today) }
         }
