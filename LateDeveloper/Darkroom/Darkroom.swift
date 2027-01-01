@@ -338,12 +338,13 @@ actor Darkroom {
             let developed = find.state == .waiting ? " \(find.photos.count { $0.recipe != nil })/\(find.photos.count)" : ""
             return String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) + " \(find.kind.rawValue) \(find.state.rawValue)\(developed)"
         }
+        let others = failed.subtracting(unreadableSince.keys).count
         return [
             reason,
             "made today: " + (made.isEmpty ? "none" : made.joined(separator: " + ")),
             waited > 0 ? "waited \(waited) s for another round" : nil,
             removed > 0 ? "removed \(removed) whose photos are gone" : nil,
-            failed.count == unreadableSince.count ? nil : "\(failed.count - unreadableSince.count) photos failed",
+            others == 0 ? nil : "\(others) photos failed",
             unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
             editProblems.isEmpty ? nil : "not edited: " + editAccount,
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
