@@ -12,21 +12,39 @@ extension ApplePhotos {
     /// or it would develop what is developed already.
     static func hasOwnEdit(_ asset: PHAsset) -> Bool { asset.hasAdjustments && asset.adjustmentFormatIdentifier == format }
 
-    /// Photos only keeps the first version and the last. So an edit on top of what the user or the camera did would lose that for good.
-    func mayEdit(_ id: String) async -> Bool {
+    /// Photos only keeps the first version and the last. So an edit on top of what the user did would lose that for good.
+    /// A portrait is different: the camera stores the blurred background as an edit, and the user can turn it on again in Photos.
+    func mayEdit(_ id: String, mayDownload: Bool) async throws -> Bool {
         guard isAllowed, let asset = try? Self.asset(id) else { return false }
-        return Self.mayEdit(asset)
+        return try await mayEdit(asset, mayDownload: mayDownload)
     }
 
-    private static func mayEdit(_ asset: PHAsset) -> Bool {
-        asset.canPerform(.content) && (!asset.hasAdjustments || hasOwnEdit(asset))
+    private func mayEdit(_ asset: PHAsset, mayDownload: Bool) async throws -> Bool {
+        guard asset.canPerform(.content) else { return false }
+        if !asset.hasAdjustments || Self.hasOwnEdit(asset) { return true }
+        guard isPortrait(asset) else { return false }
+        return try await Self.editor(of: asset, mayDownload: mayDownload) == "com.apple.camera"
+    }
+
+    /// The app that made the edit, from the note that Photos keeps with it. An edit in Photos itself has another name than one by the camera.
+    /// An error if it can't be read right now, which says nothing about who made it.
+    static func editor(of asset: PHAsset, mayDownload: Bool) async throws -> String? {
+        guard let part = PHAssetResource.assetResources(for: asset).first(where: { $0.type == .adjustmentData }) else { return nil }
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".plist")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = mayDownload
+        try await PHAssetResourceManager.default().writeData(for: part, toFile: file, options: options)
+        let note = try? PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any]
+        return note?["adjustmentEditorBundleID"] as? String
     }
 
     /// All in one change, because Photos asks the user about each change.
     func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> {
         var ready: [Ready] = []
         for photo in photos {
-            if let edit = try? await Self.ready(photo, mayDownload: mayDownload) { ready.append(edit) }
+            guard let asset = try? Self.asset(photo.id), (try? await mayEdit(asset, mayDownload: mayDownload)) == true else { continue }
+            if let edit = try? await Self.ready(photo, asset, mayDownload: mayDownload) { ready.append(edit) }
         }
         let edits = ready
         if edits.isEmpty { return [] }
@@ -56,9 +74,8 @@ extension ApplePhotos {
 
     private struct Input: @unchecked Sendable { var input: PHContentEditingInput? }
 
-    private static func ready(_ photo: DevelopedPhoto, mayDownload: Bool) async throws -> Ready {
-        let asset = try asset(photo.id)
-        guard mayEdit(asset), let input = await input(for: asset, mayDownload: mayDownload).input else { throw PhotoLibraryError.unreadable }
+    private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, mayDownload: Bool) async throws -> Ready {
+        guard let input = await input(for: asset, mayDownload: mayDownload).input else { throw PhotoLibraryError.unreadable }
         let output = PHContentEditingOutput(contentEditingInput: input)
         output.adjustmentData = PHAdjustmentData(formatIdentifier: format, formatVersion: "1", data: Data("developed".utf8))
         if asset.mediaSubtypes.contains(.photoLive) {

@@ -13,7 +13,7 @@ extension ApplePhotosTests {
         let picture = Picture(width: 1_600, height: 1_200, rgba: (0..<1_600 * 1_200).flatMap { [UInt8($0 % 1_600 / 8), 90, 120, 255] })
         try picture.file(quality: 0.9).write(to: photo)
         let id = try await add(photo)
-        #expect(await library.mayEdit(id))
+        #expect(try await library.mayEdit(id, mayDownload: false))
         let file = try developedFile(photo)
         #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
 
@@ -29,7 +29,7 @@ extension ApplePhotosTests {
         #expect(await library.edited([id]).isEmpty, "the user hasn't edited it")
 
         // Once more, which replaces the first.
-        #expect(await library.mayEdit(id))
+        #expect(try await library.mayEdit(id, mayDownload: false))
         #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false) == [id])
         #expect(try asset(id).pixelHeight == 900)
 
@@ -44,11 +44,33 @@ extension ApplePhotosTests {
         try Picture(width: 800, height: 600, rgba: (0..<800 * 600).flatMap { [UInt8($0 % 800 / 4), 90, 120, 255] }).file(quality: 0.9).write(to: photo)
         let id = try await add(photo), file = try developedFile(photo)
         try await editElsewhere(id, with: file)
-        #expect(await !library.mayEdit(id))
+        #expect(try await !library.mayEdit(id, mayDownload: false))
         #expect(try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false).isEmpty)
         await #expect(throws: PhotoLibraryError.self) { try await library.undoEdit(id) }
         #expect(try asset(id).pixelHeight == 450, "as the user left it")
         #expect(await library.edited([id]).count == 1)
+    }
+
+    /// The camera stores the blurred background of a portrait as an edit. Here the "blur" is a lower picture.
+    @Test(arguments: ["com.apple.camera", "com.apple.mobileslideshow"]) func aPortraitIsEditedUnlessTheUserHasDoneSo(editor: String) async throws {
+        var library = ApplePhotos()
+        let photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        try Picture(width: 800, height: 600, rgba: (0..<800 * 600).flatMap { [UInt8($0 % 800 / 4), 90, 120, 255] }).file(quality: 0.9).write(to: photo)
+        let file = try developedFile(photo), id = try await add(photo, editedBy: editor, as: file)
+        #expect(try asset(id).hasAdjustments && asset(id).pixelHeight == 450)
+        #expect(try await ApplePhotos.editor(of: asset(id), mayDownload: false) == editor)
+        #expect(try await !library.mayEdit(id, mayDownload: false), "it isn't a portrait")
+
+        library.isPortrait = { _ in true }
+        let isByCamera = editor == "com.apple.camera"
+        #expect(try await library.mayEdit(id, mayDownload: false) == isByCamera)
+        let edited = try await library.edit([DevelopedPhoto(id: id, file: file, recipe: upperPart)], mayDownload: false)
+        #expect(edited == (isByCamera ? [id] : []))
+        guard isByCamera else { return }
+        #expect(try ApplePhotos.hasOwnEdit(asset(id)))
+        #expect(try await part(.photo, of: asset(id)) == Data(contentsOf: photo), "the untouched photo is still below")
+        try await library.undoEdit(id)
+        #expect(try asset(id).pixelHeight == 600)
     }
 
     /// Stored on its side, as from an iPhone held upright, and stored upright.
@@ -113,6 +135,24 @@ extension ApplePhotosTests {
 
     private func asset(_ id: String) throws -> PHAsset {
         try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
+    }
+
+    /// A photo that comes with an edit, and the note that Photos keeps about it.
+    private func add(_ photo: URL, editedBy editor: String, as edited: URL) async throws -> String {
+        let note = URL.temporaryDirectory.appending(path: UUID().uuidString + ".plist")
+        try PropertyListSerialization.data(fromPropertyList: [
+            "adjustmentFormatIdentifier": "com.apple.photo", "adjustmentFormatVersion": "1.5", "adjustmentData": Data("blur".utf8),
+            "adjustmentEditorBundleID": editor, "adjustmentBaseVersion": 0, "adjustmentRenderTypes": 16_384, "adjustmentTimestamp": Date.now,
+        ] as [String: Any], format: .binary, options: 0).write(to: note)
+        nonisolated(unsafe) var created: String?
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, fileURL: photo, options: nil)
+            request.addResource(with: .fullSizePhoto, fileURL: edited, options: nil)
+            request.addResource(with: .adjustmentData, fileURL: note, options: nil)
+            created = request.placeholderForCreatedAsset?.localIdentifier
+        }
+        return try #require(created)
     }
 
     private func developedFile(_ photo: URL) throws -> URL {

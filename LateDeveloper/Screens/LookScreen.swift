@@ -14,6 +14,8 @@ struct LookScreen: View {
     @State private var dates: [String: Date] = [:]
     /// The photo on screen, as the address book knows it.
     @State private var here: String?
+    /// The photo on screen, if its original can't be edited.
+    @State private var getsCopy: String?
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -77,6 +79,11 @@ struct LookScreen: View {
             guard let photo = photo?.photo, let found = await model.people?.here(photo), !Task.isCancelled else { return }
             here = found
         }
+        .task(id: photo?.photo) {
+            guard let photo = photo?.photo else { return }
+            let mayEdit = await model.mayEdit(photo)
+            if !Task.isCancelled { getsCopy = mayEdit ? nil : photo }
+        }
         .onDisappear { model.people?.leavePhoto() }
         .accessibilityAction(.escape) { Task { await model.close() } }
         .closeUp(of: $closeUp, model: model)
@@ -92,6 +99,7 @@ struct LookScreen: View {
     private var note: Text {
         if !model.failedCopies.isEmpty { return Text("Not all are saved yet. He’ll try again.") }
         if model.saving == .copy { return Text("Your original stays as it was.") }
+        if let getsCopy, getsCopy == photo?.photo { return Text("It’s edited already, or not his to change, so he saves a copy.") }
         return isSeries ? Text("He edits the originals when you’re done here.") : Text("He edits the original. You can always get it back.")
     }
 

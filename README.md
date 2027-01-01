@@ -90,8 +90,9 @@ The choice stays on the device and counts for the next photos. After a change, p
 What you keep is saved as a copy next to the original. Under *More* on iPhone, iPad and Mac you can choose to have the original edited instead. Android has no such choice, because it has no way back to the original.
 
 - **Getting it back:** the edit is one that Photos can take back with *Revert to Original*. If you change your mind while you look at a series, the app does that itself.
-- **Photos asks each time** an app changes a photo it didn't make. So a series is edited in one go when you leave it, and nothing is edited while the app isn't on screen. After a no, the app saves a copy.
-- **A photo that has been edited already** gets a copy. Photos only keeps the first version and the last, so what you did yourself would be lost. That includes Portrait photos, which the camera itself has edited.
+- **Photos asks each time** an app changes a photo it didn't make. So a series is edited in one go when you leave it, and nothing is edited while the app isn't on screen. After a no, the app saves a copy and says so.
+- **A photo that has been edited already** gets a copy. Photos only keeps the first version and the last, so what you did yourself would be lost. The app says so before you answer.
+- **A Portrait photo** is edited, although the camera stores its blurred background as an edit. That is recognised by the name of the camera (`com.apple.camera`) on the edit, and if you have edited the photo in Photos yourself, it gets a copy. After *Revert to Original* you may have to turn Portrait on again to get the blur back.
 - **A photo the app has edited** is always read without that edit, so it is never developed twice. It is recognised by the name `dk.latedeveloper.app.original` on the edit. Copies have another name.
 
 The code is in `PhotoEdit.swift`.

@@ -2144,12 +2144,42 @@
         }
       }
     },
-    "No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you say no, or have edited the photo yourself, he saves a copy." : {
+    "No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you say no, or it’s one he can’t edit, he saves a copy and tells you." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen dubletter, og albummer bliver, som de er. Med iCloud-billeder ændrer billedet sig også på dine andre enheder. Du kan altid vende tilbage til originalen i Fotos. Fotos spørger dig hver gang. Siger du nej, eller har du selv redigeret billedet, gemmer han en kopi."
+            "value" : "Ingen dubletter, og albummer bliver, som de er. Med iCloud-billeder ændrer billedet sig også på dine andre enheder. Du kan altid vende tilbage til originalen i Fotos. Fotos spørger dig hver gang. Siger du nej, eller er det et, han ikke kan rette, gemmer han en kopi og siger det."
+          }
+        }
+      }
+    },
+    "Photos didn’t let him edit, so he saved a copy." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos lod ham ikke rette, så han gemte en kopi."
+          }
+        }
+      }
+    },
+    "Photos edited already, or not his to change, got a copy." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billeder, der allerede er redigeret, eller ikke er hans at ændre, fik en kopi."
+          }
+        }
+      }
+    },
+    "It’s edited already, or not his to change, so he saves a copy." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det er allerede redigeret, eller ikke hans at ændre, så han gemmer en kopi."
           }
         }
       }

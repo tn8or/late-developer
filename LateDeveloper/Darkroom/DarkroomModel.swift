@@ -32,6 +32,8 @@ final class DarkroomModel {
     /// The photos on screen whose copies are in the library, and those that couldn't be saved yet.
     private(set) var savedCopies: Set<String> = []
     private(set) var failedCopies: Set<String> = []
+    /// Those that got a copy although the originals are to be edited.
+    private(set) var copiedInstead: [String: CopyReason] = [:]
     /// Whether the answers on screen are final. Until then a binned photo can simply be put back.
     private(set) var isFinal = false
     private(set) var mayAskToNotify = false
@@ -226,6 +228,7 @@ final class DarkroomModel {
         let copies = if let openID { await darkroom.copies(of: openID) } else { (saved: Set<String>(), failed: Set<String>()) }
         savedCopies = copies.saved
         failedCopies = copies.failed
+        copiedInstead = if let openID { await darkroom.copiedInstead(of: openID) } else { [:] }
         // Together, so the screen never shows one that was just answered.
         self.suggestions = suggestions
         self.upcoming = upcoming.flatMap { next in suggestions.contains(next.suggestion) ? next : nil }
@@ -282,6 +285,9 @@ final class DarkroomModel {
         openID = shown.id
         await refresh()
     }
+
+    /// False if the photo gets a copy although the originals are to be edited.
+    func mayEdit(_ photo: String) async -> Bool { (await darkroom?.mayEdit(photo) ?? nil) ?? true }
 
     func show(_ index: Int) { verdicts.show(index) }
     func putOneBack() { verdicts.putOneBack() }
@@ -479,6 +485,14 @@ extension Freedom {
 }
 
 /// What happens to a photo that is kept. Only on iPhone, iPad and Mac, because Android has no way back to the original.
+/// Why a photo got a copy although the user wants the originals edited.
+enum CopyReason: Sendable {
+    /// The user has edited it, which an edit on top would lose, or it isn't in their library.
+    case cannotEdit
+    /// The user said no to Photos, or Photos wouldn't.
+    case notAllowed
+}
+
 enum Saving: String, Sendable {
     /// A new photo next to the original.
     case copy

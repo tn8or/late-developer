@@ -76,7 +76,7 @@ struct QuestionScreen: View {
 
     private var more: LocalizedStringResource {
         switch setting {
-        case .original: "No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you say no, or have edited the photo yourself, he saves a copy."
+        case .original: "No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you say no, or it’s one he can’t edit, he saves a copy and tells you."
         case .people: Here.facesStay
         case .moment, .login: "You can always change it under More."
         case .statistics: neverSent

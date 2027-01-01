@@ -57,7 +57,7 @@ protocol PhotoLibrary: Sendable {
     /// Deletes a copy that `save` made, and nothing else. Photos asks the user first, and a no is an error.
     func removeCopy(_ id: String) async throws
     /// Whether the photo can be edited without losing something the user or the camera did to it. If not, it gets a copy.
-    func mayEdit(_ id: String) async -> Bool
+    func mayEdit(_ id: String, mayDownload: Bool) async throws -> Bool
     /// Puts the developed photos on the originals. Photos asks the user once for all of them, and a no is an error.
     /// Gives the ids of those that were edited. The others couldn't be made ready.
     func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String>
@@ -76,7 +76,7 @@ extension PhotoLibrary {
     var isAllowed: Bool { true }
     func edited(_ ids: [String]) async -> [String: Date] { [:] }
     // Made-up libraries only take copies.
-    func mayEdit(_ id: String) async -> Bool { false }
+    func mayEdit(_ id: String, mayDownload: Bool) async throws -> Bool { false }
     func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> { throw PhotoLibraryError.notSaved }
     func undoEdit(_ id: String) async throws { throw PhotoLibraryError.notSaved }
     // Nor have they videos.
