@@ -115,6 +115,10 @@ actor Darkroom {
     private var series: SeriesInProgress?
     /// Photos to look for people and animals in. Nil until this round has got that far.
     private var unmet: [String]?
+    /// Photos in finds that were looked at ahead of the others, or couldn't be.
+    private var metFirst: Set<String> = []
+    /// Whether those still have to be sorted.
+    private var isToSort = false
     /// Those that someone the user doesn't want to see is in, by local id.
     private var hidden: Set<String> = []
     /// False once this round has found nothing worth showing among the photos taken since last time.
@@ -206,9 +210,9 @@ actor Darkroom {
         return ids
     }
 
-    /// A photo in a find by the name it has on this device, as in the address book. Nil before anyone has a name.
+    /// A photo in a find by the name it has on this device, as in the address book. Nil if he may not know who is in it.
     func named(_ photo: String) async -> String? {
-        guard let people, await !people.people.known.isEmpty else { return nil }
+        guard let people, await people.people.isOn else { return nil }
         return await localID(photo)
     }
 
@@ -303,7 +307,8 @@ actor Darkroom {
             reason = "error \(error.domain) \(error.code)"
         }
         // Also when the time is up, so what was found isn't lost.
-        if unmet != nil { await people?.rest() }
+        if unmet != nil || isToSort { await people?.rest() }
+        isToSort = false
         await leaveOutHidden()
         return account(reason ?? (Task.isCancelled ? "stopped" : "too warm"), waited: waited)
     }
@@ -346,6 +351,7 @@ actor Darkroom {
         notFetched = []
         lookFirst = nil
         unmet = nil
+        metFirst = []
         mayHaveNew = true
         photos = await library.photos()
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
@@ -378,6 +384,7 @@ actor Darkroom {
             try await saveCopy(photo)
             return .saved
         }
+        if await meetInFinds() { return .met }
         // Looking closer is looking too, so it keeps to his turns, unless somebody is waiting for it.
         if series != nil, !round.isOver || isMyTurn() { return try await stepOfSeries() }
         if let step = try await stepOfRound() { return step }
@@ -405,6 +412,28 @@ actor Darkroom {
     }
 
     // MARK: The people and animals
+
+    /// Finds out who is in the next photo of a find that the user may be about to see, so he can ask or say who it is.
+    /// Only when somebody is there or waits for it, because in the background the photos matter most. False if there are no more.
+    private func meetInFinds() async -> Bool {
+        guard let people, await people.people.isOn else { return false }
+        if round.isOver, await !mayAsk() { return false }
+        let finds = store.suggestions.values.filter { $0.state == .waiting && $0.kind != .asked }.sorted { ($1.createdAt, $1.id) < ($0.createdAt, $0.id) }
+        for photo in finds.flatMap(\.photos).map(\.photo) where !metFirst.contains(photo) {
+            metFirst.insert(photo)
+            guard let id = await localID(photo) else { continue }
+            let library = library, mayFetch = await mayDownload()
+            if (try? await people.look(at: id) { try await library.picture(of: id, longestSide: Self.previewSide, mayDownload: mayFetch) }) == true {
+                isToSort = true
+                return true
+            }
+        }
+        if !isToSort { return false }
+        isToSort = false
+        await people.rest()
+        await leaveOutHidden()
+        return true
+    }
 
     /// Finds out who is in a few photos, if the user has said yes. False if there are no more.
     private func meet() async throws -> Bool {

@@ -602,6 +602,7 @@ class ScreensTest {
             "look-series-not-saved" to Page.Look(some.keep().keep(), true, photos[2], photos[3], strip = strip, copies = mapOf("a" to Copy.SAVED, "c" to Copy.FAILED)),
             "look-long-series" to Page.Look(far, true, photos[2], photos[3], strip = many.associateWith { photos[it.toInt() % 5] }, copies = far.kept.associateWith { Copy.SAVED }),
             "look-names" to Page.Look(Review(listOf("a")), false, photos[0], photos[2], named = listOf(Page.Look.Named("f", "3", "Ida", photos[3]))),
+            "look-strangers" to Page.Look(Review(listOf("a")), false, photos[0], photos[2], strangers = listOf(Page.Look.Stranger("f", "Nougat", photos[3]), Page.Look.Stranger("g", null, photos[1]))),
             "look-series-names" to Page.Look(some, true, photos[2], photos[3], strip = strip, named = known.mapIndexed { i, who -> Page.Look.Named("$i", who.id, who.name, photos[i], isCorrected = i == 0) }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
             "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,

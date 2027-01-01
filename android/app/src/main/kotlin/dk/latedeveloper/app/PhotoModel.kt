@@ -175,6 +175,7 @@ class PhotoModel(
             }.toMap(),
             copies = copies,
             named = named(key, place.corrected) { face -> synchronized(small) { small["face $face"] } },
+            strangers = strangers(key, place.corrected) { face -> synchronized(small) { small["face $face"] } },
         )
         // The old pictures stay until the new ones are there. Another photo starts empty.
         val shown = page.value as? Page.Look
@@ -184,11 +185,15 @@ class PhotoModel(
         val before = picture("before $key") { room.before(place.id, key)?.toBitmap()?.asImageBitmap() }
         val whole = look.copy(before = before, after = developed(key, recipe, 1600))
         emit(whole)
-        if (look.named.any { it.picture == null }) emit(whole.copy(named = named(key, place.corrected) { portrait(it) }))
+        if (look.named.any { it.picture == null } || look.strangers.any { it.picture == null })
+            emit(whole.copy(named = named(key, place.corrected) { portrait(it) }, strangers = strangers(key, place.corrected) { portrait(it) }))
     }
 
     private inline fun named(photo: String, corrected: Map<String, String>, picture: (String) -> ImageBitmap?) =
         room.people.all.value.named(photo, corrected).map { Page.Look.Named(it.sighting, it.someone.id, it.someone.name, picture(it.sighting), it.isCorrected) }
+
+    private inline fun strangers(photo: String, corrected: Map<String, String>, picture: (String) -> ImageBitmap?) =
+        room.people.all.value.strangers(photo, corrected).map { Page.Look.Stranger(it.sighting, it.likely.singleOrNull()?.name, picture(it.sighting)) }
 
     private suspend fun binned(language: Language) = Page.Bin(room.binned().mapNotNull { item ->
         val key = item.photos.first().photo
@@ -255,6 +260,7 @@ class PhotoModel(
     override fun rename(id: String, name: String) = tap { it.rename(id, name) }
     override fun notThem(face: String, id: String) = tap { it.notThem(face, id) }
     override fun correct(face: String, id: String) = tap { it.correct(face, id) }
+    override fun askAbout(face: String) = tap { it.askAbout(face) }
     /** Photos can be suggested again, so there may be more to do. */
     override fun hide(id: String, hidden: Boolean) = tap { it.hide(id, hidden); wake() }
     override fun openBin() = tap { it.openBin() }
