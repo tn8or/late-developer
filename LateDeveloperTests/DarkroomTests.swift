@@ -197,12 +197,29 @@ private actor FakeLibrary: PhotoLibrary {
         if cannotTell.contains(id) { throw PhotoLibraryError.unreadable }
         return cannotEdit.contains(id) ? .no : usersEdits.contains(id) ? .overUsersEdit : .yes
     }
-    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) throws -> Set<String> {
+    /// These can't be made into edits.
+    private var notReady: Set<String> = []
+    func set(notReady: Set<String>) { self.notReady = notReady }
+    /// Runs after the user has said yes, before the darkroom hears of it.
+    private var afterYes: (@Sendable () async -> Void)?
+    func set(afterYes: @escaping @Sendable () async -> Void) { self.afterYes = afterYes }
+    func edit(
+        _ photos: [DevelopedPhoto], mayDownload: Bool, onStage: @Sendable (Editing) async -> Void, onProblem: @Sendable (String) async -> Void
+    ) async throws -> Set<String> {
+        for number in 1...photos.count { await onStage(.preparing(number, of: photos.count)) }
+        let photos = photos.filter { !notReady.contains($0.id) }
+        if photos.isEmpty {
+            await onProblem("notLive")
+            return []
+        }
+        await onStage(.asking)
         asked.append(Set(photos.map(\.id)))
         if saysNo { throw PhotoLibraryError.notSaved }
         for photo in photos { originals[photo.id] = try Data(contentsOf: photo.file) }
+        await afterYes?()
         return Set(photos.map(\.id))
     }
+    func hasOwnEdit(_ id: String) -> Bool { originals[id] != nil }
     func undoEdit(_ id: String) throws {
         if saysNo { throw PhotoLibraryError.notSaved }
         originals[id] = nil
@@ -993,9 +1010,9 @@ struct DarkroomTests {
     }
 
     /// A trip on screen, for someone who wants the originals edited.
-    private func shownTripToEdit() async throws -> (Darkroom, FakeLibrary, Suggestion, [String]) {
+    private func shownTripToEdit(in folder: URL? = nil) async throws -> (Darkroom, FakeLibrary, Suggestion, [String]) {
         let library = FakeLibrary(library())
-        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, saving: { .edit })
+        let darkroom = try Darkroom(folder: folder ?? tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, saving: { .edit })
         await darkroom.work()
         let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
         try await darkroom.show(trip.id)
@@ -1087,6 +1104,63 @@ struct DarkroomTests {
         await darkroom.work()
         #expect(await library.asked == [Set(ids).subtracting([ids[1]]), [ids[1]]])
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+    }
+
+    @Test func heTellsHowFarHeIsWithTheOriginals() async throws {
+        let (darkroom, _, trip, ids) = try await shownTripToEdit()
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.photosMayAsk { true }
+        let told = Mutex<[Editing?]>([])
+        await darkroom.tellAboutEdits { id, stage in
+            #expect(id == trip.id)
+            told.withLock { $0.append(stage) }
+        }
+        await darkroom.work()
+        let numbers = 1...ids.count
+        let expected: [Editing?] = numbers.map { .developing($0, of: ids.count) } + numbers.map { .preparing($0, of: ids.count) } + [.asking, nil]
+        #expect(told.withLock { $0 } == expected)
+    }
+
+    @Test func whatCantBeMadeReadyIsTriedAgainOrSavedAsCopies() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        await library.set(notReady: Set(ids))
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.photosMayAsk { true }
+        let account = await darkroom.work()
+        #expect(account.contains("not edited: notLive"))
+        #expect(await library.asked.isEmpty && library.saved.isEmpty)
+        #expect(await darkroom.copies(of: trip.id).failed == Set(trip.photos.map(\.photo)), "the screen can say so")
+
+        await library.set(notReady: [ids[0]])
+        await darkroom.retry(trip.id)
+        #expect(await darkroom.copies(of: trip.id).failed.isEmpty)
+        await darkroom.work()
+        #expect(await library.asked == [Set(ids.dropFirst())])
+        #expect(await darkroom.copies(of: trip.id).failed == [trip.photos[0].photo])
+
+        await darkroom.giveCopies(of: trip.id)
+        await darkroom.work()
+        #expect(await library.saved.map(\.id) == [ids[0]])
+        #expect(await library.asked.count == 1)
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+    }
+
+    /// The app is stopped between the yes in Photos and the note of it, which the copy of its folder stands for.
+    @Test func aYesIsNotForgottenIfTheAppIsStoppedRightAfter() async throws {
+        let folder = tempFolder(), later = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let (darkroom, library, trip, ids) = try await shownTripToEdit(in: folder)
+        await library.set(afterYes: { try? FileManager.default.copyItem(at: folder, to: later) })
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.photosMayAsk { true }
+        await darkroom.work()
+
+        let again = try Darkroom(folder: later, library: library, eyes: FakeEyes(), seed: 1, now: { noon }, saving: { .edit })
+        #expect(await again.suggestions.first { $0.id == trip.id }?.state == .kept)
+        await again.photosMayAsk { true }
+        await again.work()
+        #expect(await library.asked == [Set(ids)], "not edited again")
+        #expect(await library.saved.isEmpty)
+        #expect(await again.suggestions.first { $0.id == trip.id }?.state == .saved)
     }
 
     @Test func whatIsKeptHalfwayIsEditedOnTheWayOutAndCanBeUndone() async throws {

@@ -110,9 +110,17 @@ struct ApplePhotos: PhotoLibrary {
         options.deliveryMode = .highQualityFormat
         options.version = Self.hasOwnEdit(asset) ? .unadjusted : .current
         options.isNetworkAccessAllowed = mayDownload
+        let movement = Movement()
+        options.progressHandler = { _, _, _, _ in movement.moved() }
         let data: Data? = await withCheckedContinuation { continuation in
-            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in
-                continuation.resume(returning: data)
+            let once = Once(continuation)
+            let request = PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in
+                once.resume(data)
+            }
+            Task {
+                // As with pictures, there may never be an answer.
+                await movement.standsStill(for: .seconds(120))
+                if once.resume(nil) { PHImageManager.default().cancelImageRequest(request) }
             }
         }
         guard let data else { throw PhotoLibraryError.unreadable }

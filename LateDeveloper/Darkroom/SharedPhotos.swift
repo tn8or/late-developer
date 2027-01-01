@@ -75,9 +75,12 @@ struct SharedPhotos: PhotoLibrary {
         return try await library.mayEdit(id, mayDownload: mayDownload)
     }
 
-    func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> {
-        try await library.edit(photos.filter { !isShared($0.id) }, mayDownload: mayDownload)
+    func edit(
+        _ photos: [DevelopedPhoto], mayDownload: Bool, onStage: @Sendable (Editing) async -> Void, onProblem: @Sendable (String) async -> Void
+    ) async throws -> Set<String> {
+        try await library.edit(photos.filter { !isShared($0.id) }, mayDownload: mayDownload, onStage: onStage, onProblem: onProblem)
     }
+    func hasOwnEdit(_ id: String) async -> Bool { isShared(id) ? false : await library.hasOwnEdit(id) }
     func undoEdit(_ id: String) async throws { try await library.undoEdit(id) }
 
     func removeCopy(_ id: String) async throws { try await library.removeCopy(id) }

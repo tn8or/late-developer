@@ -34,6 +34,10 @@ final class DarkroomModel {
     private(set) var failedCopies: Set<String> = []
     /// Those that got a copy although the originals are to be edited.
     private(set) var copiedInstead: [String: CopyReason] = [:]
+    /// How far he is with editing the originals, and of which find.
+    private var edit: (find: String, stage: Editing)?
+    /// The same for the find on screen. Nil if he isn't at it.
+    var editing: Editing? { edit?.find == openID ? edit?.stage : nil }
     /// Whether the answers on screen are final. Until then a binned photo can simply be put back.
     private(set) var isFinal = false
     private(set) var mayAskToNotify = false
@@ -189,6 +193,7 @@ final class DarkroomModel {
         guard let darkroom else { return }
         if !isAllowed, await darkroom.suggestions.isEmpty { return }   // nothing was shared either
         await darkroom.photosMayAsk { [weak self] in await self?.isVisiting ?? false }
+        await darkroom.tellAboutEdits { [weak self] find, stage in await self?.note(stage, of: find) }
         hasMoreWork = true
         if isWorking { return }   // the round that is going on sees that there is more
         isWorking = true
@@ -199,6 +204,24 @@ final class DarkroomModel {
             await refresh()
         }
         isWorking = false   // with nothing to wait for since the last check, so no work is missed
+    }
+
+    private func note(_ stage: Editing?, of find: String) { edit = stage.map { (find, $0) } }
+
+    /// Tries those on screen that couldn't be saved again, right away.
+    func tryAgain() async {
+        guard let openID else { return }
+        await darkroom?.retry(openID)
+        await refresh()
+        Task { await work() }
+    }
+
+    /// Copies of those on screen whose originals couldn't be edited.
+    func takeCopies() async {
+        guard let openID else { return }
+        await darkroom?.giveCopies(of: openID)
+        await refresh()
+        Task { await work() }
     }
 
     /// The scheduler logs its own runs, so without this the log would miss what is made while the app is open.
@@ -509,6 +532,8 @@ enum CopyReason: Sendable {
     case notWarned
     /// The user said no to Photos, or Photos wouldn't.
     case notAllowed
+    /// The user asked for it, because the edit couldn't be made.
+    case askedFor
 }
 
 enum Saving: String, Sendable {
