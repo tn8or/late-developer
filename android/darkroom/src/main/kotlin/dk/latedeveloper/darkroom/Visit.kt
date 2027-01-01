@@ -398,11 +398,12 @@ class Visit(
     }
 
     /** The app is in sight. */
-    fun arrive() { isAway = false }
+    fun arrive() { isAway = false; room.isVisited = true }
 
     /** The app is out of sight. A series that was gone through counts. The next visit may begin with another find. */
     suspend fun leave() {
         isAway = true
+        room.isVisited = false
         onFront = null
         if (now.value is Place.Done) finish()
     }

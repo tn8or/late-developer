@@ -300,6 +300,25 @@ class PeopleTest {
         assertEquals(1 to 1, made to closed)
     }
 
+    @Test fun `those in the finds come first only while the user is there`() = runBlocking {
+        photos(6)
+        visit.meetPeople()
+        /** How many are developed when he first looks for somebody. */
+        suspend fun developed(): Int {
+            var count = -1
+            inPhoto = { if (count < 0) count = room.shelf.all.value.sumOf { find -> find.photos.count { it.recipe != null } }; listOf(1) }
+            room.run()
+            return count
+        }
+        assertTrue(developed() > 0)
+        room.people.turnOff(); visit.meetPeople()
+        room.shelf.all.value.forEach { room.decide(it.id, emptySet()) }
+        for (i in 11L..16L) library.add(i, NOW - (900 + i * 9) * DAY)
+        visit.arrive()
+        val before = room.shelf.all.value.sumOf { find -> find.photos.count { it.recipe != null } }
+        assertEquals(before, developed())
+    }
+
     @Test fun `who is this, right on the photo, and back to it`() = runBlocking {
         met()
         visit.look()

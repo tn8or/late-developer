@@ -159,6 +159,10 @@ class Darkroom(
     val copies: StateFlow<Map<String, Map<String, Copy>>> = copiesNow.asStateFlow()
     private val running = Mutex()
 
+    /** Whether the user is in the app and may be shown a find at any moment. */
+    @Volatile var isVisited = false
+        internal set
+
     private val now get() = clock().seconds
     private val taste get() = Taste(notes.current.taste)
 
@@ -230,7 +234,8 @@ class Darkroom(
             currentCoroutineContext().ensureActive()
             if (workOnRound(random, hasSeenAll = unseen.isEmpty(), onStep) && onlyRound) return
             if (onlyRound) continue
-            meetInFinds()
+            // In the background the photos matter most.
+            if (isVisited) meetInFinds()
             val developed = developNext(random, hasSeenAll = unseen.isEmpty(), hasSeenNew = unseen.none { it.addedAt > since }, onStep)
             if (!developed && unseen.isEmpty()) break
         }
