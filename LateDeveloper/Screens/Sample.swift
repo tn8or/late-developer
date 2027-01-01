@@ -70,16 +70,19 @@ private struct SampleView: View {
             let wanted = screen == "question" ? .statistics : Setting.allCases.first { screen == "question\($0.rawValue.capitalized)" }
             if let wanted { for before in Setting.allCases.prefix(while: { $0 != wanted }) { before.settle(in: defaults) } }
             let model = DarkroomModel(darkroom: darkroom, defaults: defaults, requestNotifications: {}, access: { access })
+            // Before the screen is there, because that starts the work.
+            if screen == "lookNamesSeries", let people = model.people {
+                await people.showSample("people", darkroom)
+                people.close()
+            }
             self.model = model
             if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
 
             if screen.hasPrefix("people") { return await model.people?.showSample(screen, darkroom) ?? () }
             if screen == "statistics" { await model.allowStatistics(true) }
-            if screen == "lookNamesSeries", let people = model.people {
-                await people.showSample("people", darkroom)
-                people.close()
-            }
             await model.start()
+            // The screen may have started the work already, and then that wasn't waited for.
+            for _ in 0..<600 where model.screen == .working { try? await Task.sleep(for: .milliseconds(100)) }
             guard case .found(let suggestion) = model.screen else { return }
             await model.open(suggestion)
             switch screen {
