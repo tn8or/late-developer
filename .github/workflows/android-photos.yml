@@ -76,6 +76,8 @@ jobs:
       - name: What the test noted
         if: always()
         run: |
+          # The phone's own log is too short to still have the first tests in it.
+          find ${{ matrix.module }}/build/outputs/androidTest-results -name '*.xml' -exec grep -h -B1 -A12 '<failure' {} + | cut -c1-600 || true
           adb logcat -d -s LateDeveloperTest:I AndroidRuntime:E TestRunner:E > noted.txt
           # Without the test tools' own steps, so the message itself is in view. A crash is shown whole.
           grep -vE 'PICTURE|STANDSTILL' noted.txt | grep TestRunner | grep -vE '\sat (android|androidx|java|kotlin|kotlinx|org\.junit)\.' | tail -80
