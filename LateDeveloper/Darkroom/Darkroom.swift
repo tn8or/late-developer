@@ -84,6 +84,7 @@ actor Darkroom {
     private var copyInstead: [String: CopyReason] = [:]
     /// Why photos couldn't be made into edits in this round, for the log.
     private var editProblems: Set<String> = []
+    private var editing: Task<Set<String>, any Error>?
     private var tellAboutEdit: @Sendable (String, Editing?) async -> Void = { _, _ in }
     /// As it was when this round began.
     private var freedom = Freedom.classic
@@ -962,8 +963,9 @@ actor Darkroom {
     /// Tries those that couldn't be saved again, from the next round or step.
     func retry(_ id: String) { failed.subtract(copies(of: id).failed) }
 
-    /// The user would rather have copies of those that couldn't be made into edits.
+    /// The user would rather have copies of those that couldn't be made into edits, or than wait for Photos.
     func giveCopies(of id: String) {
+        if store.suggestions[id]?.state == .kept { editing?.cancel() }
         let left = copies(of: id).failed
         for photo in left { copyInstead[photo] = .askedFor }
         failed.subtract(left)
@@ -1185,17 +1187,22 @@ actor Darkroom {
         var fresh: Set<String> = []
         for (photo, developed) in ready where await !library.hasOwnEdit(developed.id) { fresh.insert(photo) }
         try store.markAsking(fresh, in: suggestion.id)
-        let edited: Set<String>, tell = tellAboutEdit
-        do {
-            edited = try await library.edit(Array(ready.values), mayDownload: isFree) { stage in
+        let edited: Set<String>, tell = tellAboutEdit, library = library, photos = Array(ready.values)
+        let work = Task {
+            try await library.edit(photos, mayDownload: isFree) { stage in
                 await tell(suggestion.id, stage)
             } onProblem: { [weak self] problem in
                 await self?.note(problem)
             }
+        }
+        editing = work
+        defer { editing = nil }
+        do {
+            edited = try await work.value
         } catch {
             try store.markAsking([], in: suggestion.id)
             // Most likely a no. They did want to keep them, and a copy needs no permission.
-            for photo in ready.keys { copyInstead[photo] = .notAllowed }
+            for photo in ready.keys { copyInstead[photo] = work.isCancelled ? .askedFor : .notAllowed }
             return
         }
         let done = Set(ready.filter { edited.contains($0.value.id) }.keys)

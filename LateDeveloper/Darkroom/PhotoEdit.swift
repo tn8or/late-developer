@@ -1,6 +1,7 @@
 import CoreImage
 import Photos
 import Rules
+import Synchronization
 
 /// Puts the developed photo on the user's own photo, as an edit. Photos keeps the untouched one, and "Revert to Original" brings it back.
 /// Only done when the user has asked for it, see `Saving`.
@@ -81,10 +82,35 @@ extension ApplePhotos {
         let edits = ready
         if edits.isEmpty { return [] }
         await onStage(.asking)
-        try await PHPhotoLibrary.shared().performChanges {
-            for edit in edits { PHAssetChangeRequest(for: edit.asset).contentEditingOutput = edit.output }
+        try await Self.untilCancelled {
+            try await PHPhotoLibrary.shared().performChanges {
+                for edit in edits { PHAssetChangeRequest(for: edit.asset).contentEditingOutput = edit.output }
+            }
         }
         return Set(edits.map(\.asset.localIdentifier))
+    }
+
+    /// Photos can't be told to stop asking, so if the task is cancelled, the change is left behind and nobody waits for it.
+    private static func untilCancelled(_ change: @escaping @Sendable () async throws -> Void) async throws {
+        let giveUp = Mutex<(@Sendable () -> Void)?>(nil)
+        let problem: (any Error)? = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<(any Error)?, Never>) in
+                let once = Once(continuation)
+                giveUp.withLock { $0 = { once.resume(CancellationError()) } }
+                if Task.isCancelled { once.resume(CancellationError()) }
+                Task {
+                    do {
+                        try await change()
+                        once.resume(nil)
+                    } catch {
+                        once.resume(error)
+                    }
+                }
+            }
+        } onCancel: {
+            giveUp.withLock { $0 }?()
+        }
+        if let problem { throw problem }
     }
 
     private static func name(of error: any Error) -> String {

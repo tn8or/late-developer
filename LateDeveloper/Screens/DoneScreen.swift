@@ -20,9 +20,9 @@ struct DoneScreen: View {
             }
             if isStuck {
                 Button("Try again") { Task { await model.tryAgain() } }.buttonStyle(BigButton(fill: .white, text: .ink))
-                if model.saving == .edit {
-                    Button("Save copies instead") { Task { await model.takeCopies() } }.buttonStyle(BigButton(fill: .white, text: .ink))
-                }
+            }
+            if model.saving == .edit, isStuck || isSaving && hasAskedLong && model.editing == .asking {
+                Button("Save copies instead") { Task { await model.takeCopies() } }.buttonStyle(BigButton(fill: .white, text: .ink))
             }
             Button("Back to the darkroom") { Task { await model.close() } }.buttonStyle(BigButton())
         }

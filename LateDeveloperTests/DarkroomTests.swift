@@ -214,11 +214,15 @@ private actor FakeLibrary: PhotoLibrary {
         }
         await onStage(.asking)
         asked.append(Set(photos.map(\.id)))
+        if neverAnswers { try await Task.sleep(for: .seconds(600)) }
         if saysNo { throw PhotoLibraryError.notSaved }
         for photo in photos { originals[photo.id] = try Data(contentsOf: photo.file) }
         await afterYes?()
         return Set(photos.map(\.id))
     }
+    /// The question never comes up, or is never answered.
+    private var neverAnswers = false
+    func neverAnswer() { neverAnswers = true }
     func hasOwnEdit(_ id: String) -> Bool { originals[id] != nil }
     func undoEdit(_ id: String) throws {
         if saysNo { throw PhotoLibraryError.notSaved }
@@ -1142,6 +1146,21 @@ struct DarkroomTests {
         await darkroom.work()
         #expect(await library.saved.map(\.id) == [ids[0]])
         #expect(await library.asked.count == 1)
+        #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
+    }
+
+    @Test func whoeverIsTiredOfWaitingForPhotosGetsCopies() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        await library.neverAnswer()
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.photosMayAsk { true }
+        let work = Task { await darkroom.work() }
+        for _ in 0..<600 where await library.asked.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        await darkroom.giveCopies(of: trip.id)
+        _ = await work.value
+        #expect(await library.asked == [Set(ids)])
+        #expect(await Set(library.saved.map(\.id)) == Set(ids))
+        #expect(await library.originals.isEmpty)
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
     }
 

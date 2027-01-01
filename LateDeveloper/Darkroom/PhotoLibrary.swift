@@ -85,7 +85,7 @@ protocol PhotoLibrary: Sendable {
     func mayEdit(_ id: String, mayDownload: Bool) async throws -> MayEdit
     /// Puts the developed photos on the originals. Photos asks the user once for all of them, and a no is an error.
     /// Gives the ids of those that were edited. The others couldn't be made ready.
-    /// `onProblem` is told why, in words that say nothing about the photo.
+    /// If the task is cancelled while Photos asks, it stops waiting for the answer. `onProblem` is told why, in words that say nothing about the photo.
     func edit(
         _ photos: [DevelopedPhoto], mayDownload: Bool, onStage: @Sendable (Editing) async -> Void, onProblem: @Sendable (String) async -> Void
     ) async throws -> Set<String>
