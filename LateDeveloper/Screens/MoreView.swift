@@ -72,7 +72,7 @@ struct MoreView: View {
 private struct EditOriginalToggle: View {
     let model: DarkroomModel
     static var explanation: Text {
-        Text("No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you say no, or it’s one he can’t edit, he saves a copy and tells you.")
+        Text("No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you’ve edited a photo yourself, that edit goes, and he warns you first. If you say no, or it’s one he can’t edit, he saves a copy and tells you.")
     }
 
     var body: some View {

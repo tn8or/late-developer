@@ -191,9 +191,11 @@ private actor FakeLibrary: PhotoLibrary {
     func set(cannotEdit: Set<String>) { self.cannotEdit = cannotEdit }
     private var cannotTell: Set<String> = []
     func set(cannotTell: Set<String>) { self.cannotTell = cannotTell }
-    func mayEdit(_ id: String, mayDownload: Bool) throws -> Bool {
+    private var usersEdits: Set<String> = []
+    func set(usersEdits: Set<String>) { self.usersEdits = usersEdits }
+    func mayEdit(_ id: String, mayDownload: Bool) throws -> MayEdit {
         if cannotTell.contains(id) { throw PhotoLibraryError.unreadable }
-        return !cannotEdit.contains(id)
+        return cannotEdit.contains(id) ? .no : usersEdits.contains(id) ? .overUsersEdit : .yes
     }
     func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) throws -> Set<String> {
         asked.append(Set(photos.map(\.id)))
@@ -1025,7 +1027,7 @@ struct DarkroomTests {
         #expect(await Set(darkroom.copiedInstead(of: trip.id).values) == [.notAllowed], "and it says why")
     }
 
-    @Test func aPhotoTheUserHasEditedGetsACopy() async throws {
+    @Test func aPhotoThatCantBeChangedGetsACopy() async throws {
         let (darkroom, library, trip, ids) = try await shownTripToEdit()
         await library.set(cannotEdit: [ids[1]])
         try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
@@ -1035,8 +1037,21 @@ struct DarkroomTests {
         #expect(await library.saved.map(\.id) == [ids[1]])
         #expect(await darkroom.suggestions.first { $0.id == trip.id }?.state == .saved)
         #expect(await darkroom.copiedInstead(of: trip.id) == [trip.photos[1].photo: .cannotEdit], "and it says why")
-        #expect(await darkroom.mayEdit(trip.photos[1].photo) == false, "also before the answer")
-        #expect(await darkroom.mayEdit(trip.photos[0].photo) == true)
+        #expect(await darkroom.mayEdit(trip.photos[1].photo) == .no, "also before the answer")
+        #expect(await darkroom.mayEdit(trip.photos[0].photo) == .yes)
+    }
+
+    @Test func theUsersOwnEditOnlyGoesAfterAWarning() async throws {
+        let (darkroom, library, trip, ids) = try await shownTripToEdit()
+        await library.set(usersEdits: [ids[0], ids[1]])
+        #expect(await darkroom.mayEdit(trip.photos[0].photo) == .overUsersEdit)
+        try await darkroom.markWarned([trip.photos[0].photo], in: trip.id)
+        try await darkroom.decide(trip.id, keep: Set(trip.photos.map(\.photo)))
+        await darkroom.photosMayAsk { true }
+        await darkroom.work()
+        #expect(await library.asked == [Set(ids).subtracting([ids[1]])])
+        #expect(await library.saved.map(\.id) == [ids[1]])
+        #expect(await darkroom.copiedInstead(of: trip.id) == [trip.photos[1].photo: .notWarned])
     }
 
     /// What Photos knows about an edit may be in iCloud.

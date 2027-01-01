@@ -2144,12 +2144,12 @@
         }
       }
     },
-    "No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you say no, or it’s one he can’t edit, he saves a copy and tells you." : {
+    "No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you’ve edited a photo yourself, that edit goes, and he warns you first. If you say no, or it’s one he can’t edit, he saves a copy and tells you." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen dubletter, og albummer bliver, som de er. Med iCloud-billeder ændrer billedet sig også på dine andre enheder. Du kan altid vende tilbage til originalen i Fotos. Fotos spørger dig hver gang. Siger du nej, eller er det et, han ikke kan rette, gemmer han en kopi og siger det."
+            "value" : "Ingen dubletter, og albummer bliver, som de er. Med iCloud-billeder ændrer billedet sig også på dine andre enheder. Du kan altid vende tilbage til originalen i Fotos. Fotos spørger dig hver gang. Har du selv redigeret et billede, forsvinder din egen redigering, og det advarer han om først. Siger du nej, eller er det et, han ikke kan rette, gemmer han en kopi og siger det."
           }
         }
       }
@@ -2164,22 +2164,92 @@
         }
       }
     },
-    "Photos edited already, or not his to change, got a copy." : {
+    "He may not change all of them, so he saved a copy." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Billeder, der allerede er redigeret, eller ikke er hans at ændre, fik en kopi."
+            "value" : "Han må ikke ændre dem alle, så han gemte en kopi."
           }
         }
       }
     },
-    "It’s edited already, or not his to change, so he saves a copy." : {
+    "He may not change this one, so he saves a copy." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det er allerede redigeret, eller ikke hans at ændre, så han gemmer en kopi."
+            "value" : "Det her må han ikke ændre, så han gemmer en kopi."
+          }
+        }
+      }
+    },
+    "He hadn’t warned you that your own edit would go, so he saved a copy." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han havde ikke advaret om, at din egen redigering ville forsvinde, så han gemte en kopi."
+          }
+        }
+      }
+    },
+    "You’ve edited this one yourself. He works on top of that." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har selv redigeret det her. Han bygger videre på det."
+          }
+        }
+      }
+    },
+    "If you bin it now, your own edit goes too." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kasserer du det nu, forsvinder din egen redigering også."
+          }
+        }
+      }
+    },
+    "You’ve edited this one yourself" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har selv redigeret det her"
+          }
+        }
+      }
+    },
+    "You’ve edited some of these yourself" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du har selv redigeret nogle af dem"
+          }
+        }
+      }
+    },
+    "He works on top of your edit, but you can’t get that edit back afterwards. “Revert to Original” in Photos goes all the way back to the camera’s photo." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han bygger videre på din redigering, men du kan ikke få den tilbage bagefter. Vender du tilbage til originalen i Fotos, får du kameraets billede."
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuller"
           }
         }
       }

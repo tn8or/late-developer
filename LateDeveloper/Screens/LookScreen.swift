@@ -14,8 +14,10 @@ struct LookScreen: View {
     @State private var dates: [String: Date] = [:]
     /// The photo on screen, as the address book knows it.
     @State private var here: String?
-    /// The photo on screen, if its original can't be edited.
-    @State private var getsCopy: String?
+    /// Whether the original of the photo on screen can be edited, if that is what the user wants.
+    @State private var mayEdit: MayEdit?
+    @State private var isChecking = false
+    @State private var warning: Warning?
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -56,7 +58,7 @@ struct LookScreen: View {
                     .keyboardShortcut(.return, modifiers: [])
             }
             if isSeries {
-                Button { Task { await model.keepTheRest() } } label: {
+                Button { keep(verdicts.photos.filter { verdicts.isKept($0) == nil }) { await model.keepTheRest() } } label: {
                     verdicts.undecided == verdicts.photos.count
                         ? Text("Keep all \(Caption.number(verdicts.photos.count, in: .current).lowercased())") : Text("Keep the rest")
                 }
@@ -79,10 +81,25 @@ struct LookScreen: View {
             guard let photo = photo?.photo, let found = await model.people?.here(photo), !Task.isCancelled else { return }
             here = found
         }
-        .task(id: photo?.photo) {
+        .task(id: photo.map { [$0.photo, "\(model.savedCopies.contains($0.photo))"] }) {
+            mayEdit = nil
             guard let photo = photo?.photo else { return }
-            let mayEdit = await model.mayEdit(photo)
-            if !Task.isCancelled { getsCopy = mayEdit ? nil : photo }
+            let answer = await model.mayEdit(photo)
+            if !Task.isCancelled { mayEdit = answer }
+        }
+        .alert(
+            warning?.photos.count == 1 ? Text("You’ve edited this one yourself") : Text("You’ve edited some of these yourself"),
+            isPresented: Binding { warning != nil } set: { if !$0 { warning = nil } }, presenting: warning
+        ) { warning in
+            Button("Keep it") {
+                Task {
+                    await model.markWarned(warning.photos)
+                    await warning.goOn()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("He works on top of your edit, but you can’t get that edit back afterwards. “Revert to Original” in Photos goes all the way back to the camera’s photo.")
         }
         .onDisappear { model.people?.leavePhoto() }
         .accessibilityAction(.escape) { Task { await model.close() } }
@@ -99,7 +116,12 @@ struct LookScreen: View {
     private var note: Text {
         if !model.failedCopies.isEmpty { return Text("Not all are saved yet. He’ll try again.") }
         if model.saving == .copy { return Text("Your original stays as it was.") }
-        if let getsCopy, getsCopy == photo?.photo { return Text("It’s edited already, or not his to change, so he saves a copy.") }
+        switch mayEdit {
+        case .no: return Text("He may not change this one, so he saves a copy.")
+        case .overUsersEdit: return Text("You’ve edited this one yourself. He works on top of that.")
+        case .isOverUsersEdit: return Text("If you bin it now, your own edit goes too.")
+        case .yes, nil: break
+        }
         return isSeries ? Text("He edits the originals when you’re done here.") : Text("He edits the original. You can always get it back.")
     }
 
@@ -115,12 +137,34 @@ struct LookScreen: View {
         return parts.isEmpty ? String(localized: "Before and after") : parts.joined(separator: ": ")
     }
 
-    private func judge(keep: Bool) {
-        Task {
-            await model.judge(keep: keep)
+    private func judge(keep isKept: Bool) {
+        let answer: @MainActor () async -> Void = {
+            await model.judge(keep: isKept)
             // VoiceOver stays on the button, so it has to be told that there is another photo.
             if !verdicts.isDone { AccessibilityNotification.Announcement(name).post() }
         }
+        if isKept, let photo { keep([photo.photo], answer) } else { Task { await answer() } }
+    }
+
+    /// Warns first if the user has edited any of them. Their edit can't be brought back.
+    private func keep(_ photos: [String], _ goOn: @escaping @MainActor () async -> Void) {
+        guard model.saving == .edit else {
+            Task { await goOn() }
+            return
+        }
+        // A second tap in the meantime would be about the next photo.
+        guard !isChecking else { return }
+        isChecking = true
+        Task {
+            let edited = await model.overUsersEdit(photos)
+            if edited.isEmpty { await goOn() } else { warning = Warning(photos: edited, goOn: goOn) }
+            isChecking = false
+        }
+    }
+
+    private struct Warning {
+        var photos: Set<String>
+        var goOn: @MainActor () async -> Void
     }
 
     /// A short series fills the width. A long one runs off the edge, and follows the photo on screen.

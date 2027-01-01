@@ -30,6 +30,8 @@ struct DarkroomStore {
         var copyIDs: [String: [String: String]]?
         /// Those that are an edit of the original instead of a copy, by suggestion.
         var edits: [String: Set<String>]?
+        /// Those where the user knows that their own edit goes, by suggestion.
+        var warned: [String: Set<String>]?
         var alike: Alike?
     }
 
@@ -145,6 +147,15 @@ struct DarkroomStore {
     }
 
     func isEdit(_ photo: String, in suggestion: String) -> Bool { notes.edits?[suggestion]?.contains(photo) ?? false }
+
+    func isWarned(_ photo: String, in suggestion: String) -> Bool { notes.warned?[suggestion]?.contains(photo) ?? false }
+
+    mutating func markWarned(_ photos: Set<String>, in suggestion: String) throws {
+        var warned = notes.warned ?? [:]
+        warned[suggestion, default: []].formUnion(photos)
+        notes.warned = warned
+        try saveNotes()
+    }
 
     mutating func markEdited(_ photos: Set<String>, in suggestion: String) throws {
         notes.savedCopies[suggestion, default: []] += photos.sorted()

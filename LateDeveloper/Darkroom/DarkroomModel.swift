@@ -286,8 +286,19 @@ final class DarkroomModel {
         await refresh()
     }
 
-    /// False if the photo gets a copy although the originals are to be edited.
-    func mayEdit(_ photo: String) async -> Bool { (await darkroom?.mayEdit(photo) ?? nil) ?? true }
+    /// Nil if it can't be told, or originals aren't to be edited.
+    func mayEdit(_ photo: String) async -> MayEdit? { saving == .edit ? await darkroom?.mayEdit(photo) : nil }
+
+    /// Those of the photos where keeping them means that the user's own edit goes.
+    func overUsersEdit(_ photos: [String]) async -> Set<String> {
+        var found: Set<String> = []
+        for photo in photos where await mayEdit(photo) == .overUsersEdit { found.insert(photo) }
+        return found
+    }
+
+    func markWarned(_ photos: Set<String>) async {
+        if let openID { try? await darkroom?.markWarned(photos, in: openID) }
+    }
 
     func show(_ index: Int) { verdicts.show(index) }
     func putOneBack() { verdicts.putOneBack() }
@@ -487,8 +498,10 @@ extension Freedom {
 /// What happens to a photo that is kept. Only on iPhone, iPad and Mac, because Android has no way back to the original.
 /// Why a photo got a copy although the user wants the originals edited.
 enum CopyReason: Sendable {
-    /// The user has edited it, which an edit on top would lose, or it isn't in their library.
+    /// It isn't in the user's library, or can't be changed there.
     case cannotEdit
+    /// The user has edited it, and wasn't told that the edit would go.
+    case notWarned
     /// The user said no to Photos, or Photos wouldn't.
     case notAllowed
 }

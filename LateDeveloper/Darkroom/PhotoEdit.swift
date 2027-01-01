@@ -8,22 +8,31 @@ extension ApplePhotos {
     /// Not the name that the copies carry, because there the app made the whole photo.
     private static let format = "dk.latedeveloper.app.original"
 
+    /// The same, when the user had edited the photo already.
+    private static let formatOverUsersEdit = format + ".on-edit"
+
     /// Whether what Photos shows now is this app's edit of the user's own photo. Then the app looks at the photo below it,
     /// or it would develop what is developed already.
-    static func hasOwnEdit(_ asset: PHAsset) -> Bool { asset.hasAdjustments && asset.adjustmentFormatIdentifier == format }
+    static func hasOwnEdit(_ asset: PHAsset) -> Bool {
+        asset.hasAdjustments && [format, formatOverUsersEdit].contains(asset.adjustmentFormatIdentifier)
+    }
 
-    /// Photos only keeps the first version and the last. So an edit on top of what the user did would lose that for good.
-    /// A portrait is different: the camera stores the blurred background as an edit, and the user can turn it on again in Photos.
-    func mayEdit(_ id: String, mayDownload: Bool) async throws -> Bool {
-        guard isAllowed, let asset = try? Self.asset(id) else { return false }
+    /// Then the photo below is the camera's, and not the one that was developed.
+    static func isOverUsersEdit(_ asset: PHAsset) -> Bool { asset.hasAdjustments && asset.adjustmentFormatIdentifier == formatOverUsersEdit }
+
+    func mayEdit(_ id: String, mayDownload: Bool) async throws -> MayEdit {
+        guard isAllowed, let asset = try? Self.asset(id) else { return .no }
         return try await mayEdit(asset, mayDownload: mayDownload)
     }
 
-    private func mayEdit(_ asset: PHAsset, mayDownload: Bool) async throws -> Bool {
-        guard asset.canPerform(.content) else { return false }
-        if !asset.hasAdjustments || Self.hasOwnEdit(asset) { return true }
-        guard isPortrait(asset) else { return false }
-        return try await Self.editor(of: asset, mayDownload: mayDownload) == "com.apple.camera"
+    /// A portrait is as the camera made it until the user edits it: the camera stores the blurred background as an edit,
+    /// and the user can turn it on again in Photos.
+    private func mayEdit(_ asset: PHAsset, mayDownload: Bool) async throws -> MayEdit {
+        guard asset.canPerform(.content) else { return .no }
+        if Self.isOverUsersEdit(asset) { return .isOverUsersEdit }
+        if !asset.hasAdjustments || Self.hasOwnEdit(asset) { return .yes }
+        guard isPortrait(asset) else { return .overUsersEdit }
+        return try await Self.editor(of: asset, mayDownload: mayDownload) == "com.apple.camera" ? .yes : .overUsersEdit
     }
 
     /// The app that made the edit, from the note that Photos keeps with it. An edit in Photos itself has another name than one by the camera.
@@ -43,8 +52,10 @@ extension ApplePhotos {
     func edit(_ photos: [DevelopedPhoto], mayDownload: Bool) async throws -> Set<String> {
         var ready: [Ready] = []
         for photo in photos {
-            guard let asset = try? Self.asset(photo.id), (try? await mayEdit(asset, mayDownload: mayDownload)) == true else { continue }
-            if let edit = try? await Self.ready(photo, asset, mayDownload: mayDownload) { ready.append(edit) }
+            guard let asset = try? Self.asset(photo.id), let answer = try? await mayEdit(asset, mayDownload: mayDownload),
+                  [.yes, .overUsersEdit].contains(answer) else { continue }
+            let format = answer == .yes ? Self.format : Self.formatOverUsersEdit
+            if let edit = try? await Self.ready(photo, asset, format, mayDownload: mayDownload) { ready.append(edit) }
         }
         let edits = ready
         if edits.isEmpty { return [] }
@@ -74,7 +85,7 @@ extension ApplePhotos {
 
     private struct Input: @unchecked Sendable { var input: PHContentEditingInput? }
 
-    private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, mayDownload: Bool) async throws -> Ready {
+    private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, _ format: String, mayDownload: Bool) async throws -> Ready {
         guard let input = await input(for: asset, mayDownload: mayDownload).input else { throw PhotoLibraryError.unreadable }
         let output = PHContentEditingOutput(contentEditingInput: input)
         output.adjustmentData = PHAdjustmentData(formatIdentifier: format, formatVersion: "1", data: Data("developed".utf8))
@@ -91,7 +102,7 @@ extension ApplePhotos {
     private static func input(for asset: PHAsset, mayDownload: Bool) async -> Input {
         let options = PHContentEditingInputRequestOptions()
         options.isNetworkAccessAllowed = mayDownload
-        // With a yes Photos hands over the untouched photo.
+        // With a yes Photos hands over the untouched photo, and otherwise what it shows now, with the user's edit.
         options.canHandleAdjustmentData = { $0.formatIdentifier == format }
         return await withCheckedContinuation { continuation in
             let once = Once(continuation)
