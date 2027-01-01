@@ -1584,7 +1584,10 @@ struct VisionTests {
         #expect(VisionEyes.trusted(horizon: 6.6, upright: 6, hasFaces: false) == 6.6)
     }
 
-    @Test func aHorizonAloneDoesNotTurnPeople() {
+    @Test func aHorizonAloneTurnsPeopleOnlyALittle() {
+        #expect(VisionEyes.trusted(horizon: 3.3, upright: nil, hasFaces: true) == 3.3)
+        #expect(VisionEyes.trusted(horizon: -1.3, upright: nil, hasFaces: true) == -1.3)
+        #expect(VisionEyes.trusted(horizon: -4, upright: nil, hasFaces: true) == nil)
         #expect(VisionEyes.trusted(horizon: 4, upright: nil, hasFaces: true) == nil)
         #expect(VisionEyes.trusted(horizon: 4, upright: 4, hasFaces: true) == 4)
     }
