@@ -117,7 +117,7 @@ extension Balance {
         var stops = 0.7 * log2(toLight(min(max(middle, 0.46), 0.7)) / toLight(middle))
         // The lightest parts should be nearly white, unless they are dark because they are full of colour, like a deep blue sky.
         let pale = min(max((0.55 - m.saturation) / 0.25, 0), 1)
-        if bright < 0.92 { stops = max(stops, 0.5 * pale * log2(toLight(0.92) / toLight(bright))) }
+        if bright < 0.9 { stops = max(stops, 0.5 * pale * log2(toLight(0.9) / toLight(bright))) }
         // Light parts slow down before white, see `brightened`, but too much would still wash them out.
         if stops > 0 { stops = min(stops, max(log2(1 / toLight(bright)), 0)) }
         // Dim and full of colour is the light of a stage or an evening. That is the mood, so most of it stays.
