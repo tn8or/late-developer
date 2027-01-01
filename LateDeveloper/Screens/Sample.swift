@@ -65,15 +65,16 @@ private struct SampleView: View {
             }
             guard let darkroom = try? await library.darkroom() else { return }
             let model = DarkroomModel(darkroom: darkroom, defaults: UserDefaults(suiteName: "sample") ?? .standard, requestNotifications: {}, access: { access })
+            // Before the screen is there, because that starts the work.
+            if screen == "lookNamesSeries", let people = model.people {
+                await people.showSample("people", darkroom)
+                people.close()
+            }
             self.model = model
             if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
 
             if screen.hasPrefix("people") { return await model.people?.showSample(screen, darkroom) ?? () }
             if screen == "statistics" { await model.allowStatistics(true) }
-            if screen == "lookNamesSeries", let people = model.people {
-                await people.showSample("people", darkroom)
-                people.close()
-            }
             await model.start()
             guard case .found(let suggestion) = model.screen else { return }
             await model.open(suggestion)
