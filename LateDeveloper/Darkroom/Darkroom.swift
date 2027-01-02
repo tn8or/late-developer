@@ -406,7 +406,7 @@ actor Darkroom {
         // They are only waiting if the user wanted the originals edited when they were developed.
         for suggestion in store.suggestions.values where suggestion.state == .waiting {
             for photo in suggestion.photos where photo.recipe != nil {
-                if let id = localIDs[photo.photo], isTooAlike(id), mayLeaveOut(suggestion) { try leaveOut(photo.photo, of: suggestion.id) }
+                if let id = localIDs[photo.photo], isTooAlike(id) { try leaveOut(photo.photo, of: suggestion.id) }
             }
         }
     }
@@ -767,7 +767,7 @@ actor Darkroom {
         return nil
     }
 
-    private func develop(_ photo: String, in suggestion: Suggestion, mayDownload: Bool, isAskedFor: Bool = false) async throws {
+    private func develop(_ photo: String, in suggestion: Suggestion, mayDownload: Bool) async throws {
         do {
             guard let id = localIDs[photo] else { throw PhotoLibraryError.missing }
             let moment = sharper(id)?.seconds
@@ -797,14 +797,16 @@ actor Darkroom {
                 recipe.touch = Touch.choose(for: scene, picture: picture, depth: depth)
                 if recipe.touch?.kind == .fisheye { recipe.crop = nil }   // the bend is made to fit the whole photo
             }
-            let isAlike = !Change.isEnough(from: picture, by: recipe)
-            if var seen = store.surveyed[id], isAlike != (seen.isAlike == true) {
-                seen.isAlike = isAlike
-                try store.add([seen])
-            }
-            if isAlike, !isAskedFor, chosenSaving() == .copy, mayLeaveOut(suggestion) {
-                try leaveOut(photo, of: suggestion.id)
-                return
+            if mayLeaveOut(suggestion) {
+                let isAlike = !Change.isEnough(from: picture, by: recipe)
+                if var seen = store.surveyed[id], isAlike != (seen.isAlike == true) {
+                    seen.isAlike = isAlike
+                    try store.add([seen])
+                }
+                if isAlike, chosenSaving() == .copy {
+                    try leaveOut(photo, of: suggestion.id)
+                    return
+                }
             }
             let preview = try Renderer(picture, recipe, depth: depth).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.
@@ -820,16 +822,15 @@ actor Darkroom {
 
     /// Whether a copy of it would be the same photo twice. Small changes are welcome when the original is edited, and a sharper moment makes another photo of it.
     private func isTooAlike(_ id: String) -> Bool {
-        guard let seen = store.surveyed[id], seen.isAlike == true else { return false }
-        return (seen.sharper == nil || !freedom.mayRepair) && chosenSaving() == .copy
+        store.surveyed[id]?.isAlike == true && sharper(id) == nil && chosenSaving() == .copy
     }
 
     /// Not what the user asked for, or took back out of the bin.
-    private func mayLeaveOut(_ suggestion: Suggestion) -> Bool { suggestion.kind != .asked && !store.isTakenBack(suggestion.id) }
+    private func mayLeaveOut(_ suggestion: Suggestion) -> Bool { suggestion.kind != .asked && !store.isWanted(suggestion.id) }
 
     /// Takes a photo out of a suggestion that is waiting. A series that gets too short is found again without it.
     private func leaveOut(_ photo: String, of id: String) throws {
-        guard let suggestion = store.suggestions[id], suggestion.state == .waiting else { return }
+        guard let suggestion = store.suggestions[id], suggestion.state == .waiting, mayLeaveOut(suggestion) else { return }
         leftOut += 1
         let isTooShort = suggestion.kind.isSeries && suggestion.photos.count <= Proposals.seriesMin
         if !isTooShort, let left = suggestion.without(photo, now: seconds) {
@@ -927,9 +928,9 @@ actor Darkroom {
             [.waiting, .shown].contains(suggestion.state) && suggestion.photos.contains { $0.photo == photo && ($0.recipe != nil || suggestion.photos.count == 1) }
         }
         let asked = earlier ?? Suggestion(id: UUID().uuidString, kind: .asked, photos: [photo], now: seconds, device: store.device)
-        if earlier == nil { try store.save(asked) }
+        if earlier == nil { try store.save(asked) } else { try store.markWanted(asked.id) }
         _ = await localID(photo)
-        if asked.photos.contains(where: { $0.photo == photo && $0.recipe == nil }) { try await develop(photo, in: asked, mayDownload: true, isAskedFor: true) }
+        if asked.photos.contains(where: { $0.photo == photo && $0.recipe == nil }) { try await develop(photo, in: asked, mayDownload: true) }
         guard let developed = store.suggestions[asked.id], developed.photos.contains(where: { $0.photo == photo && $0.recipe != nil }) else {
             if earlier == nil, let failed = store.suggestions[asked.id] { try store.remove(failed) }
             throw PhotoLibraryError.unreadable
@@ -1072,7 +1073,7 @@ actor Darkroom {
 
     func undo(_ id: String) throws {
         guard let undone = store.suggestions[id]?.undone(now: seconds) else { return }
-        try store.markTakenBack(id)
+        try store.markWanted(id)
         try store.save(undone)
     }
 

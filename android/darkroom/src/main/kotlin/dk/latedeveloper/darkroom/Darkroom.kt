@@ -413,13 +413,15 @@ class Darkroom(
         notes.change { noted ->
             val taste = Taste.keys(shown.kind, null, reason).fold(Taste(noted.taste)) { taste, key -> taste.after(key, kept) }
             val all = answers.fold(taste) { learned, (style, isKept) -> Taste.keys(Kind.ASKED, style, null).fold(learned) { it, key -> it.after(key, isKept) } }
-            noted.copy(taste = all.weights, reasons = noted.reasons - id)
+            noted.copy(taste = all.weights, reasons = noted.reasons - id, wanted = noted.wanted - id)
         }
         return decided
     }
 
     /** Takes back a rejection and develops the photos again at once. */
     suspend fun putBack(id: String): Suggestion? {
+        if (shelf[id]?.undone(now) == null) return null
+        want(id)
         shelf.change(id) { it.undone(now) } ?: return null
         return showNow(id)
     }
@@ -439,6 +441,7 @@ class Darkroom(
         val item = before.firstOrNull { it.state == State.SHOWN } ?: before.firstOrNull { it.state == State.WAITING }
             ?: before.firstOrNull { it.photos.size == 1 && it.undone(now) != null }?.let { binned -> shelf.change(binned.id) { it.undone(now) } }
             ?: Suggestion.new(UUID.randomUUID().toString(), Kind.ASKED, listOf(key), now, notes.current.device).also(shelf::add)
+        want(item.id)
         return showNow(item.id)?.takeIf { shown -> shown.photos.any { it.photo == key } }?.let { Asked(it, key) }
     }
 
@@ -450,6 +453,8 @@ class Darkroom(
             ?: others.filter { it.isSameShot(seen) }.singleOrNull()
         return same?.takeIf { known -> library.photo(known.mediaId)?.let(known::isCurrent) == true }
     }
+
+    private fun want(id: String) = notes.change { it.copy(wanted = it.wanted + id) }
 
     /** Develops what is missing, and shows it. */
     private suspend fun showNow(id: String): Suggestion? {
@@ -773,7 +778,7 @@ class Darkroom(
             return false
         }
         // What was kept before isn't saved twice anyway, and what the user asks for is always shown.
-        if (!isAskedFor && suggestion.kind != Kind.ASKED && !Change.isEnough(picture, recipe) && keptBefore(suggestion, original, key) == null) {
+        if (mayLeaveOut(suggestion) && !Change.isEnough(picture, recipe) && keptBefore(suggestion, original, key) == null) {
             leaveOutAlike(suggestion.id, key)
             return false
         }
@@ -786,9 +791,16 @@ class Darkroom(
     /** Takes a photo that would come out almost as it is out of the buffer. A series that gets too short is found again without it. */
     private fun leaveOutAlike(id: String, key: String) {
         looked.withKey(key)?.let { looked.add(listOf(it.copy(isAlike = true))) }
-        val item = shelf[id] ?: return
-        if (item.kind.isSeries && item.photos.size <= Proposals.SERIES_MIN) shelf.remove(id) else drop(id, key)
+        val left = shelf.change(id) { old ->
+            // The user may have opened it in the meantime, or have kept some of it already.
+            if (old.state != State.WAITING || !mayLeaveOut(old)) return@change null
+            val isTooShort = old.kind.isSeries && old.photos.size <= Proposals.SERIES_MIN && old.photos.none { it.kept == true }
+            old.copy(photos = if (isTooShort) emptyList() else old.photos.filter { it.photo != key }, changedAt = now)
+        }
+        if (left?.photos?.isEmpty() == true) shelf.remove(id)
     }
+
+    private fun mayLeaveOut(item: Suggestion) = item.kind != Kind.ASKED && item.id !in notes.current.wanted
 
     /**
      * The recipe of a photo that was kept on its own before it came along in a series. It looks the same there, so it isn't saved twice.

@@ -23,11 +23,11 @@ private func isLeftOutOfBackup(_ file: URL) throws -> Bool {
     #endif
 }
 
-/// Red rises from left to right and green from top to bottom, shifted by `seed`.
+/// Red rises from left to right and green from top to bottom, shifted by `seed`. Dark, so there is always something to develop.
 private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> Picture {
-    let blue = UInt8(100 + seed % 50)
+    let blue = UInt8(60 + seed % 50)
     return TestPictures.shared.picture("\(width) x \(height), \(blue)", width, height) { x, y in
-        (UInt8(x * 200 / width + seed % 50), UInt8(y * 200 / height), blue)
+        (UInt8(x * 130 / width + seed % 50), UInt8(y * 130 / height), blue)
     }
 }
 

@@ -61,6 +61,9 @@ class AlikeTest {
         // From before the app left such photos out.
         room.shelf.add(Suggestion.new("old", Kind.SINGLE, listOf(key(1)), NOW, "test").copy(state = State.REJECTED, decidedAt = NOW))
         assertEquals(State.SHOWN, room.putBack("old")?.state)
+        previews.kept.clear()
+        room.run()
+        assertEquals(listOf("old"), buffer().map { it.id }, "nor when it has to be developed again")
     }
 
     @Test fun `one that nobody answered isn't tried again in every series`() = runBlocking {
@@ -81,6 +84,19 @@ class AlikeTest {
             room.run()
             eyes.thingsIn = { emptyList() }
         }
+    }
+
+    @Test fun `what was kept of a series stays`() = runBlocking {
+        library.add(1, NOW - 100 * DAY)
+        library.add(2, NOW - 90 * DAY)
+        addFine(3, NOW - 80 * DAY)
+        val room = darkroom().apply { run() }
+        for (item in buffer()) room.shelf.remove(item.id)
+        room.shelf.add(Suggestion.new("trip", Kind.TRIP, listOf(key(1), key(2), key(3)), NOW, "test").let { trip ->
+            trip.copy(photos = trip.photos.map { if (it.photo == key(3)) it else it.copy(kept = true) })
+        })
+        room.run()
+        assertEquals(listOf(key(1), key(2)), room.shelf["trip"]!!.photos.map { it.photo })
     }
 
     @Test fun `a series does without it`() = runBlocking {

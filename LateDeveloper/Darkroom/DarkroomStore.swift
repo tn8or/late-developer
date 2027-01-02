@@ -37,8 +37,8 @@ struct DarkroomStore {
         /// Those that Photos was asking about, by suggestion. If the app was stopped there, the answer isn't known.
         var asking: [String: Set<String>]?
         var alike: Alike?
-        /// Suggestions that the user took back out of the bin. They are shown whatever they look like.
-        var takenBack: Set<String>?
+        /// Suggestions that the user asked for a photo of, or took back out of the bin. They are shown whatever they look like.
+        var wanted: Set<String>?
     }
 
     /// How far apart Apple's descriptions of two pictures are when the pictures count as different. A new system may describe them in a new way.
@@ -163,10 +163,10 @@ struct DarkroomStore {
         try saveNotes()
     }
 
-    func isTakenBack(_ suggestion: String) -> Bool { notes.takenBack?.contains(suggestion) ?? false }
+    func isWanted(_ suggestion: String) -> Bool { notes.wanted?.contains(suggestion) ?? false }
 
-    mutating func markTakenBack(_ suggestion: String) throws {
-        notes.takenBack = (notes.takenBack ?? []).union([suggestion])
+    mutating func markWanted(_ suggestion: String) throws {
+        notes.wanted = (notes.wanted ?? []).union([suggestion])
         try saveNotes()
     }
 
