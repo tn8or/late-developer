@@ -108,7 +108,7 @@ jobs:
           shoot log 10 -sampleLog
           for screen in welcome refused working nothing drying found look lookCropped kept binned foundSeries foundLongSeries lookSeries lookLongSeries lookNamesSeries doneSeries more howFar question questionOriginal questionPeople questionMoment statistics error stuck libraryShape peopleAsk people peopleWho peopleMet peopleWhich peopleSomeone; do
             # Several photos take longer to develop than one.
-            case $screen in *LongSeries|lookNames*) wait=$((45 * slow)) ;; *Series|drying|people*) wait=$((15 * slow)) ;; *) wait=$((6 * slow)) ;; esac
+            case $screen in *LongSeries|lookNames*) wait=$((45 * slow)) ;; *Series|drying|stuck|people*) wait=$((15 * slow)) ;; *) wait=$((6 * slow)) ;; esac
             shoot "$screen" $wait -sample "$screen"
           done
           shoot whatsNew 10 -sample nothing -whatsNew
