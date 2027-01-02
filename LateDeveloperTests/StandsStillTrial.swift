@@ -18,7 +18,7 @@ struct StandsStillTrial {
         var video = (1920, 1440), still = (4032, 3024), turn = 1, seconds = 3.0, sound = 3.0
         var hevc = true, hdr = false, notes = false, start = 0.0
         var recipe = Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 1, height: 0.75, angle: 0))
-        var aux = 0, lpcm = false, notesUntil = 100.0
+        var aux = 0, lpcm = false, notesUntil = 100.0, channels = 1, rate = 44_100.0, soundFrom = 0.0, volume: Float = 1
     }
 
     static func crop(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ angle: Double = 0) -> Recipe {
@@ -30,13 +30,12 @@ struct StandsStillTrial {
         var moment = Self.crop(0, 0, 1, 0.75); moment.moment = 1.2
         let (v, t) = ((640, 480), 1.8)
         let kinds: [Kind] = [
-            Kind(name: "plain", video: v, seconds: t, sound: t),
-            Kind(name: "lpcm", video: v, seconds: t, sound: t, lpcm: true),
-            Kind(name: "aux 1", video: v, seconds: t, sound: t, aux: 1),
-            Kind(name: "aux 4", video: v, seconds: t, sound: t, aux: 4),
-            Kind(name: "notes end early", video: v, seconds: t, sound: t, notes: true, notesUntil: 0.6),
-            Kind(name: "aux 4 lpcm notes", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6),
-            Kind(name: "like the real ones", still: (5712, 4284), seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6),
+            Kind(name: "stereo", video: v, seconds: t, sound: t, lpcm: true, channels: 2),
+            Kind(name: "48 kHz", video: v, seconds: t, sound: t, lpcm: true, rate: 48_000),
+            Kind(name: "four channels", video: v, seconds: t, sound: t, lpcm: true, channels: 4),
+            Kind(name: "four channels 48", video: v, seconds: t, sound: t, lpcm: true, channels: 4, rate: 48_000),
+            Kind(name: "four channels aux", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6, channels: 4, rate: 48_000),
+            Kind(name: "sound starts late", video: v, seconds: t, sound: t, lpcm: true, soundFrom: 0.3),
         ]
         _ = moment; _ = whole
         for kind in kinds {
@@ -55,10 +54,52 @@ struct StandsStillTrial {
         }
     }
 
-    /// What gets round it?
-    @Test(arguments: ["identity", "silent", "half volume", "own video"]) func rescue(_ way: String) async throws {
-        let kind = Kind(name: way, video: (640, 480), seconds: 1.8, sound: 1.8, notes: true, aux: 4, lpcm: true, notesUntil: 0.6)
-        let (id, photo) = try await add(kind), asset = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
+    /// Straight to Photos, with nothing of the app's own.
+    @Test func volume() async throws {
+        let (v, t) = ((640, 480), 1.8)
+        for kind in [
+            Kind(name: "aac silent", video: v, seconds: t, sound: t, volume: 0),
+            Kind(name: "lpcm silent", video: v, seconds: t, sound: t, lpcm: true, volume: 0),
+            Kind(name: "no sound silent", video: v, seconds: t, sound: 0, volume: 0),
+            Kind(name: "aac nearly silent", video: v, seconds: t, sound: t, volume: 0.001),
+            Kind(name: "four channels, half", video: v, seconds: t, sound: t, lpcm: true, channels: 4, rate: 48_000, volume: 0.5),
+            Kind(name: "four channels, silent", video: v, seconds: t, sound: t, lpcm: true, channels: 4, rate: 48_000, volume: 0),
+        ] {
+            let (_, asset, input) = try await ask(kind)
+            let output = PHContentEditingOutput(contentEditingInput: input), start = ContinuousClock.now
+            output.adjustmentData = PHAdjustmentData(formatIdentifier: "trial", formatVersion: "1", data: Data("x".utf8))
+            let live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input)), before = live.audioVolume
+            let count = Mutex(0)
+            live.frameProcessor = { frame, _ in count.withLock { $0 += 1 }; return frame.image }
+            live.audioVolume = kind.volume
+            let answer: String = await withCheckedContinuation { continuation in
+                let once = Once(continuation)
+                live.saveLivePhoto(to: output, options: nil) { ok, error in once.resume("\(ok) \(String(describing: error))") }
+                Task { try? await Task.sleep(for: .seconds(15)); once.resume("STOOD STILL") }
+            }
+            print("➜ \(kind.name): \(answer), \(count.withLock { $0 }) frames in \(ContinuousClock.now - start), volume was \(before), rendered \(output.renderedContentURL.lastPathComponent)")
+            if answer.contains("STOOD") { live.cancel() }
+            _ = asset
+        }
+    }
+
+    /// The app's own video, put where Photos puts its own.
+    @Test func beside() async throws {
+        let (id, asset, input) = try await ask(Kind(name: "beside", video: (640, 480), seconds: 1.8, sound: 1.8, lpcm: true))
+        let output = PHContentEditingOutput(contentEditingInput: input), folder = output.renderedContentURL.deletingLastPathComponent()
+        let list = { Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []) }
+        let before = list()
+        let live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input))
+        live.frameProcessor = { frame, _ in frame.image }
+        let saved: Bool = await withCheckedContinuation { continuation in
+            let once = Once(continuation)
+            live.saveLivePhoto(to: output, options: nil) { ok, _ in once.resume(ok) }
+        }
+        print("➜ beside: \(saved), rendered \(output.renderedContentURL.lastPathComponent), new \(list().subtracting(before).sorted()), \(id) \(asset.localIdentifier == id)")
+    }
+
+    private func ask(_ kind: Kind) async throws -> (String, PHAsset, PHContentEditingInput) {
+        let (id, _) = try await add(kind), asset = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
         nonisolated(unsafe) let input: PHContentEditingInput = try await withCheckedThrowingContinuation { done in
             asset.requestContentEditingInput(with: nil) { input, _ in
                 guard let input else { return done.resume(throwing: PhotoLibraryError.unreadable) }
@@ -66,45 +107,7 @@ struct StandsStillTrial {
                 done.resume(returning: input2)
             }
         }
-        let output = PHContentEditingOutput(contentEditingInput: input)
-        output.adjustmentData = PHAdjustmentData(formatIdentifier: "trial", formatVersion: "1", data: Data("x".utf8))
-        print("➜ \(way): types \(output.supportedRenderedContentTypes.map(\.identifier))")
-        let start = ContinuousClock.now
-        var answer = "-"
-        if way == "own video" {
-            let video = try await ApplePhotos.video(of: id, mayDownload: false)
-            try FileManager.default.copyItem(at: photo, to: output.renderedContentURL(for: .heic))
-            do {
-                let url = try output.renderedContentURL(for: .quickTimeMovie)
-                print("➜ own video goes to \(url.lastPathComponent)")
-                try await LiveVideo.develop(video, Recipe(balance: .none, style: .none), to: url)
-                answer = "written"
-            } catch { answer = "\(error)" }
-        } else {
-            let live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input))
-            let count = Mutex(0)
-            live.frameProcessor = { frame, _ in count.withLock { $0 += 1 }; return frame.image }
-            if way == "silent" { live.audioVolume = 0 }
-            if way == "half volume" { live.audioVolume = 0.5 }
-            answer = await withCheckedContinuation { continuation in
-                let once = Once(continuation)
-                live.saveLivePhoto(to: output, options: nil) { ok, error in once.resume("\(ok) \(String(describing: error))") }
-                Task { try? await Task.sleep(for: .seconds(25)); once.resume("STOOD STILL") }
-            }
-            answer += " \(count.withLock { $0 }) frames"
-        }
-        print("➜ \(way): \(answer) in \(ContinuousClock.now - start)")
-        let folder = output.renderedContentURL.deletingLastPathComponent()
-        for file in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? [] {
-            print("➜ \(way): file .\(file.pathExtension) \((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)")
-        }
-        if answer.contains("STOOD") { return }
-        nonisolated(unsafe) let ready = output
-        do {
-            try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).contentEditingOutput = ready }
-            let after = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
-            print("➜ \(way): live \(after.mediaSubtypes.contains(.photoLive)), \(PHAssetResource.assetResources(for: after).map(\.type.rawValue))")
-        } catch { print("➜ \(way): not changed, \(error)") }
+        return (id, asset, input)
     }
 
     private func LateDeveloper_kind(_ file: URL) async -> String { await LateDeveloper.kind(ofVideo: file) }
@@ -183,10 +186,15 @@ struct StandsStillTrial {
             ])))
             writer.add(input)
         }
-        let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: kind.lpcm ? [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
-            AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
-        ] : [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1])
+        var heard: [String: Any] = [AVFormatIDKey: kind.lpcm ? kAudioFormatLinearPCM : kAudioFormatMPEG4AAC, AVSampleRateKey: kind.rate, AVNumberOfChannelsKey: kind.channels]
+        if kind.lpcm {
+            heard.merge([
+                AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+            ]) { $1 }
+        }
+        let layout = AVAudioChannelLayout(layoutTag: kind.channels == 4 ? kAudioChannelLayoutTag_HOA_ACN_SN3D | 4 : kind.channels == 2 ? kAudioChannelLayoutTag_Stereo : kAudioChannelLayoutTag_Mono)!
+        heard[AVChannelLayoutKey] = Data(bytes: layout.layout, count: MemoryLayout<AudioChannelLayout>.size)
+        let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: heard)
         if kind.sound > 0 { writer.add(sound) }
         let still = try metadata("mdta/com.apple.quicktime.still-image-time", kCMMetadataBaseDataType_SInt8 as String)
         let each = try metadata("mdta/com.apple.quicktime.live-photo-info", kCMMetadataBaseDataType_RawData as String)
@@ -199,8 +207,8 @@ struct StandsStillTrial {
         mark.append(group("mdta/com.apple.quicktime.still-image-time", kCMMetadataBaseDataType_SInt8 as String, 0 as NSNumber, kind.seconds / 2))
         still.markAsFinished()
         if kind.sound > 0 {
-            let format = try #require(AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 44_100, channels: 1, interleaved: true))
-            let count = Int(44_100 * kind.sound), length = count * 2
+            let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: kind.rate, interleaved: true, channelLayout: layout)
+            let count = Int(kind.rate * (kind.sound - kind.soundFrom)), length = count * 2 * kind.channels
             var block: CMBlockBuffer?, samples: CMSampleBuffer?
             CMBlockBufferCreateWithMemoryBlock(
                 allocator: nil, memoryBlock: nil, blockLength: length, blockAllocator: nil, customBlockSource: nil,
@@ -208,7 +216,7 @@ struct StandsStillTrial {
             CMBlockBufferFillDataBytes(with: 0x11, blockBuffer: block!, offsetIntoDestination: 0, dataLength: length)
             CMAudioSampleBufferCreateReadyWithPacketDescriptions(
                 allocator: nil, dataBuffer: block!, formatDescription: format.formatDescription, sampleCount: count,
-                presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &samples)
+                presentationTimeStamp: CMTime(seconds: kind.soundFrom, preferredTimescale: 600), packetDescriptions: nil, sampleBufferOut: &samples)
             while !sound.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
             sound.append(samples!)
             sound.markAsFinished()
