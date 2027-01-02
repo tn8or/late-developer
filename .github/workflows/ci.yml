@@ -20,7 +20,12 @@ jobs:
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "$DESTINATION" -derivedDataPath build -quiet \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
-      - name: Try
+      - name: The other tests first, as in CI
+        run: ci/run-tests.sh 200 DarkroomTests || true
+      - name: Is the question pressed away
         run: |
           ci/allow-photos.sh &
-          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 900 StandsStillTrial
+          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 150 ApplePhotosTests/readsAPhotoAndSavesACopyNextToIt\(\) || true
+          osascript -e 'tell application "System Events" to get name of every button of window 1 of process "UserNotificationCenter"' || true
+      - name: Try
+        run: TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 600 StandsStillTrial
