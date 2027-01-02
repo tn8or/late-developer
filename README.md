@@ -8,12 +8,13 @@ Late Developer will go through your library while your phone is charging, pick a
 
 This first version touches no photos. It is a log that answers one question: how much time does iOS give the app while the phone charges, at a desk or in the car?
 
-It asks for time in two ways and records each one:
+It asks for time and records each round:
 
 | Source | How it starts | Stops after |
 | --- | --- | --- |
 | Background task | iOS picks a quiet moment on power (`BGProcessingTask`) | The photos are done, or iOS stops it after about 5 minutes |
-| Background refresh | iOS picks a moment (`BGAppRefreshTask`) | 20 seconds |
+
+When he is done he leaves the phone alone for about eight hours, or two if something was in his way, such as no Wi-Fi. Build 138 and earlier also asked for short rounds of 20 seconds (`BGAppRefreshTask`).
 
 Every ten seconds it notes that it is still running, along with battery, power, lock state, heat and audio output. The log stays on the phone unless you share it yourself.
 

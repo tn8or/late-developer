@@ -9,6 +9,9 @@ private func state(onPower: Bool = true, inCar: Bool = false) -> PhoneState {
                lowPowerMode: false, audioOutput: "", inCar: inCar, system: "27.0")
 }
 
+/// Until it is cancelled.
+@Sendable private func longWork(_: WorkTally) async { try? await Task.sleep(for: .seconds(60)) }
+
 private func run(at date: Date, seconds: TimeInterval, inCar: Bool = false) -> WakeEntry {
     var entry = WakeEntry(source: .processing, start: date, state: state(inCar: inCar))
     entry.beat(at: date.addingTimeInterval(seconds), state: state(), interval: seconds)
@@ -102,10 +105,26 @@ struct RecorderTests {
     @Test func runsToItsLimit() async {
         let log = WakeLog(folder: tempFolder())
         let outcome = await WakeRecorder(log: log, interval: 0.05, state: { state() })
-            .run(source: .processing, limit: 0.2)
+            .run(source: .processing, limit: 0.2, work: longWork)
         #expect(outcome == .finished)
         #expect(log.entries.first?.outcome == .finished)
     }
+
+    @Test(.timeLimit(.minutes(1))) func aRunWithNothingToDoEndsAtOnce() async throws {
+        let log = WakeLog(folder: tempFolder())
+        // On battery he doesn't even begin on the photos.
+        #expect(await WakeRecorder(log: log, interval: 300, state: { state(onPower: false) }).run(source: .processing, limit: 600) == .finished)
+        #expect(try #require(log.entries.first).work == nil)
+    }
+
+    #if os(iOS)
+    @Test func heComesBackSoonerIfThereIsMoreToDo() {
+        let done = BackgroundScheduler.pause(after: .finished, isHeldUp: false)
+        let heldUp = BackgroundScheduler.pause(after: .finished, isHeldUp: true)
+        #expect(heldUp > 0 && heldUp < done)
+        for outcome in [WakeOutcome.expired, .unplugged] { #expect(BackgroundScheduler.pause(after: outcome, isHeldUp: false) == 0) }
+    }
+    #endif
 
     @Test func photoWorkIsKeptApartFromCountingTime() async throws {
         let log = WakeLog(folder: tempFolder())
@@ -142,7 +161,7 @@ struct RecorderTests {
     @Test func cancellingIsLoggedAsStoppedByIOS() async {
         let log = WakeLog(folder: tempFolder())
         let recorder = WakeRecorder(log: log, interval: 0.05, state: { state() })
-        let work = Task { await recorder.run(source: .processing, limit: 60) }
+        let work = Task { await recorder.run(source: .processing, limit: 60, work: longWork) }
         try? await Task.sleep(for: .seconds(0.2))
         work.cancel()
         #expect(await work.value == .expired)
@@ -156,7 +175,7 @@ struct RecorderTests {
             readings += 1
             return state(onPower: readings < 3)
         })
-        #expect(await recorder.run(source: .processing, limit: 60) == .unplugged)
+        #expect(await recorder.run(source: .processing, limit: 60, work: longWork) == .unplugged)
     }
 }
 

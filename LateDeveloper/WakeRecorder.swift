@@ -26,7 +26,12 @@ struct WakeRecorder {
             let elapsed = Date.now.timeIntervalSince(entry.start)
             let pause = min(interval, max(0, limit - elapsed))
             let wasWorking = !tally.isFinished
-            let cancelled = (try? await Task.sleep(for: .seconds(pause))) == nil
+            // Not the whole pause if he gets done, so he doesn't keep the phone awake for nothing.
+            let next = Date.now + pause
+            var cancelled = false
+            repeat {
+                cancelled = (try? await Task.sleep(for: .seconds(min(1, max(0, next.timeIntervalSinceNow))))) == nil
+            } while !cancelled && !tally.isFinished && Date.now < next
             entry.beat(at: .now, state: state(), interval: interval)
             let workedBefore = entry.work?.activeSeconds ?? 0
             entry.work = tally.work
@@ -38,8 +43,8 @@ struct WakeRecorder {
                 entry.outcome = .expired
             } else if entry.chargerWasRemoved {
                 entry.outcome = .unplugged
-            } else if entry.work != nil, tally.isFinished {
-                entry.outcome = .finished   // no photos left to develop, so hand back the time
+            } else if tally.isFinished {
+                entry.outcome = .finished   // nothing more to do, so hand back the time
             } else if entry.lastBeat.timeIntervalSince(entry.start) >= limit {
                 entry.outcome = .finished
             }
@@ -72,7 +77,7 @@ final class WorkTally {
     }
 }
 
-/// The short refresh also comes when the phone runs on its battery, and photos wait for the charger.
+/// iOS is only asked for time on the charger, but it may have been pulled out since.
 @Sendable func workInDarkroomOnPower(_ tally: WorkTally) async {
     if await PhoneState.current().onPower { await workInDarkroom(tally) }
 }
@@ -87,7 +92,8 @@ final class WorkTally {
             await tally.add(step)
             if step == .developed || step == .idle { await Teller.shared.tell(from: darkroom) }
         }
-        await tally.explain(account, problem: darkroom.roundProblem)
+        let slow = await darkroom.slowParts
+        await tally.explain(account + (slow.map { "; time went to " + $0 } ?? ""), problem: darkroom.roundProblem)
     } onCancel: {
         Task(priority: .high) { await darkroom.people?.mayBeStopped(true) }
     }
