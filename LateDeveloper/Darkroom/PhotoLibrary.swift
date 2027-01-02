@@ -47,13 +47,13 @@ enum MayEdit: Sendable {
     case no
 }
 
-/// How far he is with editing the originals of a find. Everything is made ready first, so Photos only asks once.
+/// How far he is with editing the originals of a find. Everything is made ready first, so Photos asks once at most.
 enum Editing: Equatable, Sendable {
     /// The photo is made at full size. Counted from one.
     case developing(Int, of: Int)
     /// It is made into an edit, and so is its video.
     case preparing(Int, of: Int)
-    /// Photos has the edits, and waits for the user's answer. Nothing is changed before that.
+    /// Photos has the edits. It may ask the user first, but doesn't always.
     case asking
 }
 
@@ -93,8 +93,8 @@ protocol PhotoLibrary: Sendable {
     func removeCopy(_ id: String) async throws
     /// Whether the photo can be edited without losing something the user or the camera did to it. If not, it gets a copy.
     func mayEdit(_ id: String, mayDownload: Bool) async throws -> MayEdit
-    /// Puts the developed photos on the originals. Photos asks the user once for all of them, and a no is an error.
-    /// Gives the ids of those that were edited. The others couldn't be made ready.
+    /// Puts the developed photos on the originals, and adds them to the app's album. Photos may ask the user, once for all of them, and a no is an error.
+    /// Gives the ids of those that were seen to be edited afterwards. The others couldn't be made ready, or look as they did.
     /// If the task is cancelled while Photos asks, it stops waiting for the answer. `onProblem` is told why, in words that say nothing about the photo.
     func edit(
         _ photos: [DevelopedPhoto], mayDownload: Bool, onStage: @Sendable (Editing) async -> Void, onProblem: @Sendable (String) async -> Void

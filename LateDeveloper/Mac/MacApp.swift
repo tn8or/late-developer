@@ -103,18 +103,27 @@ final class MacDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// So that CI can check that a closed window comes back.
+    /// So that CI can check that a closed window comes back. A busy Mac may take long to open one.
     private func closeAndReopen() {
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
+            await waitUntil { self.openWindows == 1 }
+            print("Opened: policy \(NSApp.activationPolicy().rawValue), windows \(openWindows)")
             NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() }
-            try? await Task.sleep(for: .seconds(2))
-            print("Closed: policy \(NSApp.activationPolicy().rawValue), windows \(NSApp.windows.count { $0.canBecomeMain && $0.isVisible })")
+            await waitUntil { self.openWindows == 0 && NSApp.activationPolicy() == .accessory }
+            print("Closed: policy \(NSApp.activationPolicy().rawValue), windows \(openWindows)")
             MainWindow.open()
-            try? await Task.sleep(for: .seconds(2))
-            print("Reopened: policy \(NSApp.activationPolicy().rawValue), windows \(NSApp.windows.count { $0.canBecomeMain && $0.isVisible })")
+            await waitUntil { self.openWindows == 1 }
+            print("Reopened: policy \(NSApp.activationPolicy().rawValue), windows \(openWindows)")
             fflush(stdout)
         }
+    }
+
+    private var openWindows: Int { NSApp.windows.count { $0.canBecomeMain && $0.isVisible } }
+
+    /// Goes on after 15 seconds at most, and then what is printed tells what was missing.
+    private func waitUntil(_ isSo: () -> Bool) async {
+        for _ in 0..<75 where !isSo() { try? await Task.sleep(for: .milliseconds(200)) }
+        try? await Task.sleep(for: .seconds(2))   // it should also stay that way
     }
     #endif
 

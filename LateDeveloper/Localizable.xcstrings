@@ -1384,6 +1384,26 @@
         }
       }
     },
+    "Copied" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieret"
+          }
+        }
+      }
+    },
+    "Copy the log" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiér loggen"
+          }
+        }
+      }
+    },
     "Saved." : {
       "localizations" : {
         "da" : {
@@ -2164,12 +2184,12 @@
         }
       }
     },
-    "No duplicates, and albums stay as they are. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos asks you each time. If you’ve edited a photo yourself, that edit goes, and he warns you first. If you say no, or it’s one he can’t edit, he saves a copy and tells you." : {
+    "No duplicates, and the photo stays in its albums. You’ll also find it in the album “Late Developer”. With iCloud Photos, the photo changes on your other devices too. You can always revert to the original in Photos. Photos may ask you first. If you’ve edited a photo yourself, that edit goes, and he warns you first. If you say no, or it’s one he can’t edit, he saves a copy and tells you." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ingen dubletter, og albummer bliver, som de er. Med iCloud-billeder ændrer billedet sig også på dine andre enheder. Du kan altid vende tilbage til originalen i Fotos. Fotos spørger dig hver gang. Har du selv redigeret et billede, forsvinder din egen redigering, og det advarer han om først. Siger du nej, eller er det et, han ikke kan rette, gemmer han en kopi og siger det."
+            "value" : "Ingen dubletter, og billedet bliver i sine albummer. Du finder det også i albummet “Late Developer”. Med iCloud-billeder ændrer billedet sig også på dine andre enheder. Du kan altid vende tilbage til originalen i Fotos. Fotos spørger dig måske først. Har du selv redigeret et billede, forsvinder din egen redigering, og det advarer han om først. Siger du nej, eller er det et, han ikke kan rette, gemmer han en kopi og siger det."
           }
         }
       }
@@ -2374,62 +2394,62 @@
         }
       }
     },
-    "He’s developing it at full size. Photos will ask you when he’s ready." : {
+    "He’s developing it at full size. Photos may ask you when he’s ready." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Han fremkalder det i fuld størrelse. Fotos spørger dig, når han er klar."
+            "value" : "Han fremkalder det i fuld størrelse. Fotos spørger dig måske, når han er klar."
           }
         }
       }
     },
-    "He’s developing photo %lld of %lld. Photos will ask you when they’re all ready." : {
+    "He’s developing photo %lld of %lld. Photos may ask you when they’re all ready." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Han fremkalder billede %1$lld af %2$lld. Fotos spørger dig, når de alle er klar."
+            "value" : "Han fremkalder billede %1$lld af %2$lld. Fotos spørger dig måske, når de alle er klar."
           }
         }
       }
     },
-    "He’s getting it ready for Photos, which will ask you in a moment." : {
+    "He’s getting it ready for Photos, which may ask you in a moment." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Han gør det klar til Fotos, som spørger dig om et øjeblik."
+            "value" : "Han gør det klar til Fotos, som måske spørger dig om et øjeblik."
           }
         }
       }
     },
-    "He’s getting photo %lld of %lld ready for Photos, which will ask you once about all of them." : {
+    "He’s getting photo %lld of %lld ready for Photos, which may ask you once about all of them." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Han gør billede %1$lld af %2$lld klar til Fotos, som spørger dig én gang om dem alle."
+            "value" : "Han gør billede %1$lld af %2$lld klar til Fotos, som måske spørger dig én gang om dem alle."
           }
         }
       }
     },
-    "Photos is waiting for your answer. If you can’t see its question, look behind the other windows, or quit the app and open it again. Nothing is lost." : {
+    "Photos hasn’t answered yet. It may be waiting for you, so look for its question, also behind the other windows, or quit the app and open it again. Nothing is lost." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos venter på dit svar. Kan du ikke se spørgsmålet, så kig bag de andre vinduer, eller luk appen og åbn den igen. Intet går tabt."
+            "value" : "Fotos har ikke svaret endnu. Måske venter den på dig, så kig efter et spørgsmål, også bag de andre vinduer, eller luk appen og åbn den igen. Intet går tabt."
           }
         }
       }
     },
-    "Photos is asking you now. Say no, and he saves a copy instead." : {
+    "It’s up to Photos now. If it asks and you say no, he saves a copy instead." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos spørger dig nu. Siger du nej, gemmer han en kopi i stedet."
+            "value" : "Nu er det op til Fotos. Spørger den, og siger du nej, gemmer han en kopi i stedet."
           }
         }
       }

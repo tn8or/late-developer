@@ -69,13 +69,13 @@ struct DoneScreen: View {
 
     private func line(_ stage: Editing) -> Text {
         switch stage {
-        case .developing(_, 1): Text("He’s developing it at full size. Photos will ask you when he’s ready.")
-        case .developing(let number, let all): Text("He’s developing photo \(number) of \(all). Photos will ask you when they’re all ready.")
-        case .preparing(_, 1): Text("He’s getting it ready for Photos, which will ask you in a moment.")
-        case .preparing(let number, let all): Text("He’s getting photo \(number) of \(all) ready for Photos, which will ask you once about all of them.")
+        case .developing(_, 1): Text("He’s developing it at full size. Photos may ask you when he’s ready.")
+        case .developing(let number, let all): Text("He’s developing photo \(number) of \(all). Photos may ask you when they’re all ready.")
+        case .preparing(_, 1): Text("He’s getting it ready for Photos, which may ask you in a moment.")
+        case .preparing(let number, let all): Text("He’s getting photo \(number) of \(all) ready for Photos, which may ask you once about all of them.")
         case .asking where hasAskedLong:
-            Text("Photos is waiting for your answer. If you can’t see its question, look behind the other windows, or quit the app and open it again. Nothing is lost.")
-        case .asking: Text("Photos is asking you now. Say no, and he saves a copy instead.")
+            Text("Photos hasn’t answered yet. It may be waiting for you, so look for its question, also behind the other windows, or quit the app and open it again. Nothing is lost.")
+        case .asking: Text("It’s up to Photos now. If it asks and you say no, he saves a copy instead.")
         }
     }
 

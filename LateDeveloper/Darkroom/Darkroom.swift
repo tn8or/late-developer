@@ -106,6 +106,9 @@ actor Darkroom {
     private var styles: [String: [String: StyleName]] = [:]
     /// Photos that failed in this round. The next round tries again.
     private var failed: Set<String> = []
+    /// When he last tried to look at photos that can't be read, and at those only in iCloud. To ask about thousands takes minutes,
+    /// so they are left alone for a day. Only until the app is quit.
+    private var unreadableSince: [String: Date] = [:], inCloudSince: [String: Date] = [:]
     /// Suggestions taken away in this round because the user has deleted their photos.
     private var removed = 0
     /// Photos whose video could not be read in this round.
@@ -335,12 +338,14 @@ actor Darkroom {
             let developed = find.state == .waiting ? " \(find.photos.count { $0.recipe != nil })/\(find.photos.count)" : ""
             return String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) + " \(find.kind.rawValue) \(find.state.rawValue)\(developed)"
         }
+        let others = failed.subtracting(unreadableSince.keys).count
         return [
             reason,
             "made today: " + (made.isEmpty ? "none" : made.joined(separator: " + ")),
             waited > 0 ? "waited \(waited) s for another round" : nil,
             removed > 0 ? "removed \(removed) whose photos are gone" : nil,
-            failed.isEmpty ? nil : "\(failed.count) photos failed",
+            others == 0 ? nil : "\(others) photos failed",
+            unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
             editProblems.isEmpty ? nil : "not edited: " + editAccount,
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
         ].compactMap { $0 }.joined(separator: "; ")
@@ -360,6 +365,13 @@ actor Darkroom {
         metFirst = []
         mayHaveNew = true
         photos = await library.photos()
+        // One that was just taken on another device may be on its way.
+        let settled = Set(photos.filter { now().timeIntervalSince($0.taken) > 2 * 86_400 }.map(\.id))
+        func isLeftAlone(_ photo: String, _ since: Date) -> Bool { settled.contains(photo) && (0..<86_400).contains(now().timeIntervalSince(since)) }
+        unreadableSince = unreadableSince.filter { isLeftAlone($0.key, $0.value) }
+        inCloudSince = inCloudSince.filter { isLeftAlone($0.key, $0.value) }
+        failed = Set(unreadableSince.keys)
+        inCloud = Set(inCloudSince.keys)
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
         let found = await library.ids(forStable: Array(stable))
         // A photo may be shared to the app during the wait. It wasn't looked up, so it isn't gone.
@@ -592,15 +604,18 @@ actor Darkroom {
             return try await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: false)
         } catch PhotoLibraryError.inCloud {
             inCloud.insert(photo)
+            inCloudSince[photo] = now()
             guard mayFetch, await mayDownload() else { return nil }
             guard let image = try? await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: true) else {
                 notFetched.insert(photo)
                 return nil
             }
             inCloud.remove(photo)
+            inCloudSince[photo] = nil
             return image
         } catch {
             failed.insert(photo)
+            unreadableSince[photo] = now()
             return nil
         }
     }
@@ -1112,6 +1127,9 @@ actor Darkroom {
     /// Why some of the originals couldn't be edited in this round. Empty if all went well.
     var editAccount: String { editProblems.sorted().joined(separator: ", ") }
 
+    /// How many originals Photos showed as edited, of those it was given last. Nil if it was given none.
+    private(set) var editsSeen: String?
+
     /// Tells which find he is editing the originals of and how far he is, and nil when he is done with it.
     func tellAboutEdits(_ tell: @escaping @Sendable (String, Editing?) async -> Void) { tellAboutEdit = tell }
 
@@ -1158,6 +1176,7 @@ actor Darkroom {
     }
 
     private func makeAndEdit(_ photos: [SuggestedPhoto], in suggestion: Suggestion) async throws {
+        editsSeen = nil
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -1211,6 +1230,7 @@ actor Darkroom {
             return
         }
         let done = Set(ready.filter { edited.contains($0.value.id) }.keys)
+        editsSeen = "\(done.count)/\(ready.count)"
         failed.formUnion(Set(ready.keys).subtracting(done))
         try store.markEdited(done, in: suggestion.id)
         for photo in done where !isKept(photo, in: suggestion.id) { _ = try await removeCopy(of: photo, in: suggestion.id) }

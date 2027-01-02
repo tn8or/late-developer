@@ -4,6 +4,7 @@ struct LogView: View {
     let log: WakeLog
     let scheduler: BackgroundScheduler
     @Environment(\.dismiss) private var dismiss
+    @State private var isCopied = false
 
     var body: some View {
         NavigationStack {
@@ -19,6 +20,12 @@ struct LogView: View {
                 ShareLink(item: file, preview: SharePreview(file.name))
                     .disabled(log.entries.isEmpty)
                 #if os(macOS)
+                // Not every app under Share takes the log, and it can't be saved as a file, because the app may not write any.
+                Button(isCopied ? "Copied" : "Copy the log") {
+                    NSPasteboard.general.clearContents()
+                    isCopied = NSPasteboard.general.setString(file.csv, forType: .string)
+                }
+                .disabled(log.entries.isEmpty)
                 Button("Done") { dismiss() }
                 #endif
             }

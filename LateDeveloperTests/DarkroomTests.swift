@@ -141,7 +141,10 @@ private actor FakeLibrary: PhotoLibrary {
     func edited(_ ids: [String]) -> [String: Date] { edits.filter { ids.contains($0.key) } }
 
     func photos() -> [LibraryPhoto] { all }
+    /// Every time somebody asked for a picture, also in vain.
+    private(set) var tries: [String] = []
     func picture(of id: String, longestSide: Int, mayDownload: Bool) throws -> CGImage {
+        tries.append(id)
         if longestSide > 512 || onlyInCloud.contains(id) { try fetch(id, mayDownload) }
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         looks += 1
@@ -1141,6 +1144,7 @@ struct DarkroomTests {
         #expect(await darkroom.copies(of: trip.id).failed.isEmpty)
         await darkroom.work()
         #expect(await library.asked == [Set(ids.dropFirst())])
+        #expect(await darkroom.editsSeen == "\(ids.count - 1)/\(ids.count)")
         #expect(await darkroom.copies(of: trip.id).failed == [trip.photos[0].photo])
 
         await darkroom.giveCopies(of: trip.id)
@@ -1302,6 +1306,30 @@ struct DarkroomTests {
         await darkroom.work()
         #expect(await !darkroom.suggestions.contains { $0.kind == .trip })
         #expect(await darkroom.suggestions.contains { $0.kind == .single })
+    }
+
+    @Test func whatHeCantLookAtIsLeftAloneForADay() async throws {
+        let library = FakeLibrary(library()), clock = TestClock(noon)
+        await library.set(onlyInCloud: ["home-3"])
+        await library.set(unreadable: ["home-4"])
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { clock.time }, mayDownload: { false }
+        )
+        func tries() async -> [Int] {
+            let all = await library.tries
+            return ["home-3", "home-4"].map { id in all.count { $0 == id } }
+        }
+        let account = await darkroom.work()
+        #expect(await tries() == [1, 1])
+        #expect(account.contains("1 can't be looked at; 1 only in iCloud"))
+        clock.time = noon + 3_600
+        await darkroom.work()
+        #expect(await tries() == [1, 1])
+        clock.time = noon + 25 * 3_600
+        await library.set(onlyInCloud: [])
+        await library.set(unreadable: [])
+        await darkroom.work()
+        #expect(await !tries().contains(1), "and then tried again")
     }
 
     @Test func aDeletedPhotoIsNoLongerSuggested() async throws {
