@@ -17,6 +17,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `level.json` | How much a photo leans, read from its posts and walls, and when that can't be told |
 | `standouts.json` | Things of another colour than the ground they lie on, which a closer crop may not cut |
 | `touches.json` | Which photos get a blurred background or a bulge, and how much |
+| `change.json` | How much of a photo a recipe changes, and when that is enough for a copy |
 | `pictures.json` | Whole pictures, from recipe to result |
 | `recipes.json` | The stored format |
 | `buffer.json` | What may happen to a suggestion, and when, and what a decision teaches the app |

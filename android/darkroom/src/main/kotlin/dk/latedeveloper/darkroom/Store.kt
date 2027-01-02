@@ -95,6 +95,8 @@ data class LookedAt(
     val isOfScreen: Boolean = false,
     /** It could not be opened, so it is never suggested. */
     val isBroken: Boolean = false,
+    /** It would come out almost as it is, so a copy would be the same photo twice. Only known once it was about to be developed. */
+    val isAlike: Boolean = false,
     /** Whether its video was searched for a sharper moment. Only done when the user allows it, see [dk.latedeveloper.rules.Freedom]. */
     val isSought: Boolean = false,
     val sharper: SharperMoment? = null,

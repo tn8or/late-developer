@@ -2,6 +2,7 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.Balance
 import dk.latedeveloper.rules.Box
+import dk.latedeveloper.rules.Change
 import dk.latedeveloper.rules.Colour
 import dk.latedeveloper.rules.Cropper
 import dk.latedeveloper.rules.DAY
@@ -737,7 +738,8 @@ class Darkroom(
         val decidedOrOpen = shelf.all.value.filter { item ->
             !item.maySuggestAgain(now, freedom, isClearlyDifferent = item.photos.any { looked.withKey(it.photo)?.sharper != null })
         }
-        val hidden = people.all.value.hiddenPhotos
+        // A sharper moment makes another photo of one that would come out as it is.
+        val leftOut = people.all.value.hiddenPhotos + looked.all.filter { it.isAlike && sharper(it.key, freedom) == null }.map { it.key }
         val taken = decidedOrOpen.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val inSeries = decidedOrOpen.filter { it.kind.isSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
         val notForSeries = decidedOrOpen.filter { !it.mayJoinSeries }.flatMap { it.photos }.mapTo(HashSet()) { it.photo }
@@ -748,13 +750,13 @@ class Darkroom(
         return photos.mapIndexed { i, photo ->
             PhotoFacts(
                 photo.key, photo.moment, photo.latitude, photo.longitude, ranks[i], photo.look.toULong(16), photo.camera,
-                isUnavailable = photo.key in taken || photo.key in hidden, wasInSeries = photo.key in inSeries,
-                mayJoinSeries = photo.key in taken && photo.key !in notForSeries && photo.key !in hidden,
+                isUnavailable = photo.key in taken || photo.key in leftOut, wasInSeries = photo.key in inSeries,
+                mayJoinSeries = photo.key in taken && photo.key !in notForSeries && photo.key !in leftOut,
             )
         }
     }
 
-    /** False if the photo can't be developed or isn't worth it, and is out of the buffer. */
+    /** False if the photo can't be developed or isn't worth it, and is out of the buffer. What the user asks for is always worth it. */
     private suspend fun develop(suggestion: Suggestion, key: String, isAskedFor: Boolean = false): Boolean {
         val original = original(key)
         if (original != null && !isAskedFor && isOfScreen(original)) {
@@ -770,10 +772,22 @@ class Darkroom(
             drop(suggestion.id, key)
             return false
         }
+        // What was kept before isn't saved twice anyway, and what the user asks for is always shown.
+        if (!isAskedFor && suggestion.kind != Kind.ASKED && !Change.isEnough(picture, recipe) && keptBefore(suggestion, original, key) == null) {
+            leaveOutAlike(suggestion.id, key)
+            return false
+        }
         // The preview first: a recipe in the buffer always has one.
         previews.save(key, Renderer(picture, recipe, depth(recipe, original)).picture())
         currentCoroutineContext().ensureActive()
         return shelf.change(suggestion.id) { it.developed(key, recipe, now, freedom) } != null
+    }
+
+    /** Takes a photo that would come out almost as it is out of the buffer. A series that gets too short is found again without it. */
+    private fun leaveOutAlike(id: String, key: String) {
+        looked.withKey(key)?.let { looked.add(listOf(it.copy(isAlike = true))) }
+        val item = shelf[id] ?: return
+        if (item.kind.isSeries && item.photos.size <= Proposals.SERIES_MIN) shelf.remove(id) else drop(id, key)
     }
 
     /**
