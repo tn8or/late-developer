@@ -367,7 +367,6 @@ actor Darkroom {
         let looking: String? = looks.isEmpty ? nil : looks.joined(separator: "; ")
         let parts: [String?] = [
             reason,
-            "looked at \(progress.looked) of \(progress.photos)",
             "made today: " + (made.isEmpty ? "none" : made.joined(separator: " + ")),
             waited > 0 ? "waited \(waited) s for another round" : nil,
             removed > 0 ? "removed \(removed) whose photos are gone" : nil,
@@ -378,6 +377,7 @@ actor Darkroom {
             copyAccount,
             editProblems.isEmpty ? nil : "not edited: " + editProblems.sorted().joined(separator: ", "),
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
+            progress.looked < progress.photos ? "looked at \(progress.looked) of \(progress.photos)" : nil,
         ]
         return parts.compactMap { $0 }.joined(separator: "; ")
     }
