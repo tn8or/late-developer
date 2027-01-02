@@ -84,6 +84,8 @@ actor Darkroom {
     private var copyInstead: [String: CopyReason] = [:]
     /// Why photos couldn't be made into edits in this round, for the log.
     private var editProblems: Set<String> = []
+    /// Only those of the series he is at, or was at last.
+    private var problemsWithThese: Set<String> = []
     private var editing: Task<Set<String>, any Error>?
     private var tellAboutEdit: @Sendable (String, Editing?) async -> Void = { _, _ in }
     /// As it was when this round began.
@@ -106,6 +108,9 @@ actor Darkroom {
     private var styles: [String: [String: StyleName]] = [:]
     /// Photos that failed in this round. The next round tries again.
     private var failed: Set<String> = []
+    /// Kept photos that Photos couldn't make into edits, and when. Each try can take minutes, and a new round begins whenever the user
+    /// comes back to the app, so they are left alone for a day or until the user asks.
+    private var notEdited: [String: Date] = [:]
     /// When he last tried to look at photos that can't be read, and at those only in iCloud. To ask about thousands takes minutes,
     /// so they are left alone for a day. Only until the app is quit.
     private var unreadableSince: [String: Date] = [:], inCloudSince: [String: Date] = [:]
@@ -346,7 +351,7 @@ actor Darkroom {
             removed > 0 ? "removed \(removed) whose photos are gone" : nil,
             others == 0 ? nil : "\(others) photos failed",
             unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
-            editProblems.isEmpty ? nil : "not edited: " + editAccount,
+            editProblems.isEmpty ? nil : "not edited: " + editProblems.sorted().joined(separator: ", "),
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
         ].compactMap { $0 }.joined(separator: "; ")
     }
@@ -370,7 +375,8 @@ actor Darkroom {
         func isLeftAlone(_ photo: String, _ since: Date) -> Bool { settled.contains(photo) && (0..<86_400).contains(now().timeIntervalSince(since)) }
         unreadableSince = unreadableSince.filter { isLeftAlone($0.key, $0.value) }
         inCloudSince = inCloudSince.filter { isLeftAlone($0.key, $0.value) }
-        failed = Set(unreadableSince.keys)
+        notEdited = notEdited.filter { (0..<86_400).contains(now().timeIntervalSince($0.value)) }
+        failed = Set(unreadableSince.keys).union(notEdited.keys)
         inCloud = Set(inCloudSince.keys)
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
         let found = await library.ids(forStable: Array(stable))
@@ -976,14 +982,19 @@ actor Darkroom {
     }
 
     /// Tries those that couldn't be saved again, from the next round or step.
-    func retry(_ id: String) { failed.subtract(copies(of: id).failed) }
+    func retry(_ id: String) { forgive(copies(of: id).failed) }
+
+    private func forgive(_ photos: Set<String>) {
+        failed.subtract(photos)
+        for photo in photos { notEdited[photo] = nil }
+    }
 
     /// The user would rather have copies of those that couldn't be made into edits, or than wait for Photos.
     func giveCopies(of id: String) {
         if store.suggestions[id]?.state == .kept { editing?.cancel() }
         let left = copies(of: id).failed
         for photo in left { copyInstead[photo] = .askedFor }
-        failed.subtract(left)
+        forgive(left)
     }
 
     /// The user knows that their own edits of these can't be brought back. Without that they get copies.
@@ -1124,8 +1135,8 @@ actor Darkroom {
     /// Until this says that the user is there to answer Photos, no original is edited. It goes for a round that is going on too.
     func photosMayAsk(_ mayAsk: @escaping @Sendable () async -> Bool) { self.mayAsk = mayAsk }
 
-    /// Why some of the originals couldn't be edited in this round. Empty if all went well.
-    var editAccount: String { editProblems.sorted().joined(separator: ", ") }
+    /// Why some of the originals couldn't be edited, in the series he is at or was at last. Empty if all went well.
+    var editAccount: String { problemsWithThese.sorted().joined(separator: ", ") }
 
     /// How many originals Photos showed as edited, of those it was given last. Nil if it was given none.
     private(set) var editsSeen: String?
@@ -1177,6 +1188,7 @@ actor Darkroom {
 
     private func makeAndEdit(_ photos: [SuggestedPhoto], in suggestion: Suggestion) async throws {
         editsSeen = nil
+        problemsWithThese = []
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -1231,13 +1243,19 @@ actor Darkroom {
         }
         let done = Set(ready.filter { edited.contains($0.value.id) }.keys)
         editsSeen = "\(done.count)/\(ready.count)"
-        failed.formUnion(Set(ready.keys).subtracting(done))
+        for photo in ready.keys where !done.contains(photo) {
+            failed.insert(photo)
+            notEdited[photo] = now()
+        }
         try store.markEdited(done, in: suggestion.id)
         for photo in done where !isKept(photo, in: suggestion.id) { _ = try await removeCopy(of: photo, in: suggestion.id) }
         try noteIfAllSaved(suggestion.id)
     }
 
-    private func note(_ problem: String) { editProblems.insert(problem) }
+    private func note(_ problem: String) {
+        editProblems.insert(problem)
+        problemsWithThese.insert(problem)
+    }
 
     private func noteIfAllSaved(_ id: String) throws {
         // It may have been decided while the copy was made.

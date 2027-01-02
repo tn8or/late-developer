@@ -21,7 +21,7 @@ extension ApplePhotos {
     }
 
     /// A copy of the video, which the caller deletes. If the user has edited the photo, it is the edited video, but never the one this app made.
-    private static func video(of id: String, mayDownload: Bool) async throws -> URL {
+    static func video(of id: String, mayDownload: Bool) async throws -> URL {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { throw PhotoLibraryError.missing }
         let resources = PHAssetResource.assetResources(for: asset)
         let isEdited = !hasOwnEdit(asset) && resources.contains { $0.type == .adjustmentData }
@@ -30,9 +30,15 @@ extension ApplePhotos {
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = mayDownload
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
-        let isWritten = await withCheckedContinuation { continuation in
-            PHAssetResourceManager.default().writeData(for: video, toFile: file, options: options) { error in
-                continuation.resume(returning: error == nil)
+        let movement = Movement()
+        options.progressHandler = { _ in movement.moved() }
+        let isWritten: Bool = await withCheckedContinuation { continuation in
+            let once = Once(continuation)
+            PHAssetResourceManager.default().writeData(for: video, toFile: file, options: options) { once.resume($0 == nil) }
+            Task {
+                // As with pictures, there may never be an answer.
+                await movement.standsStill(for: .seconds(60))
+                once.resume(false)
             }
         }
         guard isWritten else {
@@ -41,6 +47,27 @@ extension ApplePhotos {
         }
         return file
     }
+}
+
+/// What kind of video it is, for the log. Nothing about what it shows, or when and where.
+func kind(ofVideo file: URL) async -> String {
+    let video = AVURLAsset(url: file)
+    var parts: [String] = []
+    for track in (try? await video.load(.tracks)) ?? [] {
+        let format = try? await track.load(.formatDescriptions).first, range = try? await track.load(.timeRange)
+        var part = track.mediaType.rawValue
+        if let format {
+            let codec = format.mediaSubType.rawValue
+            part += " " + String(decoding: [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: codec >> $0) }, as: UTF8.self)
+            if track.mediaType == .video {
+                part += " \(format.dimensions.width)x\(format.dimensions.height)"
+                if let light = format.extensions[.transferFunction]?.propertyListRepresentation as? String { part += " \(light)" }
+            }
+        }
+        if let range { part += String(format: " %.2f-%.2f s", range.start.seconds, range.end.seconds) }
+        parts.append(part)
+    }
+    return parts.isEmpty ? "unreadable" : parts.joined(separator: " + ")
 }
 
 func videoFrames(in file: URL, longestSide: Int, perSecond: Int, reach: Double) async throws -> [VideoFrame] {

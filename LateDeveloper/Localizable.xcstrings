@@ -2424,6 +2424,16 @@
         }
       }
     },
+    "He couldn’t get the last one ready, so he’s trying photo %lld of %lld." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det forrige kunne han ikke gøre klar, så nu prøver han billede %1$lld af %2$lld."
+          }
+        }
+      }
+    },
     "He’s getting photo %lld of %lld ready for Photos, which may ask you once about all of them." : {
       "localizations" : {
         "da" : {

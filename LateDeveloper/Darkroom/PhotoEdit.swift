@@ -72,7 +72,7 @@ extension ApplePhotos {
             try Task.checkCancellation()
             // Each may have been waited for, and the others would most likely go the same way.
             if failedInARow == 2 { break }
-            await onStage(.preparing(index + 1, of: photos.count))
+            await onStage(.preparing(index + 1, of: photos.count, lastFailed: failedInARow > 0))
             do {
                 let asset = try Self.asset(photo.id), answer = try await mayEdit(asset, mayDownload: mayDownload)
                 guard [.yes, .overUsersEdit].contains(answer) else { throw PhotoLibraryError.notSaved }
@@ -161,14 +161,23 @@ extension ApplePhotos {
     }
 
     private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, _ format: String, mayDownload: Bool) async throws -> Ready {
+        // Fetched first also when all goes well: Photos may hand over a Live Photo whose video is still in iCloud, and stand still.
+        let isLive = asset.mediaSubtypes.contains(.photoLive)
+        let movie = isLive ? try? await video(of: asset.localIdentifier, mayDownload: mayDownload) : nil
+        defer { if let movie { try? FileManager.default.removeItem(at: movie) } }
         let answer = await input(for: asset, mayDownload: mayDownload)
         guard let input = answer.input else { throw EditProblem("Photos didn't hand over the original", answer.problem) }
         let output = PHContentEditingOutput(contentEditingInput: input)
         output.adjustmentData = PHAdjustmentData(formatIdentifier: format, formatVersion: "1", data: Data("developed".utf8))
-        if asset.mediaSubtypes.contains(.photoLive) {
+        if isLive {
             // Better not at all than to make a still of a Live Photo.
             guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw EditProblem("not taken for a Live Photo") }
-            try await develop(live, photo, to: output)
+            do {
+                try await develop(live, photo, to: output)
+            } catch let problem as EditProblem {
+                let video = if let movie { await kind(ofVideo: movie) } else { "couldn't be fetched" }
+                throw EditProblem("\(problem.text), video \(video)")
+            }
         } else {
             try FileManager.default.copyItem(at: photo.file, to: output.renderedContentURL(for: .heic))
         }
@@ -200,9 +209,14 @@ extension ApplePhotos {
         guard let still = CIImage(contentsOf: photo.file) else { throw PhotoLibraryError.unreadable }
         let recipe = photo.recipe, drawing = CIContext(), movement = Movement()
         // The pictures come upright, also when the camera stored them on their side.
-        let width = live.fullSizeImage.oriented(live.orientation).extent.width
+        let width = live.fullSizeImage.oriented(live.orientation).extent.width, length = live.duration.seconds
+        let sizes = [live.fullSizeImage, still].map { "\(Int($0.extent.width))x\(Int($0.extent.height))" }.joined(separator: " to ")
+        let seen = Mutex((frames: 0, photos: 0, last: 0.0))   // for the log, to tell where it stood still
         live.frameProcessor = { frame, _ in
             movement.moved()
+            seen.withLock {
+                if frame.type == .photo { $0.photos += 1 } else { $0.frames += 1; $0.last = frame.time.seconds }
+            }
             if frame.type == .photo { return still }
             // If only one of the photo and the video is stored on its side, Photos makes the video smaller than the pictures it hands over,
             // and would cut off the rest.
@@ -217,7 +231,11 @@ extension ApplePhotos {
             }
             Task {
                 await movement.standsStill(for: .seconds(60))
-                once.resume(EditProblem("the Live Photo stood still"))
+                let (frames, photos, last) = seen.withLock { $0 }
+                once.resume(EditProblem(String(
+                    format: "the Live Photo stood still after %d frames, %.1f of %.1f s, photo %d times, %@%@",
+                    frames, last, length, photos, sizes, recipe.moment == nil ? "" : ", another moment"
+                )))
             }
         }
         if let problem {

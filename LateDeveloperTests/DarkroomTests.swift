@@ -1135,9 +1135,14 @@ struct DarkroomTests {
         await darkroom.photosMayAsk { true }
         let account = await darkroom.work()
         #expect(account.contains("not edited: notLive"))
+        #expect(await darkroom.editAccount == "notLive")
         #expect(await library.asked.isEmpty)
         #expect(await library.saved.isEmpty)
         #expect(await darkroom.copies(of: trip.id).failed == Set(trip.photos.map(\.photo)), "the screen can say so")
+        await library.set(notReady: [])
+        await darkroom.work()
+        #expect(await library.asked.isEmpty, "a new round begins at every visit, and doesn't start over by itself")
+        #expect(await darkroom.copies(of: trip.id).failed == Set(trip.photos.map(\.photo)))
 
         await library.set(notReady: [ids[0]])
         await darkroom.retry(trip.id)

@@ -238,7 +238,7 @@ final class DarkroomModel {
         let seconds = Int(now.timeIntervalSince(entry.start))
         switch stage {
         case .developing(let number, let all): editStages = ["developing \(number)/\(all) after \(seconds) s"]
-        case .preparing(let number, let all): editStages = Array(editStages.prefix(1)) + ["preparing \(number)/\(all) after \(seconds) s"]
+        case .preparing(let number, let all, _): editStages = Array(editStages.prefix(1)) + ["preparing \(number)/\(all) after \(seconds) s"]
         case .asking: editStages.append("asking after \(seconds) s")
         case nil: editStages.append("over after \(seconds) s")
         }
