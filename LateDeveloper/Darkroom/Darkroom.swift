@@ -360,7 +360,10 @@ actor Darkroom {
 
     /// What he couldn't get hold of. Without it he just asks again.
     private func remember() {
-        try? store.note(.init(inCloud: inCloudSince, videos: videoFailedSince, notFetched: hardToFetch, fetches: fetches, day: fetchDay))
+        var next = DarkroomStore.LeftAlone(inCloud: inCloudSince, videos: videoFailedSince)
+        if !hardToFetch.isEmpty { next.notFetched = hardToFetch }
+        if fetches > 0 { (next.fetches, next.day) = (fetches, fetchDay) }
+        try? store.note(next)
     }
 
     /// Why there was nothing more to do.
