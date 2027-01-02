@@ -18,7 +18,7 @@ struct StandsStillTrial {
         var video = (1920, 1440), still = (4032, 3024), turn = 1, seconds = 3.0, sound = 3.0
         var hevc = true, hdr = false, notes = false, start = 0.0
         var recipe = Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 1, height: 0.75, angle: 0))
-        var aux = 0, lpcm = false, notesUntil = 100.0, channels = 1, rate = 44_100.0, soundFrom = 0.0, volume: Float = 1
+        var aux = 0, lpcm = false, notesUntil = 100.0, channels = 1, rate = 44_100.0, soundFrom = 0.0, auxSize = (320, 240), moreNotes = 0, volume: Float = 1
     }
 
     static func crop(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ angle: Double = 0) -> Recipe {
@@ -57,22 +57,37 @@ struct StandsStillTrial {
     /// Straight to Photos, with nothing of the app's own. Several times each, since it may be a race.
     @Test func again() async throws {
         let (v, t) = ((640, 480), 1.8)
-        for round in 1...4 {
-            for kind in [
-                Kind(name: "notes silent", video: v, seconds: t, sound: t, notes: true, lpcm: true, notesUntil: 0.6, volume: 0),
-                Kind(name: "notes loud", video: v, seconds: t, sound: t, notes: true, lpcm: true, notesUntil: 0.6),
-                Kind(name: "aux silent", video: v, seconds: t, sound: t, aux: 4, lpcm: true, volume: 0),
-                Kind(name: "aux notes silent", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6, volume: 0),
-                Kind(name: "aux notes loud", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6),
-                Kind(name: "aux whole notes silent", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, volume: 0),
-            ] {
+        _ = (v, t)
+        func aux(_ name: String, _ change: (inout Kind) -> Void) -> Kind {
+            var kind = Kind(name: name, video: v, seconds: t, sound: t, aux: 4, lpcm: true)
+            change(&kind)
+            return kind
+        }
+        let kinds = [
+            aux("loud") { _ in },
+            aux("nearly silent") { $0.volume = 0.001 },
+            aux("one aux silent") { $0.aux = 1; $0.volume = 0 },
+            aux("no sound") { $0.sound = 0 },
+            aux("no sound, half volume") { $0.sound = 0; $0.volume = 0.5 },
+            aux("sound ends early") { $0.sound = 0.9 },
+            aux("sound ends a bit early") { $0.sound = 1.7 },
+            aux("sound starts late") { $0.soundFrom = 0.3 },
+            aux("four channels") { $0.channels = 4; $0.rate = 48_000 },
+            aux("stereo") { $0.channels = 2; $0.rate = 48_000 },
+            aux("large aux") { $0.auxSize = (1440, 1080) },
+            aux("large all") { $0.auxSize = (1440, 1080); $0.video = (1920, 1440) },
+            aux("large all silent") { $0.auxSize = (1440, 1080); $0.video = (1920, 1440); $0.volume = 0 },
+            aux("three seconds") { $0.seconds = 3; $0.sound = 3 },
+            aux("many notes") { $0.notes = true; $0.moreNotes = 2; $0.notesUntil = 0.6 },
+        ]
+        for kind in kinds {
+            do {
                 let (_, _, input) = try await ask(kind)
                 let first = try await save(input, kind.volume)
-                print("➜ \(round) \(kind.name): \(first)")
+                print("➜ \(kind.name): \(first)")
                 guard first.contains("STOOD") else { continue }
-                print("➜ \(round) \(kind.name), once more: \(try await save(input, kind.volume))")
-                print("➜ \(round) \(kind.name), other volume: \(try await save(input, 1 - kind.volume))")
-            }
+                for volume: Float in [0.001, 0.5, 1] { print("➜ \(kind.name), volume \(volume): \(try await save(input, volume))") }
+            } catch { print("➜ \(kind.name): \(error)") }
         }
     }
 
@@ -169,13 +184,13 @@ struct StandsStillTrial {
         var extra: [(AVAssetWriterInput, AVAssetWriterInputPixelBufferAdaptor)] = []
         for _ in 0..<kind.aux {
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-                AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: 320, AVVideoHeightKey: 240,
+                AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: kind.auxSize.0, AVVideoHeightKey: kind.auxSize.1,
             ])
             input.transform = video.transform
             input.marksOutputTrackAsEnabled = false
             extra.append((input, AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 320,
-                kCVPixelBufferHeightKey as String: 240,
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: kind.auxSize.0,
+                kCVPixelBufferHeightKey as String: kind.auxSize.1,
             ])))
             writer.add(input)
         }
@@ -195,6 +210,12 @@ struct StandsStillTrial {
         if kind.notes { writer.add(each) }
         let mark = AVAssetWriterInputMetadataAdaptor(assetWriterInput: still)
         let marks = kind.notes ? AVAssetWriterInputMetadataAdaptor(assetWriterInput: each) : nil
+        var more: [(AVAssetWriterInput, AVAssetWriterInputMetadataAdaptor)] = []
+        for number in 0..<kind.moreNotes {
+            let input = try metadata("mdta/com.apple.quicktime.trial-\(number)", kCMMetadataBaseDataType_RawData as String)
+            more.append((input, AVAssetWriterInputMetadataAdaptor(assetWriterInput: input)))
+            writer.add(input)
+        }
         #expect(writer.startWriting())
         writer.startSession(atSourceTime: .zero)
         mark.append(group("mdta/com.apple.quicktime.still-image-time", kCMMetadataBaseDataType_SInt8 as String, 0 as NSNumber, kind.seconds / 2))
@@ -228,8 +249,11 @@ struct StandsStillTrial {
                 while !input.isReadyForMoreMediaData, writer.status == .writing, tries < 2_000 { try await Task.sleep(for: .milliseconds(5)); tries += 1 }
                 var small: CVPixelBuffer?
                 CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &small)
-                drawing.render(CIImage(cgImage: try #require(draw(320, 240, number))), to: try #require(small))
+                drawing.render(CIImage(cgImage: try #require(draw(kind.auxSize.0, kind.auxSize.1, number))), to: try #require(small))
                 #expect(adaptor.append(small!, withPresentationTime: CMTime(seconds: time, preferredTimescale: 600)))
+            }
+            for (at, (input, adaptor)) in more.enumerated() where input.isReadyForMoreMediaData {
+                adaptor.append(group("mdta/com.apple.quicktime.trial-\(at)", kCMMetadataBaseDataType_RawData as String, Data(repeating: 3, count: 96) as NSData, time))
             }
             if let marks, time < kind.notesUntil, each.isReadyForMoreMediaData {
                 marks.append(group("mdta/com.apple.quicktime.live-photo-info", kCMMetadataBaseDataType_RawData as String, Data(repeating: 3, count: 96) as NSData, time))
@@ -237,6 +261,7 @@ struct StandsStillTrial {
         }
         video.markAsFinished()
         for (input, _) in extra { input.markAsFinished() }
+        for (input, _) in more { input.markAsFinished() }
         if kind.notes { each.markAsFinished() }
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? PhotoLibraryError.notSaved }
