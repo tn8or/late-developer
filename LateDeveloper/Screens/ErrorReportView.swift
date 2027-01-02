@@ -18,6 +18,8 @@ struct ErrorReportView: View {
     private enum Sending { case no, going, failed }
 
     let entry: WakeEntry
+    /// Nil if this version of the app can't send it.
+    var mail = StatisticsMail.errors
     @State private var sending = Sending.no
     /// The last one that was sent, so nobody has to wonder whether they did.
     @AppStorage("sentError") private var sentID = ""
@@ -44,7 +46,16 @@ struct ErrorReportView: View {
                     } header: {
                         Text("Sent along with it")
                     }
-                    Section { button(report) }
+                }
+            }
+            // Always in view, because the error can be longer than the screen.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let report = ErrorReport(entry) {
+                    VStack(spacing: 8) { button(report) }
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(.bar)
                 }
             }
             .navigationTitle("Send the error")
@@ -61,8 +72,11 @@ struct ErrorReportView: View {
     @ViewBuilder private func button(_ report: ErrorReport) -> some View {
         if sentID == entry.id.uuidString {
             Text("Sent. Thanks for the help.")
-        } else if let mail = StatisticsMail.errors {
-            Button("Send to the developer") { Task { await send(report, by: mail) } }.disabled(sending == .going)
+        } else if let mail {
+            Button { Task { await send(report, by: mail) } } label: { Text("Send to the developer").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(sending == .going)
             if sending == .failed { Text("It didn’t get through. Try again later.") }
         } else {
             Text("This version of the app can’t send it.")
