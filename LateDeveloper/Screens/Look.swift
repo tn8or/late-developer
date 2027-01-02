@@ -129,9 +129,10 @@ struct Stage<Art: View, Actions: View>: View {
                 .padding(.top, plan.isBeside && isWide ? 28 : 52)
                 .padding(.bottom, plan.isBeside && isWide ? 28 : 12)
                 #if os(macOS)
-                // Windows come in all heights, so the middle gets what is left over.
-                .frame(height: low)
+                // Windows come in all heights, so the middle gets what is left over. What needs more than that scrolls.
+                .frame(height: squeezes ? nil : low)
                 .frame(maxWidth: isWide || plan.isBeside ? .infinity : plan.width)
+                .modifier(Squeeze(height: squeezes ? low : nil))
                 #else
                 .frame(height: plan.isBeside ? low : nil)
                 .frame(maxWidth: isWide || plan.isBeside ? .infinity : plan.width, minHeight: squeezes || plan.isBeside ? nil : space.size.height)

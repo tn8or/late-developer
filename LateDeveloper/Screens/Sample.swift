@@ -49,7 +49,8 @@ private struct SampleView: View {
             } else if screen == "howFar", let model {
                 HowFarView(model: model)
             } else if screen == "error", let problem = WakeLog.sample.newestProblem {
-                ErrorReportView(entry: problem)
+                // With the button, which leads nowhere.
+                ErrorReportView(entry: problem, mail: URL(string: "http://127.0.0.1:1").map { StatisticsMail(address: $0) })
             } else if screen == "statistics", let model {
                 StatisticsView(model: model)
             } else if let model {
