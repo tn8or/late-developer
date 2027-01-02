@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreImage
 import Photos
 import Rules
@@ -168,23 +169,39 @@ extension ApplePhotos {
             try FileManager.default.copyItem(at: photo.file, to: output.renderedContentURL(for: .heic))
             return Ready(asset: asset, output: output)
         }
-        let first = Self.output(for: input, format)
-        do {
-            try await develop(input, photo, to: first, volume: volume, isSecondTry: false)
-            return Ready(asset: asset, output: first)
-        } catch let problem as EditProblem {
-            // What was given up may still be written to, so the next try gets files of its own.
-            let second = Self.output(for: input, format)
+        let movie = try? await video(of: asset.localIdentifier, mayDownload: mayDownload)
+        defer { if let movie { try? FileManager.default.removeItem(at: movie) } }
+        var problem: EditProblem?
+        if let movie, await hasExtraPictures(movie) {
+            // Photos would only stand still, so don't wait for it.
+        } else {
+            let output = Self.output(for: input, format)
             do {
-                try await develop(input, photo, to: second, volume: volume, isSecondTry: true)
-                return Ready(asset: asset, output: second)
-            } catch let again as EditProblem {
-                let movie = try? await video(of: asset.localIdentifier, mayDownload: false)
-                defer { if let movie { try? FileManager.default.removeItem(at: movie) } }
-                let video = if let movie { await kind(ofVideo: movie) } else { "not on this device" }
-                throw EditProblem("\(problem.text), and then \(again.text), video \(video)")
+                try await develop(input, photo, to: output, volume: volume)
+                return Ready(asset: asset, output: output)
+            } catch let first as EditProblem {
+                problem = first
             }
         }
+        // What was given up may still be written to, so this gets files of its own.
+        let output = Self.output(for: input, format)
+        do {
+            guard let movie else { throw EditProblem("the video isn't on this device") }
+            try await developWithOwnVideo(input, photo, movie, to: output, volume: volume)
+            return Ready(asset: asset, output: output)
+        } catch let again as EditProblem {
+            let video = if let movie { await kind(ofVideo: movie) } else { "unknown" }
+            throw EditProblem("\(problem.map { $0.text + ", and then " } ?? "")\(again.text), video \(video)")
+        }
+    }
+
+    /// Photos never finishes a Live Photo if its video has extra tracks (`auxv`) that are switched on: it goes through all the pictures,
+    /// and then stands still (seen on macOS 27.3). Newer iPhones keep what is sky, skin and people there, sometimes switched on and sometimes not.
+    private static func hasExtraPictures(_ movie: URL) async -> Bool {
+        for track in (try? await AVURLAsset(url: movie).loadTracks(withMediaType: AVMediaType("auxv"))) ?? [] {
+            if (try? await track.load(.isEnabled)) == true { return true }
+        }
+        return false
     }
 
     private static func output(for input: PHContentEditingInput, _ format: String) -> PHContentEditingOutput {
@@ -193,13 +210,9 @@ extension ApplePhotos {
         return output
     }
 
-    /// Photos never finishes a Live Photo without sound if its video has extra tracks (`auxv`), as from newer iPhones: it has been through
-    /// all the pictures, and then stands still (seen on macOS 27.3). Almost no sound can't be heard either, and is enough to get it going.
-    /// The second try mixes the sound too, in case it stood still for another reason that has to do with it.
-    static func volume(_ volume: Float, isSecondTry: Bool) -> Float {
-        if volume == 0 { return 0.001 }
-        return isSecondTry ? volume * 0.99 : volume
-    }
+    /// Photos stands still in the same way without sound, also when the extra tracks are switched off.
+    /// Almost no sound can't be heard either, and is enough to get it going.
+    static func volume(_ volume: Float) -> Float { volume == 0 ? 0.001 : volume }
 
     private static func input(for asset: PHAsset, mayDownload: Bool) async -> Input {
         let options = PHContentEditingInputRequestOptions()
@@ -223,12 +236,12 @@ extension ApplePhotos {
 
     /// The photo is developed already. The video gets the same recipe, one frame at a time.
     private static func develop(
-        _ input: PHContentEditingInput, _ photo: DevelopedPhoto, to output: PHContentEditingOutput, volume: Float?, isSecondTry: Bool
+        _ input: PHContentEditingInput, _ photo: DevelopedPhoto, to output: PHContentEditingOutput, volume: Float?
     ) async throws {
         // Better not at all than to make a still of a Live Photo.
         guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw EditProblem("not taken for a Live Photo") }
         let before = volume ?? live.audioVolume
-        live.audioVolume = Self.volume(before, isSecondTry: isSecondTry)
+        live.audioVolume = Self.volume(before)
         guard let still = CIImage(contentsOf: photo.file) else { throw PhotoLibraryError.unreadable }
         let recipe = photo.recipe, drawing = CIContext(), movement = Movement()
         // The pictures come upright, also when the camera stored them on their side.
@@ -253,9 +266,9 @@ extension ApplePhotos {
                 once.resume(isSaved ? nil : EditProblem("the Live Photo wasn't saved", error))
             }
             Task {
-                // After the last picture there is little left to do, and there is one more try.
+                // After the last picture there is little left to do, and there is another way.
                 await movement.standsStill(for: .seconds(20))
-                if isSecondTry || seen.withLock({ $0.last < length - 0.2 }) { await movement.standsStill(for: .seconds(60)) }
+                if seen.withLock({ $0.last < length - 0.2 }) { await movement.standsStill(for: .seconds(60)) }
                 let (frames, photos, last) = seen.withLock { $0 }
                 once.resume(EditProblem(String(
                     format: "the Live Photo stood still after %d frames, %.1f of %.1f s, photo %d times, volume %.3f, %@%@",
@@ -267,10 +280,68 @@ extension ApplePhotos {
             live.cancel()   // it may only stand still
             throw problem
         }
-        // Photos has written the still as a JPEG without HDR, so ours takes its place. It has to name the video that was made with it.
         guard let video = livePhotoName(in: try Data(contentsOf: output.renderedContentURL)) else { throw EditProblem("the Live Photo has no name") }
+        try write(photo, namedAfter: video, to: output)
+    }
+
+    /// Photos has written the still as a JPEG without HDR, so ours takes its place. It has to name the video that was made with it.
+    private static func write(_ photo: DevelopedPhoto, namedAfter video: String, to output: PHContentEditingOutput) throws {
         let ours = try Data(contentsOf: photo.file), asItIs = Recipe(balance: .none, style: .none)
         try Picture(file: ours).file(detailsFrom: ours, recipe: asItIs, video: video, quality: 0.95).write(to: output.renderedContentURL(for: .heic))
+    }
+
+    /// The app writes the video itself, as it does for a copy. Photos doesn't say where it wants a video, only where it wants the photo.
+    /// But it puts its own next to the photo, so let it begin, stop it as soon as the file is there, and put ours in its place.
+    private static func developWithOwnVideo(
+        _ input: PHContentEditingInput, _ photo: DevelopedPhoto, _ movie: URL, to output: PHContentEditingOutput, volume: Float?
+    ) async throws {
+        guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw EditProblem("not taken for a Live Photo") }
+        let details = (try? await AVURLAsset(url: movie).load(.metadata)) ?? []
+        let named = AVMetadataItem.metadataItems(from: details, filteredByIdentifier: .quickTimeMetadataContentIdentifier).first
+        guard let name = try? await named?.load(.stringValue) else { throw EditProblem("the video has no name") }
+
+        let ours = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+        defer { try? FileManager.default.removeItem(at: ours) }
+        do {
+            try await LiveVideo.develop(movie, photo.recipe, to: ours, hasSound: (volume ?? live.audioVolume) > 0)
+        } catch {
+            try Task.checkCancellation()
+            throw EditProblem("the app couldn't write the video", error)
+        }
+        let place = try await placeForVideo(live, output)
+        try? FileManager.default.removeItem(at: place)
+        try FileManager.default.moveItem(at: ours, to: place)
+        try write(photo, namedAfter: name, to: output)
+    }
+
+    /// Where Photos wants the video of this edit. Nothing is there anymore, and Photos has let go of it.
+    private static func placeForVideo(_ live: PHLivePhotoEditingContext, _ output: PHContentEditingOutput) async throws -> URL {
+        let folder = output.renderedContentURL.deletingLastPathComponent()
+        func videos() -> Set<URL> {
+            let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            return Set(files.filter { $0.pathExtension.lowercased() == "mov" })
+        }
+        // Other edits have theirs in the same folder.
+        let others = videos(), isOver = Mutex(false)
+        live.frameProcessor = { frame, _ in frame.image }
+        live.saveLivePhoto(to: output, options: nil) { _, _ in isOver.withLock { $0 = true } }
+        defer { live.cancel() }
+        var place: URL?
+        for _ in 0..<3_000 {   // a minute
+            place = videos().subtracting(others).first
+            if place != nil || isOver.withLock({ $0 }) { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        guard let place = place ?? videos().subtracting(others).first else { throw EditProblem("Photos never began the video") }
+        live.cancel()
+        // It removes what it had begun, and that must not be ours.
+        for _ in 0..<500 {   // ten seconds
+            if isOver.withLock({ $0 }), !FileManager.default.fileExists(atPath: place.path) { return place }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        // It may have been done before it was stopped, and then the file is left.
+        guard isOver.withLock({ $0 }) else { throw EditProblem("Photos didn't let go of the video") }
+        return place
     }
 
     /// Brings a file to this device, where Photos keeps it.

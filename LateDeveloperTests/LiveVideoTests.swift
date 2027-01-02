@@ -8,7 +8,7 @@ import Testing
 /// A second of video as an iPhone held upright would write it: stored on its side, with sound, and a mark at 0.5 seconds.
 /// Upright it is 240 by 320, red in the upper half and blue in the lower.
 /// Newer iPhones add tracks of their own kind, which are written as ordinary video here and renamed.
-func makeLiveVideo(identifier: String, extraTracks: Int = 0) async throws -> URL {
+func makeLiveVideo(identifier: String, extraTracks: Int = 0, areOn: Bool = false) async throws -> URL {
     let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
     let writer = try AVAssetWriter(outputURL: file, fileType: .mov)
     let name = AVMutableMetadataItem()
@@ -41,7 +41,7 @@ func makeLiveVideo(identifier: String, extraTracks: Int = 0) async throws -> URL
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 240,
         ])
         input.transform = video.transform
-        input.marksOutputTrackAsEnabled = false
+        input.marksOutputTrackAsEnabled = areOn
         writer.add(input)
         return (input: input, frames: AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input))
     }
