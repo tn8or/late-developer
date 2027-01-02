@@ -11,7 +11,7 @@ struct Pace: Equatable, Sendable {
     /// He looks through the library for `turn` seconds at a time, and starts the next turn `every` seconds after the last.
     var turn = TimeInterval.infinity
     var every = TimeInterval.infinity
-    /// Photos he fetches from iCloud in a day to look at. Tommy chose 200, once the log has shown what 50 take (LATE-194).
+    /// Photos he fetches from iCloud in a day to look at. The privacy policy names the number too.
     var fetchedPerDay = 50
 
     static let phone = Pace()
