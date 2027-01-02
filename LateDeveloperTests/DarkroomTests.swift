@@ -403,7 +403,7 @@ struct DarkroomTests {
         #expect(suggestions.count == Proposals.maxWaiting)
         #expect(suggestions.allSatisfy { $0.isReady(now: Int64(noon.timeIntervalSince1970)) })
         #expect(suggestions.contains { $0.kind == .trip })
-        #expect(await darkroom.progress == .init(looked: 26, photos: 26, isThrough: true))
+        #expect(await darkroom.progress == .init(looked: 26, photos: 26))
 
         let photos = suggestions.flatMap(\.photos).map(\.photo)
         #expect(Set(photos).count == photos.count, "a photo is suggested once")
@@ -1448,7 +1448,7 @@ struct DarkroomTests {
         func tries() async -> Int { await library.tries.count { $0 == "home-3" || $0 == "home-4" } }
         let first = try darkroom()
         await first.work()
-        let through = Darkroom.Progress(looked: 24, photos: 26, inCloud: 2, isThrough: true)
+        let through = Darkroom.Progress(looked: 24, photos: 26)
         #expect(await first.progress == through)
         #expect(await tries() == 2)
 
@@ -1462,7 +1462,7 @@ struct DarkroomTests {
         await library.set(onlyInCloud: [])
         let third = try darkroom()
         await third.work()
-        #expect(await third.progress == .init(looked: 26, photos: 26, isThrough: true), "and a day later he asks again")
+        #expect(await third.progress == .init(looked: 26, photos: 26), "and a day later he asks again")
     }
 
     /// When the user lets him go further, he looks at the old Live Photos again. There can be thousands, and only new ones count as progress.
@@ -1475,7 +1475,7 @@ struct DarkroomTests {
             folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, freedom: { chosen.freedom.withLock { $0 } }
         )
         await darkroom.work()
-        #expect(await darkroom.progress == .init(looked: 20, photos: 20, isThrough: true))
+        #expect(await darkroom.progress == .init(looked: 20, photos: 20))
 
         chosen.freedom.withLock { $0 = .steady }
         await library.take(live("new", daysAgo: 200))
@@ -1484,7 +1484,7 @@ struct DarkroomTests {
         let tries = await library.tries.dropFirst(before)
         #expect(tries.prefix(20).allSatisfy { $0.hasPrefix("new-") })
         #expect(tries.contains { $0.hasPrefix("old-") }, "and then those he has seen")
-        #expect(await darkroom.progress == .init(looked: 40, photos: 40, isThrough: true))
+        #expect(await darkroom.progress == .init(looked: 40, photos: 40))
         #expect(!account.contains("to look at"))
     }
 
@@ -1492,17 +1492,24 @@ struct DarkroomTests {
         let clock = TestClock(noon), live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
         let library = FakeLibrary([live], picture: blocks(smear: 24), video: [(1.25, blocks(smear: 1))])
         await library.set(inCloud: ["a"])
-        let darkroom = try Darkroom(
-            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { clock.time }, mayDownload: { false }, freedom: { .steady }
-        )
-        let account = await darkroom.work()
+        let folder = tempFolder()
+        func darkroom() throws -> Darkroom {
+            try Darkroom(
+                folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { clock.time }, mayDownload: { false }, freedom: { .steady }
+            )
+        }
+        let first = try darkroom()
+        let account = await first.work()
         #expect(await library.videoTries == 1)
         #expect(account.contains("1 videos can't be searched"))
         clock.time = noon + 3_600
-        await darkroom.work()
+        await first.work()
         #expect(await library.videoTries == 1)
+        let second = try darkroom()
+        await second.work()
+        #expect(await library.videoTries == 1, "also after the app was quit")
         clock.time = noon + 25 * 3_600
-        await darkroom.work()
+        await second.work()
         #expect(await library.videoTries == 2, "and then tried again")
     }
 

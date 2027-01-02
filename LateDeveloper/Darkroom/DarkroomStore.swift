@@ -54,11 +54,17 @@ struct DarkroomStore {
         var triedAt: Int64?
     }
 
+    /// Photos he couldn't get hold of, by local id, and when he tried.
+    struct LeftAlone: Codable, Equatable {
+        var inCloud: [String: Date] = [:]
+        /// Those whose video can't be read or fetched.
+        var videos: [String: Date] = [:]
+    }
+
     private(set) var surveyed: [String: Surveyed] = [:]
     private(set) var suggestions: [String: Suggestion] = [:]
     private(set) var tally = Tally()
-    /// Photos that were only in iCloud, and when he found out.
-    private(set) var inCloudSince: [String: Date] = [:]
+    private(set) var leftAlone = LeftAlone()
     private var notes = Notes()
     private let folder: URL
 
@@ -75,7 +81,7 @@ struct DarkroomStore {
             try write(JSONEncoder().encode(notes), to: notesFile)
         }
         if let data = try? Data(contentsOf: tallyFile), let stored = try? JSONDecoder().decode(Tally.self, from: data) { tally = stored }
-        if let data = try? Data(contentsOf: cloudFile), let stored = try? JSONDecoder().decode([String: Date].self, from: data) { inCloudSince = stored }
+        if let data = try? Data(contentsOf: leftAloneFile), let stored = try? JSONDecoder().decode(LeftAlone.self, from: data) { leftAlone = stored }
         // One line per photo. A line cut short by a sudden stop is skipped, and the photo looked at again.
         for line in ((try? Data(contentsOf: surveyFile)) ?? Data()).split(separator: UInt8(ascii: "\n")) {
             if let photo = try? JSONDecoder().decode(Surveyed.self, from: Data(line)) { surveyed[photo.id] = photo }
@@ -132,11 +138,11 @@ struct DarkroomStore {
         tally = next
     }
 
-    mutating func note(inCloud next: [String: Date]) throws {
-        guard next != inCloudSince else { return }
-        try write(JSONEncoder().encode(next), to: cloudFile)
-        try excludeFromBackup(cloudFile)   // like the survey
-        inCloudSince = next
+    mutating func note(_ next: LeftAlone) throws {
+        guard next != leftAlone else { return }
+        try write(JSONEncoder().encode(next), to: leftAloneFile)
+        try excludeFromBackup(leftAloneFile)   // like the survey
+        leftAlone = next
     }
 
     var alikeLimit: Double? { notes.alike.flatMap { $0.system == Self.system ? $0.limit : nil } }
@@ -216,7 +222,7 @@ struct DarkroomStore {
     }
 
     private var surveyFile: URL { folder.appending(path: "survey.jsonl") }
-    private var cloudFile: URL { folder.appending(path: "in-icloud.json") }
+    private var leftAloneFile: URL { folder.appending(path: "left-alone.json") }
     private var notesFile: URL { folder.appending(path: "notes.json") }
     private var tallyFile: URL { folder.appending(path: "statistics.json") }
     private func suggestionFile(_ id: String) -> URL { folder.appending(path: "suggestions/\(id).json") }

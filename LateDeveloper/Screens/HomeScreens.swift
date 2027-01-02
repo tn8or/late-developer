@@ -44,7 +44,7 @@ struct WorkingScreen: View {
     let model: DarkroomModel
 
     var body: some View {
-        Stage(room: .darkroom, title: Text("Don’t open the door."), line: line) {
+        Stage(room: .darkroom, title: Text("Don’t open the door."), line: Text("Ready when it’s ready.")) {
             Tray()
         } actions: {
             if model.mayAskToNotify { TellMeButton(model: model) }
@@ -53,16 +53,6 @@ struct WorkingScreen: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
         }
-    }
-
-    private var line: Text {
-        let progress = model.progress
-        if progress.isThrough, progress.inCloud > 0 {
-            return Text("He’s seen all \(progress.looked.formatted()) photos that are here. \(progress.inCloud.formatted()) are only in iCloud.")
-        }
-        return progress.looked < progress.photos
-            ? Text("He’s been through \(progress.looked.formatted()) of \(progress.photos.formatted()) photos.")
-            : Text("Ready when it’s ready.")
     }
 }
 

@@ -611,26 +611,6 @@
         }
       }
     },
-    "He’s been through %@ of %@ photos." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Han har kigget %1$@ af %2$@ billeder igennem."
-          }
-        }
-      }
-    },
-    "He’s seen all %@ photos that are here. %@ are only in iCloud." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Han har set alle %1$@ billeder, der ligger her. %2$@ ligger kun i iCloud."
-          }
-        }
-      }
-    },
     "He’s in a good mood. It won’t be long." : {
       "localizations" : {
         "da" : {

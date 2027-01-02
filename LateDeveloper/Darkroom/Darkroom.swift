@@ -41,10 +41,6 @@ actor Darkroom {
     struct Progress: Equatable, Sendable {
         var looked = 0
         var photos = 0
-        /// Not looked at, because they are only in iCloud.
-        var inCloud = 0
-        /// Whether he has looked at all he can.
-        var isThrough = false
     }
 
     /// The app's own darkroom, or nil if its files can't be opened.
@@ -126,7 +122,8 @@ actor Darkroom {
     private var removed = 0
     /// Photos left out in this round because their copies would look the same as the originals.
     private var leftOut = 0
-    /// Photos whose video can't be read or fetched, and since when. Each try can take a minute, so they are left alone for a day too.
+    /// Photos whose video can't be read or fetched, and since when. Each try can take a minute, so they are left alone for a day too,
+    /// also if the app is quit.
     private var videoFailedSince: [String: Date] = [:]
     /// Photos he hasn't looked at because they are only in iCloud. They are fetched if a trip or an event needs them.
     private var inCloud: Set<String> = []
@@ -153,7 +150,8 @@ actor Darkroom {
         freedom: @escaping @Sendable () -> Freedom = { .classic }, saving: @escaping @Sendable () -> Saving = { .copy }, people: AddressBook? = nil
     ) throws {
         store = try DarkroomStore(folder: folder)
-        inCloudSince = store.inCloudSince
+        inCloudSince = store.leftAlone.inCloud
+        videoFailedSince = store.leftAlone.videos
         inCloud = Set(inCloudSince.keys)
         self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
         self.eyes = eyes
@@ -167,11 +165,7 @@ actor Darkroom {
     }
 
     var progress: Progress {
-        let left = photos.filter { store.surveyed[$0.id] == nil }
-        return Progress(
-            looked: photos.count - left.count, photos: photos.count, inCloud: left.count { inCloud.contains($0.id) },
-            isThrough: !photos.isEmpty && left.allSatisfy { inCloud.contains($0.id) || unreadableSince[$0.id] != nil }
-        )
+        Progress(looked: photos.count { store.surveyed[$0.id] != nil }, photos: photos.count)
     }
 
     /// Newest first.
@@ -336,7 +330,7 @@ actor Darkroom {
             reason = "error " + EditProblem.name(of: error)
             if !(error is CancellationError) { problem = reason }
         }
-        try? store.note(inCloud: inCloudSince)   // without it he just asks again
+        try? store.note(.init(inCloud: inCloudSince, videos: videoFailedSince))   // without it he just asks again
         let problems = [problem, copyAccount].compactMap { $0 }
         roundProblem = problems.isEmpty ? nil : problems.joined(separator: "; ")
         // Also when the time is up, so what was found isn't lost.
@@ -365,7 +359,7 @@ actor Darkroom {
             return String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) + " \(find.kind.rawValue) \(find.state.rawValue)\(developed)"
         }
         let others = failed.subtracting(unreadableSince.keys).count
-        let left = unseen, again = left.count { store.surveyed[$0.id] != nil }, never = left.count - again
+        let left = unseen.filter { !inCloud.contains($0.id) }, again = left.count { store.surveyed[$0.id] != nil }, never = left.count - again
         var looks: [String] = []
         if never > 0 { looks.append("\(never) to look at") }
         if again > 0 { looks.append("\(again) to look at again") }
@@ -373,6 +367,7 @@ actor Darkroom {
         let looking: String? = looks.isEmpty ? nil : looks.joined(separator: "; ")
         let parts: [String?] = [
             reason,
+            "looked at \(progress.looked) of \(progress.photos)",
             "made today: " + (made.isEmpty ? "none" : made.joined(separator: " + ")),
             waited > 0 ? "waited \(waited) s for another round" : nil,
             removed > 0 ? "removed \(removed) whose photos are gone" : nil,
