@@ -1484,10 +1484,12 @@ struct DarkroomTests {
         await connection.set(isFree: false)
         await first.work()
         #expect(await library.fetched.isEmpty, "nor on mobile data")
+        #expect(await first.isHeldUp)
 
         await connection.set(isFree: true)
         #expect(await first.work().contains("fetched 5 from iCloud"))
         #expect(await first.progress.looked == 13)
+        #expect(await !first.isHeldUp, "the rest is for another day")
         let second = try darkroom()
         await second.work()
         #expect(await second.progress.looked == 13, "enough for one day, also after the app was quit")

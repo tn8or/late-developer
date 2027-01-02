@@ -349,10 +349,13 @@ actor Darkroom {
             if !(error is CancellationError) { problem = reason }
         }
         remember()
+        isHeldUp = reason == nil && !Task.isCancelled || hasMoreToFetchToday
         let problems = [problem, copyAccount].compactMap { $0 }
         roundProblem = problems.isEmpty ? nil : problems.joined(separator: "; ")
         // Also when the time is up, so what was found isn't lost.
+        let began = ContinuousClock.now
         if unmet != nil || isToSort { await people?.rest() }
+        note("people", since: began)
         isToSort = false
         await leaveOutHidden()
         return account(reason ?? (Task.isCancelled ? "stopped" : "too warm"), waited: waited)
@@ -364,6 +367,25 @@ actor Darkroom {
         if !hardToFetch.isEmpty { next.notFetched = hardToFetch }
         if fetches > 0 { (next.fetches, next.day) = (fetches, fetchDay) }
         try? store.note(next)
+    }
+
+    /// Whether something was in the way of what he could have done: no Wi-Fi for the photos in iCloud, or a phone that got too warm.
+    private(set) var isHeldUp = false
+
+    private var hasMoreToFetchToday: Bool { mayFetchToday > 0 && unseen.contains { isWaitingInICloud($0) && !notFetched.contains($0.id) } }
+    private var mayFetchToday: Int { pace.fetchedPerDay - (fetchDay == moment(now()).day ? fetches : 0) }
+    private func isWaitingInICloud(_ photo: LibraryPhoto) -> Bool {
+        inCloud.contains(photo.id) && store.surveyed[photo.id] == nil && !photo.isScreenshot
+    }
+
+    /// Where the time goes in a round that has nothing to do. On a large library that can be a minute.
+    private var spent: [String: Duration] = [:]
+    private func note(_ part: String, since began: ContinuousClock.Instant) { spent[part, default: .zero] += ContinuousClock.now - began }
+
+    /// For the log. Nil if all of it went fast.
+    var slowParts: String? {
+        let slow = spent.filter { $0.value >= .seconds(1) }.sorted { $0.value > $1.value }
+        return slow.isEmpty ? nil : slow.map { "\($0.key) \($0.value.components.seconds) s" }.joined(separator: ", ")
     }
 
     /// Why there was nothing more to do.
@@ -427,7 +449,10 @@ actor Darkroom {
         unmet = nil
         metFirst = []
         mayHaveNew = true
+        spent = [:]
+        let began = ContinuousClock.now
         photos = await library.photos()
+        note("the library", since: began)
         // One that was just taken on another device may be on its way.
         let settled = Set(photos.filter { now().timeIntervalSince($0.taken) > 2 * 86_400 }.map(\.id))
         func isLeftAlone(_ photo: String, _ since: Date) -> Bool { settled.contains(photo) && (0..<86_400).contains(now().timeIntervalSince(since)) }
@@ -438,7 +463,9 @@ actor Darkroom {
         failed = Set(unreadableSince.keys).union(notEdited.keys)
         inCloud = Set(inCloudSince.keys)
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
+        let asked = ContinuousClock.now
         let found = await library.ids(forStable: Array(stable))
+        note("finding known photos", since: asked)
         // A photo may be shared to the app during the wait. It wasn't looked up, so it isn't gone.
         for photo in stable { localIDs[photo] = found[photo] }
         try await settleInterrupted()
@@ -484,7 +511,9 @@ actor Darkroom {
         }
         // Also when enough is waiting, because the new ones go first. Those only in iCloud aren't waited for.
         if series == nil, try await planNew(unseen.filter { !inCloud.contains($0.id) && !notFetched.contains($0.id) }) { return .planned }
+        let began = ContinuousClock.now
         let next = await next()
+        note("choosing", since: began)
         let ready = store.suggestions.values.count { $0.isReady(now: seconds) }
         let mayLook = !next.photos.isEmpty && isMyTurn()
         if !next.photos.isEmpty, store.surveyed.count < Self.looksBeforePlanning || ready >= Self.readyBeforeLookingOn {
@@ -734,7 +763,7 @@ actor Darkroom {
     /// On a device that saves space, most of the library is only in iCloud, and with it the photos that are most forgotten.
     /// So when there is nothing else to look at, he fetches some of them every day. What a trip lacks goes first and counts too.
     private func fewFromICloud(among unseen: [LibraryPhoto]) async -> [LibraryPhoto] {
-        let left = pace.fetchedPerDay - (fetchDay == moment(now()).day ? fetches : 0)
+        let left = mayFetchToday
         let wanted = unseen.filter { store.surveyed[$0.id] == nil && !$0.isScreenshot }
         guard left > 0, !wanted.isEmpty, await isOnPower(), await mayDownload() else { return [] }
         let order = wanted.map { (isHard: hardToFetch.contains($0.id) ? 1 : 0, number: fingerprint($0.id), photo: $0) }
