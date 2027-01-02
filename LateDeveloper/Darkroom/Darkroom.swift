@@ -84,6 +84,8 @@ actor Darkroom {
     private var copyInstead: [String: CopyReason] = [:]
     /// Why photos couldn't be made into edits in this round, for the log.
     private var editProblems: Set<String> = []
+    /// Only those of the series he is at, or was at last.
+    private var problemsWithThese: Set<String> = []
     private var editing: Task<Set<String>, any Error>?
     private var tellAboutEdit: @Sendable (String, Editing?) async -> Void = { _, _ in }
     /// As it was when this round began.
@@ -114,6 +116,8 @@ actor Darkroom {
     private var unreadableSince: [String: Date] = [:], inCloudSince: [String: Date] = [:]
     /// Suggestions taken away in this round because the user has deleted their photos.
     private var removed = 0
+    /// Photos left out in this round because their copies would look the same as the originals.
+    private var leftOut = 0
     /// Photos whose video could not be read in this round.
     private var videoFailed: Set<String> = []
     /// Photos he hasn't looked at because they are only in iCloud. They are fetched if a trip or an event needs them.
@@ -342,22 +346,25 @@ actor Darkroom {
             return String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) + " \(find.kind.rawValue) \(find.state.rawValue)\(developed)"
         }
         let others = failed.subtracting(unreadableSince.keys).count
-        return [
+        let parts: [String?] = [
             reason,
             "made today: " + (made.isEmpty ? "none" : made.joined(separator: " + ")),
             waited > 0 ? "waited \(waited) s for another round" : nil,
             removed > 0 ? "removed \(removed) whose photos are gone" : nil,
+            leftOut > 0 ? "left out \(leftOut) that would look the same" : nil,
             others == 0 ? nil : "\(others) photos failed",
             unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
-            editProblems.isEmpty ? nil : "not edited: " + editAccount,
+            editProblems.isEmpty ? nil : "not edited: " + editProblems.sorted().joined(separator: ", "),
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
-        ].compactMap { $0 }.joined(separator: "; ")
+        ]
+        return parts.compactMap { $0 }.joined(separator: "; ")
     }
 
     private func begin() async throws {
         failed = []
         editProblems = []
         removed = 0
+        leftOut = 0
         videoFailed = []
         styles = [:]
         freedom = chosenFreedom()
@@ -396,6 +403,12 @@ actor Darkroom {
         let needed = store.suggestions.values.filter { [.waiting, .shown, .kept].contains($0.state) || $0.undone(now: seconds) != nil }
         library.clear(except: Set(needed.flatMap(\.photos).map(\.photo)))
         await leaveOutHidden()
+        // They are only waiting if the user wanted the originals edited when they were developed.
+        for suggestion in store.suggestions.values where suggestion.state == .waiting {
+            for photo in suggestion.photos where photo.recipe != nil {
+                if let id = localIDs[photo.photo], isTooAlike(id) { try leaveOut(photo.photo, of: suggestion.id) }
+            }
+        }
     }
 
     private func step() async throws -> Step {
@@ -666,12 +679,12 @@ actor Darkroom {
             if !suggestion.mayJoinSeries { notForSeries.formUnion(ids) }
         }
         return known.map { photo in
-            let look = store.surveyed[photo.id]
+            let look = store.surveyed[photo.id], isLeftOut = hidden.contains(photo.id) || isTooAlike(photo.id)
             return PhotoFacts(
                 id: photo.id, taken: moment(photo.taken), latitude: photo.latitude, longitude: photo.longitude,
                 rank: places[photo.id] ?? 0, look: look?.look, isScreenshot: photo.isScreenshot, isDocument: look?.isDocument ?? false,
-                isUnavailable: used.contains(photo.id) || hidden.contains(photo.id), wasInSeries: usedInSeries.contains(photo.id),
-                mayJoinSeries: used.contains(photo.id) && !notForSeries.contains(photo.id) && !hidden.contains(photo.id), isSeen: look != nil
+                isUnavailable: used.contains(photo.id) || isLeftOut, wasInSeries: usedInSeries.contains(photo.id),
+                mayJoinSeries: used.contains(photo.id) && !notForSeries.contains(photo.id) && !isLeftOut, isSeen: look != nil
             )
         }
     }
@@ -784,6 +797,17 @@ actor Darkroom {
                 recipe.touch = Touch.choose(for: scene, picture: picture, depth: depth)
                 if recipe.touch?.kind == .fisheye { recipe.crop = nil }   // the bend is made to fit the whole photo
             }
+            if mayLeaveOut(suggestion) {
+                let isAlike = !Change.isEnough(from: picture, by: recipe)
+                if var seen = store.surveyed[id], isAlike != (seen.isAlike == true) {
+                    seen.isAlike = isAlike
+                    try store.add([seen])
+                }
+                if isAlike, chosenSaving() == .copy {
+                    try leaveOut(photo, of: suggestion.id)
+                    return
+                }
+            }
             let preview = try Renderer(picture, recipe, depth: depth).picture().file(quality: 0.85)
             // The user may have done something with it in the meantime.
             guard let developed = store.suggestions[suggestion.id]?.developed(photo, recipe: recipe, at: freedom, now: seconds) else { return }
@@ -793,6 +817,27 @@ actor Darkroom {
             failed.insert(photo)
         } catch let error where !(error is CocoaError) {
             failed.insert(photo)   // Vision could not look at it
+        }
+    }
+
+    /// Whether a copy of it would be the same photo twice. Small changes are welcome when the original is edited, and a sharper moment makes another photo of it.
+    private func isTooAlike(_ id: String) -> Bool {
+        store.surveyed[id]?.isAlike == true && sharper(id) == nil && chosenSaving() == .copy
+    }
+
+    /// Not what the user asked for, or took back out of the bin.
+    private func mayLeaveOut(_ suggestion: Suggestion) -> Bool { suggestion.kind != .asked && !store.isWanted(suggestion.id) }
+
+    /// Takes a photo out of a suggestion that is waiting. A series that gets too short is found again without it.
+    private func leaveOut(_ photo: String, of id: String) throws {
+        guard let suggestion = store.suggestions[id], suggestion.state == .waiting, mayLeaveOut(suggestion) else { return }
+        leftOut += 1
+        let isTooShort = suggestion.kind.isSeries && suggestion.photos.count <= Proposals.seriesMin
+        if !isTooShort, let left = suggestion.without(photo, now: seconds) {
+            try store.save(left)
+        } else {
+            try store.remove(suggestion)
+            if round == .developing(id) { round = .looking }
         }
     }
 
@@ -883,7 +928,7 @@ actor Darkroom {
             [.waiting, .shown].contains(suggestion.state) && suggestion.photos.contains { $0.photo == photo && ($0.recipe != nil || suggestion.photos.count == 1) }
         }
         let asked = earlier ?? Suggestion(id: UUID().uuidString, kind: .asked, photos: [photo], now: seconds, device: store.device)
-        if earlier == nil { try store.save(asked) }
+        if earlier == nil { try store.save(asked) } else { try store.markWanted(asked.id) }
         _ = await localID(photo)
         if asked.photos.contains(where: { $0.photo == photo && $0.recipe == nil }) { try await develop(photo, in: asked, mayDownload: true) }
         guard let developed = store.suggestions[asked.id], developed.photos.contains(where: { $0.photo == photo && $0.recipe != nil }) else {
@@ -1028,6 +1073,7 @@ actor Darkroom {
 
     func undo(_ id: String) throws {
         guard let undone = store.suggestions[id]?.undone(now: seconds) else { return }
+        try store.markWanted(id)
         try store.save(undone)
     }
 
@@ -1133,8 +1179,8 @@ actor Darkroom {
     /// Until this says that the user is there to answer Photos, no original is edited. It goes for a round that is going on too.
     func photosMayAsk(_ mayAsk: @escaping @Sendable () async -> Bool) { self.mayAsk = mayAsk }
 
-    /// Why some of the originals couldn't be edited in this round. Empty if all went well.
-    var editAccount: String { editProblems.sorted().joined(separator: ", ") }
+    /// Why some of the originals couldn't be edited, in the series he is at or was at last. Empty if all went well.
+    var editAccount: String { problemsWithThese.sorted().joined(separator: ", ") }
 
     /// How many originals Photos showed as edited, of those it was given last. Nil if it was given none.
     private(set) var editsSeen: String?
@@ -1186,6 +1232,7 @@ actor Darkroom {
 
     private func makeAndEdit(_ photos: [SuggestedPhoto], in suggestion: Suggestion) async throws {
         editsSeen = nil
+        problemsWithThese = []
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -1249,7 +1296,10 @@ actor Darkroom {
         try noteIfAllSaved(suggestion.id)
     }
 
-    private func note(_ problem: String) { editProblems.insert(problem) }
+    private func note(_ problem: String) {
+        editProblems.insert(problem)
+        problemsWithThese.insert(problem)
+    }
 
     private func noteIfAllSaved(_ id: String) throws {
         // It may have been decided while the copy was made.

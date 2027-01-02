@@ -31,6 +31,11 @@ public enum Proposals {
     /// For a subject that is very small in the photo.
     public static let cropMinAreaLost = 0.3
     public static let cropMinGain = 0.08
+    /// Each of these alone is enough for a copy to be another photo than the original, see `Change`: how far the colours move,
+    /// the share of the photo that is cut away, and the degrees it is turned. Set by looking at everyday photos next to their originals.
+    public static let copyColour = 3.5
+    public static let copyAreaLost = 0.15
+    public static let copyDegrees = 2.0
     /// Degrees. Less isn't noticed, more is probably on purpose.
     public static let straightenMin = 0.5
     public static let straightenMax = 8.0
@@ -73,6 +78,7 @@ public enum Proposals {
         "eventMinMoments": Double(eventMinMoments), "eventTimesUsual": eventTimesUsual, "restDays": Double(restDays),
         "cropMinArea": cropMinArea,
         "cropMinAreaLost": cropMinAreaLost, "cropMinGain": cropMinGain,
+        "copyColour": copyColour, "copyAreaLost": copyAreaLost, "copyDegrees": copyDegrees,
         "straightenMin": straightenMin, "straightenMax": straightenMax,
         "uprightMin": uprightMin, "uprightMax": uprightMax, "maxWaiting": Double(maxWaiting),
         "darkroomHours": Double(darkroomHours), "soonHours": Double(soonHours), "findsADay": Double(findsADay),

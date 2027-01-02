@@ -52,7 +52,8 @@ enum Editing: Equatable, Sendable {
     /// The photo is made at full size. Counted from one.
     case developing(Int, of: Int)
     /// It is made into an edit, and so is its video.
-    case preparing(Int, of: Int)
+    /// The screen says so if the one before couldn't be made ready, since he has been at it for a while then.
+    case preparing(Int, of: Int, lastFailed: Bool = false)
     /// Photos has the edits. It may ask the user first, but doesn't always.
     case asking
 }

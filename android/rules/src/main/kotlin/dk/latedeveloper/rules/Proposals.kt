@@ -33,6 +33,13 @@ object Proposals {
     /** For a subject that is very small in the photo. */
     const val CROP_MIN_AREA_LOST = 0.3
     const val CROP_MIN_GAIN = 0.08
+    /**
+     * Each of these alone is enough for a copy to be another photo than the original, see [Change]: how far the colours move,
+     * the share of the photo that is cut away, and the degrees it is turned. Set by looking at everyday photos next to their originals.
+     */
+    const val COPY_COLOUR = 3.5
+    const val COPY_AREA_LOST = 0.15
+    const val COPY_DEGREES = 2.0
     /** Degrees. Less isn't noticed, more is probably on purpose. */
     const val STRAIGHTEN_MIN = 0.5
     const val STRAIGHTEN_MAX = 8.0
@@ -74,6 +81,7 @@ object Proposals {
         "eventKilometres" to EVENT_KILOMETRES, "eventMinPhotos" to EVENT_MIN_PHOTOS, "momentMinutes" to MOMENT_MINUTES,
         "eventMinMoments" to EVENT_MIN_MOMENTS, "eventTimesUsual" to EVENT_TIMES_USUAL, "restDays" to REST_DAYS,
         "cropMinArea" to CROP_MIN_AREA, "cropMinAreaLost" to CROP_MIN_AREA_LOST, "cropMinGain" to CROP_MIN_GAIN,
+        "copyColour" to COPY_COLOUR, "copyAreaLost" to COPY_AREA_LOST, "copyDegrees" to COPY_DEGREES,
         "straightenMin" to STRAIGHTEN_MIN, "straightenMax" to STRAIGHTEN_MAX,
         "uprightMin" to UPRIGHT_MIN, "uprightMax" to UPRIGHT_MAX, "maxWaiting" to MAX_WAITING,
         "darkroomHours" to DARKROOM_HOURS, "soonHours" to SOON_HOURS, "findsADay" to FINDS_A_DAY,

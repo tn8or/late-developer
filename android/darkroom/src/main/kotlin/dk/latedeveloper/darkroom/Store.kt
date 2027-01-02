@@ -95,6 +95,8 @@ data class LookedAt(
     val isOfScreen: Boolean = false,
     /** It could not be opened, so it is never suggested. */
     val isBroken: Boolean = false,
+    /** It would come out almost as it is, so a copy would be the same photo twice. Only known once it was about to be developed. */
+    val isAlike: Boolean = false,
     /** Whether its video was searched for a sharper moment. Only done when the user allows it, see [dk.latedeveloper.rules.Freedom]. */
     val isSought: Boolean = false,
     val sharper: SharperMoment? = null,
@@ -161,6 +163,8 @@ data class Noted(
     val taste: Map<String, Double> = emptyMap(),
     /** Why each single photo was picked, until it is decided on. */
     val reasons: Map<String, String> = emptyMap(),
+    /** Suggestions that the user asked for a photo of, or took back out of the bin, until they are decided on. They are shown whatever they look like. */
+    val wanted: Set<String> = emptySet(),
     val lastNotified: Long? = null,
     /** The suggestion it was about. */
     val lastTold: String? = null,

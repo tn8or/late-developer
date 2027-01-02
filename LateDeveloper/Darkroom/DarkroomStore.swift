@@ -10,6 +10,8 @@ struct Surveyed: Codable, Equatable, Sendable {
     /// Whether its video was searched for a sharper moment. Only done when the user allows it, see `Freedom`.
     var isSought: Bool?
     var sharper: SharperMoment?
+    /// It would come out almost as it is, so a copy would be the same photo twice. Only known once it was developed.
+    var isAlike: Bool?
 }
 
 /// The frame of a photo's own video that is better than the photo.
@@ -35,6 +37,8 @@ struct DarkroomStore {
         /// Those that Photos was asking about, by suggestion. If the app was stopped there, the answer isn't known.
         var asking: [String: Set<String>]?
         var alike: Alike?
+        /// Suggestions that the user asked for a photo of, or took back out of the bin. They are shown whatever they look like.
+        var wanted: Set<String>?
     }
 
     /// How far apart Apple's descriptions of two pictures are when the pictures count as different. A new system may describe them in a new way.
@@ -156,6 +160,13 @@ struct DarkroomStore {
         var warned = notes.warned ?? [:]
         warned[suggestion, default: []].formUnion(photos)
         notes.warned = warned
+        try saveNotes()
+    }
+
+    func isWanted(_ suggestion: String) -> Bool { notes.wanted?.contains(suggestion) ?? false }
+
+    mutating func markWanted(_ suggestion: String) throws {
+        notes.wanted = (notes.wanted ?? []).union([suggestion])
         try saveNotes()
     }
 
