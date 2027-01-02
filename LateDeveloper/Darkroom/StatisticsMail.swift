@@ -1,14 +1,19 @@
 import Foundation
 import Rules
 
-/// Sends a report, and nothing else. This is the only place where the app itself uses the network.
+/// Sends a report, such as the statistics or an error, and nothing else. This is the only place where the app itself uses the network.
 struct StatisticsMail: Sendable {
+    /// For the anonymous statistics.
+    static var toUs: StatisticsMail? { at("statistics") }
+    /// For an error the user has chosen to send.
+    static var errors: StatisticsMail? { at("error") }
+
     /// Nil in a debug build and in tests, so they never send anything.
-    static var toUs: StatisticsMail? {
+    private static func at(_ place: String) -> StatisticsMail? {
         #if DEBUG
         nil
         #else
-        URL(string: "https://latedeveloper.dk/statistics").map { StatisticsMail(address: $0) }
+        URL(string: "https://latedeveloper.dk/\(place)").map { StatisticsMail(address: $0) }
         #endif
     }
 
@@ -54,11 +59,6 @@ extension Darkroom {
     func sendStatistics(rightAway: Bool = false) async {
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         guard let mail = StatisticsMail.toUs, let version = name.flatMap(StatisticsMail.version) else { return }
-        #if os(macOS)
-        let platform = Report.Platform.mac
-        #else
-        let platform = await Here.isPad ? Report.Platform.ipad : .iphone
-        #endif
-        try? await sendStatistics(from: platform, app: version, rightAway: rightAway) { await mail.send($0) }
+        try? await sendStatistics(from: await Here.platform, app: version, rightAway: rightAway) { await mail.send($0) }
     }
 }

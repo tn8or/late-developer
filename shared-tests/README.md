@@ -23,6 +23,7 @@ Both apps check these files: the Swift package (`LateDeveloperKit/Tests`) and th
 | `buffer.json` | What may happen to a suggestion, and when, and what a decision teaches the app |
 | `telling.json` | When to notify, and the line of text in English (`text`) and Danish (`danish`) |
 | `people.json` | Which group a face or an animal belongs to, what the user's names and corrections do, who a series is "with", and who to ask about before a find is shown |
+| `errors.json` | The exact report when someone sends an error, and what its text may hold. The website checks what it accepts against the same reports |
 | `statistics.json` | What the anonymous statistics count, when to ask and send, and the exact report. The website checks what it accepts against the same reports |
 
 ## Writing cases

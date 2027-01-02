@@ -49,6 +49,8 @@ struct WakeEntry: Codable, Identifiable, Equatable {
     var lastBeat: Date
     var outcome: WakeOutcome
     var detail: String?
+    /// Only what went wrong, if anything did, which the user can send to the developer. It never says which photos, where or who.
+    var problem: String?
     var startState: PhoneState
     var endState: PhoneState
     /// Time we were really running. iOS can freeze the process mid-run, and that does not count.

@@ -55,7 +55,7 @@ struct StatisticsMailTests {
         #expect(await !mail.send(report))
     }
 
-    @Test func aDebugBuildHasNowhereToSend() { #expect(StatisticsMail.toUs == nil) }
+    @Test func aDebugBuildHasNowhereToSend() { #expect(StatisticsMail.toUs == nil && StatisticsMail.errors == nil) }
 
     @Test func onlyTheNumbersOfTheVersionAreSent() {
         #expect(StatisticsMail.version("0.1") == "0.1")

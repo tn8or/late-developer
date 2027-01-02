@@ -12,9 +12,11 @@ port=${SMOKE_PORT:-8787}
 base="http://127.0.0.1:$port"
 log=$(mktemp); body=$(mktemp)
 
-# An empty database each time, so the totals can be checked.
+# Empty databases each time, so what ends up in them can be checked.
 state=$(mktemp -d)
-wrangler d1 migrations apply STATISTICS --local --persist-to "$state" >"$log" 2>&1 || { cat "$log"; exit 1; }
+for database in STATISTICS ERRORS; do
+  wrangler d1 migrations apply $database --local --persist-to "$state" >"$log" 2>&1 || { cat "$log"; exit 1; }
+done
 wrangler dev --persist-to "$state" --ip 127.0.0.1 --port "$port" --show-interactive-dev-session=false >"$log" 2>&1 &
 pid=$!
 trap 'pkill -P $pid 2>/dev/null || true; kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true; echo "--- wrangler dev log"; cat "$log"' EXIT
@@ -100,6 +102,9 @@ fi
 
 echo "Anonymous statistics ..."
 node scripts/statistics-test.mjs "$base" "$state"
+
+echo "Errors people send ..."
+node scripts/errors-test.mjs "$base" "$state"
 
 echo "www redirects to the apex, and the front page picks a language ..."
 node --input-type=module - <<'JS'

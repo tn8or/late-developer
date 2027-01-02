@@ -48,6 +48,8 @@ private struct SampleView: View {
                 PeopleView(people: people, model: model)
             } else if screen == "howFar", let model {
                 HowFarView(model: model)
+            } else if screen == "error", let problem = WakeLog.sample.newestProblem {
+                ErrorReportView(entry: problem)
             } else if screen == "statistics", let model {
                 StatisticsView(model: model)
             } else if let model {
@@ -57,7 +59,7 @@ private struct SampleView: View {
             }
         }
         .task {
-            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasPrefix("people") ? 12 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : screen == "drying" ? 3 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen.hasPrefix("question") ? 9 : 0, hasJustShown: screen == "drying")
+            let library = SampleLibrary(count: screen == "nothing" ? 0 : screen.hasPrefix("people") ? 12 : screen.hasSuffix("LongSeries") ? 24 : screen.hasSuffix("Series") ? 5 : screen == "drying" ? 3 : 1, isSlow: ["working", "libraryShape"].contains(screen), isTilted: screen == "lookCropped", decided: screen.hasPrefix("question") ? 9 : 0, hasJustShown: screen == "drying", isFull: screen == "stuck")
             let access: PHAuthorizationStatus = switch screen {
             case "welcome": .notDetermined
             case "refused": .denied
@@ -69,14 +71,14 @@ private struct SampleView: View {
             // "question" is about the statistics, and the others are named like "questionPeople".
             let wanted = screen == "question" ? .statistics : Setting.allCases.first { screen == "question\($0.rawValue.capitalized)" }
             if let wanted { for before in Setting.allCases.prefix(while: { $0 != wanted }) { before.settle(in: defaults) } }
-            let model = DarkroomModel(darkroom: darkroom, defaults: defaults, requestNotifications: {}, access: { access })
+            let model = DarkroomModel(darkroom: darkroom, log: screen == "stuck" ? .sample : nil, defaults: defaults, requestNotifications: {}, access: { access })
             // Before the screen is there, because that starts the work.
             if screen == "lookNamesSeries", let people = model.people {
                 await people.showSample("people", darkroom)
                 people.close()
             }
             self.model = model
-            if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar"].contains(screen) { return }
+            if ["welcome", "refused", "working", "nothing", "drying", "found", "foundSeries", "foundLongSeries", "libraryShape", "howFar", "error"].contains(screen) { return }
 
             if screen.hasPrefix("people") { return await model.people?.showSample(screen, darkroom) ?? () }
             if screen == "statistics" { await model.allowStatistics(true) }
@@ -93,6 +95,7 @@ private struct SampleView: View {
                 if screen == "doneSeries" { await model.judge(keep: false) }
                 await model.keepTheRest()
             case "binned": await model.judge(keep: false)
+            case "stuck": await model.judge(keep: true)
             case "more", "statistics", _ where screen.hasPrefix("question"):
                 await model.judge(keep: false)
                 await model.close()
@@ -157,6 +160,8 @@ private struct SampleLibrary: PhotoLibrary {
     var decided: Int
     /// Whether the user saw one some hours ago, so the next has to wait.
     var hasJustShown = false
+    /// Whether there is no room for copies.
+    var isFull = false
 
     /// With one suggestion made already, so that chance has no say in what is shown.
     func darkroom() async throws -> Darkroom {
@@ -191,7 +196,10 @@ private struct SampleLibrary: PhotoLibrary {
     }
 
     func original(of id: String, mayDownload: Bool) throws -> Data { try Picture(draw(Int(id) ?? 0, width: 1_200)).file(quality: 0.9) }
-    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) -> String? { nil }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) throws -> String? {
+        if isFull { throw CocoaError(.fileWriteOutOfSpace) }
+        return nil
+    }
     func removeCopy(_ id: String) {}
     func add(_ copy: Data, taken: Date) {}
     func stableIDs(for ids: [String]) -> [String: String] { Dictionary(uniqueKeysWithValues: ids.map { ($0, $0) }) }

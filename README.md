@@ -50,6 +50,12 @@ What differs from the iPhone is in `LateDeveloper/Mac/` and `LateDeveloper/Scree
 
 After ten decisions the app asks once if it may send numbers about its edits to latedeveloper.dk, at most once a week. They are off until you say yes. *Statistics* under *More* turns them on and off, and shows what is waiting to be sent. What they hold is decided by `Statistics.swift` in the shared rules. A debug build never sends anything, but a TestFlight build does. TestFlight builds also have a button on that page that sends what is waiting right away. It goes away when the app leaves TestFlight (LATE-72).
 
+## Send an error to the developer
+
+When something you kept couldn't be saved, the screen that says so has a button that sends the error to latedeveloper.dk. The log has the same button for the newest error. You see everything that is sent first, and nothing goes by itself.
+
+Only the newest error is sent: what the app was doing and what went wrong, with the model, the system and the app's version. It is `problem` on an entry in the log, and never says which photos, where they were taken or who is in them. Keep it that way: use `EditProblem.name(of:)` and never an error's description, which can have a file name in it. What may be sent is decided by `ErrorReport.swift` in the shared rules, and `site/README.md` says how to read what has arrived. A debug build never sends anything.
+
 ## Languages
 
 The app is in Danish when the iPhone or Mac is, or when Danish is chosen for the app in Settings. Otherwise it is in English.

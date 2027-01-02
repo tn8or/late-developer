@@ -6,6 +6,7 @@ struct DoneScreen: View {
     let model: DarkroomModel
     /// Photos has been asking for a while, so the user may not have seen it.
     @State private var hasAskedLong = false
+    @State private var problem: WakeEntry?
 
     private var kept: Int { model.verdicts.keep.count }
     private var binned: Int { model.verdicts.binned }
@@ -25,7 +26,11 @@ struct DoneScreen: View {
                 Button("Save copies instead") { Task { await model.takeCopies() } }.buttonStyle(BigButton(fill: .white, text: .ink))
             }
             Button("Back to the darkroom") { Task { await model.close() } }.buttonStyle(BigButton())
+            if isStuck, let newest = model.newestProblem {
+                Button("Send the error to the developer") { problem = newest }.buttonStyle(TextButton())
+            }
         }
+        .sheet(item: $problem) { ErrorReportView(entry: $0) }
         .task(id: model.editing) {
             hasAskedLong = false
             guard model.editing == .asking, (try? await Task.sleep(for: .seconds(15))) != nil else { return }

@@ -1,13 +1,13 @@
 +++
 title = "Privacy policy"
 description = "What Late Developer does with your photos and data, and what it doesn’t."
-date = 2027-01-01
+date = 2027-01-02
 type = "policy"
 slug = "privacy"
 lead = "For the Late Developer app and for this website. The app isn’t out yet, so this describes the first version."
 short = [
   "Your photos are developed on your own device. The app never uploads them.",
-  "We receive nothing from the finished app unless you agree to send anonymous statistics. They are about the edits, never the photos, and we can’t see who they come from.",
+  "We receive nothing from the finished app unless you agree to send anonymous statistics or send us an error yourself. The statistics are about the edits, never the photos, and we can’t see who they come from.",
   "The app can learn who the people and animals in your photos are, but only if you say yes. What it learns stays on your device.",
 ]
 +++
@@ -73,6 +73,15 @@ About once a week it sends the numbers, together with the app’s version and wh
 - As with all traffic on the internet, your IP address comes along when the numbers are sent. Cloudflare handles it for us in order to receive them and stop abuse. We don’t store it. The legal basis is your consent.
 - You can turn it off in the app at any time. What hasn’t been sent is then deleted at once. We can’t find and delete what has been sent, because we don’t know what came from you.
 
+## Errors you send yourself
+
+If something goes wrong, you can send us the error with a button in the app, so we can find and fix it. It only happens when you press the button yourself, and you see all of it before it is sent. Only the newest error is included, not the rest of the app’s log.
+
+- The text says what the app was doing and what went wrong, such as how many photos it got through, how long it took, and how large the photo or video was. Your device’s model and the versions of its system and the app come along with it.
+- It never includes photos, places or names, or a number that can follow you or your device.
+- The errors are kept one by one at Cloudflare in the EU, with the date they arrived, and deleted after 90 days at most. Until then we can’t find and delete yours, because we don’t know which one it is.
+- The IP address is handled in the same way as for the statistics. The legal basis is your consent.
+
 ## Test versions
 
 Test versions of the app for iPhone, iPad and Mac have an extra measurement that helps us finish it: a summary in round numbers of how your photo library is grouped, such as how many trips there are and how long they are. It is only sent when you press the button yourself, and the page in the app shows exactly what. It is not in the finished app.
@@ -87,7 +96,7 @@ If you send feedback through TestFlight, we get what you write and the screensho
 
 ## Who else gets data from the app
 
-No one gets any from us, except that Cloudflare stores the anonymous statistics and the summaries from test versions for us. The app has no ads, no tracking and no analytics tools from others, and no parts that report back to others.
+No one gets any from us, except that Cloudflare stores the anonymous statistics, the errors you send yourself and the summaries from test versions for us. The app has no ads, no tracking and no analytics tools from others, and no parts that report back to others.
 
 Apple and Google can send developers crash reports and general statistics from people who have agreed to that in their phone’s settings. These don’t contain your photos. You can turn it off in the same settings. For test versions, what is said above applies.
 
@@ -96,7 +105,7 @@ Apple and Google can send developers crash reports and general statistics from p
 - **Access to photos:** take it back at any time in your phone’s settings. The app then stops looking.
 - **Everything the app has stored:** delete the app. The photos you kept stay in your library, because they are yours.
 
-What is on your device stays until you delete it, except previews, which go when you decide or the suggestion expires. We have no copy, so there is nothing for us to delete or send you. That goes for the anonymous statistics too, where we can’t tell what is yours.
+What is on your device stays until you delete it, except previews, which go when you decide or the suggestion expires. We have no copy, so there is nothing for us to delete or send you. That goes for the anonymous statistics and the errors you have sent too, where we can’t tell what is yours.
 
 ## This website
 

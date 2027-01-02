@@ -4,9 +4,9 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**", "shared-tests/statistics.json", ".github/workflows/site.yml"]
+    paths: ["site/**", "shared-tests/statistics.json", "shared-tests/errors.json", ".github/workflows/site.yml"]
   pull_request:
-    paths: ["site/**", "shared-tests/statistics.json", ".github/workflows/site.yml"]
+    paths: ["site/**", "shared-tests/statistics.json", "shared-tests/errors.json", ".github/workflows/site.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -143,11 +143,14 @@ jobs:
           rm -rf public && mv out/staging public
           wrangler deploy --env staging --message "$SHA"
 
-      # The smoke test uses a local database. This is the only check of the real one.
-      - name: Send a report to staging
+      # The smoke test uses local databases. This is the only check of the real ones.
+      - name: Send a report and an error to staging
         run: |
-          node -e 'console.log(JSON.stringify(require("../shared-tests/statistics.json").reports[0]))' >"$RUNNER_TEMP/report.json"
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --fail \
-            -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/report.json" "${STAGING_URL}statistics")
-          echo "Staging answered $code"
-          [ "$code" = 204 ]
+          for kind in statistics error; do
+            file=statistics.json; [ $kind = error ] && file=errors.json
+            FILE=$file node -e 'console.log(JSON.stringify(require(`../shared-tests/${process.env.FILE}`).reports[0]))' >"$RUNNER_TEMP/report.json"
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --fail \
+              -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/report.json" "${STAGING_URL}$kind")
+            echo "Staging answered $code to $kind"
+            [ "$code" = 204 ]
+          done
