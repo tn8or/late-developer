@@ -18,7 +18,7 @@ struct StandsStillTrial {
         var video = (1920, 1440), still = (4032, 3024), turn = 1, seconds = 3.0, sound = 3.0
         var hevc = true, hdr = false, notes = false, start = 0.0
         var recipe = Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 1, height: 0.75, angle: 0))
-        var developed: (Int, Int)? = nil
+        var aux = 0, lpcm = false, notesUntil = 100.0
     }
 
     static func crop(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ angle: Double = 0) -> Recipe {
@@ -28,29 +28,17 @@ struct StandsStillTrial {
     @Test func all() async throws {
         let whole = Recipe(balance: .none, style: .none)
         var moment = Self.crop(0, 0, 1, 0.75); moment.moment = 1.2
+        let (v, t) = ((640, 480), 1.8)
         let kinds: [Kind] = [
-            Kind(name: "h264 small", video: (640, 480), hevc: false),
-            Kind(name: "h264", hevc: false),
-            Kind(name: "hevc"),
-            Kind(name: "hevc whole", recipe: whole),
-            Kind(name: "hevc hdr", hdr: true),
-            Kind(name: "hevc hdr notes", hdr: true, notes: true),
-            Kind(name: "notes", notes: true),
-            Kind(name: "lying", turn: 0),
-            Kind(name: "upside down", turn: 2),
-            Kind(name: "other way", turn: 3),
-            Kind(name: "tilted", recipe: Self.crop(0.03, 0.04, 0.9, 0.9, 1.7)),
-            Kind(name: "close", recipe: Self.crop(0.31, 0.27, 0.37, 0.333, -2.3)),
-            Kind(name: "very close", recipe: Self.crop(0.4, 0.4, 0.15, 0.15)),
-            Kind(name: "another moment", recipe: moment),
-            Kind(name: "long sound", sound: 3.4),
-            Kind(name: "short sound", sound: 1.5),
-            Kind(name: "no sound", sound: 0),
-            Kind(name: "late start", start: 0.2),
-            Kind(name: "48 megapixels", still: (8064, 6048)),
-            Kind(name: "1440", video: (1440, 1080)),
-            Kind(name: "1308", video: (1308, 980), hdr: true, notes: true),
+            Kind(name: "plain", video: v, seconds: t, sound: t),
+            Kind(name: "lpcm", video: v, seconds: t, sound: t, lpcm: true),
+            Kind(name: "aux 1", video: v, seconds: t, sound: t, aux: 1),
+            Kind(name: "aux 4", video: v, seconds: t, sound: t, aux: 4),
+            Kind(name: "notes end early", video: v, seconds: t, sound: t, notes: true, notesUntil: 0.6),
+            Kind(name: "aux 4 lpcm notes", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6),
+            Kind(name: "like the real ones", still: (5712, 4284), seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6),
         ]
+        _ = moment; _ = whole
         for kind in kinds {
             let clock = ContinuousClock()
             do {
@@ -66,6 +54,60 @@ struct StandsStillTrial {
             } catch { print("➜ \(kind.name): not made, \(error)") }
         }
     }
+
+    /// What gets round it?
+    @Test(arguments: ["identity", "silent", "half volume", "own video"]) func rescue(_ way: String) async throws {
+        let kind = Kind(name: way, video: (640, 480), seconds: 1.8, sound: 1.8, notes: true, aux: 4, lpcm: true, notesUntil: 0.6)
+        let (id, photo) = try await add(kind), asset = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
+        nonisolated(unsafe) let input: PHContentEditingInput = try await withCheckedThrowingContinuation { done in
+            asset.requestContentEditingInput(with: nil) { input, _ in
+                guard let input else { return done.resume(throwing: PhotoLibraryError.unreadable) }
+                nonisolated(unsafe) let input2 = input
+                done.resume(returning: input2)
+            }
+        }
+        let output = PHContentEditingOutput(contentEditingInput: input)
+        output.adjustmentData = PHAdjustmentData(formatIdentifier: "trial", formatVersion: "1", data: Data("x".utf8))
+        print("➜ \(way): types \(output.supportedRenderedContentTypes.map(\.identifier))")
+        let start = ContinuousClock.now
+        var answer = "-"
+        if way == "own video" {
+            let video = try await ApplePhotos.video(of: id, mayDownload: false)
+            try FileManager.default.copyItem(at: photo, to: output.renderedContentURL(for: .heic))
+            do {
+                let url = try output.renderedContentURL(for: .quickTimeMovie)
+                print("➜ own video goes to \(url.lastPathComponent)")
+                try await LiveVideo.develop(video, Recipe(balance: .none, style: .none), to: url)
+                answer = "written"
+            } catch { answer = "\(error)" }
+        } else {
+            let live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input))
+            let count = Mutex(0)
+            live.frameProcessor = { frame, _ in count.withLock { $0 += 1 }; return frame.image }
+            if way == "silent" { live.audioVolume = 0 }
+            if way == "half volume" { live.audioVolume = 0.5 }
+            answer = await withCheckedContinuation { continuation in
+                let once = Once(continuation)
+                live.saveLivePhoto(to: output, options: nil) { ok, error in once.resume("\(ok) \(String(describing: error))") }
+                Task { try? await Task.sleep(for: .seconds(25)); once.resume("STOOD STILL") }
+            }
+            answer += " \(count.withLock { $0 }) frames"
+        }
+        print("➜ \(way): \(answer) in \(ContinuousClock.now - start)")
+        let folder = output.renderedContentURL.deletingLastPathComponent()
+        for file in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? [] {
+            print("➜ \(way): file .\(file.pathExtension) \((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)")
+        }
+        if answer.contains("STOOD") { return }
+        nonisolated(unsafe) let ready = output
+        do {
+            try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).contentEditingOutput = ready }
+            let after = try #require(PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject)
+            print("➜ \(way): live \(after.mediaSubtypes.contains(.photoLive)), \(PHAssetResource.assetResources(for: after).map(\.type.rawValue))")
+        } catch { print("➜ \(way): not changed, \(error)") }
+    }
+
+    private func LateDeveloper_kind(_ file: URL) async -> String { await LateDeveloper.kind(ofVideo: file) }
 
     private func add(_ kind: Kind) async throws -> (String, URL) {
         let name = UUID().uuidString, video = try await make(kind, name)
@@ -127,9 +169,24 @@ struct StandsStillTrial {
             kCVPixelBufferPixelFormatTypeKey as String: pixels, kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
         ])
         writer.add(video)
-        let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: [
-            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1,
-        ])
+        // Written as ordinary video, and renamed below.
+        var extra: [(AVAssetWriterInput, AVAssetWriterInputPixelBufferAdaptor)] = []
+        for _ in 0..<kind.aux {
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: 320, AVVideoHeightKey: 240,
+            ])
+            input.transform = video.transform
+            input.marksOutputTrackAsEnabled = false
+            extra.append((input, AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 320,
+                kCVPixelBufferHeightKey as String: 240,
+            ])))
+            writer.add(input)
+        }
+        let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: kind.lpcm ? [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+        ] : [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1])
         if kind.sound > 0 { writer.add(sound) }
         let still = try metadata("mdta/com.apple.quicktime.still-image-time", kCMMetadataBaseDataType_SInt8 as String)
         let each = try metadata("mdta/com.apple.quicktime.live-photo-info", kCMMetadataBaseDataType_RawData as String)
@@ -165,14 +222,33 @@ struct StandsStillTrial {
             CVPixelBufferPoolCreatePixelBuffer(nil, try #require(frames.pixelBufferPool), &buffer)
             drawing.render(CIImage(cgImage: try #require(draw(width, height, number))), to: try #require(buffer))
             #expect(frames.append(buffer!, withPresentationTime: CMTime(seconds: time, preferredTimescale: 600)))
-            if let marks, each.isReadyForMoreMediaData {
+            for (input, adaptor) in extra {
+                var tries = 0
+                while !input.isReadyForMoreMediaData, writer.status == .writing, tries < 2_000 { try await Task.sleep(for: .milliseconds(5)); tries += 1 }
+                var small: CVPixelBuffer?
+                CVPixelBufferPoolCreatePixelBuffer(nil, try #require(adaptor.pixelBufferPool), &small)
+                drawing.render(CIImage(cgImage: try #require(draw(320, 240, number))), to: try #require(small))
+                #expect(adaptor.append(small!, withPresentationTime: CMTime(seconds: time, preferredTimescale: 600)))
+            }
+            if let marks, time < kind.notesUntil, each.isReadyForMoreMediaData {
                 marks.append(group("mdta/com.apple.quicktime.live-photo-info", kCMMetadataBaseDataType_RawData as String, Data(repeating: 3, count: 96) as NSData, time))
             }
         }
         video.markAsFinished()
+        for (input, _) in extra { input.markAsFinished() }
         if kind.notes { each.markAsFinished() }
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? PhotoLibraryError.notSaved }
+        if kind.aux > 0 {
+            var data = try Data(contentsOf: file), from = data.startIndex, number = 0
+            while let found = data.range(of: Data("mhlrvide".utf8), in: from..<data.endIndex) {
+                if number > 0 { data.replaceSubrange(found, with: Data("mhlrauxv".utf8)) }
+                number += 1
+                from = found.upperBound
+            }
+            try data.write(to: file)
+        }
+        print("➜ made \(await LateDeveloper_kind(file))")
         return file
     }
 

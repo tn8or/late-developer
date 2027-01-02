@@ -21,7 +21,7 @@ jobs:
             -destination "$DESTINATION" -derivedDataPath build -quiet \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
       - name: The other tests first, as in CI
-        run: ci/run-tests.sh 200 DarkroomTests || true
+        run: ci/run-tests.sh 60 LiveVideoTests || true
       - name: Is the question pressed away
         run: |
           ci/allow-photos.sh &
