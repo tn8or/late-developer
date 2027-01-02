@@ -178,29 +178,6 @@ struct StandsStillTrial {
             print("➜ 1 \(await commit(asset, out)) \(await look(id))")
         } catch { print("➜ 1 \(error)") }
 
-        do {   // 2. with nothing to do for each frame, and after showing it first
-            let (_, _, input) = try await ask(aux("on") { $0.auxOn = true })
-            for way in ["no processor", "prepared first"] {
-                let out = output(input), live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input))
-                if way == "prepared first" {
-                    live.frameProcessor = { frame, _ in frame.image }
-                    let shown: String = await withCheckedContinuation { continuation in
-                        let once = Once(continuation)
-                        live.prepareLivePhotoForPlayback(withTargetSize: CGSize(width: 400, height: 400), options: nil) { photo, error in once.resume("\(photo != nil) \(String(describing: error))") }
-                        Task { try? await Task.sleep(for: .seconds(12)); once.resume("never") }
-                    }
-                    print("➜ 2 shown \(shown)")
-                }
-                let answer: String = await withCheckedContinuation { continuation in
-                    let once = Once(continuation)
-                    live.saveLivePhoto(to: out, options: nil) { ok, error in once.resume("\(ok) \(String(describing: error))") }
-                    Task { try? await Task.sleep(for: .seconds(12)); once.resume("STOOD STILL") }
-                }
-                print("➜ 2 \(way): \(answer) \(list(out))")
-                live.cancel()
-            }
-        } catch { print("➜ 2 \(error)") }
-
         do {   // 3. only the photo
             let (id, asset, input) = try await ask(aux("on") { $0.auxOn = true }), out = output(input)
             try still(try #require(input.fullSizeImageURL), recipe, out, id: nil)
@@ -229,6 +206,29 @@ struct StandsStillTrial {
                 print("➜ 4 \(way): \(await commit(asset, out)) \(await look(id))")
             } catch { print("➜ 4 \(way): \(error)") }
         }
+
+        do {   // 2. with nothing to do for each frame, and after showing it first
+            let (_, _, input) = try await ask(aux("on") { $0.auxOn = true })
+            for way in ["prepared first"] {
+                let out = output(input), live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input))
+                if way == "prepared first" {
+                    live.frameProcessor = { frame, _ in frame.image }
+                    let shown: String = await withCheckedContinuation { continuation in
+                        let once = Once(continuation)
+                        live.prepareLivePhotoForPlayback(withTargetSize: CGSize(width: 400, height: 400), options: nil) { photo, error in once.resume("\(photo != nil) \(String(describing: error))") }
+                        Task { try? await Task.sleep(for: .seconds(12)); once.resume("never") }
+                    }
+                    print("➜ 2 shown \(shown)")
+                }
+                let answer: String = await withCheckedContinuation { continuation in
+                    let once = Once(continuation)
+                    live.saveLivePhoto(to: out, options: nil) { ok, error in once.resume("\(ok) \(String(describing: error))") }
+                    Task { try? await Task.sleep(for: .seconds(12)); once.resume("STOOD STILL") }
+                }
+                print("➜ 2 \(way): \(answer) \(list(out))")
+                live.cancel()
+            }
+        } catch { print("➜ 2 \(error)") }
     }
 
     private func save(_ input: PHContentEditingInput, _ volume: Float, _ given: PHContentEditingOutput? = nil) async throws -> String {
