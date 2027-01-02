@@ -84,6 +84,8 @@ actor Darkroom {
     private var copyInstead: [String: CopyReason] = [:]
     /// Why photos couldn't be made into edits in this round, for the log.
     private var editProblems: Set<String> = []
+    /// Only those of the series he is at, or was at last.
+    private var problemsWithThese: Set<String> = []
     private var editing: Task<Set<String>, any Error>?
     private var tellAboutEdit: @Sendable (String, Editing?) async -> Void = { _, _ in }
     /// As it was when this round began.
@@ -349,7 +351,7 @@ actor Darkroom {
             removed > 0 ? "removed \(removed) whose photos are gone" : nil,
             others == 0 ? nil : "\(others) photos failed",
             unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
-            editProblems.isEmpty ? nil : "not edited: " + editAccount,
+            editProblems.isEmpty ? nil : "not edited: " + editProblems.sorted().joined(separator: ", "),
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
         ].compactMap { $0 }.joined(separator: "; ")
     }
@@ -1133,8 +1135,8 @@ actor Darkroom {
     /// Until this says that the user is there to answer Photos, no original is edited. It goes for a round that is going on too.
     func photosMayAsk(_ mayAsk: @escaping @Sendable () async -> Bool) { self.mayAsk = mayAsk }
 
-    /// Why some of the originals couldn't be edited in this round. Empty if all went well.
-    var editAccount: String { editProblems.sorted().joined(separator: ", ") }
+    /// Why some of the originals couldn't be edited, in the series he is at or was at last. Empty if all went well.
+    var editAccount: String { problemsWithThese.sorted().joined(separator: ", ") }
 
     /// How many originals Photos showed as edited, of those it was given last. Nil if it was given none.
     private(set) var editsSeen: String?
@@ -1186,6 +1188,7 @@ actor Darkroom {
 
     private func makeAndEdit(_ photos: [SuggestedPhoto], in suggestion: Suggestion) async throws {
         editsSeen = nil
+        problemsWithThese = []
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -1249,7 +1252,10 @@ actor Darkroom {
         try noteIfAllSaved(suggestion.id)
     }
 
-    private func note(_ problem: String) { editProblems.insert(problem) }
+    private func note(_ problem: String) {
+        editProblems.insert(problem)
+        problemsWithThese.insert(problem)
+    }
 
     private func noteIfAllSaved(_ id: String) throws {
         // It may have been decided while the copy was made.

@@ -165,6 +165,15 @@ extension ApplePhotosTests {
         for photo in photos { #expect(try ApplePhotos.hasOwnEdit(asset(photo.id))) }
     }
 
+    /// What the log says about a video that stood still.
+    @Test func theLogSaysWhatKindOfVideoItIs() async throws {
+        let (id, _, _) = try await addLivePhoto(isOnItsSide: true)
+        let file = try await ApplePhotos.video(of: id, mayDownload: false)
+        let text = await kind(ofVideo: file)
+        #expect(text.contains("vide avc1 320x240") && text.contains("soun") && text.contains("meta"), "\(text)")
+        #expect(await kind(ofVideo: URL.temporaryDirectory.appending(path: "none.mov")) == "unreadable")
+    }
+
     /// "Hold the camera still" may use a frame of the video instead of the photo.
     @Test func aLivePhotoEditedToAnotherMomentStaysOne() async throws {
         let (id, photo, video) = try await addLivePhoto(isOnItsSide: true)

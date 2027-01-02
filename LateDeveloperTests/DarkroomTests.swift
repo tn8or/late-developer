@@ -1135,6 +1135,7 @@ struct DarkroomTests {
         await darkroom.photosMayAsk { true }
         let account = await darkroom.work()
         #expect(account.contains("not edited: notLive"))
+        #expect(await darkroom.editAccount == "notLive")
         #expect(await library.asked.isEmpty)
         #expect(await library.saved.isEmpty)
         #expect(await darkroom.copies(of: trip.id).failed == Set(trip.photos.map(\.photo)), "the screen can say so")

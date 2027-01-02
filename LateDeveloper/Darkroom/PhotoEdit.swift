@@ -161,14 +161,23 @@ extension ApplePhotos {
     }
 
     private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, _ format: String, mayDownload: Bool) async throws -> Ready {
+        // Fetched first, since Photos may hand over a Live Photo whose video is still in iCloud.
+        let isLive = asset.mediaSubtypes.contains(.photoLive)
+        let movie = isLive ? try? await video(of: asset.localIdentifier, mayDownload: mayDownload) : nil
+        defer { if let movie { try? FileManager.default.removeItem(at: movie) } }
         let answer = await input(for: asset, mayDownload: mayDownload)
         guard let input = answer.input else { throw EditProblem("Photos didn't hand over the original", answer.problem) }
         let output = PHContentEditingOutput(contentEditingInput: input)
         output.adjustmentData = PHAdjustmentData(formatIdentifier: format, formatVersion: "1", data: Data("developed".utf8))
-        if asset.mediaSubtypes.contains(.photoLive) {
+        if isLive {
             // Better not at all than to make a still of a Live Photo.
             guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw EditProblem("not taken for a Live Photo") }
-            try await develop(live, photo, to: output)
+            do {
+                try await develop(live, photo, to: output)
+            } catch let problem as EditProblem {
+                let video = if let movie { await kind(ofVideo: movie) } else { "couldn't be fetched" }
+                throw EditProblem("\(problem.text), video \(video)")
+            }
         } else {
             try FileManager.default.copyItem(at: photo.file, to: output.renderedContentURL(for: .heic))
         }
