@@ -12,6 +12,8 @@ enum Setting: String, CaseIterable, Sendable {
     case login
     /// The anonymous statistics.
     case statistics
+    /// Fetching photos from iCloud on mobile data too.
+    case mobileData
 
     private static let key = "settledSettings", askedKey = "askedAboutSettings"
 

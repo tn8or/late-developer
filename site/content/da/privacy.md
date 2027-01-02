@@ -35,7 +35,7 @@ Når du gemmer et billede, lægges en kopi i dit fotobibliotek med originalens d
 
 På iPhone, iPad og Mac kan du vælge at få originalen rettet i stedet. Det er slået fra, til du selv slår det til. Apple spørger dig måske, før et billede bliver ændret. Fotos beholder originalen, så du kan få den tilbage. Har du selv redigeret billedet, kan din egen redigering ikke hentes frem igen, og det advarer appen om først. Bruger du iCloud-billeder, kommer rettelsen også med på dine andre enheder.
 
-Ligger et billede kun i iCloud, henter din telefon det hos Apple, når det skal bruges. Det foregår mellem din telefon og Apple.
+Ligger et billede kun i iCloud, henter din enhed det hos Apple, når det skal bruges. Appen henter også selv op til 200 om dagen, så de gamle billeder kan komme med. Det sker kun, når enheden får strøm, og kun på wi-fi, medmindre du selv giver lov til mobildata. Det foregår mellem din enhed og Apple.
 
 Opskrifter og valg kan være med i telefonens egen sikkerhedskopi, hvis du har en. Eksempelbilleder, delte billeder og notater om de enkelte billeder er ikke med.
 

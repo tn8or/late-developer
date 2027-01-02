@@ -35,7 +35,7 @@ When you keep a photo, a copy is saved in your photo library with the original�
 
 On an iPhone, iPad or Mac you can choose to have the original edited instead. It is off until you turn it on. Apple may ask you before a photo is changed. Photos keeps the original, so you can bring it back. If you have edited the photo yourself, that edit can’t be brought back, and the app warns you first. With iCloud Photos the edit goes to your other devices too.
 
-If a photo is only in iCloud, your phone fetches it from Apple when it’s needed. That is between your phone and Apple.
+If a photo is only in iCloud, your device fetches it from Apple when it’s needed. The app also fetches up to 200 a day by itself, so the old photos get their turn. It only does so while the device is on power, and only on Wi-Fi unless you allow mobile data yourself. That is between your device and Apple.
 
 Recipes and choices may be part of your phone’s own backup, if you have one. Previews, shared photos and the notes on each photo are left out.
 
