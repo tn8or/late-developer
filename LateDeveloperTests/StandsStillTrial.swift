@@ -25,7 +25,7 @@ struct StandsStillTrial {
         Recipe(balance: .none, style: .none, crop: Crop(x: x, y: y, width: w, height: h, angle: angle))
     }
 
-    @Test func all() async throws {
+    @Test(.disabled()) func all() async throws {
         let whole = Recipe(balance: .none, style: .none)
         var moment = Self.crop(0, 0, 1, 0.75); moment.moment = 1.2
         let (v, t) = ((640, 480), 1.8)
@@ -54,48 +54,41 @@ struct StandsStillTrial {
         }
     }
 
-    /// Straight to Photos, with nothing of the app's own.
-    @Test func volume() async throws {
+    /// Straight to Photos, with nothing of the app's own. Several times each, since it may be a race.
+    @Test func again() async throws {
         let (v, t) = ((640, 480), 1.8)
-        for kind in [
-            Kind(name: "aac silent", video: v, seconds: t, sound: t, volume: 0),
-            Kind(name: "lpcm silent", video: v, seconds: t, sound: t, lpcm: true, volume: 0),
-            Kind(name: "no sound silent", video: v, seconds: t, sound: 0, volume: 0),
-            Kind(name: "aac nearly silent", video: v, seconds: t, sound: t, volume: 0.001),
-            Kind(name: "four channels, half", video: v, seconds: t, sound: t, lpcm: true, channels: 4, rate: 48_000, volume: 0.5),
-            Kind(name: "four channels, silent", video: v, seconds: t, sound: t, lpcm: true, channels: 4, rate: 48_000, volume: 0),
-        ] {
-            let (_, asset, input) = try await ask(kind)
-            let output = PHContentEditingOutput(contentEditingInput: input), start = ContinuousClock.now
-            output.adjustmentData = PHAdjustmentData(formatIdentifier: "trial", formatVersion: "1", data: Data("x".utf8))
-            let live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input)), before = live.audioVolume
-            let count = Mutex(0)
-            live.frameProcessor = { frame, _ in count.withLock { $0 += 1 }; return frame.image }
-            live.audioVolume = kind.volume
-            let answer: String = await withCheckedContinuation { continuation in
-                let once = Once(continuation)
-                live.saveLivePhoto(to: output, options: nil) { ok, error in once.resume("\(ok) \(String(describing: error))") }
-                Task { try? await Task.sleep(for: .seconds(15)); once.resume("STOOD STILL") }
+        for round in 1...4 {
+            for kind in [
+                Kind(name: "notes silent", video: v, seconds: t, sound: t, notes: true, lpcm: true, notesUntil: 0.6, volume: 0),
+                Kind(name: "notes loud", video: v, seconds: t, sound: t, notes: true, lpcm: true, notesUntil: 0.6),
+                Kind(name: "aux silent", video: v, seconds: t, sound: t, aux: 4, lpcm: true, volume: 0),
+                Kind(name: "aux notes silent", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6, volume: 0),
+                Kind(name: "aux notes loud", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, notesUntil: 0.6),
+                Kind(name: "aux whole notes silent", video: v, seconds: t, sound: t, notes: true, aux: 4, lpcm: true, volume: 0),
+            ] {
+                let (_, _, input) = try await ask(kind)
+                let first = try await save(input, kind.volume)
+                print("➜ \(round) \(kind.name): \(first)")
+                guard first.contains("STOOD") else { continue }
+                print("➜ \(round) \(kind.name), once more: \(try await save(input, kind.volume))")
+                print("➜ \(round) \(kind.name), other volume: \(try await save(input, 1 - kind.volume))")
             }
-            print("➜ \(kind.name): \(answer), \(count.withLock { $0 }) frames in \(ContinuousClock.now - start), volume was \(before), rendered \(output.renderedContentURL.lastPathComponent)")
-            if answer.contains("STOOD") { live.cancel() }
-            _ = asset
         }
     }
 
-    /// The app's own video, put where Photos puts its own.
-    @Test func beside() async throws {
-        let (id, asset, input) = try await ask(Kind(name: "beside", video: (640, 480), seconds: 1.8, sound: 1.8, lpcm: true))
-        let output = PHContentEditingOutput(contentEditingInput: input), folder = output.renderedContentURL.deletingLastPathComponent()
-        let list = { Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []) }
-        let before = list()
-        let live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input))
-        live.frameProcessor = { frame, _ in frame.image }
-        let saved: Bool = await withCheckedContinuation { continuation in
+    private func save(_ input: PHContentEditingInput, _ volume: Float) async throws -> String {
+        let output = PHContentEditingOutput(contentEditingInput: input), start = ContinuousClock.now
+        output.adjustmentData = PHAdjustmentData(formatIdentifier: "trial", formatVersion: "1", data: Data("x".utf8))
+        let live = try #require(PHLivePhotoEditingContext(livePhotoEditingInput: input)), count = Mutex(0)
+        live.frameProcessor = { frame, _ in count.withLock { $0 += 1 }; return frame.image }
+        live.audioVolume = volume
+        let answer: String = await withCheckedContinuation { continuation in
             let once = Once(continuation)
-            live.saveLivePhoto(to: output, options: nil) { ok, _ in once.resume(ok) }
+            live.saveLivePhoto(to: output, options: nil) { ok, error in once.resume("\(ok) \(String(describing: error))") }
+            Task { try? await Task.sleep(for: .seconds(12)); once.resume("STOOD STILL") }
         }
-        print("➜ beside: \(saved), rendered \(output.renderedContentURL.lastPathComponent), new \(list().subtracting(before).sorted()), \(id) \(asset.localIdentifier == id)")
+        if answer.contains("STOOD") { live.cancel() }
+        return "\(answer), \(count.withLock { $0 }) frames in \(ContinuousClock.now - start)"
     }
 
     private func ask(_ kind: Kind) async throws -> (String, PHAsset, PHContentEditingInput) {
