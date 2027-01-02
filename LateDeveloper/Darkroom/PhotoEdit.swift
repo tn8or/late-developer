@@ -221,7 +221,7 @@ extension ApplePhotos {
                 once.resume(isSaved ? nil : EditProblem("the Live Photo wasn't saved", error))
             }
             Task {
-                await movement.standsStill(for: .seconds(60))
+                await movement.standsStill(for: .seconds(12))
                 let (frames, photos, last) = seen.withLock { $0 }
                 once.resume(EditProblem(String(
                     format: "the Live Photo stood still after %d frames, %.1f of %.1f s, photo %d times, %@%@",

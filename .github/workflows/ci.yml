@@ -1,100 +1,11 @@
-name: CI
+name: Trial
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [LATE-183-try]
 permissions:
   contents: read
-concurrency:
-  group: ci-${{ github.ref }}
-  # On main a started run finishes, so the next one only has to test what came after it.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Whether this change touches the app. A change to only the website,
-  # Android or the docs skips the iPhone job. The run still passes, so ci/wait-for-ci.sh
-  # (TestFlight) sees a green run for every commit on main.
-  # Rules: ci/changes.py.
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-    outputs:
-      app: ${{ steps.diff.outputs.app }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # History without file contents: enough to list changed paths.
-          fetch-depth: 0
-          filter: blob:none
-      - name: List changed files
-        id: diff
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            # The PR's merge commit: its first parent is the base branch,
-            # so this is exactly what the PR changes.
-            BASE=HEAD^1
-          else
-            # The last commit on main that passed, not just the one before:
-            # an app change whose run failed or was cancelled still counts.
-            BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
-              --jq '.workflow_runs[0].head_sha // empty')
-          fi
-          : > /tmp/changed.txt
-          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            git diff --no-renames --name-only "$BASE" HEAD | tee /tmp/changed.txt
-          fi
-          python3 ci/changes.py < /tmp/changed.txt >> "$GITHUB_OUTPUT"
-
-  # The iPhone app. Its tests are not here, because TestFlight waits for this workflow, and GitHub's Macs are too
-  # small for the simulator: now and then the whole Mac freezes. They run in iphone-tests.yml on a Mac of the
-  # project's own, and the same tests run on the Mac below.
-  build:
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select newest stable Xcode
-        uses: ./.github/actions/select-xcode
-      - name: Build for iPhone
-        run: |
-          xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-      - name: Check what TestFlight requires
-        run: |
-          plist=build/Build/Products/Release-iphoneos/LateDeveloper.app/Info.plist
-          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist"
-          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$plist")" = false
-          # Needed next to CFBundleDocumentTypes. Only for the iPhone, because macOS doesn't take it.
-          test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$plist")" = false
-          test -f "$(dirname "$plist")/PrivacyInfo.xcprivacy"
-          # An iPad app has to work every way up.
-          test "$(plutil -extract UIDeviceFamily raw "$plist")" = 2
-          test "$(plutil -extract 'UISupportedInterfaceOrientations~ipad' raw "$plist")" = 4
-      # They run in iphone-tests.yml. Here they only have to compile, which also lists the texts for the next step.
-      - name: Build the tests
-        run: |
-          xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build -quiet
-      - name: Check that every text has Danish
-        run: ci/check-danish.sh
-
-  # The same app and the same tests, straight on the Mac. Only here do ApplePhotosTests run, which use the
-  # machine's own photo library: in a simulator they often froze the whole Mac.
-  # Pictures of every screen: mac-screenshots.yml, started by hand.
   mac:
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
     runs-on: xcode-27
     timeout-minutes: 25
     env:
@@ -103,49 +14,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Select newest stable Xcode
-        uses: ./.github/actions/select-xcode
-      # Only for Intel, because the tests below are built for Apple's own chips.
-      - name: Build for the Mac
-        run: |
-          xcodebuild build -project LateDeveloper.xcodeproj -scheme LateDeveloper \
-            -configuration Release -destination 'generic/platform=macOS' ARCHS=x86_64 \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
-      - name: Check what TestFlight requires
-        run: |
-          app=build/Build/Products/Release/LateDeveloper.app/Contents
-          plutil -extract CFBundleIconName raw "$app/Info.plist"
-          plutil -extract LSApplicationCategoryType raw "$app/Info.plist"
-          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$app/Info.plist")" = false
-          test "$(plutil -extract LSSupportsOpeningDocumentsInPlace raw "$app/Info.plist")" = true
-          test -f "$app/Resources/BagelFatOne-Regular.ttf"
-          test -f "$app/Resources/PrivacyInfo.xcprivacy"
+      - uses: ./.github/actions/select-xcode
       - name: Build the tests
         run: |
           xcodebuild build-for-testing -project LateDeveloper.xcodeproj -scheme LateDeveloper \
             -destination "$DESTINATION" -derivedDataPath build -quiet \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-
-          codesign -d --entitlements - build/Build/Products/Debug/LateDeveloper.app
-      - name: Check that every text has Danish
-        run: ci/check-danish.sh
-      - name: Test
-        timeout-minutes: 10
-        run: ci/run-tests.sh 360
-      - name: Test with the Mac's photo library
-        timeout-minutes: 6
+      - name: Try
         run: |
           ci/allow-photos.sh &
-          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 150 ApplePhotosTests
-      - name: Check that the window opens, and comes back after it was closed
-        timeout-minutes: 3
-        run: |
-          open -n --stdout "$PWD/app.log" build/Build/Products/Debug/LateDeveloper.app --args -sample found -reopen
-          for try in $(seq 90); do grep -q "^Reopened" app.log && break; sleep 1; done
-          cat app.log
-          grep -qx "Opened: policy 0, windows 1" app.log
-          grep -qx "Closed: policy 1, windows 0" app.log
-          grep -qx "Reopened: policy 0, windows 1" app.log
-          pkill -x LateDeveloper || true
-      - name: Check that a photo opens from Finder, also when the window was closed, and is left alone
-        timeout-minutes: 4
-        run: ci/check-opening.sh build/Build/Products/Debug/LateDeveloper.app
+          TEST_RUNNER_PHOTOS_ALLOWED=1 ci/run-tests.sh 900 StandsStillTrial
