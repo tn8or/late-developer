@@ -25,7 +25,6 @@ final class DarkroomModel {
     /// The one behind the app's window.
     static let shared = DarkroomModel(log: .shared)
 
-    private(set) var progress = Darkroom.Progress()
     private(set) var suggestions: [Suggestion] = []
     private(set) var isWorking = false
     private(set) var verdicts = Verdicts(photos: [])
@@ -304,7 +303,6 @@ final class DarkroomModel {
         guard let darkroom else { return }
         let upcoming = await darkroom.upcoming()
         let suggestions = await darkroom.suggestions
-        progress = await darkroom.progress
         statistics = await darkroom.statistics
         unsaved = await darkroom.unsaved
         let copies = if let openID { await darkroom.copies(of: openID) } else { (saved: Set<String>(), failed: Set<String>()) }

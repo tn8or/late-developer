@@ -175,7 +175,10 @@ private actor FakeLibrary: PhotoLibrary {
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         return try TestPictures.shared.file(isUntidy ? "untidy" : "original", of: isUntidy ? untidyPicture() : testPicture(width: 800, height: 600))
     }
+    /// How many times somebody asked for a video, also in vain.
+    private(set) var videoTries = 0
     func frames(of id: String, longestSide: Int, mayDownload: Bool) throws -> [VideoFrame] {
+        videoTries += 1
         try fetch(id, mayDownload)
         // Taken a second and a half into the video.
         return try video.map { VideoFrame(seconds: $0.seconds, fromPhoto: $0.seconds - 1.5, image: try $0.picture.image()) }
@@ -1433,6 +1436,81 @@ struct DarkroomTests {
         await library.set(unreadable: [])
         await darkroom.work()
         #expect(await !tries().contains(1), "and then tried again")
+    }
+
+    /// To ask about thousands takes minutes, and iOS often quits the app between two rounds.
+    @Test func heRemembersWhatIsOnlyInICloud() async throws {
+        let library = FakeLibrary(library()), folder = tempFolder(), clock = TestClock(noon)
+        await library.set(onlyInCloud: ["home-3", "home-4"])
+        func darkroom() throws -> Darkroom {
+            try Darkroom(folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { clock.time }, mayDownload: { false })
+        }
+        func tries() async -> Int { await library.tries.count { $0 == "home-3" || $0 == "home-4" } }
+        let first = try darkroom()
+        await first.work()
+        let through = Darkroom.Progress(looked: 24, photos: 26)
+        #expect(await first.progress == through)
+        #expect(await tries() == 2)
+
+        clock.time = noon + 3_600
+        let second = try darkroom()
+        await second.work()
+        #expect(await second.progress == through)
+        #expect(await tries() == 2, "also after the app was quit")
+
+        clock.time = noon + 25 * 3_600
+        await library.set(onlyInCloud: [])
+        let third = try darkroom()
+        await third.work()
+        #expect(await third.progress == .init(looked: 26, photos: 26), "and a day later he asks again")
+    }
+
+    /// When the user lets him go further, he looks at the old Live Photos again. There can be thousands, and only new ones count as progress.
+    @Test func newPhotosComeBeforeThoseHeLooksAtAgain() async throws {
+        func live(_ name: String, daysAgo: Int) -> [LibraryPhoto] {
+            (0..<20).map { LibraryPhoto(id: "\(name)-\($0)", taken: noon - Double(daysAgo + $0) * 86_400, hasVideo: true) }
+        }
+        let library = FakeLibrary(live("old", daysAgo: 100), picture: blocks(smear: 1)), chosen = Choice()
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, freedom: { chosen.freedom.withLock { $0 } }
+        )
+        await darkroom.work()
+        #expect(await darkroom.progress == .init(looked: 20, photos: 20))
+
+        chosen.freedom.withLock { $0 = .steady }
+        await library.take(live("new", daysAgo: 200))
+        let before = await library.tries.count
+        let account = await darkroom.work()
+        let tries = await library.tries.dropFirst(before)
+        #expect(tries.prefix(20).allSatisfy { $0.hasPrefix("new-") })
+        #expect(tries.contains { $0.hasPrefix("old-") }, "and then those he has seen")
+        #expect(await darkroom.progress == .init(looked: 40, photos: 40))
+        #expect(!account.contains("to look at"))
+    }
+
+    @Test func aVideoThatCannotBeReadIsLeftAloneForADay() async throws {
+        let clock = TestClock(noon), live = LibraryPhoto(id: "a", taken: noon - 100 * 86_400, hasVideo: true)
+        let library = FakeLibrary([live], picture: blocks(smear: 24), video: [(1.25, blocks(smear: 1))])
+        await library.set(inCloud: ["a"])
+        let folder = tempFolder()
+        func darkroom() throws -> Darkroom {
+            try Darkroom(
+                folder: folder, library: library, eyes: FakeEyes(), seed: 1, now: { clock.time }, mayDownload: { false }, freedom: { .steady }
+            )
+        }
+        let first = try darkroom()
+        let account = await first.work()
+        #expect(await library.videoTries == 1)
+        #expect(account.contains("1 videos can't be searched"))
+        clock.time = noon + 3_600
+        await first.work()
+        #expect(await library.videoTries == 1)
+        let second = try darkroom()
+        await second.work()
+        #expect(await library.videoTries == 1, "also after the app was quit")
+        clock.time = noon + 25 * 3_600
+        await second.work()
+        #expect(await library.videoTries == 2, "and then tried again")
     }
 
     @Test func aDeletedPhotoIsNoLongerSuggested() async throws {

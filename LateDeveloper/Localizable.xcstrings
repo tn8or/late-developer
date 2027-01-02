@@ -611,16 +611,6 @@
         }
       }
     },
-    "He’s been through %@ of %@ photos." : {
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Han har kigget %1$@ af %2$@ billeder igennem."
-          }
-        }
-      }
-    },
     "He’s in a good mood. It won’t be long." : {
       "localizations" : {
         "da" : {

@@ -116,14 +116,15 @@ actor Darkroom {
     /// comes back to the app, so they are left alone for a day or until the user asks.
     private var notEdited: [String: Date] = [:]
     /// When he last tried to look at photos that can't be read, and at those only in iCloud. To ask about thousands takes minutes,
-    /// so they are left alone for a day. Only until the app is quit.
+    /// so they are left alone for a day. The store remembers those in iCloud, as iOS may quit the app between two rounds.
     private var unreadableSince: [String: Date] = [:], inCloudSince: [String: Date] = [:]
     /// Suggestions taken away in this round because the user has deleted their photos.
     private var removed = 0
     /// Photos left out in this round because their copies would look the same as the originals.
     private var leftOut = 0
-    /// Photos whose video could not be read in this round.
-    private var videoFailed: Set<String> = []
+    /// Photos whose video can't be read or fetched, and since when. Each try can take a minute, so they are left alone for a day too,
+    /// also if the app is quit.
+    private var videoFailedSince: [String: Date] = [:]
     /// Photos he hasn't looked at because they are only in iCloud. They are fetched if a trip or an event needs them.
     private var inCloud: Set<String> = []
     /// Those of them that couldn't be fetched in this round either.
@@ -149,6 +150,9 @@ actor Darkroom {
         freedom: @escaping @Sendable () -> Freedom = { .classic }, saving: @escaping @Sendable () -> Saving = { .copy }, people: AddressBook? = nil
     ) throws {
         store = try DarkroomStore(folder: folder)
+        inCloudSince = store.leftAlone.inCloud
+        videoFailedSince = store.leftAlone.videos
+        inCloud = Set(inCloudSince.keys)
         self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
         self.eyes = eyes
         self.pace = pace
@@ -326,6 +330,7 @@ actor Darkroom {
             reason = "error " + EditProblem.name(of: error)
             if !(error is CancellationError) { problem = reason }
         }
+        try? store.note(.init(inCloud: inCloudSince, videos: videoFailedSince))   // without it he just asks again
         let problems = [problem, copyAccount].compactMap { $0 }
         roundProblem = problems.isEmpty ? nil : problems.joined(separator: "; ")
         // Also when the time is up, so what was found isn't lost.
@@ -354,6 +359,12 @@ actor Darkroom {
             return String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) + " \(find.kind.rawValue) \(find.state.rawValue)\(developed)"
         }
         let others = failed.subtracting(unreadableSince.keys).count
+        let left = unseen.filter { !inCloud.contains($0.id) }, again = left.count { store.surveyed[$0.id] != nil }, never = left.count - again
+        var looks: [String] = []
+        if never > 0 { looks.append("\(never) to look at") }
+        if again > 0 { looks.append("\(again) to look at again") }
+        if !videoFailedSince.isEmpty { looks.append("\(videoFailedSince.count) videos can't be searched") }
+        let looking: String? = looks.isEmpty ? nil : looks.joined(separator: "; ")
         let parts: [String?] = [
             reason,
             "made today: " + (made.isEmpty ? "none" : made.joined(separator: " + ")),
@@ -362,9 +373,11 @@ actor Darkroom {
             leftOut > 0 ? "left out \(leftOut) that would look the same" : nil,
             others == 0 ? nil : "\(others) photos failed",
             unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
+            looking,
             copyAccount,
             editProblems.isEmpty ? nil : "not edited: " + editProblems.sorted().joined(separator: ", "),
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
+            progress.looked < progress.photos ? "looked at \(progress.looked) of \(progress.photos)" : nil,
         ]
         return parts.compactMap { $0 }.joined(separator: "; ")
     }
@@ -376,10 +389,8 @@ actor Darkroom {
         editProblems = []
         removed = 0
         leftOut = 0
-        videoFailed = []
         styles = [:]
         freedom = chosenFreedom()
-        inCloud = []
         notFetched = []
         lookFirst = nil
         unmet = nil
@@ -391,6 +402,7 @@ actor Darkroom {
         func isLeftAlone(_ photo: String, _ since: Date) -> Bool { settled.contains(photo) && (0..<86_400).contains(now().timeIntervalSince(since)) }
         unreadableSince = unreadableSince.filter { isLeftAlone($0.key, $0.value) }
         inCloudSince = inCloudSince.filter { isLeftAlone($0.key, $0.value) }
+        videoFailedSince = videoFailedSince.filter { isLeftAlone($0.key, $0.value) }
         notEdited = notEdited.filter { (0..<86_400).contains(now().timeIntervalSince($0.value)) }
         failed = Set(unreadableSince.keys).union(notEdited.keys)
         inCloud = Set(inCloudSince.keys)
@@ -566,7 +578,7 @@ actor Darkroom {
         photos.filter { photo in
             guard !failed.contains(photo.id) else { return false }
             guard let seen = store.surveyed[photo.id] else { return true }
-            return freedom.mayRepair && photo.hasVideo && seen.isSought != true && !videoFailed.contains(photo.id)
+            return freedom.mayRepair && photo.hasVideo && seen.isSought != true && videoFailedSince[photo.id] == nil
         }
     }
 
@@ -582,7 +594,8 @@ actor Darkroom {
                     seen.sharper = try await sharperMoment(than: image, of: photo.id)
                     seen.isSought = true
                 } catch {
-                    videoFailed.insert(photo.id)
+                    // Being stopped says nothing about the video.
+                    if !Task.isCancelled { videoFailedSince[photo.id] = now() }
                 }
             }
             found.append(seen)
@@ -669,7 +682,9 @@ actor Darkroom {
             let first = rest()
             if !first.isEmpty { return (Array(first.prefix(Self.glancesPerStep)), mayFetch) }
         }
-        return (here.map { (fingerprint($0.id), $0) }.sorted { $0.0 < $1.0 }.prefix(Self.glancesPerStep).map(\.1), false)
+        // Those he has seen before can be thousands, when the user has just let him go further. They come after the new ones.
+        let never = here.filter { store.surveyed[$0.id] == nil }
+        return ((never.isEmpty ? here : never).map { (fingerprint($0.id), $0) }.sorted { $0.0 < $1.0 }.prefix(Self.glancesPerStep).map(\.1), false)
     }
 
     /// Also about photos he hasn't looked at yet, so that half a trip isn't taken for a whole one.
