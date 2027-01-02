@@ -165,6 +165,39 @@ extension ApplePhotosTests {
         for photo in photos { #expect(try ApplePhotos.hasOwnEdit(asset(photo.id))) }
     }
 
+    /// Photos never finished these on a real Mac. 1 is how it hands over most.
+    @Test(arguments: [0, 1] as [Float]) func aLivePhotoWithExtraTracksIsEdited(volume: Float) async throws {
+        var library = ApplePhotos()
+        library.volume = volume
+        let (id, photo, video) = try await addLivePhoto(isOnItsSide: true, extraTracks: 4)
+        #expect(await kind(ofVideo: video).components(separatedBy: "auxv").count == 5)
+        let problems = Mutex<[String]>([]), start = ContinuousClock.now
+        let edited = try await library.edit([DevelopedPhoto(id: id, file: developedFile(photo), recipe: upperPart)], mayDownload: false) { _ in
+        } onProblem: { problem in
+            problems.withLock { $0.append(problem) }
+        }
+        #expect(problems.withLock { $0 } == [])
+        #expect(edited == [id])
+        #expect(start.duration(to: .now) < .seconds(20), "it was given up once")
+        #expect(await livePhoto(try asset(id)) != nil, "Photos can play it")
+        let movie = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
+        try await part(.fullSizePairedVideo, of: asset(id)).write(to: movie)
+        #expect(try await AVURLAsset(url: movie).loadTracks(withMediaType: .audio).count == 1)
+    }
+
+    /// The second try must work too, and it can't be made to happen here.
+    @Test func aSecondTryMixesTheSound() async throws {
+        #expect(ApplePhotos.volume(0, isSecondTry: false) == 0.001)
+        #expect(ApplePhotos.volume(0, isSecondTry: true) == 0.001)
+        #expect(ApplePhotos.volume(1, isSecondTry: false) == 1)
+        let second = ApplePhotos.volume(1, isSecondTry: true)
+        #expect(second < 1 && second > 0.9)
+        var library = ApplePhotos()
+        library.volume = second
+        let (id, photo, _) = try await addLivePhoto(extraTracks: 4)
+        #expect(try await library.edit([DevelopedPhoto(id: id, file: developedFile(photo), recipe: upperPart)], mayDownload: false) == [id])
+    }
+
     @Test func itIsSaidThatTheOneBeforeWasGivenUp() async throws {
         let photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
         try Picture(width: 800, height: 600, rgba: (0..<800 * 600).flatMap { [UInt8($0 % 800 / 4), 90, 120, 255] }).file(quality: 0.9).write(to: photo)

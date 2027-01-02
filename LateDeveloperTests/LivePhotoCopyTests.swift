@@ -92,8 +92,10 @@ extension ApplePhotosTests {
         return try Renderer(Picture(file: original), upperPart).picture().file(detailsFrom: original, recipe: upperPart, quality: 0.9)
     }
 
-    func addLivePhoto(isOff: Bool = false, isOnItsSide: Bool = false, hasHDR: Bool = false) async throws -> (id: String, photo: URL, video: URL) {
-        let identifier = UUID().uuidString, video = try await makeLiveVideo(identifier: identifier)
+    func addLivePhoto(
+        isOff: Bool = false, isOnItsSide: Bool = false, hasHDR: Bool = false, extraTracks: Int = 0
+    ) async throws -> (id: String, photo: URL, video: URL) {
+        let identifier = UUID().uuidString, video = try await makeLiveVideo(identifier: identifier, extraTracks: extraTracks)
         var pixels: [UInt8] = []
         // The left of a picture that is stored on its side is the top of the upright one.
         let width = isOnItsSide ? 640 : 480, height = isOnItsSide ? 480 : 640

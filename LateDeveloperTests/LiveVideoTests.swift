@@ -7,7 +7,8 @@ import Testing
 
 /// A second of video as an iPhone held upright would write it: stored on its side, with sound, and a mark at 0.5 seconds.
 /// Upright it is 240 by 320, red in the upper half and blue in the lower.
-func makeLiveVideo(identifier: String) async throws -> URL {
+/// Newer iPhones add tracks of their own kind, which are written as ordinary video here and renamed.
+func makeLiveVideo(identifier: String, extraTracks: Int = 0) async throws -> URL {
     let file = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
     let writer = try AVAssetWriter(outputURL: file, fileType: .mov)
     let name = AVMutableMetadataItem()
@@ -35,6 +36,15 @@ func makeLiveVideo(identifier: String) async throws -> URL {
     let marks = AVAssetWriterInput(mediaType: .metadata, outputSettings: nil, sourceFormatHint: note)
     let marker = AVAssetWriterInputMetadataAdaptor(assetWriterInput: marks)
     for input in [video, sound, marks] { writer.add(input) }
+    let extra = (0..<extraTracks).map { _ in
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 240,
+        ])
+        input.transform = video.transform
+        input.marksOutputTrackAsEnabled = false
+        writer.add(input)
+        return (input: input, frames: AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input))
+    }
     #expect(writer.startWriting())
     writer.startSession(atSourceTime: .zero)
 
@@ -78,10 +88,23 @@ func makeLiveVideo(identifier: String) async throws -> URL {
         }
         CVPixelBufferUnlockBaseAddress(buffer!, [])
         #expect(frames.append(buffer!, withPresentationTime: CMTime(value: Int64(number), timescale: 30)))
+        for track in extra {
+            while !track.input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            #expect(track.frames.append(buffer!, withPresentationTime: CMTime(value: Int64(number), timescale: 30)))
+        }
     }
     video.markAsFinished()
+    for track in extra { track.input.markAsFinished() }
     await writer.finishWriting()
     #expect(writer.status == .completed, "\(String(describing: writer.error))")
+    if extraTracks == 0 { return file }
+    var movie = try Data(contentsOf: file), from = movie.startIndex, isFirst = true
+    while let found = movie.range(of: Data("mhlrvide".utf8), in: from..<movie.endIndex) {
+        if !isFirst { movie.replaceSubrange(found, with: Data("mhlrauxv".utf8)) }
+        isFirst = false
+        from = found.upperBound
+    }
+    try movie.write(to: file)
     return file
 }
 

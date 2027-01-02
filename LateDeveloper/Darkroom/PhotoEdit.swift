@@ -77,7 +77,7 @@ extension ApplePhotos {
                 let asset = try Self.asset(photo.id), answer = try await mayEdit(asset, mayDownload: mayDownload)
                 guard [.yes, .overUsersEdit].contains(answer) else { throw PhotoLibraryError.notSaved }
                 let format = answer == .yes ? Self.format : Self.formatOverUsersEdit
-                ready.append(try await Self.ready(photo, asset, format, mayDownload: mayDownload))
+                ready.append(try await Self.ready(photo, asset, format, mayDownload: mayDownload, volume: volume))
                 failedInARow = 0
             } catch {
                 failedInARow += 1
@@ -160,28 +160,45 @@ extension ApplePhotos {
         var problem: (any Error)?
     }
 
-    private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, _ format: String, mayDownload: Bool) async throws -> Ready {
-        // Fetched first also when all goes well: Photos may hand over a Live Photo whose video is still in iCloud, and stand still.
-        let isLive = asset.mediaSubtypes.contains(.photoLive)
-        let movie = isLive ? try? await video(of: asset.localIdentifier, mayDownload: mayDownload) : nil
-        defer { if let movie { try? FileManager.default.removeItem(at: movie) } }
+    private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, _ format: String, mayDownload: Bool, volume: Float?) async throws -> Ready {
         let answer = await input(for: asset, mayDownload: mayDownload)
         guard let input = answer.input else { throw EditProblem("Photos didn't hand over the original", answer.problem) }
+        if !asset.mediaSubtypes.contains(.photoLive) {
+            let output = Self.output(for: input, format)
+            try FileManager.default.copyItem(at: photo.file, to: output.renderedContentURL(for: .heic))
+            return Ready(asset: asset, output: output)
+        }
+        let first = Self.output(for: input, format)
+        do {
+            try await develop(input, photo, to: first, volume: volume, isSecondTry: false)
+            return Ready(asset: asset, output: first)
+        } catch let problem as EditProblem {
+            // What was given up may still be written to, so the next try gets files of its own.
+            let second = Self.output(for: input, format)
+            do {
+                try await develop(input, photo, to: second, volume: volume, isSecondTry: true)
+                return Ready(asset: asset, output: second)
+            } catch let again as EditProblem {
+                let movie = try? await video(of: asset.localIdentifier, mayDownload: false)
+                defer { if let movie { try? FileManager.default.removeItem(at: movie) } }
+                let video = if let movie { await kind(ofVideo: movie) } else { "not on this device" }
+                throw EditProblem("\(problem.text), and then \(again.text), video \(video)")
+            }
+        }
+    }
+
+    private static func output(for input: PHContentEditingInput, _ format: String) -> PHContentEditingOutput {
         let output = PHContentEditingOutput(contentEditingInput: input)
         output.adjustmentData = PHAdjustmentData(formatIdentifier: format, formatVersion: "1", data: Data("developed".utf8))
-        if isLive {
-            // Better not at all than to make a still of a Live Photo.
-            guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw EditProblem("not taken for a Live Photo") }
-            do {
-                try await develop(live, photo, to: output)
-            } catch let problem as EditProblem {
-                let video = if let movie { await kind(ofVideo: movie) } else { "couldn't be fetched" }
-                throw EditProblem("\(problem.text), video \(video)")
-            }
-        } else {
-            try FileManager.default.copyItem(at: photo.file, to: output.renderedContentURL(for: .heic))
-        }
-        return Ready(asset: asset, output: output)
+        return output
+    }
+
+    /// Photos never finishes a Live Photo without sound if its video has extra tracks (`auxv`), as from newer iPhones: it has been through
+    /// all the pictures, and then stands still (seen on macOS 27.3). Almost no sound can't be heard either, and is enough to get it going.
+    /// The second try mixes the sound too, in case it stood still for another reason that has to do with it.
+    static func volume(_ volume: Float, isSecondTry: Bool) -> Float {
+        if volume == 0 { return 0.001 }
+        return isSecondTry ? volume * 0.99 : volume
     }
 
     private static func input(for asset: PHAsset, mayDownload: Bool) async -> Input {
@@ -205,7 +222,13 @@ extension ApplePhotos {
     }
 
     /// The photo is developed already. The video gets the same recipe, one frame at a time.
-    private static func develop(_ live: PHLivePhotoEditingContext, _ photo: DevelopedPhoto, to output: PHContentEditingOutput) async throws {
+    private static func develop(
+        _ input: PHContentEditingInput, _ photo: DevelopedPhoto, to output: PHContentEditingOutput, volume: Float?, isSecondTry: Bool
+    ) async throws {
+        // Better not at all than to make a still of a Live Photo.
+        guard let live = PHLivePhotoEditingContext(livePhotoEditingInput: input) else { throw EditProblem("not taken for a Live Photo") }
+        let before = volume ?? live.audioVolume
+        live.audioVolume = Self.volume(before, isSecondTry: isSecondTry)
         guard let still = CIImage(contentsOf: photo.file) else { throw PhotoLibraryError.unreadable }
         let recipe = photo.recipe, drawing = CIContext(), movement = Movement()
         // The pictures come upright, also when the camera stored them on their side.
@@ -230,11 +253,13 @@ extension ApplePhotos {
                 once.resume(isSaved ? nil : EditProblem("the Live Photo wasn't saved", error))
             }
             Task {
-                await movement.standsStill(for: .seconds(60))
+                // After the last picture there is little left to do, and there is one more try.
+                await movement.standsStill(for: .seconds(20))
+                if isSecondTry || seen.withLock({ $0.last < length - 0.2 }) { await movement.standsStill(for: .seconds(60)) }
                 let (frames, photos, last) = seen.withLock { $0 }
                 once.resume(EditProblem(String(
-                    format: "the Live Photo stood still after %d frames, %.1f of %.1f s, photo %d times, %@%@",
-                    frames, last, length, photos, sizes, recipe.moment == nil ? "" : ", another moment"
+                    format: "the Live Photo stood still after %d frames, %.1f of %.1f s, photo %d times, volume %.3f, %@%@",
+                    frames, last, length, photos, before, sizes, recipe.moment == nil ? "" : ", another moment"
                 )))
             }
         }
