@@ -48,6 +48,7 @@ fun LogScreen(
     onStatistics: (() -> Unit)? = null,
     onHowFar: (() -> Unit)? = null,
     onPeople: (() -> Unit)? = null,
+    onProblem: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     MaterialTheme(if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)) {
@@ -69,6 +70,7 @@ fun LogScreen(
             ) {
                 items(problems) { Problem(it) }
                 item { SummaryCard(remember(entries) { Summary.of(entries, System.currentTimeMillis()) }, waitingFor) }
+                onProblem?.let { item { TextButton(onClick = it) { Text(stringResource(R.string.error_newest)) } } }
                 onHowFar?.let { item { TextButton(onClick = it) { Text(stringResource(R.string.far_title)) } } }
                 onPeople?.let { item { TextButton(onClick = it) { Text(stringResource(R.string.people)) } } }
                 onStatistics?.let { item { TextButton(onClick = it) { Text(stringResource(R.string.statistics)) } } }

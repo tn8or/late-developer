@@ -135,7 +135,10 @@ fun PhotoPage(page: Page, actions: Actions) {
         is Page.Look -> LookPage(page, actions)
         is Page.Done -> DonePage(page, actions)
         is Page.Saving ->
-            if (page.failed) Scene(Pink, Color(0xFFFF8FB2), stringResource(R.string.not_saved_title), stringResource(R.string.not_saved_line), Mood.SHRUG) { Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn) }
+            if (page.failed) Scene(Pink, Color(0xFFFF8FB2), stringResource(R.string.not_saved_title), stringResource(R.string.not_saved_line), Mood.SHRUG) {
+                if (page.hasProblem) Secondary(stringResource(R.string.error_open), onClick = actions::openProblem)
+                Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn)
+            }
             else Scene(Pink, Color(0xFFFF8FB2), stringResource(R.string.saving_title), stringResource(R.string.saving_line), Mood.IDLE) { Note(stringResource(R.string.saving_note), Ink) }
         Page.Kept -> Scene(Pink, Color(0xFFFF8FB2), stringResource(R.string.saved_title), stringResource(R.string.thrilled), Mood.PLEASED) { Primary(stringResource(R.string.back_to_darkroom), onClick = actions::moveOn) }
         is Page.Binned -> Scene(Coral, Color(0xFFFF6F58), stringResource(R.string.binned_title), stringResource(R.string.binned_line), Mood.SHRUG) {
@@ -151,7 +154,7 @@ fun PhotoPage(page: Page, actions: Actions) {
         is Page.Question -> QuestionPage(page, actions)
         is Page.HowFar -> HowFarPage(page, actions)
         Page.MayHeKnow, is Page.People, is Page.Who, is Page.WhichOne, is Page.Met, is Page.Someone, is Page.Forget -> PeoplePages(page, actions)
-        Page.Log, Page.Licences, is Page.Statistics -> Unit   // drawn by their own screens
+        Page.Log, Page.Licences, is Page.Statistics, is Page.Problem -> Unit   // drawn by their own screens
     }
 }
 

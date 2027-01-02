@@ -9,6 +9,7 @@ import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.DarkroomTime
 import dk.latedeveloper.rules.Depth
 import dk.latedeveloper.rules.Edit
+import dk.latedeveloper.rules.ErrorReport
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
@@ -148,6 +149,8 @@ class Darkroom(
     val people: AddressBook = AddressBook(File(folder, "people")),
     /** Only made once the user has said yes, and closed after each run. */
     private val recogniser: () -> Recogniser = { Recogniser { emptyList() } },
+    /** The newest error. Here too, because a copy can fail while nothing is being developed. */
+    val problems: Problems = Problems(File(folder, "problem.json")) { ErrorReport.of(it, "", "", "0.0", "0") },
 ) {
     val shelf = Shelf(File(folder, "buffer"))
     val notes = Notes(File(folder, "notes.json"))
@@ -494,7 +497,11 @@ class Darkroom(
                 val original = original(photo.photo)
                 val recipe = photo.recipe
                 // An original that is gone is dealt with by tidy, which knows if the library can be read at all.
-                if (original == null || recipe == null) { note(suggestion.id, photo.photo, Copy.FAILED); continue }
+                if (original == null || recipe == null) {
+                    note(suggestion.id, photo.photo, Copy.FAILED)
+                    problems.note("copies not saved: no ${if (original == null) "original" else "recipe"}")
+                    continue
+                }
                 // The very same copy is in the album from when it was shown on its own.
                 if (alone(suggestion, photo.photo)?.state == State.SAVED && keptBefore(suggestion, original, photo.photo) == recipe) {
                     note(suggestion.id, photo.photo, Copy.SAVED)
@@ -509,8 +516,9 @@ class Darkroom(
                     if (depth == null && current.touch?.kind == Touch.BOKEH) throw IOException("The copy would not look like the preview")
                     album.save(original, current, copyName(suggestion.id, photo.photo), depth)
                     note(suggestion.id, photo.photo, Copy.SAVED)
-                } catch (_: IOException) {
+                } catch (e: IOException) {
                     note(suggestion.id, photo.photo, Copy.FAILED)
+                    problems.note("copies not saved: ${Problems.name(e)}")
                 }
                 letCopiesGo()
             }

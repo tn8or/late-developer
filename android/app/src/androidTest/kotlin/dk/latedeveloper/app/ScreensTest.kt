@@ -69,6 +69,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import dk.latedeveloper.darkroom.Copy
 import dk.latedeveloper.darkroom.Figure
+import dk.latedeveloper.darkroom.Problem
 import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.darkroom.Words
@@ -79,6 +80,7 @@ import dk.latedeveloper.photos.PhoneLibrary
 import dk.latedeveloper.photos.note
 import dk.latedeveloper.rules.Box
 import dk.latedeveloper.rules.DarkroomTime
+import dk.latedeveloper.rules.ErrorReport
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Language
 import dk.latedeveloper.rules.Sighting
@@ -556,6 +558,44 @@ class ScreensTest {
         }
     }
 
+    @Test fun theNewestErrorIsShownFromTheLogAndATestCantSendIt() {
+        app.darkroom.room.problems.note("copies not saved: a test")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openLog()
+            waitFor("Send the newest error to the developer")
+            tap("Send the newest error to the developer")
+            waitFor("copies not saved: a test")
+            compose.onNodeWithText("${Build.MANUFACTURER} ${Build.MODEL}", substring = true).assertIsDisplayed()
+            waitFor("This version of the app can’t send it.")
+            tap("Back")
+            waitFor("Share log")
+        }
+    }
+
+    @Test fun anErrorIsOnlySentByThePress() {
+        val report = ErrorReport.of("copies not saved: IOException at PhoneAlbum.kt:198", "samsung SM-S942B", "17", "0.1", "12")
+        val sent = mutableListOf<ErrorReport>()
+        val actions = object : Actions { override fun sendProblem(report: ErrorReport) { sent += report } }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            fun show(language: String, sending: Problem.Sending) {
+                scenario.onActivity { it.setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(ComposeLocales(language))) { ProblemScreen(Page.Problem(Problem(report, sending), canSend = true), actions) } } }
+                compose.waitForIdle()
+            }
+            show("da", Problem.Sending.NO)
+            note("error-da", picture())
+            assertTrue(sent.isEmpty())
+            tap("Send til udvikleren")
+            compose.waitForIdle()
+            assertEquals(listOf(report), sent)
+            show("en", Problem.Sending.FAILED)
+            waitFor("It didn’t get through. Try again later.")
+            note("error-en", picture())
+            show("en", Problem.Sending.SENT)
+            waitFor("Sent. Thanks for the help.")
+            compose.onNodeWithText("Send to the developer").assertDoesNotExist()
+        }
+    }
+
     @Test fun thePolicyOpensFromTheQuestionAndFromTheStatistics() {
         val opened = mutableListOf<String>()
         val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
@@ -573,6 +613,7 @@ class ScreensTest {
 
     @Test fun nothingIsSentFromATestAndNoOtherServerIsTrusted() {
         assertEquals("", BuildConfig.STATISTICS_ADDRESS)
+        assertEquals("", BuildConfig.ERRORS_ADDRESS)
         assertFalse(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted)
         // Who vouches for a server that isn't named in res/xml/network.xml: nobody.
         val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(null as KeyStore?) }
@@ -605,7 +646,7 @@ class ScreensTest {
             "look-strangers" to Page.Look(Review(listOf("a")), false, photos[0], photos[2], strangers = listOf(Page.Look.Stranger("f", "Nougat", photos[3]), Page.Look.Stranger("g", null, photos[1]))),
             "look-series-names" to Page.Look(some, true, photos[2], photos[3], strip = strip, named = known.mapIndexed { i, who -> Page.Look.Named("$i", who.id, who.name, photos[i], isCorrected = i == 0) }),
             "done" to Page.Done("x", some.keepRest()), "done-all" to Page.Done("x", five.keepRest()),
-            "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
+            "saving" to Page.Saving(), "not-saved" to Page.Saving(true), "not-saved-why" to Page.Saving(true, hasProblem = true), "kept" to Page.Kept, "binned" to Page.Binned("x"), "fetching" to Page.Fetching,
             "developing" to Page.Developing, "unreadable" to Page.Unreadable, "question" to Page.Question(Setting.STATISTICS),
             "question-people" to Page.Question(Setting.PEOPLE, 1, 3), "question-moment" to Page.Question(Setting.MOMENT, 2, 3),
             "bin" to Page.Bin(photos.mapIndexed { i, it -> Page.Bin.Item("$i", say("Found one from September 2024."), it) }),

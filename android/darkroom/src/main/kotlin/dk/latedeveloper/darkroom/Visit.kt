@@ -38,6 +38,8 @@ sealed interface Place {
     }
     /** Where the statistics are turned on and off. */
     data object Statistics : Place
+    /** The newest error, before the user sends it. [from] is the page it was opened from. */
+    data class Problem(val from: Place) : Place
     /** Where the user chooses how far the app may go with a photo. */
     data object HowFar : Place
 
@@ -137,6 +139,7 @@ class Visit(
     fun openLog() { now.value = Place.Log }
     fun openLicences() { now.value = Place.Licences }
     fun openStatistics() { now.value = Place.Statistics }
+    fun openProblem() { now.value.let { if (it == Place.Log || it == Place.NotSaved) now.compareAndSet(it, Place.Problem(it)) } }
     fun openHowFar() { now.value = Place.HowFar }
 
     /** Whether the app may send anonymous statistics. Can be changed at any time. */
@@ -180,6 +183,7 @@ class Visit(
             Place.People -> openLog()
             is Place.Someone, is Place.Forget -> openPeople()
             is Place.WhichOne -> now.value = at.who
+            is Place.Problem -> now.value = at.from
             is Place.Who -> leave(at)
             is Place.Met -> leave(at.who)
             else -> return backToTheFront()

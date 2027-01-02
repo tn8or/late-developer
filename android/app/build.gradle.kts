@@ -20,12 +20,17 @@ android {
         testInstrumentationRunnerArguments["listener"] = "dk.latedeveloper.photos.StandstillListener"
         // Where the anonymous statistics go. Empty is nowhere, so a debug build and the tests never send any.
         buildConfigField("String", "STATISTICS_ADDRESS", "\"\"")
+        // Where an error goes when the user sends it.
+        buildConfigField("String", "ERRORS_ADDRESS", "\"\"")
     }
 
     buildTypes {
-        release { buildConfigField("String", "STATISTICS_ADDRESS", "\"https://latedeveloper.dk/statistics\"") }
+        release {
+            buildConfigField("String", "STATISTICS_ADDRESS", "\"https://latedeveloper.dk/statistics\"")
+            buildConfigField("String", "ERRORS_ADDRESS", "\"https://latedeveloper.dk/error\"")
+        }
         // For the internal test on Google Play, which refuses a debug build. Has the button for one more round, and never sends
-        // statistics. The workflow signs it, see docs/google-play.md. It goes away together with the button (LATE-72).
+        // statistics. It can send an error, which is what a test is for. The workflow signs it, see docs/google-play.md. It goes away together with the button (LATE-72).
         create("playtest") {
             initWith(getByName("release"))
             buildConfigField("String", "STATISTICS_ADDRESS", "\"\"")

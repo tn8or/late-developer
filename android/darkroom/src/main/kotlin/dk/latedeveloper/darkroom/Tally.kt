@@ -2,6 +2,7 @@ package dk.latedeveloper.darkroom
 
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Edit
+import dk.latedeveloper.rules.ErrorReport
 import dk.latedeveloper.rules.RecipeJson
 import dk.latedeveloper.rules.Report
 import dk.latedeveloper.rules.Statistics
@@ -57,10 +58,13 @@ class Tally(private val file: File) {
     }
 }
 
-/** Sends a report, and nothing else. This is the only place where the app uses the network. */
+/** Sends a report or an error, and nothing else. This is the only place where the app uses the network. */
 class Mail(private val address: String) {
     /** Whether it was received. */
-    suspend fun send(report: Report): Boolean = withContext(Dispatchers.IO) {
+    suspend fun send(report: Report): Boolean = post(RecipeJson.json.encodeToString(report))
+    suspend fun send(report: ErrorReport): Boolean = post(RecipeJson.json.encodeToString(report))
+
+    private suspend fun post(letter: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val call = URI(address).toURL().openConnection() as HttpURLConnection
             try {
@@ -73,7 +77,7 @@ class Mail(private val address: String) {
                 // The one Android would add names the phone's model.
                 call.setRequestProperty("User-Agent", "LateDeveloper")
                 call.doOutput = true
-                val body = RecipeJson.json.encodeToString(report).encodeToByteArray()
+                val body = letter.encodeToByteArray()
                 call.setFixedLengthStreamingMode(body.size)
                 call.outputStream.use { it.write(body) }
                 call.responseCode == RECEIVED
