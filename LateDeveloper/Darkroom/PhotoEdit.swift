@@ -72,7 +72,7 @@ extension ApplePhotos {
             try Task.checkCancellation()
             // Each may have been waited for, and the others would most likely go the same way.
             if failedInARow == 2 { break }
-            await onStage(.preparing(index + 1, of: photos.count))
+            await onStage(.preparing(index + 1, of: photos.count, lastFailed: failedInARow > 0))
             do {
                 let asset = try Self.asset(photo.id), answer = try await mayEdit(asset, mayDownload: mayDownload)
                 guard [.yes, .overUsersEdit].contains(answer) else { throw PhotoLibraryError.notSaved }
@@ -161,7 +161,7 @@ extension ApplePhotos {
     }
 
     private static func ready(_ photo: DevelopedPhoto, _ asset: PHAsset, _ format: String, mayDownload: Bool) async throws -> Ready {
-        // Fetched first, since Photos may hand over a Live Photo whose video is still in iCloud.
+        // Fetched first also when all goes well: Photos may hand over a Live Photo whose video is still in iCloud, and stand still.
         let isLive = asset.mediaSubtypes.contains(.photoLive)
         let movie = isLive ? try? await video(of: asset.localIdentifier, mayDownload: mayDownload) : nil
         defer { if let movie { try? FileManager.default.removeItem(at: movie) } }

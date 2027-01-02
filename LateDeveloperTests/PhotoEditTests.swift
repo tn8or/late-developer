@@ -165,6 +165,15 @@ extension ApplePhotosTests {
         for photo in photos { #expect(try ApplePhotos.hasOwnEdit(asset(photo.id))) }
     }
 
+    @Test func itIsSaidThatTheOneBeforeWasGivenUp() async throws {
+        let photo = URL.temporaryDirectory.appending(path: UUID().uuidString + ".heic")
+        try Picture(width: 800, height: 600, rgba: (0..<800 * 600).flatMap { [UInt8($0 % 800 / 4), 90, 120, 255] }).file(quality: 0.9).write(to: photo)
+        let ids = [try await add(photo), try await add(photo)], file = try developedFile(photo), stages = Mutex<[Editing]>([])
+        let photos = (["missing"] + ids).map { DevelopedPhoto(id: $0, file: file, recipe: upperPart) }
+        #expect(try await ApplePhotos().edit(photos, mayDownload: false) { stage in stages.withLock { $0.append(stage) } } == Set(ids))
+        #expect(stages.withLock { $0 } == [.preparing(1, of: 3), .preparing(2, of: 3, lastFailed: true), .preparing(3, of: 3), .asking])
+    }
+
     /// What the log says about a video that stood still.
     @Test func theLogSaysWhatKindOfVideoItIs() async throws {
         let (id, _, _) = try await addLivePhoto(isOnItsSide: true)
