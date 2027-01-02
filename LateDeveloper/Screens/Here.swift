@@ -1,3 +1,4 @@
+import Rules
 import SwiftUI
 
 /// What is different to say, and to notice, on an iPhone, an iPad and a Mac. The screens themselves are shared.
@@ -14,6 +15,7 @@ enum Here {
     static let nameStays: LocalizedStringResource = "The name and the face stay on this Mac."
     static let whenHeLooks: LocalizedStringResource = "He looks when the Mac is on power, and asks once he has seen the same one in a few photos."
     static let device = "Mac"
+    static let platform = Report.Platform.mac
     #else
     static let isPad = UIDevice.current.userInterfaceIdiom == .pad
     static let itAllHappens: LocalizedStringResource = isPad
@@ -36,6 +38,7 @@ enum Here {
         : "The name and the face stay on this phone."
     static let whenHeLooks: LocalizedStringResource = "He looks while you charge, and asks once he has seen the same one in a few photos."
     static let device = isPad ? "iPad" : "iPhone"
+    static let platform = isPad ? Report.Platform.ipad : .iphone
     #endif
 }
 

@@ -1,0 +1,13 @@
+{
+  "reports": [
+    {"version": 1, "platform": "mac", "model": "Mac16,1", "system": "27.2.0", "app": "1.0", "build": "136", "text": "editing originals: developing 4/4 after 9 s, preparing 2/4 after 72 s, over after 135 s, seen edited 0/4; the Live Photo stood still after 42 frames, 1.7 of 1.8 s"},
+    {"version": 1, "platform": "iphone", "model": "iPhone18,1", "system": "27.2", "app": "1.2.3", "build": "7", "text": "copies not saved: LateDeveloper.PhotoLibraryError 2"},
+    {"version": 1, "platform": "ipad", "model": "iPad16,3", "system": "27.2", "app": "1.0", "build": "136", "text": "error NSCocoaErrorDomain 640"},
+    {"version": 1, "platform": "android", "model": "samsung SM-S942B", "system": "17", "app": "0.1", "build": "12", "text": "IOException at PhoneAlbum.kt:198"}
+  ],
+  "text": [
+    {"name": "plain text is left alone", "from": "error NSCocoaErrorDomain 640", "sent": "error NSCocoaErrorDomain 640"},
+    {"name": "what isn't plain is replaced", "from": "line\nnext\té", "sent": "line?next??"},
+    {"name": "the longest that is taken", "from": "ab", "times": 2500, "sent": "ab", "sentTimes": 2000}
+  ]
+}

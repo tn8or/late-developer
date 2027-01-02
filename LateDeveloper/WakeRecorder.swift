@@ -31,6 +31,7 @@ struct WakeRecorder {
             let workedBefore = entry.work?.activeSeconds ?? 0
             entry.work = tally.work
             entry.detail = tally.detail
+            entry.problem = tally.problem
             entry.work?.activeSeconds = wasWorking ? entry.activeSeconds : workedBefore
 
             if cancelled {
@@ -56,10 +57,11 @@ final class WorkTally {
     private(set) var isFinished = false
     /// Why the work ended.
     private(set) var detail: String?
+    private(set) var problem: String?
 
     func start() { work = PhotoWork() }
     func finish() { isFinished = true }
-    func explain(_ detail: String) { self.detail = detail }
+    func explain(_ detail: String, problem: String? = nil) { (self.detail, self.problem) = (detail, problem) }
 
     func add(_ step: Darkroom.Step) {
         switch step {
@@ -85,7 +87,7 @@ final class WorkTally {
             await tally.add(step)
             if step == .developed || step == .idle { await Teller.shared.tell(from: darkroom) }
         }
-        await tally.explain(account)
+        await tally.explain(account, problem: darkroom.roundProblem)
     } onCancel: {
         Task(priority: .high) { await darkroom.people?.mayBeStopped(true) }
     }

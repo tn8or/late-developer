@@ -84,6 +84,10 @@ actor Darkroom {
     private var copyInstead: [String: CopyReason] = [:]
     /// Why photos couldn't be made into edits in this round, for the log.
     private var editProblems: Set<String> = []
+    /// Why copies couldn't be saved in this round, for the log.
+    private var copyProblems: Set<String> = []
+    /// What went wrong in the last round apart from the edits, in words that say nothing about the photos. Nil if nothing did.
+    private(set) var roundProblem: String?
     /// Only those of the series he is at, or was at last.
     private var problemsWithThese: Set<String> = []
     private var editing: Task<Set<String>, any Error>?
@@ -302,7 +306,9 @@ actor Darkroom {
         isWorking = true
         defer { isWorking = false }
         await people?.mayBeStopped(false)
-        var reason: String?
+        roundProblem = nil
+        copyProblems = []
+        var reason: String?, problem: String?
         do {
             try await begin()
             while !Task.isCancelled, ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue {
@@ -317,9 +323,11 @@ actor Darkroom {
             }
         } catch {
             // A file could not be written. Nothing is lost: the next round starts from what is on disk.
-            let error = error as NSError
-            reason = "error \(error.domain) \(error.code)"
+            reason = "error " + EditProblem.name(of: error)
+            if !(error is CancellationError) { problem = reason }
         }
+        let problems = [problem, copyAccount].compactMap { $0 }
+        roundProblem = problems.isEmpty ? nil : problems.joined(separator: "; ")
         // Also when the time is up, so what was found isn't lost.
         if unmet != nil || isToSort { await people?.rest() }
         isToSort = false
@@ -354,11 +362,14 @@ actor Darkroom {
             leftOut > 0 ? "left out \(leftOut) that would look the same" : nil,
             others == 0 ? nil : "\(others) photos failed",
             unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
+            copyAccount,
             editProblems.isEmpty ? nil : "not edited: " + editProblems.sorted().joined(separator: ", "),
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
         ]
         return parts.compactMap { $0 }.joined(separator: "; ")
     }
+
+    private var copyAccount: String? { copyProblems.isEmpty ? nil : "copies not saved: " + copyProblems.sorted().joined(separator: ", ") }
 
     private func begin() async throws {
         failed = []
@@ -1146,6 +1157,7 @@ actor Darkroom {
                 guard isKept(photo.photo, in: suggestion.id) else { return }   // the user has changed their mind
                 copyID = try await library.save(copy, nextTo: id, recipe: recipe, mayDownload: isFree)
             } catch {
+                if !(error is CancellationError) { copyProblems.insert(EditProblem.name(of: error)) }
                 failed.insert(photo.photo)   // stays kept, and is tried again next time
                 return
             }

@@ -185,7 +185,10 @@ private actor FakeLibrary: PhotoLibrary {
         guard let frame = video.first(where: { $0.seconds == seconds }) else { throw PhotoLibraryError.unreadable }
         return try frame.picture.image()
     }
-    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) -> String? {
+    private var isFull = false
+    func set(isFull: Bool) { self.isFull = isFull }
+    func save(_ copy: Data, nextTo id: String, recipe: Recipe, mayDownload: Bool) throws -> String? {
+        if isFull { throw CocoaError(.fileWriteOutOfSpace, userInfo: [NSFilePathErrorKey: "Ida on the beach.heic"]) }
         saved.append((copy, id))
         return "copy:\(id)"
     }
@@ -652,6 +655,31 @@ struct DarkroomTests {
         await model.leave()
         await model.start()
         #expect(log.entries.count == 1, "a visit with nothing new to tell is left out")
+    }
+
+    @Test @MainActor func whatWentWrongCanBeSentWithoutANameInIt() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "0", taken: noon - 86_400)])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        let log = WakeLog(folder: tempFolder())
+        let model = DarkroomModel(darkroom: darkroom, log: log, requestNotifications: {}, access: { .authorized })
+        await model.start()
+        #expect(model.newestProblem == nil)
+        let find = try #require(await darkroom.suggestions.first)
+        await library.set(isFull: true)
+        try await darkroom.show(find.id)
+        try await darkroom.decide(find.id, keep: Set(find.photos.map(\.photo)))
+        await model.leave()
+        await model.start()
+        let entry = try #require(model.newestProblem)
+        #expect(entry.problem == "copies not saved: NSCocoaErrorDomain 640")
+        #expect(entry.detail?.contains("copies not saved: NSCocoaErrorDomain 640") == true)
+        let report = try #require(ErrorReport(entry))
+        #expect(report.text == entry.problem && report.platform == Here.platform && !report.model.isEmpty)
+
+        await library.set(isFull: false)
+        await darkroom.work()
+        #expect(await darkroom.roundProblem == nil)
+        #expect(model.newestProblem?.id == entry.id, "it can still be sent")
     }
 
     @Test func onAMacANewPhotoGoesFirstTheNextDay() async throws {

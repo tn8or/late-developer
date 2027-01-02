@@ -22,22 +22,28 @@
   "observability": {
     "enabled": false
   },
-  // Weekly totals of the apps' anonymous statistics, in the EU. See the README.
+  // Deletes the errors that are too old to keep, every night.
+  "triggers": { "crons": ["17 3 * * *"] },
+  // Weekly totals of the apps' anonymous statistics, and the errors people send. Both in the EU. See the README.
   "d1_databases": [
-    { "binding": "STATISTICS", "database_name": "latedeveloper-statistics", "database_id": "29c55aac-4141-49d0-901d-d294f6c298f3" }
+    { "binding": "STATISTICS", "database_name": "latedeveloper-statistics", "database_id": "29c55aac-4141-49d0-901d-d294f6c298f3" },
+    { "binding": "ERRORS", "database_name": "latedeveloper-errors", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations-errors" }
   ],
   "ratelimits": [
-    { "name": "STATISTICS_LIMIT", "namespace_id": "3401", "simple": { "limit": 10, "period": 60 } }
+    { "name": "STATISTICS_LIMIT", "namespace_id": "3401", "simple": { "limit": 10, "period": 60 } },
+    { "name": "ERRORS_LIMIT", "namespace_id": "3403", "simple": { "limit": 10, "period": 60 } }
   ],
   "env": {
     "staging": {
       "name": "latedeveloper-staging",
       "workers_dev": true,
       "d1_databases": [
-        { "binding": "STATISTICS", "database_name": "latedeveloper-statistics-staging", "database_id": "0c430b1b-2efe-42d0-bff2-909212487744" }
+        { "binding": "STATISTICS", "database_name": "latedeveloper-statistics-staging", "database_id": "0c430b1b-2efe-42d0-bff2-909212487744" },
+        { "binding": "ERRORS", "database_name": "latedeveloper-errors-staging", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations-errors" }
       ],
       "ratelimits": [
-        { "name": "STATISTICS_LIMIT", "namespace_id": "3402", "simple": { "limit": 10, "period": 60 } }
+        { "name": "STATISTICS_LIMIT", "namespace_id": "3402", "simple": { "limit": 10, "period": 60 } },
+        { "name": "ERRORS_LIMIT", "namespace_id": "3404", "simple": { "limit": 10, "period": 60 } }
       ]
     }
   }

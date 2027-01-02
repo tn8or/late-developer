@@ -1,13 +1,13 @@
 +++
 title = "Privatlivspolitik"
 description = "Hvad Late Developer gør med dine billeder og data, og hvad den ikke gør."
-date = 2027-01-01
+date = 2027-01-02
 type = "policy"
 slug = "privatliv"
 lead = "For appen Late Developer og for denne hjemmeside. Appen er ikke ude endnu, så her beskrives den første version."
 short = [
   "Dine billeder bliver fremkaldt på din egen enhed. Appen uploader dem aldrig.",
-  "Vi modtager intet fra den færdige app, medmindre du siger ja til at sende anonym statistik. Den handler om rettelserne, aldrig om billederne, og vi kan ikke se, hvem den kommer fra.",
+  "Vi modtager intet fra den færdige app, medmindre du siger ja til at sende anonym statistik eller selv sender os en fejl. Statistikken handler om rettelserne, aldrig om billederne, og vi kan ikke se, hvem den kommer fra.",
   "Appen kan lære, hvem menneskerne og dyrene på dine billeder er, men kun hvis du siger ja. Det, den lærer, bliver på din enhed.",
 ]
 +++
@@ -73,6 +73,15 @@ Cirka en gang om ugen sender den tallene sammen med appens version, og om det er
 - Som ved al trafik på nettet følger din IP-adresse med, når tallene bliver sendt. Cloudflare behandler den for os for at tage imod dem og stoppe misbrug. Vi gemmer den ikke. Retsgrundlaget er dit samtykke.
 - Du kan slå det fra i appen når som helst. Så bliver det, der ikke er sendt, slettet med det samme. Det, der er sendt, kan vi ikke finde igen og slette, for vi ved ikke, hvad der kom fra dig.
 
+## Fejl, du selv sender
+
+Går noget galt, kan du sende fejlen til os med en knap i appen, så vi kan finde og rette den. Det sker kun, når du selv trykker, og du ser det hele, før det bliver sendt. Kun den nyeste fejl kommer med, ikke resten af appens log.
+
+- Teksten siger, hvad appen var i gang med, og hvad der gik galt, for eksempel hvor mange billeder den nåede, hvor lang tid det tog, og hvor stort billedet eller videoen var. Med følger enhedens model og versionerne af styresystemet og appen.
+- Der er aldrig billeder, steder eller navne med, og heller ikke et nummer, der kan følge dig eller din enhed.
+- Fejlene ligger hver for sig hos Cloudflare i EU sammen med den dato, de kom, og bliver slettet senest efter 90 dage. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din.
+- IP-adressen bliver behandlet på samme måde som for statistikken. Retsgrundlaget er dit samtykke.
+
 ## Testudgaver
 
 Testudgaver af appen til iPhone, iPad og Mac har en ekstra måling, som hjælper os med at gøre appen færdig: en oversigt i runde tal over, hvordan dit fotobibliotek er grupperet, for eksempel hvor mange ture der er, og hvor lange de er. Den bliver kun sendt, når du selv trykker på knappen, og siden i appen viser præcis hvad. Den er ikke med i den færdige app.
@@ -87,7 +96,7 @@ Sender du feedback gennem TestFlight, får vi det, du skriver, og de skærmbille
 
 ## Hvem får ellers data fra appen
 
-Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statistik og oversigterne fra testudgaver for os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer fra andre, og ingen dele, der melder tilbage til andre.
+Ingen får noget fra os, bortset fra at Cloudflare opbevarer den anonyme statistik, de fejl, du selv sender, og oversigterne fra testudgaver for os. Appen har ingen reklamer, ingen sporing og ingen analyseværktøjer fra andre, og ingen dele, der melder tilbage til andre.
 
 Apple og Google kan sende udviklere fejlrapporter og generel statistik fra folk, der har sagt ja til det i telefonens indstillinger. De indeholder ikke dine billeder. Du kan slå det fra samme sted. For testudgaver gælder det, der står ovenfor.
 
@@ -96,7 +105,7 @@ Apple og Google kan sende udviklere fejlrapporter og generel statistik fra folk,
 - **Adgang til billeder:** tag den tilbage når som helst i telefonens indstillinger. Så holder appen op med at kigge.
 - **Alt, appen har gemt:** slet appen. De billeder, du har gemt, bliver i dit bibliotek, for de er dine.
 
-Det, der ligger på din enhed, bliver der, til du sletter det. Undtagelsen er eksempelbilleder, som ryger, når du vælger, eller forslaget udløber. Vi har ingen kopi, så der er ikke noget, vi kan slette eller sende til dig. Det gælder også den anonyme statistik, hvor vi ikke kan se, hvad der er dit.
+Det, der ligger på din enhed, bliver der, til du sletter det. Undtagelsen er eksempelbilleder, som ryger, når du vælger, eller forslaget udløber. Vi har ingen kopi, så der er ikke noget, vi kan slette eller sende til dig. Det gælder også den anonyme statistik og de fejl, du har sendt, hvor vi ikke kan se, hvad der er dit.
 
 ## Denne hjemmeside
 

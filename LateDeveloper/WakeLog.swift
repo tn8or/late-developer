@@ -30,6 +30,9 @@ final class WakeLog {
 
     func entry(_ id: UUID) -> WakeEntry? { entries.first { $0.id == id } }
 
+    /// The newest run in which something went wrong.
+    var newestProblem: WakeEntry? { entries.first { $0.problem != nil } }
+
     func save(_ entry: WakeEntry) {
         if let index = entries.firstIndex(where: { $0.id == entry.id }) {
             entries[index] = entry
