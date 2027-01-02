@@ -241,6 +241,16 @@
         }
       }
     },
+    "Device" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enhed"
+          }
+        }
+      }
+    },
     "Don't swipe the app away in the app switcher. iOS stops waking it if you do." : {
       "localizations" : {
         "da" : {
@@ -387,6 +397,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glem alle?"
+          }
+        }
+      }
+    },
+    "From %@. You see all of it before it’s sent." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fra %@. Du ser det hele, før det bliver sendt."
           }
         }
       }
@@ -741,6 +761,16 @@
         }
       }
     },
+    "It didn’t get through. Try again later." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den kom ikke igennem. Prøv igen senere."
+          }
+        }
+      }
+    },
     "It doesn’t open as a photo. Try another one." : {
       "localizations" : {
         "da" : {
@@ -930,6 +960,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glem det"
+          }
+        }
+      }
+    },
+    "Never photos, places or names. It’s deleted after 90 days at most. Until then we can’t find and delete yours, because we don’t know which one it is." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aldrig billeder, steder eller navne. Den bliver slettet senest efter 90 dage. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din."
           }
         }
       }
@@ -1434,12 +1474,72 @@
         }
       }
     },
+    "Send the error" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send fejlen"
+          }
+        }
+      }
+    },
+    "Send the error to the developer" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send fejlen til udvikleren"
+          }
+        }
+      }
+    },
+    "Send the newest error to the developer" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send den nyeste fejl til udvikleren"
+          }
+        }
+      }
+    },
+    "Send to the developer" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send til udvikleren"
+          }
+        }
+      }
+    },
+    "Sent along with it" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Følger med"
+          }
+        }
+      }
+    },
     "Sent along with it: %@, version %@." : {
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bliver sendt med: %1$@, version %2$@."
+          }
+        }
+      }
+    },
+    "Sent. Thanks for the help." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendt. Tak for hjælpen."
           }
         }
       }
@@ -1494,6 +1594,16 @@
         }
       }
     },
+    "System" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        }
+      }
+    },
     "Tap one that isn’t %@." : {
       "localizations" : {
         "da" : {
@@ -1530,6 +1640,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Det er ikke %@"
+          }
+        }
+      }
+    },
+    "The app" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen"
           }
         }
       }
@@ -1644,6 +1764,16 @@
         }
       }
     },
+    "This helps the developer find out what went wrong. Everything that is sent is below: only this error, not the rest of the log." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det hjælper udvikleren med at finde ud af, hvad der gik galt. Alt, hvad der bliver sendt, står herunder: kun den her fejl, ikke resten af loggen."
+          }
+        }
+      }
+    },
     "This is Dodge. He looks for photos you’d forgotten about and develops a copy." : {
       "localizations" : {
         "da" : {
@@ -1660,6 +1790,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sådan ser han ud, når han er ellevild."
+          }
+        }
+      }
+    },
+    "This version of the app can’t send it." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den her udgave af appen kan ikke sende den."
           }
         }
       }
@@ -1720,6 +1860,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nå. Hvem af dem?"
+          }
+        }
+      }
+    },
+    "What went wrong" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gik galt"
           }
         }
       }

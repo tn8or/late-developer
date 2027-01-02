@@ -5,15 +5,18 @@ struct LogView: View {
     let scheduler: BackgroundScheduler
     @Environment(\.dismiss) private var dismiss
     @State private var isCopied = false
+    @State private var problem: WakeEntry?
 
     var body: some View {
         NavigationStack {
             List {
                 warnings
+                newestProblem
                 summary
                 runs
             }
             .navigationTitle("Late Developer")
+            .sheet(item: $problem) { ErrorReportView(entry: $0) }
             .toolbar {
                 let phone = Phone.current
                 let file = LogFile(phone: phone, csv: CSV.export(log.entries, from: phone))
@@ -51,6 +54,16 @@ struct LogView: View {
         if !problems.isEmpty {
             Section {
                 ForEach(problems, id: \.self) { Label($0, systemImage: "exclamationmark.triangle") }
+            }
+        }
+    }
+
+    @ViewBuilder private var newestProblem: some View {
+        if let newest = log.newestProblem {
+            Section {
+                Button("Send the newest error to the developer") { problem = newest }
+            } footer: {
+                Text("From \(newest.lastBeat.formatted(date: .abbreviated, time: .shortened)). You see all of it before it’s sent.")
             }
         }
     }

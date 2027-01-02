@@ -53,8 +53,8 @@ jobs:
             echo "SCREENSHOT-BEGIN $name"; base64 -i small.jpg | fold -w 1000; echo SCREENSHOT-END
           }
           shoot log 8 -sampleLog
-          for screen in welcome refused working nothing drying found look kept binned foundSeries lookSeries doneSeries more howFar question questionOriginal questionPeople questionMoment questionLogin statistics; do
-            case $screen in *Series|drying|question*) wait=16;; *) wait=6;; esac
+          for screen in welcome refused working nothing drying found look kept binned foundSeries lookSeries doneSeries more howFar question questionOriginal questionPeople questionMoment questionLogin statistics error stuck; do
+            case $screen in *Series|drying|stuck|question*) wait=16;; *) wait=6;; esac
             shoot "$screen" $wait -sample "$screen"
           done
           # The button that only test builds have. A flag without a value goes last.
@@ -74,8 +74,8 @@ jobs:
           # Mac takes a later value for a file to open, and shows no window.
           danish=(-AppleLanguages "(da)" -AppleLocale da_DK)
           shoot log-danish 8 "${danish[@]}" -sampleLog
-          for screen in welcome refused working nothing drying found look kept binned foundSeries lookSeries doneSeries more howFar question questionOriginal questionPeople questionMoment questionLogin statistics; do
-            case $screen in *Series|drying|question*) wait=16;; *) wait=6;; esac
+          for screen in welcome refused working nothing drying found look kept binned foundSeries lookSeries doneSeries more howFar question questionOriginal questionPeople questionMoment questionLogin statistics error stuck; do
+            case $screen in *Series|drying|stuck|question*) wait=16;; *) wait=6;; esac
             shoot "$screen-danish" $wait "${danish[@]}" -sample "$screen" -smallest
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

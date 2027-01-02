@@ -248,11 +248,17 @@ final class DarkroomModel {
             entry.outcome = .finished
             if let seen = await darkroom?.editsSeen { entry.detail? += ", seen edited \(seen)" }
             let account = await darkroom?.editAccount ?? ""
-            if !account.isEmpty { entry.detail? += "; " + account }
+            if !account.isEmpty {
+                entry.detail? += "; " + account
+                entry.problem = entry.detail
+            }
         }
         editEntry = stage == nil ? nil : entry
         log.save(entry)
     }
+
+    /// The newest run in which something went wrong, for the user to send to the developer.
+    var newestProblem: WakeEntry? { log?.newestProblem }
 
     /// Tries those on screen that couldn't be saved again, right away.
     func tryAgain() async {
@@ -281,6 +287,7 @@ final class DarkroomModel {
             // The photo on the screen may be one of them.
             if step == .met, await self.openID != nil { await self.people?.refresh() }
         }
+        entry.problem = await darkroom.roundProblem
         let end = Date.now
         entry.beat(at: end, state: .current(), interval: end.timeIntervalSince(entry.start))
         entry.work = tally.work

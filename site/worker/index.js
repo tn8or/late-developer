@@ -1,7 +1,9 @@
 // Serves the Hugo build (./public) as Workers static assets. wrangler.jsonc
 // sets run_worker_first, so every request passes through here. Same recipe as
 // the other tn8or sites: www to the apex, Markdown on request, and headers.
-// It also receives the apps' anonymous statistics, see statistics.js.
+// It also receives the apps' anonymous statistics, see statistics.js, and the
+// errors people choose to send, see errors.js.
+import { deleteOldErrors, receiveError } from "./errors.js";
 import { receiveStatistics } from "./statistics.js";
 
 // A client that asks for text/markdown (and doesn't rule it out with q=0)
@@ -34,6 +36,7 @@ export default {
     }
 
     if (url.pathname === "/statistics") return withHeaders(await receiveStatistics(request, env), url);
+    if (url.pathname === "/error") return withHeaders(await receiveError(request, env), url);
 
     if (url.pathname === "/" && arrivesPreferringDanish(request.headers)) {
       const headers = { Location: `/da/${url.search}`, "Cache-Control": "private, no-store" };
@@ -46,6 +49,10 @@ export default {
     }
     response ??= await env.ASSETS.fetch(request);
     return withHeaders(response, url);
+  },
+
+  async scheduled(_, env) {
+    await deleteOldErrors(env);
   },
 };
 
