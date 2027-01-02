@@ -200,9 +200,14 @@ extension ApplePhotos {
         guard let still = CIImage(contentsOf: photo.file) else { throw PhotoLibraryError.unreadable }
         let recipe = photo.recipe, drawing = CIContext(), movement = Movement()
         // The pictures come upright, also when the camera stored them on their side.
-        let width = live.fullSizeImage.oriented(live.orientation).extent.width
+        let width = live.fullSizeImage.oriented(live.orientation).extent.width, length = live.duration.seconds
+        let sizes = [live.fullSizeImage, still].map { "\(Int($0.extent.width))x\(Int($0.extent.height))" }.joined(separator: " to ")
+        let seen = Mutex((frames: 0, photos: 0, last: 0.0))   // for the log, to tell where it stood still
         live.frameProcessor = { frame, _ in
             movement.moved()
+            seen.withLock {
+                if frame.type == .photo { $0.photos += 1 } else { $0.frames += 1; $0.last = frame.time.seconds }
+            }
             if frame.type == .photo { return still }
             // If only one of the photo and the video is stored on its side, Photos makes the video smaller than the pictures it hands over,
             // and would cut off the rest.
@@ -217,7 +222,11 @@ extension ApplePhotos {
             }
             Task {
                 await movement.standsStill(for: .seconds(60))
-                once.resume(EditProblem("the Live Photo stood still"))
+                let (frames, photos, last) = seen.withLock { $0 }
+                once.resume(EditProblem(String(
+                    format: "the Live Photo stood still after %d frames, %.1f of %.1f s, photo %d times, %@%@",
+                    frames, last, length, photos, sizes, recipe.moment == nil ? "" : ", another moment"
+                )))
             }
         }
         if let problem {
