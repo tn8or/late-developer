@@ -101,6 +101,22 @@
     <string name="licences_intro">Late Developer er bygget med andres arbejde. Her er, hvad de har lavet, og de vilkår, de deler det på. Selve licenserne er på engelsk.</string>
     <string name="licence_hide">Skjul %1$s</string>
 
+    <!-- Sending an error to the developer. Says the same as the iPhone app and the privacy policy. -->
+    <string name="error_open">Send fejlen til udvikleren</string>
+    <string name="error_newest">Send den nyeste fejl til udvikleren</string>
+    <string name="error_title">Send fejlen</string>
+    <string name="error_what">Det hjælper udvikleren med at finde ud af, hvad der gik galt. Alt, hvad der bliver sendt, står herunder: kun den her fejl, ikke resten af loggen.</string>
+    <string name="error_never">Aldrig billeder, steder eller navne. Den bliver slettet senest efter 90 dage. Indtil da kan vi ikke finde og slette netop din, for vi ved ikke, hvilken der er din.</string>
+    <string name="error_text">Det gik galt</string>
+    <string name="error_with">Følger med</string>
+    <string name="error_device">Enhed</string>
+    <string name="error_system">System</string>
+    <string name="error_app">Appen</string>
+    <string name="error_send">Send til udvikleren</string>
+    <string name="error_sent">Sendt. Tak for hjælpen.</string>
+    <string name="error_failed">Den kom ikke igennem. Prøv igen senere.</string>
+    <string name="error_cannot">Den her udgave af appen kan ikke sende den.</string>
+
     <!-- The log -->
     <string name="share_log">Del log</string>
     <string name="log_empty">Ikke noget endnu. Sæt laderen til, og lav noget andet.</string>

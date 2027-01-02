@@ -49,7 +49,7 @@ jobs:
           cache: gradle
       - name: Test, lint and build
         run: ./gradlew :core:test :app:lintDebug :app:assembleDebug
-      # A library can bring permissions of its own. The internet is only for the anonymous statistics.
+      # A library can bring permissions of its own. The internet is only for the anonymous statistics and the errors the user sends.
       - name: Check what the app may do
         run: |
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -1)

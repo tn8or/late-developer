@@ -7,6 +7,7 @@ import dk.latedeveloper.darkroom.Review
 import dk.latedeveloper.darkroom.Setting
 import dk.latedeveloper.darkroom.Words
 import dk.latedeveloper.rules.DarkroomTime
+import dk.latedeveloper.rules.ErrorReport
 import dk.latedeveloper.rules.Freedom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -45,7 +46,8 @@ sealed interface Page {
     }
     /** The end of a series. The answers aren't final until the user moves on. */
     data class Done(val id: String, val review: Review) : Page
-    data class Saving(val failed: Boolean = false) : Page
+    /** [hasProblem] when it is known why it failed, so it can be sent. */
+    data class Saving(val failed: Boolean = false, val hasProblem: Boolean = false) : Page
     data object Kept : Page
     data class Binned(val id: String) : Page
     /** Something from the bin is being developed again. */
@@ -62,6 +64,8 @@ sealed interface Page {
     /** A setting the user hasn't decided on. [number] of the [count] he asks about now. */
     data class Question(val setting: Setting, val number: Int = 1, val count: Int = 1) : Page
     data class Statistics(val statistics: dk.latedeveloper.rules.Statistics) : Page
+    /** The newest error, and all that is sent if the user wants to. */
+    data class Problem(val problem: dk.latedeveloper.darkroom.Problem, val canSend: Boolean) : Page
     /** How far the app may go with a photo. */
     data class HowFar(val chosen: Freedom) : Page
 
@@ -96,6 +100,8 @@ interface Actions {
     fun openStatistics() = Unit
     fun allowStatistics(yes: Boolean) = Unit
     fun answer(setting: Setting, yes: Boolean) = Unit
+    fun openProblem() = Unit
+    fun sendProblem(report: ErrorReport) = Unit
     fun openHowFar() = Unit
     fun choose(freedom: Freedom) = Unit
     fun openPeople() = Unit

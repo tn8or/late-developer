@@ -101,6 +101,22 @@
     <string name="licences_intro">Late Developer is built with the work of others. This is what they made, and the terms they share it on.</string>
     <string name="licence_hide">Hide %1$s</string>
 
+    <!-- Sending an error to the developer. Says the same as the iPhone app and the privacy policy. -->
+    <string name="error_open">Send the error to the developer</string>
+    <string name="error_newest">Send the newest error to the developer</string>
+    <string name="error_title">Send the error</string>
+    <string name="error_what">This helps the developer find out what went wrong. Everything that is sent is below: only this error, not the rest of the log.</string>
+    <string name="error_never">Never photos, places or names. It’s deleted after 90 days at most. Until then we can’t find and delete yours, because we don’t know which one it is.</string>
+    <string name="error_text">What went wrong</string>
+    <string name="error_with">Sent along with it</string>
+    <string name="error_device">Device</string>
+    <string name="error_system">System</string>
+    <string name="error_app">The app</string>
+    <string name="error_send">Send to the developer</string>
+    <string name="error_sent">Sent. Thanks for the help.</string>
+    <string name="error_failed">It didn’t get through. Try again later.</string>
+    <string name="error_cannot">This version of the app can’t send it.</string>
+
     <!-- The log -->
     <string name="share_log">Share log</string>
     <string name="log_empty">Nothing yet. Plug in and go and do something else.</string>

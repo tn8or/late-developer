@@ -105,6 +105,21 @@ class VisitTest {
         assertEquals(State.KEPT, room.shelf[id]!!.state)
     }
 
+    @Test fun `the error opens from the page that says so and from the log, and goes back there`() = runBlocking {
+        visit.openProblem()
+        assertEquals(Place.Front, visit.place.value)
+        album.works = false
+        single()
+        visit.keep()
+        for (from in listOf(Place.NotSaved, Place.Log)) {
+            if (from == Place.Log) visit.openLog()
+            visit.openProblem()
+            assertEquals(Place.Problem(from), visit.place.value)
+            visit.back()
+            assertEquals(from, visit.place.value)
+        }
+    }
+
     @Test fun `a binned photo can be put back and looked at again`() = runBlocking {
         val id = single()
         visit.bin()
@@ -190,6 +205,8 @@ class VisitTest {
         album.works = false
         visit.keep()
         assertEquals(Copy.FAILED, room.copies.value[start.id]!![start.review.current])
+        val problem = room.problems.newest.value!!.report.text
+        assertTrue(Regex("""copies not saved: IOException at \w+\.kt:\d+""").matches(problem), problem)
         album.works = true
         room.run()
         assertEquals(Copy.SAVED, room.copies.value[start.id]!![start.review.current])

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for the anonymous statistics, which are off until the user says yes. See res/xml/network.xml. -->
+    <!-- Only for the anonymous statistics, which are off until the user says yes, and for an error the user sends. See res/xml/network.xml. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the jobs survive a restart of the phone. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

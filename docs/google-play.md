@@ -10,7 +10,7 @@ The Android app reaches the test phone through Google Play's *internal testing* 
 
 The phone then gets it as an ordinary update and keeps what the app has learned. The version code is 100 plus the number of the run, because Google only takes a higher number than last time.
 
-The test version is built like the release, with two differences: it has the button for one more round, and it never sends the anonymous statistics. Both go when testing is over (LATE-72).
+The test version is built like the release, with two differences: it has the button for one more round, and it never sends the anonymous statistics. It can send an error to the developer, like the release. Both differences go when testing is over (LATE-72).
 
 ## One-time setup
 

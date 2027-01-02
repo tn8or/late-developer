@@ -1,9 +1,13 @@
 package dk.latedeveloper.photos
 
 import android.content.Context
+import android.os.Build
 import dk.latedeveloper.darkroom.AddressBook
 import dk.latedeveloper.darkroom.Choice
 import dk.latedeveloper.darkroom.Darkroom
+import dk.latedeveloper.darkroom.Mail
+import dk.latedeveloper.darkroom.Problems
+import dk.latedeveloper.rules.ErrorReport
 import dk.latedeveloper.rules.Moment
 import java.io.File
 import java.time.Instant
@@ -28,5 +32,12 @@ class PhoneDarkroom(context: Context) {
         freedom = { choice.current },
         people = people,
         recogniser = { PhoneRecogniser(context, eyes) },
+        problems = Problems(File(context.noBackupFilesDir, "problem.json")) { text ->
+            val app = context.packageManager.getPackageInfo(context.packageName, 0)
+            ErrorReport.of(
+                text, model = "${Build.MANUFACTURER} ${Build.MODEL}", system = Build.VERSION.RELEASE,
+                app = app.versionName?.let(Mail::version) ?: "0.0", build = "${app.longVersionCode}",
+            )
+        },
     )
 }

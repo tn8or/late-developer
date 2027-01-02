@@ -36,7 +36,7 @@ The summary of the photo library that test builds can send (LATE-83) is not decl
 | Does your app collect or share any of the required user data types? | Yes |
 | Is all of the user data collected by your app encrypted in transit? | Yes |
 | Can users request that their data is deleted? | Google also accepts data that is made anonymous within 90 days. Ours is from the start, so choose that if the form offers it, otherwise no |
-| Data type | App activity: App interactions. Once Android can send errors (LATE-191) also App info and performance: Diagnostics, for App functionality. Those are deleted after 90 days at most |
+| Data type | App activity: App interactions. Also App info and performance: Diagnostics, for App functionality. Those are deleted after 90 days at most |
 | Collected or shared? | Collected. Not shared: Cloudflare stores it for us |
 | Processed ephemerally? | No, the totals are kept |
 | Required or optional? | Optional |

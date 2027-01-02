@@ -13,6 +13,7 @@ import dk.latedeveloper.darkroom.Visit
 import dk.latedeveloper.photos.PhoneDarkroom
 import dk.latedeveloper.photos.draw
 import dk.latedeveloper.photos.toBitmap
+import dk.latedeveloper.rules.ErrorReport
 import dk.latedeveloper.rules.Freedom
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Language
@@ -52,6 +53,8 @@ class PhotoModel(
     today: StateFlow<Any>,
     /** Has the darkroom look for more to do. */
     private val wake: () -> Unit,
+    /** Null if this version of the app can't send errors. */
+    private val sendError: (suspend (ErrorReport) -> Boolean)?,
 ) : Actions {
     private val room = darkroom.room
     private val visit = Visit(room, darkroom.choice) { scope.launch(Dispatchers.Default) { it() } }
@@ -89,7 +92,7 @@ class PhotoModel(
             is Place.Look -> look(place, now.copies[place.id].orEmpty())
             is Place.Done -> emit(Page.Done(place.id, place.review))
             Place.Saving -> emit(Page.Saving())
-            Place.NotSaved -> emit(Page.Saving(failed = true))
+            Place.NotSaved -> emit(Page.Saving(failed = true, hasProblem = room.problems.newest.value != null))
             Place.Kept -> emit(Page.Kept)
             is Place.Binned -> emit(Page.Binned(place.id))
             Place.Fetching -> emit(Page.Fetching)
@@ -100,6 +103,7 @@ class PhotoModel(
             Place.Licences -> emit(Page.Licences)
             is Place.Question -> emit(Page.Question(place.setting, place.number, place.count))
             Place.Statistics -> room.tally.all.collect { emit(Page.Statistics(it)) }
+            is Place.Problem -> room.problems.newest.collect { problem -> problem?.let { emit(Page.Problem(it, canSend = sendError != null)) } }
             Place.HowFar -> darkroom.choice.all.collect { emit(Page.HowFar(it)) }
             Place.People -> room.people.all.collect { all ->
                 emit(if (!all.isOn) Page.MayHeKnow else Page.People(all.known.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).map { known(it) }, all.toAskAbout(room.today).isNotEmpty()))
@@ -240,6 +244,9 @@ class PhotoModel(
     override fun openStatistics() = tap { it.openStatistics() }
     override fun allowStatistics(yes: Boolean) = tap { it.allowStatistics(yes) }
     override fun answer(setting: Setting, yes: Boolean) = tap { it.answer(setting, yes); wake() }
+    override fun openProblem() = tap { it.openProblem() }
+    /** Not among the taps, which would have to wait for the network. */
+    override fun sendProblem(report: ErrorReport) { sendError?.let { scope.launch { room.problems.send(report, it) } } }
     override fun openHowFar() = tap { it.openHowFar() }
     override fun choose(freedom: Freedom) = tap { it.choose(freedom); wake() }
     override fun openPeople() = tap { it.openPeople() }

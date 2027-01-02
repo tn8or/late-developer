@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dk.latedeveloper.rules.DAY
 import dk.latedeveloper.rules.Edit
+import dk.latedeveloper.rules.ErrorReport
 import dk.latedeveloper.rules.Kind
 import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.Report
@@ -227,6 +228,14 @@ class TallyTest {
         assertEquals(listOf("application/json"), headers["content-type"])
         assertFalse("cookie" in headers)
         assertFalse("accept-language" in headers)
+    }
+
+    @Test fun `it sends an error the same way`() = server(204) { address, letters ->
+        assertTrue(runBlocking { Mail(address).send(ErrorReport.of("IOException at PhoneAlbum.kt:198", "samsung SM-S942B", "17", "0.1", "12")) })
+        assertEquals(
+            """{"version":1,"platform":"android","model":"samsung SM-S942B","system":"17","app":"0.1","build":"12","text":"IOException at PhoneAlbum.kt:198"}""",
+            letters.single().body,
+        )
     }
 
     @Test fun `only 204 is received`() {

@@ -58,12 +58,13 @@ class MainActivity : ComponentActivity() {
             }
             val page by photos.page.collectAsState()
             val now = page ?: return@setContent
-            LaunchedEffect(now is Page.Working || now is Page.Look, now is Page.Log || now is Page.Licences || now is Page.Statistics) { colourBars(now) }
+            LaunchedEffect(now is Page.Working || now is Page.Look, now is Page.Log || now is Page.Licences || now is Page.Statistics || now is Page.Problem) { colourBars(now) }
             BackHandler(enabled = now !is Page.Access && now !is Page.Working && now !is Page.Nothing && now !is Page.Ready, onBack = actions::back)
             when (now) {
                 Page.Log -> Log(actions)
                 Page.Licences -> LicencesScreen(actions::back)
                 is Page.Statistics -> StatisticsScreen(now.statistics, actions)
+                is Page.Problem -> ProblemScreen(now, actions)
                 else -> PhotoPage(now, actions)
             }
             OneMoreRoundButton(now)
@@ -73,6 +74,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Log(actions: Actions) {
         val entries by app.log.entries.collectAsState()
+        val problem by app.darkroom.room.problems.newest.collectAsState()
         val writeError by app.log.writeError.collectAsState()
         LogScreen(
             entries = entries,
@@ -83,6 +85,7 @@ class MainActivity : ComponentActivity() {
             onLicences = actions::openLicences,
             onStatistics = actions::openStatistics,
             onPeople = actions::openPeople,
+            onProblem = (actions::openProblem).takeIf { problem != null },
             onHowFar = (actions::openHowFar).takeIf { Freedom.isChoice },
         )
     }
@@ -90,7 +93,7 @@ class MainActivity : ComponentActivity() {
     /** Dark signs on the bright pages, light ones in the darkroom, and the phone's own choice for the pages under the log. */
     private fun colourBars(page: Page) {
         val style = when (page) {
-            Page.Log, Page.Licences, is Page.Statistics -> SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+            Page.Log, Page.Licences, is Page.Statistics, is Page.Problem -> SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
             is Page.Working, is Page.Look -> SystemBarStyle.dark(Color.TRANSPARENT)
             else -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         }
