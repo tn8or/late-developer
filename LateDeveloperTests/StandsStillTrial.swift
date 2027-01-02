@@ -19,6 +19,7 @@ struct StandsStillTrial {
         var hevc = true, hdr = false, notes = false, start = 0.0
         var recipe = Recipe(balance: .none, style: .none, crop: Crop(x: 0, y: 0, width: 1, height: 0.75, angle: 0))
         var aux = 0, lpcm = false, notesUntil = 100.0, channels = 1, rate = 44_100.0, soundFrom = 0.0, auxSize = (320, 240), moreNotes = 0, volume: Float = 1
+        var auxOn = false, auxUntil = 100.0, from = 0.0, until = 0.0
     }
 
     static func crop(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ angle: Double = 0) -> Recipe {
@@ -64,21 +65,20 @@ struct StandsStillTrial {
             return kind
         }
         let kinds = [
-            aux("loud") { _ in },
-            aux("nearly silent") { $0.volume = 0.001 },
-            aux("one aux silent") { $0.aux = 1; $0.volume = 0 },
-            aux("no sound") { $0.sound = 0 },
-            aux("no sound, half volume") { $0.sound = 0; $0.volume = 0.5 },
-            aux("sound ends early") { $0.sound = 0.9 },
-            aux("sound ends a bit early") { $0.sound = 1.7 },
-            aux("sound starts late") { $0.soundFrom = 0.3 },
-            aux("four channels") { $0.channels = 4; $0.rate = 48_000 },
-            aux("stereo") { $0.channels = 2; $0.rate = 48_000 },
-            aux("large aux") { $0.auxSize = (1440, 1080) },
-            aux("large all") { $0.auxSize = (1440, 1080); $0.video = (1920, 1440) },
-            aux("large all silent") { $0.auxSize = (1440, 1080); $0.video = (1920, 1440); $0.volume = 0 },
-            aux("three seconds") { $0.seconds = 3; $0.sound = 3 },
-            aux("many notes") { $0.notes = true; $0.moreNotes = 2; $0.notesUntil = 0.6 },
+            aux("off") { _ in },
+            aux("on") { $0.auxOn = true },
+            aux("on, one") { $0.auxOn = true; $0.aux = 1 },
+            aux("on, no sound") { $0.auxOn = true; $0.sound = 0 },
+            aux("on, real sizes") { $0.auxOn = true; $0.auxSize = (256, 192); $0.video = (1920, 1440); $0.rate = 48_000 },
+            aux("on, notes") { $0.auxOn = true; $0.notes = true; $0.moreNotes = 2 },
+            aux("off, a frame short") { $0.auxUntil = 1.74 },
+            aux("on, a frame short") { $0.auxOn = true; $0.auxUntil = 1.74 },
+            aux("off, starts inside") { $0.from = 0.17; $0.seconds = 2; $0.sound = 2 },
+            aux("on, starts inside") { $0.auxOn = true; $0.from = 0.17; $0.seconds = 2; $0.sound = 2 },
+            aux("off, ends inside") { $0.until = 1.8; $0.seconds = 2; $0.sound = 2 },
+            aux("on, ends inside") { $0.auxOn = true; $0.until = 1.8; $0.seconds = 2; $0.sound = 2 },
+            aux("off, clip longer than aux") { $0.until = 1.8; $0.seconds = 2; $0.sound = 2; $0.auxUntil = 1.7 },
+            aux("on, clip longer than aux") { $0.auxOn = true; $0.until = 1.8; $0.seconds = 2; $0.sound = 2; $0.auxUntil = 1.7 },
         ]
         for kind in kinds {
             do {
@@ -187,7 +187,7 @@ struct StandsStillTrial {
                 AVVideoCodecKey: AVVideoCodecType.hevc, AVVideoWidthKey: kind.auxSize.0, AVVideoHeightKey: kind.auxSize.1,
             ])
             input.transform = video.transform
-            input.marksOutputTrackAsEnabled = false
+            input.marksOutputTrackAsEnabled = kind.auxOn
             extra.append((input, AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
                 kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: kind.auxSize.0,
                 kCVPixelBufferHeightKey as String: kind.auxSize.1,
@@ -217,7 +217,7 @@ struct StandsStillTrial {
             writer.add(input)
         }
         #expect(writer.startWriting())
-        writer.startSession(atSourceTime: .zero)
+        writer.startSession(atSourceTime: CMTime(seconds: kind.from, preferredTimescale: 600))
         mark.append(group("mdta/com.apple.quicktime.still-image-time", kCMMetadataBaseDataType_SInt8 as String, 0 as NSNumber, kind.seconds / 2))
         still.markAsFinished()
         if kind.sound > 0 {
@@ -244,7 +244,7 @@ struct StandsStillTrial {
             CVPixelBufferPoolCreatePixelBuffer(nil, try #require(frames.pixelBufferPool), &buffer)
             drawing.render(CIImage(cgImage: try #require(draw(width, height, number))), to: try #require(buffer))
             #expect(frames.append(buffer!, withPresentationTime: CMTime(seconds: time, preferredTimescale: 600)))
-            for (input, adaptor) in extra {
+            for (input, adaptor) in extra where time < kind.auxUntil {
                 var tries = 0
                 while !input.isReadyForMoreMediaData, writer.status == .writing, tries < 2_000 { try await Task.sleep(for: .milliseconds(5)); tries += 1 }
                 var small: CVPixelBuffer?
@@ -263,6 +263,7 @@ struct StandsStillTrial {
         for (input, _) in extra { input.markAsFinished() }
         for (input, _) in more { input.markAsFinished() }
         if kind.notes { each.markAsFinished() }
+        if kind.until > 0 { writer.endSession(atSourceTime: CMTime(seconds: kind.until, preferredTimescale: 600)) }
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? PhotoLibraryError.notSaved }
         if kind.aux > 0 {
