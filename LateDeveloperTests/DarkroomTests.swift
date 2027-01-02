@@ -23,11 +23,11 @@ private func isLeftOutOfBackup(_ file: URL) throws -> Bool {
     #endif
 }
 
-/// Red rises from left to right and green from top to bottom, shifted by `seed`.
+/// Red rises from left to right and green from top to bottom, shifted by `seed`. Dark, so there is always something to develop.
 private func testPicture(width: Int = 400, height: Int = 300, seed: Int = 0) -> Picture {
-    let blue = UInt8(100 + seed % 50)
+    let blue = UInt8(60 + seed % 50)
     return TestPictures.shared.picture("\(width) x \(height), \(blue)", width, height) { x, y in
-        (UInt8(x * 200 / width + seed % 50), UInt8(y * 200 / height), blue)
+        (UInt8(x * 130 / width + seed % 50), UInt8(y * 130 / height), blue)
     }
 }
 
@@ -96,7 +96,18 @@ private func untidyPicture() -> Picture {
     }
 }
 
+/// Light and dark enough, and grey, so there is hardly anything to do.
+private func finePicture() -> Picture {
+    TestPictures.shared.picture("fine", 400, 300) { x, _ in
+        let grey = UInt8(x < 200 ? 20 + x * 120 / 200 : 140 + (x - 200) * 110 / 200)
+        return (grey, grey, grey)
+    }
+}
+
 private actor FakeLibrary: PhotoLibrary {
+    /// These would come out almost as they are.
+    private var fine: Set<String> = []
+    func set(fine: Set<String>) { self.fine = fine }
     var all: [LibraryPhoto]
     var unreadable: Set<String> = []
     /// Only a small version of these is on the phone.
@@ -148,6 +159,7 @@ private actor FakeLibrary: PhotoLibrary {
         if longestSide > 512 || onlyInCloud.contains(id) { try fetch(id, mayDownload) }
         if unreadable.contains(id) { throw PhotoLibraryError.unreadable }
         looks += 1
+        if fine.contains(id) { return try finePicture().image() }
         if let shown { return try shown.image() }
         if let twins { return try testPicture(width: 400 + Int(fingerprint(twins[id] ?? id) % 1_000)).image() }
         return try (isUntidy ? untidyPicture() : testPicture(seed: Int(fingerprint(id) % 50))).image()
@@ -308,6 +320,7 @@ private final class TestClock: Sendable {
 
 private final class Choice: Sendable {
     let freedom = Mutex(Freedom.classic)
+    let saving = Mutex(Saving.edit)
 }
 
 private struct SlowEyes: PhotoEyes {
@@ -395,6 +408,63 @@ struct DarkroomTests {
                 #expect(preview.width > 0)
             }
         }
+    }
+
+    private func suggested(_ darkroom: Darkroom) async -> Set<String> {
+        Set(await darkroom.suggestions.flatMap(\.photos).map { String($0.photo.dropFirst(6)) })
+    }
+
+    @Test func aCopyThatWouldLookTheSameIsNotSuggested() async throws {
+        let library = FakeLibrary((0..<6).map { LibraryPhoto(id: "\($0)", taken: noon - Double(100 + $0 * 9) * 86_400) })
+        await library.set(fine: ["3", "4", "5"])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        let account = await darkroom.work()
+        #expect(await suggested(darkroom) == ["0", "1", "2"])
+        #expect(account.contains("left out 3 that would look the same"))
+        #expect(await !darkroom.work().contains("left out"), "not tried again")
+        #expect(await darkroom.oneMoreRound() == .nothing)
+    }
+
+    @Test func aSeriesDoesWithoutWhatWouldLookTheSame() async throws {
+        let library = FakeLibrary(library())
+        await library.set(fine: ["trip-1", "trip-4"])
+        let darkroom = try Darkroom(folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon })
+        await darkroom.work()
+        let trip = try #require(await darkroom.suggestions.first { $0.kind == .trip })
+        #expect(trip.photos.count >= Proposals.seriesMin)
+        #expect(await suggested(darkroom).isDisjoint(with: ["trip-1", "trip-4"]))
+    }
+
+    @Test func smallChangesAreWelcomeWhenTheOriginalIsEdited() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)]), choice = Choice()
+        await library.set(fine: ["a"])
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, saving: { choice.saving.withLock { $0 } }
+        )
+        await darkroom.work()
+        #expect(await suggested(darkroom) == ["a"])
+        choice.saving.withLock { $0 = .copy }
+        await darkroom.work()
+        #expect(await suggested(darkroom).isEmpty, "the user wants copies now")
+        choice.saving.withLock { $0 = .edit }
+        await darkroom.work()
+        #expect(await suggested(darkroom) == ["a"])
+    }
+
+    @Test func whatTheUserTakesBackIsShownWhateverItLooksLike() async throws {
+        let library = FakeLibrary([LibraryPhoto(id: "a", taken: noon - 100 * 86_400)]), choice = Choice()
+        await library.set(fine: ["a"])
+        let darkroom = try Darkroom(
+            folder: tempFolder(), library: library, eyes: FakeEyes(), seed: 1, now: { noon }, saving: { choice.saving.withLock { $0 } }
+        )
+        await darkroom.work()
+        let id = try #require(await darkroom.suggestions.first).id
+        try await darkroom.show(id)
+        try await darkroom.decide(id, keep: [])
+        choice.saving.withLock { $0 = .copy }
+        try await darkroom.undo(id)
+        await darkroom.work()
+        #expect(await darkroom.suggestions.first { $0.id == id }?.isReady(now: Int64(noon.timeIntervalSince1970)) == true)
     }
 
     @Test func aTripKeepsItsColoursWhenTheUserLikesBlackAndWhite() async throws {

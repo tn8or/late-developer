@@ -1,0 +1,18 @@
+{
+  "about": "The pictures are as in pictures.json. 1 is enough for a copy, and less looks like the same photo twice. Cases marked kotlin got their amount from there, and the others are by hand.",
+  "changes": [
+    {"name": "nothing at all", "style": "neutral", "amount": 0, "enough": false},
+    {"name": "only a little light", "from": "kotlin", "style": "neutral", "balance": {"exposure": 0.08, "shadows": 0, "red": 1, "green": 1, "blue": 1}, "amount": 0.319, "enough": false},
+    {"name": "more light", "from": "kotlin", "style": "neutral", "balance": {"exposure": 0.4, "shadows": 0, "red": 1, "green": 1, "blue": 1}, "amount": 1.513, "enough": true},
+    {"name": "only colour", "from": "kotlin", "style": "vivid", "amount": 1.084, "enough": true},
+    {"name": "black and white", "from": "kotlin", "style": "mono", "amount": 4.254, "enough": true},
+    {"name": "only clarity", "from": "kotlin", "stripes": 4, "style": "neutral", "balance": {"exposure": 0, "shadows": 0, "red": 1, "green": 1, "blue": 1, "clarity": 0.8}, "amount": 0.476, "enough": false},
+    {"name": "a sliver cut off", "style": "neutral", "crop": {"x": 0, "y": 0, "width": 0.97, "height": 0.97, "angle": 0}, "amount": 0.394, "enough": false},
+    {"name": "a closer crop", "style": "neutral", "crop": {"x": 0.1, "y": 0.1, "width": 0.9, "height": 0.9, "angle": 0}, "amount": 1.2667, "enough": true},
+    {"name": "hardly turned", "style": "neutral", "crop": {"x": 0.01, "y": 0.01, "width": 0.98, "height": 0.98, "angle": -0.6}, "amount": 0.564, "enough": false},
+    {"name": "turned level", "style": "neutral", "crop": {"x": 0.04, "y": 0.04, "width": 0.92, "height": 0.92, "angle": 2}, "amount": 2.024, "enough": true},
+    {"name": "a little of each", "from": "kotlin", "style": "neutral", "balance": {"exposure": 0.08, "shadows": 0, "red": 1, "green": 1, "blue": 1}, "crop": {"x": 0.02, "y": 0.02, "width": 0.96, "height": 0.96, "angle": 1}, "amount": 1.341, "enough": true},
+    {"name": "a bulge", "style": "neutral", "touch": {"kind": "fisheye", "strength": 0.3, "x": 0.5, "y": 0.5, "radius": 0.3}, "enough": true},
+    {"name": "another moment", "style": "neutral", "moment": 1.2, "enough": true}
+  ]
+}
