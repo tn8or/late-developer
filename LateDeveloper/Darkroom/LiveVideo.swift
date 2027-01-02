@@ -8,7 +8,8 @@ import Synchronization
 enum LiveVideo {
     private static let stillTime = "mdta/com.apple.quicktime.still-image-time"
 
-    static func develop(_ original: URL, _ recipe: Recipe, to copy: URL) async throws {
+    /// Without sound when the user has turned it off in Photos.
+    static func develop(_ original: URL, _ recipe: Recipe, to copy: URL, hasSound: Bool = true) async throws {
         let video = AVURLAsset(url: original)
         guard let pictures = try await video.loadTracks(withMediaType: .video).first,
               let format = try await pictures.load(.formatDescriptions).first
@@ -42,7 +43,7 @@ enum LiveVideo {
 
         // Sound, and the mark of when the photo was taken
         var untouched: [(input: AVAssetWriterInput, next: () -> Bool?)] = []
-        for type in [AVMediaType.audio, .metadata] {
+        for type in hasSound ? [AVMediaType.audio, .metadata] : [.metadata] {
             for track in try await video.loadTracks(withMediaType: type) {
                 guard let format = try await track.load(.formatDescriptions).first else { continue }
                 // The other notes the iPhone makes are about the pictures as they were.

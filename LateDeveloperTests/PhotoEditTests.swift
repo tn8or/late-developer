@@ -166,10 +166,10 @@ extension ApplePhotosTests {
     }
 
     /// Photos never finished these on a real Mac. 1 is how it hands over most.
-    @Test(arguments: [0, 1] as [Float]) func aLivePhotoWithExtraTracksIsEdited(volume: Float) async throws {
+    @Test(arguments: [0, 1] as [Float], [true, false]) func aLivePhotoWithExtraTracksIsEdited(volume: Float, areOn: Bool) async throws {
         var library = ApplePhotos()
         library.volume = volume
-        let (id, photo, video) = try await addLivePhoto(isOnItsSide: true, extraTracks: 4)
+        let (id, photo, video) = try await addLivePhoto(isOnItsSide: true, extraTracks: 4, areOn: areOn)
         #expect(await kind(ofVideo: video).components(separatedBy: "auxv").count == 5)
         let problems = Mutex<[String]>([]), start = ContinuousClock.now
         let edited = try await library.edit([DevelopedPhoto(id: id, file: developedFile(photo), recipe: upperPart)], mayDownload: false) { _ in
@@ -179,23 +179,37 @@ extension ApplePhotosTests {
         #expect(problems.withLock { $0 } == [])
         #expect(edited == [id])
         #expect(start.duration(to: .now) < .seconds(20), "it was given up once")
-        #expect(await livePhoto(try asset(id)) != nil, "Photos can play it")
+
+        let now = try asset(id)
+        #expect(now.mediaSubtypes.contains(.photoLive) && now.pixelWidth == 480 && now.pixelHeight == 480)
+        #expect(await livePhoto(now) != nil, "Photos can play it")
+        #expect(try await part(.pairedVideo, of: now) == Data(contentsOf: video), "the original is below, byte for byte")
         let movie = URL.temporaryDirectory.appending(path: UUID().uuidString + ".mov")
-        try await part(.fullSizePairedVideo, of: asset(id)).write(to: movie)
-        #expect(try await AVURLAsset(url: movie).loadTracks(withMediaType: .audio).count == 1)
+        try await part(.fullSizePairedVideo, of: now).write(to: movie)
+        let result = AVURLAsset(url: movie), frame = try Picture(await videoFrame(in: movie, at: 0.5))
+        #expect(frame.width == frame.height)
+        #expect(colour(frame, 0.6)[0] > 150 && colour(frame, 0.75)[2] > 150, "\(colour(frame, 0.6)) \(colour(frame, 0.75))")
+        // Photos wrote the ones that are off itself, with sound that can't be heard.
+        #expect(try await result.loadTracks(withMediaType: .audio).count == (areOn && volume == 0 ? 0 : 1))
+        let names = AVMetadataItem.metadataItems(from: try await result.load(.metadata), filteredByIdentifier: .quickTimeMetadataContentIdentifier)
+        #expect(try await names.first?.load(.stringValue) == livePhotoName(in: part(.fullSizePhoto, of: now)), "they name each other")
+
+        try await library.undoEdit(id)
+        #expect(try asset(id).mediaSubtypes.contains(.photoLive) && asset(id).pixelHeight == 640)
     }
 
-    /// The second try must work too, and it can't be made to happen here.
-    @Test func aSecondTryMixesTheSound() async throws {
-        #expect(ApplePhotos.volume(0, isSecondTry: false) == 0.001)
-        #expect(ApplePhotos.volume(0, isSecondTry: true) == 0.001)
-        #expect(ApplePhotos.volume(1, isSecondTry: false) == 1)
-        let second = ApplePhotos.volume(1, isSecondTry: true)
-        #expect(second < 1 && second > 0.9)
-        var library = ApplePhotos()
-        library.volume = second
-        let (id, photo, _) = try await addLivePhoto(extraTracks: 4)
-        #expect(try await library.edit([DevelopedPhoto(id: id, file: developedFile(photo), recipe: upperPart)], mayDownload: false) == [id])
+    /// The app writes their videos itself, and each has to end up with its own photo.
+    @Test func aSeriesWithExtraTracksIsEditedInOneGo() async throws {
+        var photos: [DevelopedPhoto] = []
+        for areOn in [true, true, false, true] {
+            let (id, photo, _) = try await addLivePhoto(isOnItsSide: true, extraTracks: 2, areOn: areOn)
+            photos.append(DevelopedPhoto(id: id, file: try developedFile(photo), recipe: upperPart))
+        }
+        let problems = Mutex<[String]>([])
+        let edited = try await ApplePhotos().edit(photos, mayDownload: false) { _ in } onProblem: { problem in problems.withLock { $0.append(problem) } }
+        #expect(problems.withLock { $0 } == [])
+        #expect(edited == Set(photos.map(\.id)))
+        for photo in photos { #expect(await livePhoto(try asset(photo.id)) != nil) }
     }
 
     @Test func itIsSaidThatTheOneBeforeWasGivenUp() async throws {
