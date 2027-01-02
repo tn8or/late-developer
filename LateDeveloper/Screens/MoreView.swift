@@ -36,6 +36,16 @@ struct MoreView: View {
                 Section { EditOriginalToggle(model: model) } footer: { EditOriginalToggle.explanation }
                 #endif
                 #if os(macOS)
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        WiFiToggle(model: model)
+                        WiFiToggle.explanation.font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                #else
+                Section { WiFiToggle(model: model) } footer: { WiFiToggle.explanation }
+                #endif
+                #if os(macOS)
                 Section { OpenAtLoginToggle() } footer: { Text("Otherwise he only works after you’ve opened the app yourself.") }
                 #endif
                 Section {
@@ -77,6 +87,17 @@ private struct EditOriginalToggle: View {
 
     var body: some View {
         Toggle("Edit the original instead of saving a copy", isOn: Binding { model.saving == .edit } set: { model.choose($0 ? .edit : .copy) })
+    }
+}
+
+private struct WiFiToggle: View {
+    let model: DarkroomModel
+    static var explanation: Text {
+        Text("Every day he fetches some of the photos that are only in iCloud, and only on power. Turn this off, and he may use mobile data too, but never in Low Data Mode.")
+    }
+
+    var body: some View {
+        Toggle("Only fetch photos on Wi-Fi", isOn: Binding { model.onlyOnWiFi } set: { model.require(wiFi: $0) })
     }
 }
 
