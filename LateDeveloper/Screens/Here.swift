@@ -82,6 +82,10 @@ private struct Visit: ViewModifier {
                 }
             }
         }
+        // What waits for the charger shouldn't wait for the next visit too. This is only told while the battery is watched, see `PhoneState`.
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in
+            Task { if scenePhase == .active, PhoneState.current().onPower { await arrive() } }
+        }
     }
     #endif
 }
