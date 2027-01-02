@@ -61,6 +61,7 @@ struct QuestionScreen: View {
         case .moment: "May he save a shaken photo?"
         case .login: "Open when you log in?"
         case .statistics: "Help Dodge get better?"
+        case .mobileData: "May he use mobile data?"
         }
     }
 
@@ -71,6 +72,7 @@ struct QuestionScreen: View {
         case .moment: "If a Live Photo is shaken, he looks for a sharper moment in its own video. He makes nothing up."
         case .login: "Then he can get to work without you opening the app first."
         case .statistics: Here.whatIsSent
+        case .mobileData: "Every day he fetches some of the photos that are only in iCloud, so the old ones get their turn. He only does it on power, and waits for Wi-Fi unless you say yes."
         }
     }
 
@@ -80,6 +82,7 @@ struct QuestionScreen: View {
         case .people: Here.facesStay
         case .moment, .login: "You can always change it under More."
         case .statistics: neverSent
+        case .mobileData: "It counts towards your data plan. In Low Data Mode he never does it. You can always change it under More."
         }
     }
 
@@ -90,6 +93,7 @@ struct QuestionScreen: View {
         case .moment: "Yes, let him look"
         case .login: "Yes, open it"
         case .statistics: "Yes, send them"
+        case .mobileData: "Yes, use mobile data"
         }
     }
 }

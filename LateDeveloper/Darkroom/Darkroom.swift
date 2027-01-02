@@ -46,7 +46,8 @@ actor Darkroom {
     /// The app's own darkroom, or nil if its files can't be opened.
     static let shared = try? Darkroom(
         folder: .applicationSupportDirectory.appending(path: "Darkroom"), library: ApplePhotos(), eyes: VisionEyes(), pace: .here,
-        mayDownload: connectionIsFree, freedom: { .chosen(in: .standard) }, saving: { .chosen(in: .standard) },
+        mayDownload: connectionIsFree, isOnPower: { await PhoneState.current().onPower }, received: bytesReceived,
+        freedom: { .chosen(in: .standard) }, saving: { .chosen(in: .standard) },
         people: AddressBook(folder: .applicationSupportDirectory.appending(path: "People"), recogniser: AppleRecogniser())
     )
 
@@ -74,6 +75,9 @@ actor Darkroom {
     private let now: @Sendable () -> Date
     /// Asked before each photo when the app works by itself. What the user is waiting for may always be fetched.
     private let mayDownload: @Sendable () async -> Bool
+    /// Asked before he fetches photos that nothing waits for.
+    private let isOnPower: @Sendable () async -> Bool
+    private let received: @Sendable () -> UInt32
     private let chosenFreedom: @Sendable () -> Freedom
     private let chosenSaving: @Sendable () -> Saving
     /// Whether Photos may ask the user something now. The app must be on screen for that.
@@ -125,10 +129,18 @@ actor Darkroom {
     /// Photos whose video can't be read or fetched, and since when. Each try can take a minute, so they are left alone for a day too,
     /// also if the app is quit.
     private var videoFailedSince: [String: Date] = [:]
-    /// Photos he hasn't looked at because they are only in iCloud. They are fetched if a trip or an event needs them.
+    /// Photos he hasn't looked at because they are only in iCloud. They are fetched if a trip or an event needs them,
+    /// and a few more every day.
     private var inCloud: Set<String> = []
     /// Those of them that couldn't be fetched in this round either.
     private var notFetched: Set<String> = []
+    /// The same from earlier rounds.
+    private var hardToFetch: Set<String> = []
+    /// How many he has tried to fetch on `fetchDay`.
+    private var fetches = 0
+    private var fetchDay: Int64 = 0
+    /// What he fetched to look at in this round, for the log.
+    private var fetched = (photos: 0, seconds: 0.0, bytes: Int64(0))
     /// The rest of a trip or an event, to look at before anything else. Nil when it has to be found out again.
     private var lookFirst: Set<String>?
     private var series: SeriesInProgress?
@@ -147,17 +159,23 @@ actor Darkroom {
         folder: URL, library: any PhotoLibrary, eyes: any PhotoEyes, pace: Pace = .phone,
         seed: UInt64 = .random(in: .min ... .max), now: @escaping @Sendable () -> Date = { .now },
         mayDownload: @escaping @Sendable () async -> Bool = { true },
+        isOnPower: @escaping @Sendable () async -> Bool = { false }, received: @escaping @Sendable () -> UInt32 = { 0 },
         freedom: @escaping @Sendable () -> Freedom = { .classic }, saving: @escaping @Sendable () -> Saving = { .copy }, people: AddressBook? = nil
     ) throws {
         store = try DarkroomStore(folder: folder)
         inCloudSince = store.leftAlone.inCloud
         videoFailedSince = store.leftAlone.videos
         inCloud = Set(inCloudSince.keys)
+        hardToFetch = store.leftAlone.notFetched ?? []
+        fetches = store.leftAlone.fetches ?? 0
+        fetchDay = store.leftAlone.day ?? 0
         self.library = try SharedPhotos(library: library, folder: folder.appending(path: "shared"))
         self.eyes = eyes
         self.pace = pace
         self.now = now
         self.mayDownload = mayDownload
+        self.isOnPower = isOnPower
+        self.received = received
         chosenFreedom = freedom
         chosenSaving = saving
         self.people = people
@@ -330,7 +348,7 @@ actor Darkroom {
             reason = "error " + EditProblem.name(of: error)
             if !(error is CancellationError) { problem = reason }
         }
-        try? store.note(.init(inCloud: inCloudSince, videos: videoFailedSince))   // without it he just asks again
+        remember()
         let problems = [problem, copyAccount].compactMap { $0 }
         roundProblem = problems.isEmpty ? nil : problems.joined(separator: "; ")
         // Also when the time is up, so what was found isn't lost.
@@ -338,6 +356,14 @@ actor Darkroom {
         isToSort = false
         await leaveOutHidden()
         return account(reason ?? (Task.isCancelled ? "stopped" : "too warm"), waited: waited)
+    }
+
+    /// What he couldn't get hold of. Without it he just asks again.
+    private func remember() {
+        var next = DarkroomStore.LeftAlone(inCloud: inCloudSince, videos: videoFailedSince)
+        if !hardToFetch.isEmpty { next.notFetched = hardToFetch }
+        if fetches > 0 { (next.fetches, next.day) = (fetches, fetchDay) }
+        try? store.note(next)
     }
 
     /// Why there was nothing more to do.
@@ -364,6 +390,10 @@ actor Darkroom {
         if never > 0 { looks.append("\(never) to look at") }
         if again > 0 { looks.append("\(again) to look at again") }
         if !videoFailedSince.isEmpty { looks.append("\(videoFailedSince.count) videos can't be searched") }
+        if fetched.photos > 0 || !notFetched.isEmpty {
+            looks.append("fetched \(fetched.photos) from iCloud in \(Int(fetched.seconds)) s, \(fetched.bytes / 1_000) kB came in")
+        }
+        if !notFetched.isEmpty { looks.append("\(notFetched.count) couldn't be fetched") }
         let looking: String? = looks.isEmpty ? nil : looks.joined(separator: "; ")
         let parts: [String?] = [
             reason,
@@ -392,6 +422,7 @@ actor Darkroom {
         styles = [:]
         freedom = chosenFreedom()
         notFetched = []
+        fetched = (0, 0, 0)
         lookFirst = nil
         unmet = nil
         metFirst = []
@@ -647,10 +678,22 @@ actor Darkroom {
             inCloud.insert(photo)
             inCloudSince[photo] = now()
             guard mayFetch, await mayDownload() else { return nil }
-            guard let image = try? await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: true) else {
+            let today = moment(now()).day
+            if fetchDay != today { (fetchDay, fetches) = (today, 0) }
+            fetches += 1
+            let began = ContinuousClock.now, before = received()
+            let image = try? await library.picture(of: photo, longestSide: Self.glanceSide, mayDownload: true)
+            fetched.seconds += (ContinuousClock.now - began) / .seconds(1)
+            fetched.bytes += Int64(received() &- before)
+            // At once, because iOS may quit the app at any time, and the next round would fetch as many again.
+            defer { remember() }
+            guard let image else {
                 notFetched.insert(photo)
+                if !Task.isCancelled { hardToFetch.insert(photo) }
                 return nil
             }
+            fetched.photos += 1
+            hardToFetch.remove(photo)
             inCloud.remove(photo)
             inCloudSince[photo] = nil
             return image
@@ -662,7 +705,7 @@ actor Darkroom {
     }
 
     /// A few photos to look at. First from all over the library, so that ranks mean something, then those taken since last time, and then a whole trip at a time.
-    /// Only what a trip or an event needs may be fetched.
+    /// What a trip or an event needs may be fetched, and a few others when there is nothing else left.
     private func next() async -> (photos: [LibraryPhoto], mayFetch: Bool) {
         let unseen = self.unseen.filter { !notFetched.contains($0.id) }
         let here = unseen.filter { !inCloud.contains($0.id) }
@@ -682,9 +725,20 @@ actor Darkroom {
             let first = rest()
             if !first.isEmpty { return (Array(first.prefix(Self.glancesPerStep)), mayFetch) }
         }
+        if here.isEmpty { return (await fewFromICloud(among: unseen), true) }
         // Those he has seen before can be thousands, when the user has just let him go further. They come after the new ones.
         let never = here.filter { store.surveyed[$0.id] == nil }
         return ((never.isEmpty ? here : never).map { (fingerprint($0.id), $0) }.sorted { $0.0 < $1.0 }.prefix(Self.glancesPerStep).map(\.1), false)
+    }
+
+    /// On a device that saves space, most of the library is only in iCloud, and with it the photos that are most forgotten.
+    /// So when there is nothing else to look at, he fetches some of them every day. What a trip lacks goes first and counts too.
+    private func fewFromICloud(among unseen: [LibraryPhoto]) async -> [LibraryPhoto] {
+        let left = pace.fetchedPerDay - (fetchDay == moment(now()).day ? fetches : 0)
+        let wanted = unseen.filter { store.surveyed[$0.id] == nil && !$0.isScreenshot }
+        guard left > 0, !wanted.isEmpty, await isOnPower(), await mayDownload() else { return [] }
+        let order = wanted.map { (isHard: hardToFetch.contains($0.id) ? 1 : 0, number: fingerprint($0.id), photo: $0) }
+        return order.sorted { ($0.isHard, $0.number) < ($1.isHard, $1.number) }.prefix(min(left, Self.glancesPerStep)).map(\.photo)
     }
 
     /// Also about photos he hasn't looked at yet, so that half a trip isn't taken for a whole one.

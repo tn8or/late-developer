@@ -1465,6 +1465,56 @@ struct DarkroomTests {
         #expect(await third.progress == .init(looked: 26, photos: 26), "and a day later he asks again")
     }
 
+    @Test func aFewPhotosAreFetchedFromICloudEveryDay() async throws {
+        let all = (0..<20).map { LibraryPhoto(id: "photo-\($0)", taken: noon - Double(200 - $0) * 86_400) }
+        let library = FakeLibrary(all), folder = tempFolder(), clock = TestClock(noon), connection = FakeConnection()
+        let isOnPower = Mutex(false), cloud = Set((0..<12).map { "photo-\($0)" })
+        await library.set(onlyInCloud: cloud)
+        func darkroom() throws -> Darkroom {
+            try Darkroom(
+                folder: folder, library: library, eyes: FakeEyes(), pace: Pace(fetchedPerDay: 5), seed: 1, now: { clock.time },
+                mayDownload: { await connection.isFree }, isOnPower: { isOnPower.withLock { $0 } }
+            )
+        }
+        let first = try darkroom()
+        await connection.set(isFree: true)
+        await first.work()
+        #expect(await library.fetched.isEmpty, "not on battery")
+        isOnPower.withLock { $0 = true }
+        await connection.set(isFree: false)
+        await first.work()
+        #expect(await library.fetched.isEmpty, "nor on mobile data")
+
+        await connection.set(isFree: true)
+        #expect(await first.work().contains("fetched 5 from iCloud"))
+        #expect(await first.progress.looked == 13)
+        let second = try darkroom()
+        await second.work()
+        #expect(await second.progress.looked == 13, "enough for one day, also after the app was quit")
+
+        // Two that can't be fetched don't stand in the way of the others for good.
+        let left = cloud.subtracting(await library.fetched), stuck = Set(left.sorted { fingerprint($0) < fingerprint($1) }.prefix(2))
+        await library.set(onlyInCloud: left)
+        await library.set(unreadable: stuck)
+        for day in 1...2 {
+            clock.time = noon + Double(day) * 86_400 + 60
+            await second.work()
+        }
+        #expect(await second.progress.looked == 18)
+    }
+
+    @MainActor @Test func wiFiIsRequiredUntilTheUserSaysOtherwise() throws {
+        let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = DarkroomModel(darkroom: nil, defaults: defaults, access: { .authorized })
+        #expect(model.onlyOnWiFi)
+        model.require(wiFi: false)
+        #expect(!model.onlyOnWiFi && !WiFi.isRequired(in: defaults))
+        #expect(!DarkroomModel(darkroom: nil, defaults: defaults, access: { .authorized }).onlyOnWiFi)
+        model.require(wiFi: true)
+        #expect(WiFi.isRequired(in: defaults))
+    }
+
     /// When the user lets him go further, he looks at the old Live Photos again. There can be thousands, and only new ones count as progress.
     @Test func newPhotosComeBeforeThoseHeLooksAtAgain() async throws {
         func live(_ name: String, daysAgo: Int) -> [LibraryPhoto] {
@@ -1875,7 +1925,8 @@ extension DarkroomTests {
     @MainActor @Test func heAsksOnceAboutEachSettingWithoutAnAnswer() async throws {
         let suite = UUID().uuidString, defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        Setting.login.settle(in: defaults)   // or a Mac asks about one more
+        Setting.login.settle(in: defaults)   // only a Mac asks about this one, and only a phone about the next
+        Setting.mobileData.settle(in: defaults)
         let model = try await asked(in: defaults)
         #expect(model.questions == [.original, .people, .moment])
         await model.answer(.original, false)
@@ -1899,6 +1950,7 @@ extension DarkroomTests {
         let model = DarkroomModel(darkroom: nil, defaults: defaults, access: { .authorized })
         model.choose(Saving.copy)
         model.choose(Freedom.classic)
+        model.require(wiFi: true)
         #expect(try await asked(in: defaults, people: false).questions == [.statistics])
     }
 }

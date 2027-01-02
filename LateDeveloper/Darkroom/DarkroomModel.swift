@@ -92,6 +92,7 @@ final class DarkroomModel {
         self.requestNotifications = requestNotifications
         freedom = .chosen(in: defaults)
         saving = .chosen(in: defaults)
+        onlyOnWiFi = WiFi.isRequired(in: defaults)
         isAllowed = [.authorized, .limited].contains(access())
         wasAsked = access() != .notDetermined
     }
@@ -444,6 +445,7 @@ final class DarkroomModel {
             case .moment: Freedom.isChoice && !Freedom.isChosen(in: defaults)
             case .login: Self.canOpenAtLogin
             case .statistics: asksAboutStatistics
+            case .mobileData: Self.hasMobileData
             }
         }
         guard !undecided.isEmpty else { return }
@@ -457,6 +459,14 @@ final class DarkroomModel {
         !LoginItem.shared.isOn
         #else
         false
+        #endif
+    }
+
+    private static var hasMobileData: Bool {
+        #if os(macOS)
+        false
+        #else
+        true
         #endif
     }
 
@@ -474,6 +484,7 @@ final class DarkroomModel {
             if yes { LoginItem.shared.set(true) }
             #endif
         case .statistics: await allowStatistics(yes)
+        case .mobileData: require(wiFi: !yes)
         }
     }
 
@@ -494,6 +505,16 @@ final class DarkroomModel {
         saving.choose(in: defaults)
         self.saving = saving
         Task { await work() }
+    }
+
+    /// Whether what he fetches by himself waits for Wi-Fi.
+    private(set) var onlyOnWiFi: Bool
+
+    func require(wiFi: Bool) {
+        settle(.mobileData)
+        WiFi.require(wiFi, in: defaults)
+        onlyOnWiFi = wiFi
+        if !wiFi { Task { await work() } }
     }
 
     /// The yes that everything about people and animals waits for. He begins right away.

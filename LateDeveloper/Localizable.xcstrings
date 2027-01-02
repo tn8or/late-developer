@@ -301,6 +301,26 @@
         }
       }
     },
+    "Every day he fetches some of the photos that are only in iCloud, and only on power. Turn this off, and he may use mobile data too, but never in Low Data Mode." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hver dag henter han nogle af de billeder, der kun ligger i iCloud, og kun på strøm. Slår du det her fra, må han også bruge mobildata, men aldrig i Lav datatilstand."
+          }
+        }
+      }
+    },
+    "Every day he fetches some of the photos that are only in iCloud, so the old ones get their turn. He only does it on power, and waits for Wi-Fi unless you say yes." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Han henter hver dag nogle af de billeder, der kun ligger i iCloud, så de gamle også får en chance. Det sker kun på strøm, og han venter på wi-fi, medmindre du siger ja."
+          }
+        }
+      }
+    },
     "Every face and name is deleted at once, and he stops looking. The photos stay as they are." : {
       "localizations" : {
         "da" : {
@@ -751,6 +771,16 @@
         }
       }
     },
+    "It counts towards your data plan. In Low Data Mode he never does it. You can always change it under More." : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det tæller med i dit dataforbrug. I Lav datatilstand gør han det aldrig. Du kan altid ændre det under Mere."
+          }
+        }
+      }
+    },
     "It didn’t get through. Try again later." : {
       "localizations" : {
         "da" : {
@@ -920,6 +950,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Må han lære, hvem der er hvem?"
+          }
+        }
+      }
+    },
+    "May he use mobile data?" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Må han bruge mobildata?"
           }
         }
       }
@@ -1210,6 +1250,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Åbn Indstillinger"
+          }
+        }
+      }
+    },
+    "Only fetch photos on Wi-Fi" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hent kun billeder på wi-fi"
           }
         }
       }
@@ -2700,6 +2750,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Så kan han gå i gang, uden at du selv skal åbne appen først."
+          }
+        }
+      }
+    },
+    "Yes, use mobile data" : {
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ja, brug mobildata"
           }
         }
       }

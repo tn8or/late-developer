@@ -59,6 +59,11 @@ struct DarkroomStore {
         var inCloud: [String: Date] = [:]
         /// Those whose video can't be read or fetched.
         var videos: [String: Date] = [:]
+        /// Those that couldn't be fetched from iCloud. They go last the next time.
+        var notFetched: Set<String>?
+        /// How many he has tried to fetch, and on which day.
+        var fetches: Int?
+        var day: Int64?
     }
 
     private(set) var surveyed: [String: Surveyed] = [:]
