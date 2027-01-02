@@ -224,8 +224,12 @@ final class DarkroomModel {
         await refresh()
     }
 
+    /// Whether one of those he is at couldn't be made ready, so the screen can say why he goes on to the next.
+    private(set) var hasGivenUpOne = false
+
     private func note(_ stage: Editing?, of find: String) async {
         edit = stage.map { (find, $0) }
+        hasGivenUpOne = await darkroom?.editAccount.isEmpty == false
         await logEdit(stage)
     }
 

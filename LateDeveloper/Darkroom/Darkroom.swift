@@ -106,6 +106,9 @@ actor Darkroom {
     private var styles: [String: [String: StyleName]] = [:]
     /// Photos that failed in this round. The next round tries again.
     private var failed: Set<String> = []
+    /// Kept photos that Photos couldn't make into edits, and when. Each try can take minutes, and a new round begins whenever the user
+    /// comes back to the app, so they are left alone for a day or until the user asks.
+    private var notEdited: [String: Date] = [:]
     /// When he last tried to look at photos that can't be read, and at those only in iCloud. To ask about thousands takes minutes,
     /// so they are left alone for a day. Only until the app is quit.
     private var unreadableSince: [String: Date] = [:], inCloudSince: [String: Date] = [:]
@@ -370,7 +373,8 @@ actor Darkroom {
         func isLeftAlone(_ photo: String, _ since: Date) -> Bool { settled.contains(photo) && (0..<86_400).contains(now().timeIntervalSince(since)) }
         unreadableSince = unreadableSince.filter { isLeftAlone($0.key, $0.value) }
         inCloudSince = inCloudSince.filter { isLeftAlone($0.key, $0.value) }
-        failed = Set(unreadableSince.keys)
+        notEdited = notEdited.filter { (0..<86_400).contains(now().timeIntervalSince($0.value)) }
+        failed = Set(unreadableSince.keys).union(notEdited.keys)
         inCloud = Set(inCloudSince.keys)
         let stable = Set(store.suggestions.values.flatMap(\.photos).map(\.photo))
         let found = await library.ids(forStable: Array(stable))
@@ -976,14 +980,19 @@ actor Darkroom {
     }
 
     /// Tries those that couldn't be saved again, from the next round or step.
-    func retry(_ id: String) { failed.subtract(copies(of: id).failed) }
+    func retry(_ id: String) { forgive(copies(of: id).failed) }
+
+    private func forgive(_ photos: Set<String>) {
+        failed.subtract(photos)
+        for photo in photos { notEdited[photo] = nil }
+    }
 
     /// The user would rather have copies of those that couldn't be made into edits, or than wait for Photos.
     func giveCopies(of id: String) {
         if store.suggestions[id]?.state == .kept { editing?.cancel() }
         let left = copies(of: id).failed
         for photo in left { copyInstead[photo] = .askedFor }
-        failed.subtract(left)
+        forgive(left)
     }
 
     /// The user knows that their own edits of these can't be brought back. Without that they get copies.
@@ -1231,7 +1240,10 @@ actor Darkroom {
         }
         let done = Set(ready.filter { edited.contains($0.value.id) }.keys)
         editsSeen = "\(done.count)/\(ready.count)"
-        failed.formUnion(Set(ready.keys).subtracting(done))
+        for photo in ready.keys where !done.contains(photo) {
+            failed.insert(photo)
+            notEdited[photo] = now()
+        }
         try store.markEdited(done, in: suggestion.id)
         for photo in done where !isKept(photo, in: suggestion.id) { _ = try await removeCopy(of: photo, in: suggestion.id) }
         try noteIfAllSaved(suggestion.id)

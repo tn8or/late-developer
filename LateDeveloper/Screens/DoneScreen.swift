@@ -72,6 +72,8 @@ struct DoneScreen: View {
         case .developing(_, 1): Text("He’s developing it at full size. Photos may ask you when he’s ready.")
         case .developing(let number, let all): Text("He’s developing photo \(number) of \(all). Photos may ask you when they’re all ready.")
         case .preparing(_, 1): Text("He’s getting it ready for Photos, which may ask you in a moment.")
+        case .preparing(let number, let all) where model.hasGivenUpOne:
+            Text("He couldn’t get the last one ready, so he’s trying photo \(number) of \(all).")
         case .preparing(let number, let all): Text("He’s getting photo \(number) of \(all) ready for Photos, which may ask you once about all of them.")
         case .asking where hasAskedLong:
             Text("Photos hasn’t answered yet. It may be waiting for you, so look for its question, also behind the other windows, or quit the app and open it again. Nothing is lost.")
