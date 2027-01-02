@@ -6,7 +6,6 @@ import dk.latedeveloper.rules.Moment
 import dk.latedeveloper.rules.State
 import dk.latedeveloper.rules.Suggestion
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
@@ -15,15 +14,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /** Photos that would come out almost as they are. */
 class AlikeTest {
     private val folder = createTempDirectory().toFile()
     private val library = FakeLibrary()
     private val previews = FakePreviews()
+    private val eyes = FakeEyes()
     @AfterTest fun clean() { folder.deleteRecursively() }
 
-    private fun darkroom() = Darkroom(library, FakeEyes(), FakeAlbum(), previews, folder, clock = { Moment(NOW, 0) }, seed = { 7uL })
+    private fun darkroom(folder: File = this.folder, seed: ULong = 7uL) =
+        Darkroom(library, eyes, FakeAlbum(), previews, folder, clock = { Moment(NOW, 0) }, seed = { seed })
     private fun buffer() = Shelf(File(folder, "buffer")).all.value
     private fun key(id: Long) = LookBook(File(folder, "looked.jsonl"))[id]!!.key
 
@@ -63,14 +65,22 @@ class AlikeTest {
 
     @Test fun `one that nobody answered isn't tried again in every series`() = runBlocking {
         for (i in 20L..40) library.add(i, NOW - (100 + i * 9) * DAY, 55.68 to 12.57)
-        library.add(10, NOW - 60 * DAY, 38.72 to -9.14)
-        library.add(11, NOW - 60 * DAY + 7_200, 38.72 to -9.14)
+        library.add(10, NOW - 60 * DAY, 38.72 to -9.14, shade = 60)
+        library.add(11, NOW - 60 * DAY + 7_200, 38.72 to -9.14, shade = 60)
         addFine(12, NOW - 60 * DAY + 14_400, 38.72 to -9.14)
-        val room = darkroom().apply { run() }
-        for (item in buffer()) room.shelf.remove(item.id)
-        room.shelf.add(Suggestion.new("old", Kind.SINGLE, listOf(key(12)), NOW, "test").copy(state = State.EXPIRED, decidedAt = NOW))
-        withTimeout(20_000) { room.run() }
-        assertTrue(buffer().filter { it.id != "old" }.none { item -> item.photos.any { it.photo == key(12) } })
+        // Too dull to come along, so the trip has just three with the one that is left out.
+        library.add(13, NOW - 60 * DAY + 21_600, 38.72 to -9.14, shade = -60)
+        // Whether he goes for the trip or for single photos first is left to chance.
+        for (seed in 1uL..8uL) {
+            val room = darkroom(File(folder, "$seed"), seed).apply { run() }
+            val key = LookBook(File(folder, "$seed/looked.jsonl"))[12]!!.key
+            for (item in room.shelf.all.value) room.shelf.remove(item.id)
+            room.shelf.add(Suggestion.new("old", Kind.SINGLE, listOf(key), NOW, "test").copy(state = State.EXPIRED, decidedAt = NOW))
+            val known = library.entries.getValue(12).sighting!!.picture
+            eyes.thingsIn = { if (it.argb.contentEquals(known.argb)) fail("developed again"); emptyList() }
+            room.run()
+            eyes.thingsIn = { emptyList() }
+        }
     }
 
     @Test fun `a series does without it`() = runBlocking {

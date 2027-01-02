@@ -346,7 +346,7 @@ actor Darkroom {
             return String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) + " \(find.kind.rawValue) \(find.state.rawValue)\(developed)"
         }
         let others = failed.subtracting(unreadableSince.keys).count
-        return [
+        let parts: [String?] = [
             reason,
             "made today: " + (made.isEmpty ? "none" : made.joined(separator: " + ")),
             waited > 0 ? "waited \(waited) s for another round" : nil,
@@ -356,7 +356,8 @@ actor Darkroom {
             unreadableSince.isEmpty ? nil : "\(unreadableSince.count) can't be looked at",
             editProblems.isEmpty ? nil : "not edited: " + editProblems.sorted().joined(separator: ", "),
             inCloud.isEmpty ? nil : "\(inCloud.count) only in iCloud",
-        ].compactMap { $0 }.joined(separator: "; ")
+        ]
+        return parts.compactMap { $0 }.joined(separator: "; ")
     }
 
     private func begin() async throws {
